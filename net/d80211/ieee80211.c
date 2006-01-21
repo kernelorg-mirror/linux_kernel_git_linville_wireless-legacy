@@ -379,7 +379,7 @@ ieee80211_tx_h_select_key(struct ieee80211_txrx_data *tx)
 		tx->key = tx->sta->key;
 	else if (tx->sdata->default_key)
 		tx->key = tx->sdata->default_key;
-	else if (tx->sdata->drop_unencrypted) {
+	else if (tx->sdata->drop_unencrypted && !(tx->sdata->eapol && ieee80211_is_eapol(tx->skb))) {
 		I802_DEBUG_INC(tx->local->tx_handlers_drop_unencrypted);
 		return TXRX_DROP;
 	} else
