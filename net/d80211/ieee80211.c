@@ -4878,3 +4878,6 @@ EXPORT_SYMBOL(ieee80211_radar_status);
 
 module_init(ieee80211_init);
 module_exit(ieee80211_exit);
+
+MODULE_DESCRIPTION("IEEE 802.11 subsystem");
+MODULE_LICENSE("GPL");
