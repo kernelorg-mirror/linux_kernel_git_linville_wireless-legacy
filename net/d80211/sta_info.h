@@ -134,7 +134,8 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 void sta_info_free(struct ieee80211_local *local, struct sta_info *sta,
 		   int locked);
 void sta_info_init(struct ieee80211_local *local);
-void sta_info_deinit(struct ieee80211_local *local);
+void sta_info_start(struct ieee80211_local *local);
+void sta_info_stop(struct ieee80211_local *local);
 void sta_info_remove_aid_ptr(struct sta_info *sta);
 void sta_info_flush(struct ieee80211_local *local, struct net_device *dev);
 

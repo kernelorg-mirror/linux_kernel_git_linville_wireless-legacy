@@ -356,12 +356,16 @@ void sta_info_init(struct ieee80211_local *local)
 	local->sta_cleanup.expires = jiffies + STA_INFO_CLEANUP_INTERVAL;
 	local->sta_cleanup.data = (unsigned long) local;
 	local->sta_cleanup.function = sta_info_cleanup;
-	add_timer(&local->sta_cleanup);
 
 	INIT_WORK(&local->sta_proc_add, sta_info_proc_add_task, local);
 }
 
-void sta_info_deinit(struct ieee80211_local *local)
+void sta_info_start(struct ieee80211_local *local)
+{
+	add_timer(&local->sta_cleanup);
+}
+
+void sta_info_stop(struct ieee80211_local *local)
 {
 	struct list_head *ptr;
 

@@ -596,31 +596,35 @@ struct ieee80211_hw {
 	int (*atheros_xr_in_use)(struct net_device *dev, int in_use);
 };
 
-/* Register hardware device to the IEEE 802.11 code and kernel. Low-level
- * drivers must call this function before using any other IEEE 802.11
- * function. This must be called once for each hardware device. The returned
- * pointer must be used to refer to this device when calling other functions.
- * 802.11 code allocates a private data area for the low-level driver. The
- * size of this area is given as priv_data_len. ieee80211_dev_hw_data() is
- * used to get a pointer to the private data area.
+/* Allocate a new hardware device. This must be called once for each
+ * hardware device. The returned pointer must be used to refer to this
+ * device when calling other functions. 802.11 code allocates a private data
+ * area for the low-level driver. The size of this area is given as
+ * priv_data_len. ieee80211_dev_hw_data() is used to get a pointer to the
+ * private data area.
  *
  * Note: in this version of the interface the returned pointer is struct
  * net_device *. This may change in the future and low-level driver should
  * not refer the device data directly to remain compatible with the future
  * versions of the interface. */
-struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
-					  size_t priv_data_len);
+struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
+				      void (*setup)(struct net_device *));
 
-/* Inform IEEE 802.11 code that the low-level driver has finished hardware
- * initialization. This function is allowed to update hardware configuration
- * (e.g., list of supported operation modes and rates). */
-void ieee80211_hw_initialized(struct net_device *dev, struct ieee80211_hw *hw);
+/* Register hardware device to the IEEE 802.11 code and kernel. Low-level
+ * drivers must call this function before using any other IEEE 802.11
+ * function. */
+int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw);
+
+/* This function is allowed to update hardware configuration (e.g., list of
+ * supported operation modes and rates). */
+int ieee80211_update_hw(struct net_device *dev, struct ieee80211_hw *hw);
 
 /* Unregister a hardware device. This function instructs 802.11 code to free
- * allocated resources and unregister netdevices from the kernel. Non-zero
- * return value indicates that unregistration was not allowed and the
- * low-level must continue to accept calls to registered handler functions. */
-int ieee80211_unregister_hw(struct net_device *dev);
+ * allocated resources and unregister netdevices from the kernel. */
+void ieee80211_unregister_hw(struct net_device *dev);
+
+/* Free allocated net_device including private data of a driver. */
+void ieee80211_free_hw(struct net_device *dev);
 
 /* Receive frame callback function. The low-level driver uses this function to
  * send received frames to the IEEE 802.11 code. Receive buffer (skb) must

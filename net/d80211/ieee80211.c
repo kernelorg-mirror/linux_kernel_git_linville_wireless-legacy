@@ -4370,29 +4370,13 @@ static void ieee80211_precalc_rates(struct ieee80211_hw *hw)
 }
 
 
-struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
-					  size_t priv_data_len)
+struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
+				      void (*setup)(struct net_device *))
 {
 	struct net_device *dev, *apdev, *mdev;
         struct ieee80211_local *local;
         struct ieee80211_sub_if_data *sdata;
 	int alloc_size;
-
-	if (!hw || !hw->modes || !hw->modes->channels || !hw->modes->rates ||
-	    !hw->modes->num_channels || !hw->modes->num_rates)
-		return NULL;
-
-	if (hw->version != IEEE80211_VERSION) {
-		printk("ieee80211_register_hw - version mismatch: 80211.o "
-		       "version %d, low-level driver version %d\n",
-		       IEEE80211_VERSION, hw->version);
-		return NULL;
-	}
-
-	/* Backwards compatibility for low-level drivers that do not set number
-	 * of TX queues. */
-	if (hw->queues == 0)
-		hw->queues = 1;
 
 	/* Ensure 32-bit alignment of our private data and hw private data.
 	 * Each net_device is followed by a sub_if_data which which is used
@@ -4427,11 +4411,10 @@ struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
                 sizeof(struct net_device) + 3 +
 		sizeof(struct ieee80211_sub_if_data) + 3 +
 		4096;
-        mdev = (struct net_device *) kmalloc(alloc_size, GFP_KERNEL);
+        mdev = (struct net_device *) kzalloc(alloc_size, GFP_KERNEL);
 	if (mdev == NULL)
 		return NULL;
 
-	memset(mdev, 0, alloc_size);
         mdev->priv = (struct net_device *)
                 (((long) mdev +
                   sizeof(struct net_device) +
@@ -4462,23 +4445,12 @@ struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
 	dev->tx_queue_len = 0;
 	dev->set_mac_address = ieee80211_set_mac_address;
 
-	if (register_netdev(dev)) {
-		kfree(dev);
-		return NULL;
-	}
-
         local->wdev = dev;
 	local->mdev = mdev;
-	ieee80211_precalc_rates(hw);
-	local->hw = hw;
         local->rx_handlers = ieee80211_rx_handlers;
         local->tx_handlers = ieee80211_tx_handlers;
 
 	local->bridge_packets = 1;
-
-	local->curr_rates = hw->modes[0].rates;
-	local->num_curr_rates = hw->modes[0].num_rates;
-	ieee80211_prepare_rates(dev);
 
 	local->rts_threshold = IEEE80211_MAX_RTS_THRESHOLD;
 	local->fragmentation_threshold = IEEE80211_MAX_FRAG_THRESHOLD;
@@ -4542,8 +4514,6 @@ struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
         apdev->hard_header_parse = header_parse_80211;
 	apdev->tx_queue_len = 0;
 	sprintf(apdev->name, "%sap", dev->name);
-	if (register_netdev(apdev))
-		goto fail;
 
         sdata = IEEE80211_DEV_TO_SUB_IF(apdev);
         sdata->type = IEEE80211_SUB_IF_TYPE_MGMT;
@@ -4553,7 +4523,6 @@ struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
         list_add_tail(&sdata->list, &local->sub_if_list);
 
 	ether_setup(mdev);
-	mdev->priv = local;
 	mdev->hard_start_xmit = ieee80211_master_start_xmit;
         mdev->do_ioctl = ieee80211_ioctl;
 	mdev->change_mtu = ieee80211_change_mtu;
@@ -4563,13 +4532,7 @@ struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
 	mdev->stop = ieee80211_stop;
 	mdev->type = ARPHRD_IEEE80211;
         mdev->hard_header_parse = header_parse_80211;
-	if (hw->fraglist)
-		mdev->features |= NETIF_F_FRAGLIST;
 	sprintf(mdev->name, "%s.11", dev->name);
-	if (register_netdev(mdev))
-		goto fail;
-	/* TODO: add rtnl locking around device creation and qdisc install */
-	ieee80211_install_qdisc(mdev);
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(mdev);
         sdata->type = IEEE80211_SUB_IF_TYPE_NORM;
@@ -4578,47 +4541,97 @@ struct net_device * ieee80211_register_hw(struct ieee80211_hw *hw,
         sdata->local = local;
         list_add_tail(&sdata->list, &local->sub_if_list);
 
-        ieee80211_wep_init(local);
-	ieee80211_proc_init_interface(local);
         tasklet_init(&local->tasklet,
 		     ieee80211_tasklet_handler,
 		     (unsigned long) local);
         skb_queue_head_init(&local->skb_queue);
         skb_queue_head_init(&local->skb_queue_unreliable);
 
-	if (rate_control_initialize(local) < 0) {
-		printk(KERN_DEBUG "%s: Failed to initialize rate control "
-		       "algorithm\n", dev->name);
-		goto fail;
-	}
+	if (setup)
+		setup(mdev);
 
 	return mdev;
 
  fail:
-	ieee80211_unregister_hw(mdev);
+	ieee80211_free_hw(mdev);
 	return NULL;
 }
 
-
-
-
-void ieee80211_hw_initialized(struct net_device *dev, struct ieee80211_hw *hw)
+int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 {
-	struct ieee80211_local *local = dev->priv;
-	struct net_device *apdev = local->apdev;
+        struct ieee80211_local *local = dev->priv;
+	int result;
+
+	if (!hw)
+		return -1;
+
+	if (hw->version != IEEE80211_VERSION) {
+		printk("ieee80211_register_hw - version mismatch: 80211.o "
+		       "version %d, low-level driver version %d\n",
+		       IEEE80211_VERSION, hw->version);
+		return -1;
+	}
+
+	local->conf.mode = IW_MODE_MASTER;
+	local->conf.beacon_int = 1000;
+
+	ieee80211_update_hw(dev, hw);	/* Don't care about the result. */
+
+	sta_info_start(local);
+
+	result = register_netdev(local->wdev);
+	if (result < 0)
+		return -1;
+
+	result = register_netdev(local->apdev);
+	if (result < 0)
+		goto fail_2nd_dev;
+
+	if (hw->fraglist)
+		dev->features |= NETIF_F_FRAGLIST;
+	result = register_netdev(dev);
+	if (result < 0)
+		goto fail_3rd_dev;
+
+	if (rate_control_initialize(local) < 0) {
+		printk(KERN_DEBUG "%s: Failed to initialize rate control "
+		       "algorithm\n", dev->name);
+		goto fail_rate;
+	}
+
+	/* TODO: add rtnl locking around device creation and qdisc install */
+	ieee80211_install_qdisc(dev);
+
+        ieee80211_wep_init(local);
+	ieee80211_proc_init_interface(local);
+	return 0;
+
+fail_rate:
+	unregister_netdev(dev);
+fail_3rd_dev:
+	unregister_netdev(local->apdev);
+fail_2nd_dev:
+	unregister_netdev(local->wdev);
+	sta_info_stop(local);
+	return result;
+}
+
+int ieee80211_update_hw(struct net_device *dev, struct ieee80211_hw *hw)
+{
+        struct ieee80211_local *local = dev->priv;
+
+	local->hw = hw;
 
 	/* Backwards compatibility for low-level drivers that do not set number
 	 * of TX queues. */
 	if (hw->queues == 0)
 		hw->queues = 1;
 
-	ieee80211_precalc_rates(hw);
-	local->hw = hw;
-        memcpy(apdev->dev_addr, dev->dev_addr, ETH_ALEN);
-	apdev->base_addr = dev->base_addr;
-	apdev->irq = dev->irq;
-	apdev->mem_start = dev->mem_start;
-	apdev->mem_end = dev->mem_end;
+	memcpy(local->apdev->dev_addr, dev->dev_addr, ETH_ALEN);
+	local->apdev->base_addr = dev->base_addr;
+	local->apdev->irq = dev->irq;
+	local->apdev->mem_start = dev->mem_start;
+	local->apdev->mem_end = dev->mem_end;
 
         memcpy(local->wdev->dev_addr, dev->dev_addr, ETH_ALEN);
 	local->wdev->base_addr = dev->base_addr;
@@ -4626,23 +4639,24 @@ void ieee80211_hw_initialized(struct net_device *dev, struct ieee80211_hw *hw)
 	local->wdev->mem_start = dev->mem_start;
 	local->wdev->mem_end = dev->mem_end;
 
-	local->conf.mode = IW_MODE_MASTER;
-	if (local->hw->num_modes > 0) {
-		local->conf.phymode = local->hw->modes[0].mode;
-		local->curr_rates = local->hw->modes[0].rates;
-		local->num_curr_rates = local->hw->modes[0].num_rates;
-		ieee80211_prepare_rates(dev);
-	}
-	if (local->hw->num_modes > 0 &&	local->hw->modes[0].num_channels > 0) {
-		local->conf.freq = local->hw->modes[0].channels[0].freq;
-		local->conf.channel = local->hw->modes[0].channels[0].chan;
-	}
-	local->conf.beacon_int = 1000;
+	if (!hw->modes || !hw->modes->channels || !hw->modes->rates ||
+	    !hw->modes->num_channels || !hw->modes->num_rates)
+		return -1;
 
+	ieee80211_precalc_rates(hw);
+	local->conf.phymode = hw->modes[0].mode;
+	local->curr_rates = hw->modes[0].rates;
+	local->num_curr_rates = hw->modes[0].num_rates;
+	ieee80211_prepare_rates(dev);
+
+	local->conf.freq = local->hw->modes[0].channels[0].freq;
+	local->conf.channel = local->hw->modes[0].channels[0].chan;
+	/* FIXME: Invoke config to allow driver to set the channel. */
+
+	return 0;
 }
 
-
-int ieee80211_unregister_hw(struct net_device *dev)
+void ieee80211_unregister_hw(struct net_device *dev)
 {
 	struct ieee80211_local *local = dev->priv;
         struct list_head *ptr, *n;
@@ -4665,7 +4679,7 @@ int ieee80211_unregister_hw(struct net_device *dev)
 		ieee80211_if_del(local, sdata, 0);
 	}
 
-	sta_info_deinit(local);
+	sta_info_stop(local);
 
 	for (i = 0; i < IEEE80211_FRAGMENT_MAX; i++)
 		if (local->fragments[i].skb)
@@ -4685,11 +4699,16 @@ int ieee80211_unregister_hw(struct net_device *dev)
 	skb_queue_purge(&local->skb_queue_unreliable);
 
 	rate_control_free(local);
-
-	kfree(dev);
-	return 0;
 }
 
+void ieee80211_free_hw(struct net_device *dev)
+{
+	struct ieee80211_local *local = dev->priv;
+
+	kfree(local->sta_devs);
+	kfree(local->bss_devs);
+	kfree(dev);
+}
 
 /* Perform netif operations on all configured interfaces */
 int ieee80211_netif_oper(struct net_device *sdev, Netif_Oper op)
@@ -4845,9 +4864,11 @@ static void __exit ieee80211_exit(void)
 }
 
 
+EXPORT_SYMBOL(ieee80211_alloc_hw);
 EXPORT_SYMBOL(ieee80211_register_hw);
+EXPORT_SYMBOL(ieee80211_update_hw);
 EXPORT_SYMBOL(ieee80211_unregister_hw);
-EXPORT_SYMBOL(ieee80211_hw_initialized);
+EXPORT_SYMBOL(ieee80211_free_hw);
 EXPORT_SYMBOL(ieee80211_rx);
 EXPORT_SYMBOL(ieee80211_tx_status);
 EXPORT_SYMBOL(ieee80211_beacon_get);
