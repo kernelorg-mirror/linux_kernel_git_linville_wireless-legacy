@@ -22,13 +22,13 @@
 #endif /* WIRELESS_EXT > 12 */
 #include <asm/uaccess.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
+#include <net/d80211_mgmt.h>
 #include "ieee80211_i.h"
 #include "hostapd_ioctl.h"
 #include "rate_control.h"
 #include "wpa.h"
 #include "aes_ccm.h"
-#include "ieee802_11_mgmt.h"
 
 
 #if WIRELESS_EXT <= 12
@@ -540,11 +540,11 @@ static int ieee80211_ioctl_set_encryption(struct net_device *dev,
 		sta = sta_info_get(local, param->sta_addr);
 		if (sta == NULL) {
 			param->u.crypt.err = HOSTAP_CRYPT_ERR_UNKNOWN_ADDR;
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 			printk(KERN_DEBUG "%s: set_encrypt - unknown addr "
 			       MACSTR "\n",
 			       dev->name, MAC2STR(param->sta_addr));
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 
 			return -ENOENT;
 		}
@@ -2682,7 +2682,7 @@ static int ieee80211_ioctl_giwpriv(struct net_device *dev,
 {
 
 	if (!data->pointer ||
-	    verify_area(VERIFY_WRITE, data->pointer,
+	    !access_ok(VERIFY_WRITE, data->pointer,
 			sizeof(ieee80211_ioctl_priv)))
 		return -EINVAL;
 
@@ -2739,10 +2739,11 @@ int ieee80211_ioctl(struct net_device *dev, struct ifreq *rq, int cmd)
 	case SIOCGIWRANGE:
 	{
 		struct iw_range range;
-		ret = verify_area(VERIFY_WRITE, wrq->u.data.pointer,
-				  sizeof(range));
-		if (ret)
+		if (!access_ok(VERIFY_WRITE, wrq->u.data.pointer,
+				  sizeof(range))) {
+			ret = -EFAULT;
 			break;
+		}
 		ret = ieee80211_ioctl_giwrange(dev, NULL, &wrq->u.data,
 					       (char *) &range);
 		if (ret)

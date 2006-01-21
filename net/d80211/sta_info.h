@@ -95,10 +95,10 @@ struct sta_info {
 	u32 wpa_trigger;
 #endif /* CONFIG_HOSTAPD_WPA_TESTING */
 
-#ifdef IEEE80211_DEBUG_COUNTERS
+#ifdef CONFIG_D80211_DEBUG_COUNTERS
 	unsigned int wme_rx_queue[NUM_RX_DATA_QUEUES];
 	unsigned int wme_tx_queue[NUM_RX_DATA_QUEUES];
-#endif /* IEEE80211_DEBUG_COUNTERS */
+#endif /* CONFIG_D80211_DEBUG_COUNTERS */
 
 	int vlan_id;
 };

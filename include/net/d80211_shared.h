@@ -8,8 +8,8 @@
  * published by the Free Software Foundation.
  */
 
-#ifndef IEEE80211_SHARED_H
-#define IEEE80211_SHARED_H
+#ifndef D80211_SHARED_H
+#define D80211_SHARED_H
 
 /* 802.11g is backwards-compatible with 802.11b, so a wlan card can
  * actually be both in 11b and 11g modes at the same time. */
@@ -47,4 +47,4 @@ enum {
 (f & (IEEE80211_RATE_CCK | IEEE80211_RATE_OFDM))
 
 
-#endif /* IEEE80211_SHARED_H */
+#endif /* D80211_SHARED_H */

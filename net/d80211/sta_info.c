@@ -16,7 +16,7 @@
 #include <linux/skbuff.h>
 #include <linux/if_arp.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_i.h"
 #include "ieee80211_proc.h"
 #include "rate_control.h"
@@ -160,10 +160,10 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 		local->hw->sta_table_notification(local->mdev, local->num_sta);
 	sta->key_idx_compression = HW_KEY_IDX_INVALID;
 
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG "%s: Added STA " MACSTR "\n",
-	       local->dev->name, MAC2STR(addr));
-#endif /* IEEE80211_VERBOSE_DEBUG */
+	       local->mdev->name, MAC2STR(addr));
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 
 	if (!in_interrupt()) {
 		ieee80211_proc_init_sta(local, sta);
@@ -232,10 +232,10 @@ void sta_info_free(struct ieee80211_local *local, struct sta_info *sta,
 		sta->key_idx_compression = HW_KEY_IDX_INVALID;
 	}
 
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG "%s: Removed STA " MACSTR "\n",
-	       local->dev->name, MAC2STR(sta->addr));
-#endif /* IEEE80211_VERBOSE_DEBUG */
+	       local->mdev->name, MAC2STR(sta->addr));
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 
 	ieee80211_proc_deinit_sta(local, sta);
 

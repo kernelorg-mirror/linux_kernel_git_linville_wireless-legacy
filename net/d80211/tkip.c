@@ -7,22 +7,22 @@
  * published by the Free Software Foundation.
  */
 
-#ifdef TKIP_DEBUG
+#ifdef CONFIG_TKIP_DEBUG
 #include <linux/config.h>
 #include <linux/version.h>
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/skbuff.h>
-#endif /* TKIP_DEBUG */
+#endif /* CONFIG_TKIP_DEBUG */
 
 #include <linux/types.h>
 #include <linux/netdevice.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_key.h"
-#ifdef TKIP_DEBUG
+#ifdef CONFIG_TKIP_DEBUG
 #include "ieee80211_i.h"
-#endif /* TKIP_DEBUG */
+#endif /* CONFIG_TKIP_DEBUG */
 #include "tkip.h"
 
 /* Dummy prototypes for structures used in wep.h, but not really needed for
@@ -252,17 +252,17 @@ int ieee80211_tkip_decrypt_data(struct ieee80211_key *key, u8 *payload,
 	keyid = pos[3];
 	iv32 = pos[4] | (pos[5] << 8) | (pos[6] << 16) | (pos[7] << 24);
 	pos += 8;
-#ifdef TKIP_DEBUG
+#ifdef CONFIG_TKIP_DEBUG
 	{
 		int i;
-		printk(KERN_DEBUG "TKIP decrypt: data(len=%d)", payload_len);
+		printk(KERN_DEBUG "TKIP decrypt: data(len=%zd)", payload_len);
 		for (i = 0; i < payload_len; i++)
 			printk(" %02x", payload[i]);
 		printk("\n");
 		printk(KERN_DEBUG "TKIP decrypt: iv16=%04x iv32=%08x\n",
 		       iv16, iv32);
 	}
-#endif /* TKIP_DEBUG */
+#endif /* CONFIG_TKIP_DEBUG */
 
 	if (!(keyid & (1 << 5)))
 		return TKIP_DECRYPT_NO_EXT_IV;
@@ -274,13 +274,13 @@ int ieee80211_tkip_decrypt_data(struct ieee80211_key *key, u8 *payload,
 	    (iv32 < key->u.tkip.iv32_rx[queue] ||
 	     (iv32 == key->u.tkip.iv32_rx[queue] &&
 	      iv16 <= key->u.tkip.iv16_rx[queue]))) {
-#ifdef TKIP_DEBUG
+#ifdef CONFIG_TKIP_DEBUG
 		printk(KERN_DEBUG "TKIP replay detected for RX frame from "
 		       MACSTR " (RX IV (%04x,%02x) <= prev. IV (%04x,%02x)\n",
 		       MAC2STR(ta),
 		       iv32, iv16, key->u.tkip.iv32_rx[queue],
 		       key->u.tkip.iv16_rx[queue]);
-#endif /* TKIP_DEBUG */
+#endif /* CONFIG_TKIP_DEBUG */
 		return TKIP_DECRYPT_REPLAY;
 	}
 
@@ -295,7 +295,7 @@ int ieee80211_tkip_decrypt_data(struct ieee80211_key *key, u8 *payload,
 		/* IV16 wrapped around - perform TKIP phase 1 */
 		tkip_mixing_phase1(ta, &key->key[ALG_TKIP_TEMP_ENCR_KEY],
 				   iv32, key->u.tkip.p1k_rx[queue]);
-#ifdef TKIP_DEBUG
+#ifdef CONFIG_TKIP_DEBUG
 		{
 			int i;
 			printk(KERN_DEBUG "TKIP decrypt: Phase1 TA=" MACSTR
@@ -309,13 +309,13 @@ int ieee80211_tkip_decrypt_data(struct ieee80211_key *key, u8 *payload,
 				printk("%04x ", key->u.tkip.p1k_rx[queue][i]);
 			printk("\n");
 		}
-#endif /* TKIP_DEBUG */
+#endif /* CONFIG_TKIP_DEBUG */
 	}
 
 	tkip_mixing_phase2(key->u.tkip.p1k_rx[queue],
 			   &key->key[ALG_TKIP_TEMP_ENCR_KEY],
 			   iv16, rc4key);
-#ifdef TKIP_DEBUG
+#ifdef CONFIG_TKIP_DEBUG
 	{
 		int i;
 		printk(KERN_DEBUG "TKIP decrypt: Phase2 rc4key=");
@@ -323,7 +323,7 @@ int ieee80211_tkip_decrypt_data(struct ieee80211_key *key, u8 *payload,
 			printk("%02x ", rc4key[i]);
 		printk("\n");
 	}
-#endif /* TKIP_DEBUG */
+#endif /* CONFIG_TKIP_DEBUG */
 
 	res = ieee80211_wep_decrypt_data(rc4key, 16, pos, payload_len - 12);
  done:

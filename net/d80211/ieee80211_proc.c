@@ -15,12 +15,12 @@
 
 #ifdef CONFIG_PROC_FS
 
-#include "ieee80211.h"
+#include <net/d80211.h>
+#include <net/d80211_common.h>
+#include <net/d80211_mgmt.h>
 #include "ieee80211_i.h"
-#include "ieee80211_common.h"
 #include "sta_info.h"
 #include "ieee80211_proc.h"
-#include "ieee802_11_mgmt.h"
 #include "rate_control.h"
 
 
@@ -118,11 +118,11 @@ static char * ieee80211_proc_sub_if_sta(char *p,
 		     "state=%d\n"
 		     "bssid=" MACSTR "\n"
 		     "prev_bssid=" MACSTR "\n"
-		     "ssid_len=%d\n"
+		     "ssid_len=%zd\n"
 		     "aid=%d\n"
 		     "ap_capab=0x%x\n"
 		     "capab=0x%x\n"
-		     "extra_ie_len=%d\n"
+		     "extra_ie_len=%zd\n"
 		     "auth_tries=%d\n"
 		     "assoc_tries=%d\n"
 		     "flags=%s%s%s%s%s%s%s\n"
@@ -288,7 +288,7 @@ static int ieee80211_proc_sta_read(char *page, char **start, off_t off,
 	p += sprintf(p, "inactive_msec=%d\n", JIFFIES2MSEC(inactive));
 	p += sprintf(p, "channel_use=%d\n", sta->channel_use);
 	p += sprintf(p, "wep_weak_iv_count=%d\n", sta->wep_weak_iv_count);
-#ifdef IEEE80211_DEBUG_COUNTERS
+#ifdef CONFIG_D80211_DEBUG_COUNTERS
 	p += sprintf(p, "wme_rx_queue=");
 	for (i = 0; i < NUM_RX_DATA_QUEUES; i++)
 		p += sprintf(p, "%u ", sta->wme_rx_queue[i]);
@@ -298,7 +298,7 @@ static int ieee80211_proc_sta_read(char *page, char **start, off_t off,
 	for (i = 0; i < NUM_RX_DATA_QUEUES; i++)
 		p += sprintf(p, "%u ", sta->wme_tx_queue[i]);
 	p += sprintf(p, "\n");
-#endif /* IEEE80211_DEBUG_COUNTERS */
+#endif /* CONFIG_D80211_DEBUG_COUNTERS */
 	p += sprintf(p, "last_seq_ctrl=");
 	for (i = 0; i < NUM_RX_DATA_QUEUES; i++) {
 			p += sprintf(p, "%x ", sta->last_seq_ctrl[i]);
@@ -375,7 +375,7 @@ static int ieee80211_proc_debug_read(char *page, char **start, off_t off,
 		return 0;
 	}
 
-#ifdef IEEE80211_DEBUG_COUNTERS
+#ifdef CONFIG_D80211_DEBUG_COUNTERS
 	p += sprintf(p,
 		     "tx_handlers_drop=%u\n"
 		     "tx_handlers_queued=%u\n"
@@ -429,7 +429,7 @@ static int ieee80211_proc_debug_read(char *page, char **start, off_t off,
 			p += sprintf(p, " %u", local->wme_tx_queue[i]);
 		p += sprintf(p, "\n");
 	}
-#endif /* IEEE80211_DEBUG_COUNTERS */
+#endif /* CONFIG_D80211_DEBUG_COUNTERS */
 
 	p += sprintf(p, "num_scans=%u\n", local->scan.num_scans);
 

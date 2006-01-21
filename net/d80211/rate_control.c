@@ -17,7 +17,7 @@
 #include <linux/skbuff.h>
 #include <linux/compiler.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_i.h"
 #include "rate_control.h"
 
@@ -194,7 +194,7 @@ static void rate_control_simple_tx_status(struct net_device *dev,
 	if (srctrl->avg_rate_update + 60 * HZ < jiffies) {
 		srctrl->avg_rate_update = jiffies;
 		if (srctrl->tx_avg_rate_num > 0) {
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 			printk(KERN_DEBUG "%s: STA " MACSTR " Average rate: "
 			       "%d (%d/%d)\n",
                                dev->name, MAC2STR(sta->addr),
@@ -202,7 +202,7 @@ static void rate_control_simple_tx_status(struct net_device *dev,
 			       srctrl->tx_avg_rate_num,
 			       srctrl->tx_avg_rate_sum,
 			       srctrl->tx_avg_rate_num);
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 			srctrl->tx_avg_rate_sum = 0;
 			srctrl->tx_avg_rate_num = 0;
 		}

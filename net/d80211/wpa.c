@@ -19,9 +19,9 @@
 #include <net/iw_handler.h>
 #endif /* WIRELESS_EXT > 12 */
 
-#include "ieee80211.h"
+#include <net/d80211.h>
+#include <net/d80211_common.h>
 #include "ieee80211_i.h"
-#include "ieee80211_common.h"
 #include "michael.h"
 #include "tkip.h"
 #include "aes_ccm.h"
@@ -786,7 +786,7 @@ ieee80211_rx_h_ccmp_decrypt(struct ieee80211_txrx_data *rx)
 	(void) ccmp_hdr2pn(pn, skb->data + hdrlen);
 
 	if (memcmp(pn, key->u.ccmp.rx_pn[rx->u.rx.queue], CCMP_PN_LEN) <= 0) {
-#ifdef IEEE80211_DEBUG
+#ifdef CONFIG_D80211_DEBUG
 		u8 *ppn = key->u.ccmp.rx_pn[rx->u.rx.queue];
 		printk(KERN_DEBUG "%s: CCMP replay detected for RX frame from "
 		       MACSTR " (RX PN %02x%02x%02x%02x%02x%02x <= prev. PN "
@@ -794,7 +794,7 @@ ieee80211_rx_h_ccmp_decrypt(struct ieee80211_txrx_data *rx)
 		       MAC2STR(rx->sta->addr),
 		       pn[0], pn[1], pn[2], pn[3], pn[4], pn[5],
 		       ppn[0], ppn[1], ppn[2], ppn[3], ppn[4], ppn[5]);
-#endif /* IEEE80211_DEBUG */
+#endif /* CONFIG_D80211_DEBUG */
 		key->u.ccmp.replays++;
 		return TXRX_DROP;
 	}

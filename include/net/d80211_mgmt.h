@@ -9,8 +9,8 @@
  * published by the Free Software Foundation.
  */
 
-#ifndef IEEE802_11_MGMT_H
-#define IEEE802_11_MGMT_H
+#ifndef D802_11_MGMT_H
+#define D802_11_MGMT_H
 
 
 struct ieee80211_mgmt {
@@ -193,4 +193,4 @@ struct ieee80211_mgmt {
 
 #define ATHEROS_INFO_USEXR BIT(3)
 
-#endif /* IEEE802_11_MGMT_H */
+#endif /* D802_11_MGMT_H */

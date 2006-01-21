@@ -7,10 +7,10 @@
  * published by the Free Software Foundation.
  */
 
-#ifndef IEEE80211_H
-#define IEEE80211_H
+#ifndef D80211_H
+#define D80211_H
 
-#include "ieee80211_shared.h"
+#include "d80211_shared.h"
 
 /* Note! Only ieee80211_tx_status_irqsafe() and ieee80211_rx_irqsave() can be
  * called in hardware interrupt context. The low-level driver must not call any
@@ -744,4 +744,4 @@ void ieee80211_tx_led(int state, struct net_device *dev);
  */
 void ieee80211_rx_led(int state, struct net_device *dev);
 
-#endif /* IEEE80211_H */
+#endif /* D80211_H */

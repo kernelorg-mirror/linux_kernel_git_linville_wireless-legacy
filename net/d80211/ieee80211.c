@@ -27,16 +27,16 @@
 #endif /* WIRELESS_EXT > 12 */
 #include <linux/compiler.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
+#include <net/d80211_common.h>
+#include <net/d80211_mgmt.h>
 #include "ieee80211_i.h"
-#include "ieee80211_common.h"
 #include "ieee80211_proc.h"
 #include "rate_control.h"
 #include "wep.h"
 #include "wpa.h"
 #include "tkip.h"
 #include "wme.h"
-#include "ieee802_11_mgmt.h"
 
 
 #if (LINUX_VERSION_CODE > KERNEL_VERSION(2,5,47))
@@ -855,10 +855,10 @@ ieee80211_tx_h_rate_limit(struct ieee80211_txrx_data *tx)
 static ieee80211_txrx_result
 ieee80211_tx_h_check_assoc(struct ieee80211_txrx_data *tx)
 {
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	struct sk_buff *skb = tx->skb;
 	struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) skb->data;
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 	u32 sta_flags;
 
 	if (unlikely(tx->local->sta_scanning != 0) &&
@@ -875,11 +875,11 @@ ieee80211_tx_h_check_assoc(struct ieee80211_txrx_data *tx)
 		if (unlikely(!(sta_flags & WLAN_STA_ASSOC) &&
 			     tx->local->conf.mode != IW_MODE_ADHOC &&
 			     WLAN_FC_GET_TYPE(tx->fc) == WLAN_FC_TYPE_DATA)) {
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 			printk(KERN_DEBUG "%s: dropped data frame to not "
 			       "associated station " MACSTR "\n",
 			       tx->dev->name, MAC2STR(hdr->addr1));
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 			I802_DEBUG_INC(tx->local->tx_handlers_drop_not_assoc);
 			return TXRX_DROP;
 		}
@@ -899,7 +899,7 @@ ieee80211_tx_h_check_assoc(struct ieee80211_txrx_data *tx)
 
 	if (unlikely(!tx->u.tx.mgmt_interface && tx->sdata->ieee802_1x &&
 		     !(sta_flags & WLAN_STA_AUTHORIZED))) {
-#ifdef IEEE80211_DEBUG
+#ifdef CONFIG_D80211_DEBUG
 		struct ieee80211_hdr *hdr =
 			(struct ieee80211_hdr *) tx->skb->data;
 		printk(KERN_DEBUG "%s: dropped frame to " MACSTR
@@ -1608,11 +1608,11 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	spin_unlock_bh(&local->sub_if_lock);
 
 	if (bdev == NULL || norm == NULL || norm->beacon_head == NULL) {
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 		if (net_ratelimit())
 			printk(KERN_DEBUG "no beacon data avail for idx=%d "
 			       "(%s)\n", bss_idx, bdev ? bdev->name : "N/A");
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 		return NULL;
 	}
 
@@ -1738,11 +1738,11 @@ int ieee80211_hw_config(struct net_device *dev)
 	struct ieee80211_local *local = dev->priv;
 	int i, ret = 0;
 
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG "HW CONFIG: channel=%d freq=%d mode=%d "
 	       "phymode=%d\n", local->conf.channel, local->conf.freq,
 	       local->conf.mode, local->conf.phymode);
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 
 	if (local->hw->config)
 		ret = local->hw->config(dev, &local->conf);
@@ -1781,9 +1781,9 @@ static int ieee80211_change_mtu(struct net_device *dev, int new_mtu)
 		return -EINVAL;
 	}
 
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG "%s: setting MTU %d\n", dev->name, new_mtu);
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 	dev->mtu = new_mtu;
 	return 0;
 }
@@ -1799,9 +1799,9 @@ static int ieee80211_change_mtu_apdev(struct net_device *dev, int new_mtu)
 		return -EINVAL;
 	}
 
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG "%s: setting MTU %d\n", dev->name, new_mtu);
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 	dev->mtu = new_mtu;
 	return 0;
 }
@@ -2516,7 +2516,7 @@ ieee80211_reassemble_add(struct ieee80211_local *local,
 		local->fragment_next = 0;
 
 	if (entry->skb) {
-#ifdef IEEE80211_DEBUG
+#ifdef CONFIG_D80211_DEBUG
 		struct ieee80211_hdr *hdr =
 			(struct ieee80211_hdr *) entry->skb->data;
 		printk(KERN_DEBUG "%s: RX reassembly removed oldest "
@@ -2526,7 +2526,7 @@ ieee80211_reassemble_add(struct ieee80211_local *local,
 		       jiffies - entry->first_frag_time, entry->seq,
 		       entry->last_frag, MAC2STR(hdr->addr1),
 		       MAC2STR(hdr->addr2));
-#endif /* IEEE80211_DEBUG */
+#endif /* CONFIG_D80211_DEBUG */
 		dev_kfree_skb(entry->skb);
 	}
 
@@ -2960,13 +2960,13 @@ ieee80211_rx_h_802_1x_pae(struct ieee80211_txrx_data *rx)
 		     WLAN_FC_GET_STYPE(rx->fc) != WLAN_FC_STYPE_NULLFUNC &&
 		     (!rx->sta || !(rx->sta->flags & WLAN_STA_AUTHORIZED)) &&
 		     !ieee80211_is_eapol(rx->skb))) {
-#ifdef IEEE80211_DEBUG
+#ifdef CONFIG_D80211_DEBUG
 		struct ieee80211_hdr *hdr =
 			(struct ieee80211_hdr *) rx->skb->data;
 		printk(KERN_DEBUG "%s: dropped frame from " MACSTR
 		       " (unauthorized port)\n", rx->dev->name,
 		       MAC2STR(hdr->addr2));
-#endif /* IEEE80211_DEBUG */
+#endif /* CONFIG_D80211_DEBUG */
 		return TXRX_DROP;
 	}
 
@@ -3967,11 +3967,11 @@ int ieee80211_if_add_wds(struct net_device *dev, char *name,
         sdata->type = IEEE80211_SUB_IF_TYPE_WDS;
         memcpy(&sdata->u.wds, wds, sizeof(struct ieee80211_if_wds));
 
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG
 	       "%s: Added WDS Link to " MACSTR "\n",
 	       wds_dev->name, MAC2STR(sdata->u.wds.remote_addr));
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 
 
 	ieee80211_proc_init_virtual(wds_dev);
@@ -4251,10 +4251,10 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 			sta_info_release(local, sta);
 			sta_info_free(local, sta, 0);
 		} else {
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 			printk(KERN_DEBUG "%s: Someone had deleted my STA "
-			       "entry for the WDS link\n", name);
-#endif /* IEEE80211_VERBOSE_DEBUG */
+			       "entry for the WDS link\n", local->mdev->name);
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 		}
 		break;
 	case IEEE80211_SUB_IF_TYPE_STA:

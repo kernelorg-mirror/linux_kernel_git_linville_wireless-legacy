@@ -15,7 +15,7 @@
 #include <linux/random.h>
 #include <linux/compiler.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_i.h"
 #include "wep.h"
 

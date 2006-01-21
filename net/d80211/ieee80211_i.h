@@ -557,7 +557,7 @@ struct ieee80211_local {
 
 	int rate_ctrl_num_up, rate_ctrl_num_down;
 
-#ifdef IEEE80211_DEBUG_COUNTERS
+#ifdef CONFIG_D80211_DEBUG_COUNTERS
 	/* TX/RX handler statistics */
 	unsigned int tx_handlers_drop;
 	unsigned int tx_handlers_queued;
@@ -582,9 +582,9 @@ struct ieee80211_local {
 	unsigned int wme_rx_queue[NUM_RX_DATA_QUEUES];
 	unsigned int wme_tx_queue[NUM_RX_DATA_QUEUES];
 #define I802_DEBUG_INC(c) (c)++
-#else /* IEEE80211_DEBUG_COUNTERS */
+#else /* CONFIG_D80211_DEBUG_COUNTERS */
 #define I802_DEBUG_INC(c) do { } while (0)
-#endif /* IEEE80211_DEBUG_COUNTERS */
+#endif /* CONFIG_D80211_DEBUG_COUNTERS */
 
 
 	int default_wep_only; /* only default WEP keys are used with this

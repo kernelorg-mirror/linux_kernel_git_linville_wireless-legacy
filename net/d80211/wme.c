@@ -11,9 +11,10 @@
 #include <linux/netdevice.h>
 #include <linux/skbuff.h>
 #include <linux/module.h>
+#include <linux/if_arp.h>
 #include <net/ip.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_i.h"
 #include "wme.h"
 
@@ -45,12 +46,12 @@ ieee80211_rx_h_parse_qos(struct ieee80211_txrx_data *rx)
 			tid = 0; /* 802.1d - Best Effort */
 		}
 	}
-#ifdef IEEE80211_DEBUG_COUNTERS
+#ifdef CONFIG_D80211_DEBUG_COUNTERS
 	I802_DEBUG_INC(rx->local->wme_rx_queue[tid]);
 	if (rx->sta) {
 		I802_DEBUG_INC(rx->sta->wme_rx_queue[tid]);
 	}
-#endif /* IEEE80211_DEBUG_COUNTERS */
+#endif /* CONFIG_D80211_DEBUG_COUNTERS */
 
 	rx->u.rx.queue = tid;
 	/* Set skb->priority to 1d tag if highest order bit of TID is not set.

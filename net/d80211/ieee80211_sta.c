@@ -29,9 +29,9 @@
 #include <asm/types.h>
 #include <asm/delay.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
+#include <net/d80211_mgmt.h>
 #include "ieee80211_i.h"
-#include "ieee802_11_mgmt.h"
 #include "rate_control.h"
 #include "hostapd_ioctl.h"
 
@@ -876,7 +876,7 @@ static void ieee80211_rx_mgmt_auth(struct net_device *dev,
 	}
 
 	if (len < 24 + 6) {
-		printk(KERN_DEBUG "%s: too short (%d) authentication frame "
+		printk(KERN_DEBUG "%s: too short (%zd) authentication frame "
 		       "received from " MACSTR " - ignored\n",
 		       dev->name, len, MAC2STR(mgmt->sa));
 		return;
@@ -997,7 +997,7 @@ static void ieee80211_rx_mgmt_deauth(struct net_device *dev,
 	u16 reason_code;
 
 	if (len < 24 + 2) {
-		printk(KERN_DEBUG "%s: too short (%d) deauthentication frame "
+		printk(KERN_DEBUG "%s: too short (%zd) deauthentication frame "
 		       "received from " MACSTR " - ignored\n",
 		       dev->name, len, MAC2STR(mgmt->sa));
 		return;
@@ -1043,7 +1043,7 @@ static void ieee80211_rx_mgmt_disassoc(struct net_device *dev,
 	u16 reason_code;
 
 	if (len < 24 + 2) {
-		printk(KERN_DEBUG "%s: too short (%d) disassociation frame "
+		printk(KERN_DEBUG "%s: too short (%zd) disassociation frame "
 		       "received from " MACSTR " - ignored\n",
 		       dev->name, len, MAC2STR(mgmt->sa));
 		return;
@@ -1102,7 +1102,7 @@ static void ieee80211_rx_mgmt_assoc_resp(struct net_device *dev,
 	}
 
 	if (len < 24 + 6) {
-		printk(KERN_DEBUG "%s: too short (%d) association frame "
+		printk(KERN_DEBUG "%s: too short (%zd) association frame "
 		       "received from " MACSTR " - ignored\n",
 		       dev->name, len, MAC2STR(mgmt->sa));
 		return;
@@ -1707,7 +1707,7 @@ static void ieee80211_rx_mgmt_probe_req(struct net_device *dev,
 
 	resp = (struct ieee80211_mgmt *) skb->data;
 	memcpy(resp->da, mgmt->sa, ETH_ALEN);
-#if IEEE80211_IBSS_DEBUG
+#ifdef IEEE80211_IBSS_DEBUG
 	printk(KERN_DEBUG "%s: Sending ProbeResp to " MACSTR "\n",
 	       dev->name, MAC2STR(resp->da));
 #endif /* IEEE80211_IBSS_DEBUG */

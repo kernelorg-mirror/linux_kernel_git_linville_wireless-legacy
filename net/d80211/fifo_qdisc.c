@@ -13,7 +13,7 @@
 #include <linux/config.h>
 #include <linux/version.h>
 #include <linux/netdevice.h>
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_i.h"
 #include "wme.h"
 

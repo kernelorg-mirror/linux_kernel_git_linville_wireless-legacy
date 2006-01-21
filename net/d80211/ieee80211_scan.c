@@ -14,7 +14,7 @@
 #include <linux/slab.h>
 #include <linux/skbuff.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_i.h"
 #include "rate_control.h"
 
@@ -231,14 +231,14 @@ static void ieee80211_scan_stop(struct net_device *dev,
 
 	local->hw->passive_scan(dev, IEEE80211_SCAN_END, conf);
 
-#ifdef IEEE80211_VERBOSE_DEBUG
+#ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG "%s: Did scan on mode: %d freq: %d chan: %d "
 	       "GOT: %d Beacon: %d (%d)\n",
 	       dev->name,
 	       mode->mode, chan->freq, chan->chan,
 	       local->scan.rx_packets, local->scan.rx_beacon,
 	       local->scan.tries);
-#endif /* IEEE80211_VERBOSE_DEBUG */
+#endif /* CONFIG_D80211_VERBOSE_DEBUG */
 	local->scan.num_scans++;
 
 	local->scan.in_scan = 0;

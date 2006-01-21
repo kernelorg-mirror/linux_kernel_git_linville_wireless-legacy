@@ -10,7 +10,7 @@
 #include <linux/types.h>
 #include <linux/netdevice.h>
 
-#include "ieee80211.h"
+#include <net/d80211.h>
 #include "ieee80211_key.h"
 #include "aes_ccm.h"
 

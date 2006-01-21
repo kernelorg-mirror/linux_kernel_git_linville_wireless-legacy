@@ -7,8 +7,8 @@
  * published by the Free Software Foundation.
  */
 
-#ifndef IEEE80211_COMMON_H
-#define IEEE80211_COMMON_H
+#ifndef D80211_COMMON_H
+#define D80211_COMMON_H
 
 /*
  * This is common header information with user space. It is used on all
@@ -93,4 +93,4 @@ struct ieee80211_radar_info {
 		int radar_type;
 };
 
-#endif /* IEEE80211_COMMON_H */
+#endif /* D80211_COMMON_H */
