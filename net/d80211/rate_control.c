@@ -286,7 +286,7 @@ static void * rate_control_simple_alloc(struct ieee80211_local *local)
 {
 	struct global_rate_control *rctrl;
 
-	rctrl = kmalloc(sizeof(*rctrl), GFP_KERNEL);
+	rctrl = kmalloc(sizeof(*rctrl), GFP_ATOMIC);
 	if (rctrl == NULL) {
 		return NULL;
 	}
@@ -311,7 +311,7 @@ static void * rate_control_simple_alloc_sta(void)
 {
 	struct sta_rate_control *rctrl;
 
-	rctrl = kmalloc(sizeof(*rctrl), GFP_KERNEL);
+	rctrl = kmalloc(sizeof(*rctrl), GFP_ATOMIC);
 	if (rctrl == NULL) {
 		return NULL;
 	}
