@@ -171,7 +171,7 @@ typedef ieee80211_txrx_result (*ieee80211_tx_handler)
 typedef ieee80211_txrx_result (*ieee80211_rx_handler)
 (struct ieee80211_txrx_data *rx);
 
-struct ieee80211_if_norm {
+struct ieee80211_if_ap {
 	u8 *beacon_head, *beacon_tail;
 	int beacon_head_len, beacon_tail_len;
 
@@ -249,7 +249,7 @@ struct ieee80211_if_sta {
 };
 
 
-#define IEEE80211_SUB_IF_TYPE_NORM 0x00000000
+#define IEEE80211_SUB_IF_TYPE_AP   0x00000000
 #define IEEE80211_SUB_IF_TYPE_MGMT 0x00000001
 #define IEEE80211_SUB_IF_TYPE_STA  0x00000002
 #define IEEE80211_SUB_IF_TYPE_WDS  0x5A580211
@@ -275,10 +275,10 @@ struct ieee80211_sub_if_data {
         struct ieee80211_key *keys[NUM_DEFAULT_KEYS];
         struct ieee80211_key *default_key;
 
-	struct ieee80211_if_norm *bss; /* BSS that this device belongs to */
+	struct ieee80211_if_ap *bss; /* BSS that this device belongs to */
 
         union {
-		struct ieee80211_if_norm norm;
+		struct ieee80211_if_ap ap;
                 struct ieee80211_if_wds wds;
                 struct ieee80211_if_vlan vlan;
                 struct ieee80211_if_sta sta;
@@ -366,7 +366,7 @@ struct ieee80211_local {
 
         spinlock_t sub_if_lock; /* mutex for STA data structures */
         struct list_head sub_if_list;
-	struct net_device **bss_devs; /* pointer to IF_TYPE_NORM devices for
+	struct net_device **bss_devs; /* pointer to IF_TYPE_AP devices for
 				       * quick access to BSS data */
 	int bss_dev_count; /* number of used entries in bss_devs; note: the
 			    * total size of bss_devs array is stored in
@@ -498,12 +498,12 @@ int ieee80211_if_add_wds(struct net_device *dev,
                          struct ieee80211_if_wds *wds, int locked);
 int ieee80211_if_add_vlan(struct net_device *dev, char *name,
 			  struct ieee80211_if_vlan *vlan, int locked);
-int ieee80211_if_add_norm(struct net_device *dev, char *name, u8 *bssid,
-			  int locked);
+int ieee80211_if_add_ap(struct net_device *dev, char *name, u8 *bssid,
+			int locked);
 
 int ieee80211_if_remove_wds(struct net_device *dev, char *name, int locked);
 int ieee80211_if_remove_vlan(struct net_device *dev, char *name, int locked);
-int ieee80211_if_remove_norm(struct net_device *dev, char *name, int locked);
+int ieee80211_if_remove_ap(struct net_device *dev, char *name, int locked);
 int ieee80211_if_flush(struct net_device *dev, int locked);
 int ieee80211_if_update_wds(struct net_device *dev, char *name,
 			    struct ieee80211_if_wds *wds, int locked);

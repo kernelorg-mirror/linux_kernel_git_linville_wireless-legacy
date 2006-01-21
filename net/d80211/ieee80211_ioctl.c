@@ -50,7 +50,7 @@ static int ieee80211_ioctl_set_beacon(struct net_device *dev,
 				      int flag)
 {
 	struct ieee80211_sub_if_data *sdata;
-	struct ieee80211_if_norm     *norm;
+	struct ieee80211_if_ap *ap;
 	u8 **b_head, **b_tail;
 	int *b_head_len, *b_tail_len;
 	int len;
@@ -64,16 +64,16 @@ static int ieee80211_ioctl_set_beacon(struct net_device *dev,
 		return -EINVAL;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-	if (sdata->type != IEEE80211_SUB_IF_TYPE_NORM)
+	if (sdata->type != IEEE80211_SUB_IF_TYPE_AP)
 		return -EINVAL;
-	norm = &sdata->u.norm;
+	ap = &sdata->u.ap;
 
 	switch (flag) {
 	case 0:
-		b_head = &norm->beacon_head;
-		b_tail = &norm->beacon_tail;
-		b_head_len = &norm->beacon_head_len;
-		b_tail_len = &norm->beacon_tail_len;
+		b_head = &ap->beacon_head;
+		b_tail = &ap->beacon_tail;
+		b_head_len = &ap->beacon_head_len;
+		b_tail_len = &ap->beacon_tail_len;
 		break;
 	default:
 		printk(KERN_DEBUG "%s: unknown beacon flag %d\n", 
@@ -519,7 +519,7 @@ static int ieee80211_ioctl_set_encryption(struct net_device *dev,
 			if (0 /* FIX: more than one STA per AP */)
 				try_hwaccel = 0;
 		} else
-		if (sdata->type != IEEE80211_SUB_IF_TYPE_NORM ||
+		if (sdata->type != IEEE80211_SUB_IF_TYPE_AP ||
 		    dev != local->wdev)
 			try_hwaccel = 0;
 	} else {
@@ -937,7 +937,7 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
                 if (left < sizeof(struct hostapd_if_bss))
                         return -EPROTO;
 
-		return ieee80211_if_add_norm(dev, param->u.if_info.name,
+		return ieee80211_if_add_ap(dev, param->u.if_info.name,
 					     bss->bssid, 1);
         } else if (param->u.if_info.type == HOSTAP_IF_STA) {
 #if 0
@@ -964,7 +964,7 @@ static int ieee80211_ioctl_remove_if(struct net_device *dev,
 	} else if (param->u.if_info.type == HOSTAP_IF_VLAN) {
 		return ieee80211_if_remove_vlan(dev, param->u.if_info.name, 1);
 	} else if (param->u.if_info.type == HOSTAP_IF_BSS) {
-		return ieee80211_if_remove_norm(dev, param->u.if_info.name, 1);
+		return ieee80211_if_remove_ap(dev, param->u.if_info.name, 1);
 	} else if (param->u.if_info.type == HOSTAP_IF_STA) {
 		return ieee80211_if_remove_sta(dev, param->u.if_info.name, 1);
 	} else {
@@ -2093,17 +2093,17 @@ ieee80211_ioctl_force_unicast_rate(struct net_device *dev,
 	struct ieee80211_local *local = dev->priv;
 	int i;
 
-	if (sdata->type != IEEE80211_SUB_IF_TYPE_NORM)
+	if (sdata->type != IEEE80211_SUB_IF_TYPE_AP)
 		return -ENOENT;
 
 	if (rate == 0) {
-		sdata->u.norm.force_unicast_rateidx = -1;
+		sdata->u.ap.force_unicast_rateidx = -1;
 		return 0;
 	}
 
 	for (i = 0; i < local->num_curr_rates; i++) {
 		if (local->curr_rates[i].rate == rate) {
-			sdata->u.norm.force_unicast_rateidx = i;
+			sdata->u.ap.force_unicast_rateidx = i;
 			return 0;
 		}
 	}
@@ -2119,17 +2119,17 @@ ieee80211_ioctl_max_ratectrl_rate(struct net_device *dev,
 	struct ieee80211_local *local = dev->priv;
 	int i;
 
-	if (sdata->type != IEEE80211_SUB_IF_TYPE_NORM)
+	if (sdata->type != IEEE80211_SUB_IF_TYPE_AP)
 		return -ENOENT;
 
 	if (rate == 0) {
-		sdata->u.norm.max_ratectrl_rateidx = -1;
+		sdata->u.ap.max_ratectrl_rateidx = -1;
 		return 0;
 	}
 
 	for (i = 0; i < local->num_curr_rates; i++) {
 		if (local->curr_rates[i].rate == rate) {
-			sdata->u.norm.max_ratectrl_rateidx = i;
+			sdata->u.ap.max_ratectrl_rateidx = i;
 			return 0;
 		}
 	}
@@ -2245,10 +2245,10 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 	case PRISM2_PARAM_DTIM_PERIOD:
 		if (value < 1)
 			ret = -EINVAL;
-		else if (sdata->type != IEEE80211_SUB_IF_TYPE_NORM)
+		else if (sdata->type != IEEE80211_SUB_IF_TYPE_AP)
 			ret = -ENOENT;
 		else
-			sdata->u.norm.dtim_period = value;
+			sdata->u.ap.dtim_period = value;
 		break;
 
 	case PRISM2_PARAM_IEEE_802_1X:
@@ -2486,10 +2486,10 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 		break;
 
 	case PRISM2_PARAM_DTIM_PERIOD:
-		if (sdata->type != IEEE80211_SUB_IF_TYPE_NORM)
+		if (sdata->type != IEEE80211_SUB_IF_TYPE_AP)
 			ret = -ENOENT;
 		else
-			*param = sdata->u.norm.dtim_period;
+			*param = sdata->u.ap.dtim_period;
 		break;
 
 	case PRISM2_PARAM_IEEE_802_1X:

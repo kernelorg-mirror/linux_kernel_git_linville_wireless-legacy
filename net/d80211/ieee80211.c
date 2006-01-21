@@ -920,19 +920,19 @@ static void purge_old_ps_buffers(struct ieee80211_local *local)
 
 	spin_lock_bh(&local->sub_if_lock);
 	list_for_each(ptr, &local->sub_if_list)	{
-		struct ieee80211_if_norm *norm;
+		struct ieee80211_if_ap *ap;
 		struct ieee80211_sub_if_data *sdata =
 			list_entry(ptr, struct ieee80211_sub_if_data, list);
 		if (sdata->dev == local->mdev ||
-		    sdata->type != IEEE80211_SUB_IF_TYPE_NORM)
+		    sdata->type != IEEE80211_SUB_IF_TYPE_AP)
 			continue;
-		norm = &sdata->u.norm;
-		skb = skb_dequeue(&norm->ps_bc_buf);
+		ap = &sdata->u.ap;
+		skb = skb_dequeue(&ap->ps_bc_buf);
 		if (skb) {
 			purged++;
 			dev_kfree_skb(skb);
 		}
-		total += skb_queue_len(&norm->ps_bc_buf);
+		total += skb_queue_len(&ap->ps_bc_buf);
 	}
 	spin_unlock_bh(&local->sub_if_lock);
 
@@ -1281,7 +1281,7 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 	/* TODO: handling for 802.1x authorized/unauthorized port */
 	fc = (WLAN_FC_TYPE_DATA << 2) | (WLAN_FC_STYPE_DATA << 4);
 
-        if (likely(sdata->type == IEEE80211_SUB_IF_TYPE_NORM ||
+	if (likely(sdata->type == IEEE80211_SUB_IF_TYPE_AP ||
 		   sdata->type == IEEE80211_SUB_IF_TYPE_VLAN)) {
 		if (local->conf.mode == IW_MODE_MASTER) {
 			fc |= WLAN_FC_FROMDS;
@@ -1498,7 +1498,7 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 
 static void ieee80211_beacon_add_tim(struct ieee80211_local *local,
-				     struct ieee80211_if_norm *bss,
+				     struct ieee80211_if_ap *bss,
 				     struct sk_buff *skb)
 {
 	u8 *pos, *tim;
@@ -1580,7 +1580,7 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	struct sk_buff *skb;
 	struct net_device *bdev;
 	struct ieee80211_sub_if_data *sdata = NULL;
-	struct ieee80211_if_norm *norm = NULL;
+	struct ieee80211_if_ap *ap = NULL;
 	struct ieee80211_rate *rate;
 	struct rate_control_extra extra;
 	u8 *b_head, *b_tail;
@@ -1593,11 +1593,11 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	else {
 		bdev = local->bss_devs[bss_idx];
 		sdata = IEEE80211_DEV_TO_SUB_IF(bdev);
-		norm = &sdata->u.norm;
+		ap = &sdata->u.ap;
 	}
 	spin_unlock_bh(&local->sub_if_lock);
 
-	if (bdev == NULL || norm == NULL || norm->beacon_head == NULL) {
+	if (bdev == NULL || ap == NULL || ap->beacon_head == NULL) {
 #ifdef CONFIG_D80211_VERBOSE_DEBUG
 		if (net_ratelimit())
 			printk(KERN_DEBUG "no beacon data avail for idx=%d "
@@ -1607,10 +1607,10 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	}
 
 	/* Assume we are generating the normal beacon locally */
-	b_head = norm->beacon_head;
-	b_tail = norm->beacon_tail;
-	bh_len = norm->beacon_head_len;
-	bt_len = norm->beacon_tail_len;
+	b_head = ap->beacon_head;
+	b_tail = ap->beacon_tail;
+	bh_len = ap->beacon_head_len;
+	bt_len = ap->beacon_tail_len;
 
 
 	skb = dev_alloc_skb(bh_len + bt_len + 256 /* maximum TIM len */);
@@ -1619,7 +1619,7 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 
 	memcpy(skb_put(skb, bh_len), b_head, bh_len);
 
-	ieee80211_beacon_add_tim(local, norm, skb);
+	ieee80211_beacon_add_tim(local, ap, skb);
 
 	if (b_tail) {
 		memcpy(skb_put(skb, bt_len), b_tail, bt_len);
@@ -1650,7 +1650,7 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	control->clear_dst_mask = 1;
 
 
-	norm->num_beacons++;
+	ap->num_beacons++;
 	return skb;
 }
 
@@ -1666,7 +1666,7 @@ ieee80211_get_buffered_bc(struct net_device *dev, int bss_idx,
 	ieee80211_txrx_result res = TXRX_DROP;
 	struct net_device *bdev;
 	struct ieee80211_sub_if_data *sdata;
-	struct ieee80211_if_norm *bss;
+	struct ieee80211_if_ap *bss;
 
 
 	spin_lock_bh(&local->sub_if_lock);
@@ -1676,7 +1676,7 @@ ieee80211_get_buffered_bc(struct net_device *dev, int bss_idx,
 	} else {
 		bdev = local->bss_devs[bss_idx];
 		sdata = IEEE80211_DEV_TO_SUB_IF(bdev);
-		bss = &sdata->u.norm;
+		bss = &sdata->u.ap;
 	}
 	spin_unlock_bh(&local->sub_if_lock);
 	if (bdev == NULL || bss == NULL || bss->beacon_head == NULL)
@@ -3887,14 +3887,14 @@ static struct net_device *ieee80211_if_add(struct net_device *dev,
 	wds_dev->tx_queue_len = 0;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(wds_dev);
-        sdata->type = IEEE80211_SUB_IF_TYPE_NORM;
+	sdata->type = IEEE80211_SUB_IF_TYPE_AP;
         sdata->master = local->mdev;
         sdata->dev = wds_dev;
 	sdata->local = local;
 	memset(&sdata->stats, 0, sizeof(struct net_device_stats));
 	sdata_parent = IEEE80211_DEV_TO_SUB_IF(dev);
-	if (sdata_parent->type == IEEE80211_SUB_IF_TYPE_NORM)
-		sdata->bss = &sdata_parent->u.norm;
+	if (sdata_parent->type == IEEE80211_SUB_IF_TYPE_AP)
+		sdata->bss = &sdata_parent->u.ap;
 	else {
 		printk(KERN_DEBUG "%s: could not set BSS pointer for new "
 		       "interface %s\n", dev->name, wds_dev->name);
@@ -4030,45 +4030,45 @@ int ieee80211_if_add_vlan(struct net_device *dev,
 }
 
 
-static void ieee80211_if_norm_init(struct ieee80211_sub_if_data *sdata)
+static void ieee80211_if_ap_init(struct ieee80211_sub_if_data *sdata)
 {
-	sdata->type = IEEE80211_SUB_IF_TYPE_NORM;
-	sdata->u.norm.dtim_period = 2;
-	sdata->u.norm.force_unicast_rateidx = -1;
-	sdata->u.norm.max_ratectrl_rateidx = -1;
-	skb_queue_head_init(&sdata->u.norm.ps_bc_buf);
-	sdata->bss = &sdata->u.norm;
+	sdata->type = IEEE80211_SUB_IF_TYPE_AP;
+	sdata->u.ap.dtim_period = 2;
+	sdata->u.ap.force_unicast_rateidx = -1;
+	sdata->u.ap.max_ratectrl_rateidx = -1;
+	skb_queue_head_init(&sdata->u.ap.ps_bc_buf);
+	sdata->bss = &sdata->u.ap;
 }
 
 
-int ieee80211_if_add_norm(struct net_device *dev, char *name, u8 *bssid,
+int ieee80211_if_add_ap(struct net_device *dev, char *name, u8 *bssid,
 			  int locked)
 {
         struct ieee80211_local *local = dev->priv;
-        struct net_device *norm_dev = NULL;
+	struct net_device *ap_dev = NULL;
         struct ieee80211_sub_if_data *sdata = NULL;
 
 	if (local->bss_dev_count >= local->conf.bss_count)
 		return -ENOBUFS;
 
         if (strlen(name) != 0) {
-                norm_dev = dev_get_by_name(name);
-                if (norm_dev) {
-                        dev_put(norm_dev);
+		ap_dev = dev_get_by_name(name);
+		if (ap_dev) {
+			dev_put(ap_dev);
                         return -EEXIST;
                 }
         }
 
-        norm_dev = ieee80211_if_add(dev, name, locked);
-        if (norm_dev == NULL)
+	ap_dev = ieee80211_if_add(dev, name, locked);
+	if (ap_dev == NULL)
                 return -ENOANO;
 
-	memcpy(norm_dev->dev_addr, bssid, ETH_ALEN);
-	sdata = IEEE80211_DEV_TO_SUB_IF(norm_dev);
-	ieee80211_if_norm_init(sdata);
-	ieee80211_proc_init_virtual(norm_dev);
+	memcpy(ap_dev->dev_addr, bssid, ETH_ALEN);
+	sdata = IEEE80211_DEV_TO_SUB_IF(ap_dev);
+	ieee80211_if_ap_init(sdata);
+	ieee80211_proc_init_virtual(ap_dev);
 	spin_lock_bh(&local->sub_if_lock);
-	local->bss_devs[local->bss_dev_count] = norm_dev;
+	local->bss_devs[local->bss_dev_count] = ap_dev;
 	local->bss_dev_count++;
 	spin_unlock_bh(&local->sub_if_lock);
 
@@ -4172,7 +4172,7 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 	}
 
 	switch (sdata->type) {
-	case IEEE80211_SUB_IF_TYPE_NORM:
+	case IEEE80211_SUB_IF_TYPE_AP:
 		/* Remove all virtual interfaces that use this BSS
 		 * as their sdata->bss */
 		list_for_each_safe(ptr, n, &local->sub_if_list) {
@@ -4180,7 +4180,7 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 				list_entry(ptr, struct ieee80211_sub_if_data,
 					   list);
 
-			if (tsdata != sdata && tsdata->bss == &sdata->u.norm) {
+			if (tsdata != sdata && tsdata->bss == &sdata->u.ap) {
 				printk(KERN_DEBUG "%s: removing virtual "
 				       "interface %s because its BSS interface"
 				       " is being removed\n",
@@ -4189,8 +4189,8 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 			}
 		}
 
-		kfree(sdata->u.norm.beacon_head);
-		kfree(sdata->u.norm.beacon_tail);
+		kfree(sdata->u.ap.beacon_head);
+		kfree(sdata->u.ap.beacon_tail);
 		spin_lock_bh(&local->sub_if_lock);
 		for (j = 0; j < local->bss_dev_count; j++) {
 			if (sdata->dev == local->bss_devs[j]) {
@@ -4211,7 +4211,7 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 
 		if (sdata->dev != local->mdev) {
 			struct sk_buff *skb;
-			while ((skb = skb_dequeue(&sdata->u.norm.ps_bc_buf))) {
+			while ((skb = skb_dequeue(&sdata->u.ap.ps_bc_buf))) {
 				local->total_ps_buffered--;
 				dev_kfree_skb(skb);
 			}
@@ -4310,9 +4310,9 @@ int ieee80211_if_remove_vlan(struct net_device *dev, char *name, int locked)
 }
 
 
-int ieee80211_if_remove_norm(struct net_device *dev, char *name, int locked)
+int ieee80211_if_remove_ap(struct net_device *dev, char *name, int locked)
 {
-	return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_NORM,
+	return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_AP,
 				   locked);
 }
 
@@ -4483,7 +4483,7 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
         sdata->master = mdev;
         sdata->local = local;
 	ieee80211_if_sdata_init(sdata);
-	ieee80211_if_norm_init(sdata);
+	ieee80211_if_ap_init(sdata);
 	list_add_tail(&sdata->list, &local->sub_if_list);
 
 	if (strlen(dev->name) + 2 >= sizeof(dev->name))
@@ -4524,7 +4524,7 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 	sprintf(mdev->name, "%s.11", dev->name);
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(mdev);
-        sdata->type = IEEE80211_SUB_IF_TYPE_NORM;
+	sdata->type = IEEE80211_SUB_IF_TYPE_AP;
         sdata->dev = mdev;
         sdata->master = mdev;
         sdata->local = local;

@@ -85,14 +85,14 @@ static char * ieee80211_proc_key(char *p, struct ieee80211_key *key,
 }
 
 
-static char * ieee80211_proc_sub_if_norm(char *p,
-					 struct ieee80211_if_norm *norm)
+static char * ieee80211_proc_sub_if_ap(char *p,
+				       struct ieee80211_if_ap *ap)
 {
-	p += sprintf(p, "type=norm\n");
-	if (norm->beacon_head)
-		p += sprintf(p, "beacon_head_len=%d\n", norm->beacon_head_len);
-	if (norm->beacon_tail)
-		p += sprintf(p, "beacon_tail_len=%d\n", norm->beacon_tail_len);
+	p += sprintf(p, "type=ap\n");
+	if (ap->beacon_head)
+		p += sprintf(p, "beacon_head_len=%d\n", ap->beacon_head_len);
+	if (ap->beacon_tail)
+		p += sprintf(p, "beacon_tail_len=%d\n", ap->beacon_tail_len);
 	p += sprintf(p,
 		     "max_aid=%d\n"
 		     "num_sta_ps=%d\n"
@@ -102,10 +102,10 @@ static char * ieee80211_proc_sub_if_norm(char *p,
 		     "num_beacons=%d\n"
 		     "force_unicast_rateidx=%d\n"
 		     "max_ratectrl_rateidx=%d\n",
-		     norm->max_aid, atomic_read(&norm->num_sta_ps),
-		     skb_queue_len(&norm->ps_bc_buf),
-		     norm->dtim_period, norm->dtim_count, norm->num_beacons,
-		     norm->force_unicast_rateidx, norm->max_ratectrl_rateidx);
+		     ap->max_aid, atomic_read(&ap->num_sta_ps),
+		     skb_queue_len(&ap->ps_bc_buf),
+		     ap->dtim_period, ap->dtim_count, ap->num_beacons,
+		     ap->force_unicast_rateidx, ap->max_ratectrl_rateidx);
 	return p;
 }
 
@@ -163,8 +163,8 @@ static char * ieee80211_proc_sub_if(char *p,
 		p += sprintf(p, "bss=%p\n", sdata->bss);
 
 	switch (sdata->type) {
-	case IEEE80211_SUB_IF_TYPE_NORM:
-		p = ieee80211_proc_sub_if_norm(p, &sdata->u.norm);
+	case IEEE80211_SUB_IF_TYPE_AP:
+		p = ieee80211_proc_sub_if_ap(p, &sdata->u.ap);
 		break;
 	case IEEE80211_SUB_IF_TYPE_WDS:
 		p += sprintf(p, "type=wds\n");
