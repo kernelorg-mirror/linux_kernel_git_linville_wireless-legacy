@@ -291,9 +291,6 @@ static void * rate_control_simple_alloc(struct ieee80211_local *local)
 		return NULL;
 	}
 	memset(rctrl, 0, sizeof(*rctrl));
-#ifndef NEW_MODULE_CODE
-        MOD_INC_USE_COUNT;
-#endif
 	return rctrl;
 }
 
@@ -302,9 +299,6 @@ static void rate_control_simple_free(void *priv)
 {
 	struct global_rate_control *rctrl = priv;
 	kfree(rctrl);
-#ifndef NEW_MODULE_CODE
-        MOD_DEC_USE_COUNT;
-#endif
 }
 
 
@@ -322,9 +316,6 @@ static void * rate_control_simple_alloc_sta(void)
 		return NULL;
 	}
 	memset(rctrl, 0, sizeof(*rctrl));
-#ifndef NEW_MODULE_CODE
-        MOD_INC_USE_COUNT;
-#endif
 	return rctrl;
 }
 
@@ -333,9 +324,6 @@ static void rate_control_simple_free_sta(void *priv)
 {
 	struct sta_rate_control *rctrl = priv;
 	kfree(rctrl);
-#ifndef NEW_MODULE_CODE
-        MOD_DEC_USE_COUNT;
-#endif
 }
 
 

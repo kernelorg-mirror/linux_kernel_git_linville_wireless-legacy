@@ -22,24 +22,15 @@ static int pfifo_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 	struct sk_buff_head *q = qdisc_priv(qd);
 
 	if (skb_queue_len(q) > qd->dev->tx_queue_len) {
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,10))
 		qd->qstats.drops++;
-#else
-		qd->stats.drops++;
-#endif
 		kfree_skb(skb);
 		return NET_XMIT_DROP;
 	}
 	
 	skb_queue_tail(q, skb);
 	qd->q.qlen++;
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,10))
 	qd->bstats.bytes += skb->len;
 	qd->bstats.packets++;
-#else
-	qd->stats.bytes += skb->len;
-	qd->stats.packets++;
-#endif
 	
 	return NET_XMIT_SUCCESS;
 }
@@ -51,13 +42,8 @@ static int pfifo_requeue(struct sk_buff *skb, struct Qdisc* qd)
 
 	skb_queue_head(q, skb);
 	qd->q.qlen++;
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,10))
 	qd->bstats.bytes += skb->len;
 	qd->bstats.packets++;
-#else
-	qd->stats.bytes += skb->len;
-	qd->stats.packets++;
-#endif
 	
 	return NET_XMIT_SUCCESS;
 }

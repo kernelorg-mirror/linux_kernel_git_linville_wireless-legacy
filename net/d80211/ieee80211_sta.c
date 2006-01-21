@@ -23,9 +23,7 @@
 #include <linux/if_arp.h>
 #include <linux/wireless.h>
 #include <linux/random.h>
-#if WIRELESS_EXT > 12
 #include <net/iw_handler.h>
-#endif /* WIRELESS_EXT > 12 */
 #include <asm/types.h>
 #include <asm/delay.h>
 
@@ -313,7 +311,6 @@ static void ieee80211_sta_wmm_params(struct net_device *dev,
 static void ieee80211_sta_send_associnfo(struct net_device *dev,
 					 struct ieee80211_if_sta *ifsta)
 {
-#if WIRELESS_EXT > 14
 	char *buf;
 	size_t len;
 	int i;
@@ -359,7 +356,6 @@ static void ieee80211_sta_send_associnfo(struct net_device *dev,
 	wireless_send_event(dev, IWEVCUSTOM, &wrqu, buf);
 
 	kfree(buf);
-#endif /* WIRELESS_EXT > 14 */
 }
 
 
@@ -2638,7 +2634,6 @@ ieee80211_sta_scan_result(struct net_device *dev,
 	iwe.u.data.length = 0;
 	current_ev = iwe_stream_add_point(current_ev, end_buf, &iwe, "");
 
-#if WIRELESS_EXT > 14
 	if (bss && bss->wpa_ie) {
 		char *buf, *p;
 		int i;
@@ -2734,7 +2729,6 @@ ieee80211_sta_scan_result(struct net_device *dev,
 		kfree(buf);
 		break;
 	} while (0);
-#endif /* WIRELESS_EXT > 14 */
 
 	return current_ev;
 }

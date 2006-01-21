@@ -282,10 +282,10 @@ static int ieee80211_proc_sta_read(char *page, char **start, off_t off,
 		     sta->last_ack_rssi[0], sta->last_ack_rssi[1],
 		     sta->last_ack_rssi[2]);
 	if (sta->last_ack)
-		p += sprintf(p, "last_ack_ms=%ld\n",
-			     JIFFIES2MSEC(jiffies - sta->last_ack));
+		p += sprintf(p, "last_ack_ms=%d\n",
+			     jiffies_to_msecs(jiffies - sta->last_ack));
 	inactive = jiffies - sta->last_rx;
-	p += sprintf(p, "inactive_msec=%d\n", JIFFIES2MSEC(inactive));
+	p += sprintf(p, "inactive_msec=%d\n", jiffies_to_msecs(inactive));
 	p += sprintf(p, "channel_use=%d\n", sta->channel_use);
 	p += sprintf(p, "wep_weak_iv_count=%d\n", sta->wep_weak_iv_count);
 #ifdef CONFIG_D80211_DEBUG_COUNTERS

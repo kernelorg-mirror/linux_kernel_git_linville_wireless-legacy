@@ -22,9 +22,7 @@
 #include <linux/etherdevice.h>
 #include <linux/if_arp.h>
 #include <linux/wireless.h>
-#if WIRELESS_EXT > 12
 #include <net/iw_handler.h>
-#endif /* WIRELESS_EXT > 12 */
 #include <linux/compiler.h>
 
 #include <net/d80211.h>
@@ -38,10 +36,6 @@
 #include "tkip.h"
 #include "wme.h"
 
-
-#if (LINUX_VERSION_CODE > KERNEL_VERSION(2,5,47))
-#define NEW_MODULE_CODE
-#endif
 
 /* See IEEE 802.1H for LLC/SNAP encapsulation/decapsulation */
 /* Ethernet-II snap header (RFC1042 for most EtherTypes) */
@@ -1868,10 +1862,6 @@ static int ieee80211_open(struct net_device *dev)
 	}
         local->open_count++;
 
-#ifndef NEW_MODULE_CODE
-        MOD_INC_USE_COUNT;
-#endif
-
 	netif_start_queue(dev);
 	return 0;
 }
@@ -1894,10 +1884,6 @@ static int ieee80211_stop(struct net_device *dev)
 		if (res)
 			return res;
         }
-
-#ifndef NEW_MODULE_CODE
-        MOD_DEC_USE_COUNT;
-#endif
 
 	return 0;
 }
@@ -3188,7 +3174,6 @@ static void ieee80211_rx_michael_mic_report(struct net_device *dev,
 		goto ignore;
 	}
 
-#if WIRELESS_EXT >= 15
 	do {
 		union iwreq_data wrqu;
 		char *buf = kmalloc(128, GFP_ATOMIC);
@@ -3205,7 +3190,6 @@ static void ieee80211_rx_michael_mic_report(struct net_device *dev,
 		wireless_send_event(rx->dev, IWEVCUSTOM, &wrqu, buf);
 		kfree(buf);
 	} while (0);
-#endif /* WIRELESS_EXT >= 15 */
 
 	/* TODO: consider verifying the MIC error report with software
 	 * implementation if we get too many spurious reports from the

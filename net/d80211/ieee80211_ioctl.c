@@ -17,9 +17,7 @@
 #include <linux/skbuff.h>
 #include <linux/if_arp.h>
 #include <linux/wireless.h>
-#if WIRELESS_EXT > 12
 #include <net/iw_handler.h>
-#endif /* WIRELESS_EXT > 12 */
 #include <asm/uaccess.h>
 
 #include <net/d80211.h>
@@ -29,12 +27,6 @@
 #include "rate_control.h"
 #include "wpa.h"
 #include "aes_ccm.h"
-
-
-#if WIRELESS_EXT <= 12
-/* Wireless extensions backward compatibility */
-struct iw_request_info;
-#endif /* WIRELESS_EXT <= 12 */
 
 
 static int ieee80211_regdom = 0x10; /* FCC */
@@ -387,7 +379,7 @@ static int ieee80211_ioctl_get_info_sta(struct net_device *dev,
 		return -ENOENT;
 
 	param->u.get_info_sta.inactive_msec =
-		JIFFIES2MSEC(jiffies - sta->last_rx);
+		jiffies_to_msecs(jiffies - sta->last_rx);
 	param->u.get_info_sta.rx_packets = sta->rx_packets;
 	param->u.get_info_sta.tx_packets = sta->tx_packets;
 	param->u.get_info_sta.rx_bytes = sta->rx_bytes;

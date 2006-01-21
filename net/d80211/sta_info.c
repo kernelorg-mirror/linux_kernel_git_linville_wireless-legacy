@@ -22,11 +22,6 @@
 #include "rate_control.h"
 
 
-#if (LINUX_VERSION_CODE > KERNEL_VERSION(2,5,47))
-#define NEW_MODULE_CODE
-#endif
-
-
 /* Caller must hold local->sta_lock */
 static void sta_info_hash_add(struct ieee80211_local *local,
 			      struct sta_info *sta)
@@ -171,7 +166,7 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 		/* procfs entry adding might sleep, so schedule process context
 		 * task for adding proc entry for STAs that do not yet have
 		 * one. */
-		TASK_SCHEDULE(&local->sta_proc_add);
+		schedule_work(&local->sta_proc_add);
 	}
 
 	return sta;
@@ -349,10 +344,6 @@ static void sta_info_proc_add_task(void *data)
 
 		max_adds--;
 	}
-
-#ifndef NEW_MODULE_CODE
-	MOD_DEC_USE_COUNT;
-#endif
 }
 
 
@@ -367,7 +358,7 @@ void sta_info_init(struct ieee80211_local *local)
 	local->sta_cleanup.function = sta_info_cleanup;
 	add_timer(&local->sta_cleanup);
 
-	TASK_QUEUE_INIT(&local->sta_proc_add, sta_info_proc_add_task, local);
+	INIT_WORK(&local->sta_proc_add, sta_info_proc_add_task, local);
 }
 
 void sta_info_deinit(struct ieee80211_local *local)

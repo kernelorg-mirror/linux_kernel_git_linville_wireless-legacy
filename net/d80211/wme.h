@@ -10,19 +10,6 @@
 
 #include <asm/byteorder.h>
 #include <net/pkt_sched.h>
-#ifndef TCQ_F_INGRESS
-/* Typo fixed in Linux 2.4.28 */
-#define TCQ_F_INGRESS TCQ_F_INGRES
-#endif
-
-
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(2,6,0))
-static inline void *qdisc_priv(struct Qdisc *q)
-{
-	return q->data;
-}
-#endif
-
 
 #define QOS_CONTROL_LEN 2
 

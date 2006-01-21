@@ -15,9 +15,7 @@
 #include <linux/skbuff.h>
 #include <linux/compiler.h>
 #include <linux/wireless.h>
-#if WIRELESS_EXT > 12
 #include <net/iw_handler.h>
-#endif /* WIRELESS_EXT > 12 */
 
 #include <net/d80211.h>
 #include <net/d80211_common.h>
@@ -254,7 +252,6 @@ ieee80211_rx_h_michael_mic_verify(struct ieee80211_txrx_data *rx)
 		printk(" (%d)\n", authenticator);
 #endif /* CONFIG_HOSTAPD_WPA_TESTING */
 
-#if WIRELESS_EXT >= 15
 		do {
 			struct ieee80211_hdr *hdr;
 			union iwreq_data wrqu;
@@ -274,7 +271,6 @@ ieee80211_rx_h_michael_mic_verify(struct ieee80211_txrx_data *rx)
 			wireless_send_event(rx->dev, IWEVCUSTOM, &wrqu, buf);
 			kfree(buf);
 		} while (0);
-#endif /* WIRELESS_EXT >= 15 */
 
 		ieee80211_rx_mgmt(rx->dev, rx->skb, rx->u.rx.status,
 				  ieee80211_msg_michael_mic_failure);

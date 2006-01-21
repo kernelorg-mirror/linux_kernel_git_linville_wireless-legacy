@@ -17,27 +17,14 @@
 #define ETH_P_PAE 0x888E /* Port Access Entity (IEEE 802.1X) */
 #endif /* ETH_P_PAE */
 
-#ifndef ARPHRD_IEEE80211_PRISM
-#define ARPHRD_IEEE80211_PRISM 802
-#endif /* ARPHRD_IEEE80211_PRISM */
-
 #define IEEE80211_MAX_SSID_LEN 32
 
 struct ieee80211_local;
 
 #include "ieee80211_key.h"
-#include "ieee80211_compat.h"
 #include "sta_info.h"
 
 #define BIT(x) (1 << (x))
-
-#if HZ == 100
-#define JIFFIES2MSEC(j) (10 * (j))
-#elif HZ == 1000
-#define JIFFIES2MSEC(j) (j)
-#else
-#define JIFFIES2MSEC(j) (((j) / HZ) * 1000 + (((j) % HZ) * 1000) / HZ)
-#endif
 
 #define IEEE80211_ALIGN32_PAD(a) ((4 - ((a) & 3)) & 3)
 
@@ -547,7 +534,7 @@ struct ieee80211_local {
         u32 rate_limit_bucket;
         struct proc_dir_entry *proc, *proc_sta, *proc_iface;
 
-	TASK_QUEUE sta_proc_add;
+	struct work_struct sta_proc_add;
 
 	enum {
 		STA_ANTENNA_SEL_AUTO = 0,

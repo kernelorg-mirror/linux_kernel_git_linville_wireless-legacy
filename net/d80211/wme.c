@@ -283,21 +283,12 @@ static int wme_qdiscop_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 		err = qdisc->enqueue(skb, qdisc);
 		if (err == NET_XMIT_SUCCESS) {
 			qd->q.qlen++;
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,10))
 			qd->bstats.bytes += skb->len;
 			qd->bstats.packets++;
-#else
-			qd->stats.bytes += skb->len;
-			qd->stats.packets++;
-#endif
 			return NET_XMIT_SUCCESS;
 		}
 	}
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,10))
 	qd->qstats.drops++;
-#else
-	qd->stats.drops++;
-#endif
 	return err;
 }
 
@@ -320,11 +311,7 @@ static int wme_qdiscop_requeue(struct sk_buff *skb, struct Qdisc* qd)
 		qd->q.qlen++;
 		return 0;
 	}
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,10))
 	qd->qstats.drops++;
-#else
-	qd->stats.drops++;
-#endif
 	return err;
 }
 
@@ -689,12 +676,7 @@ void ieee80211_install_qdisc(struct net_device *dev)
 	qdisc->handle = 0x80010000;
 
 	write_lock(&qdisc_tree_lock);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2,4,28))
 	list_add_tail(&qdisc->list, &dev->qdisc_list);
-#else
-	qdisc->next = dev->qdisc_list;
-	dev->qdisc_list = qdisc;
-#endif
 	dev->qdisc_sleeping = qdisc;
 	write_unlock(&qdisc_tree_lock);
 }
