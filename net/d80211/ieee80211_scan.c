@@ -153,6 +153,7 @@ static void ieee80211_scan_start(struct net_device *dev,
 
 	conf->scan_channel = chan->chan;
 	conf->scan_freq = chan->freq;
+	conf->scan_channel_val = chan->val;
 	conf->scan_phymode = mode->mode;
 	conf->scan_power_level = chan->power_level;
 	conf->scan_antenna_max = chan->antenna_max;
@@ -272,6 +273,7 @@ static void ieee80211_scan_handler(unsigned long uldev)
 	conf.running_freq = local->conf.freq;
 	conf.running_channel = local->conf.channel;
         conf.running_phymode = local->conf.phymode;
+	conf.running_channel_val = local->conf.channel_val;
         conf.running_power_level = local->conf.power_level;
         conf.running_antenna_max = local->conf.antenna_max;
 

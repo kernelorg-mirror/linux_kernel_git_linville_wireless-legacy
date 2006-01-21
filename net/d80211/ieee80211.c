@@ -4640,6 +4640,7 @@ int ieee80211_update_hw(struct net_device *dev, struct ieee80211_hw *hw)
 
 	local->conf.freq = local->hw->modes[0].channels[0].freq;
 	local->conf.channel = local->hw->modes[0].channels[0].chan;
+	local->conf.channel_val = local->hw->modes[0].channels[0].val;
 	/* FIXME: Invoke config to allow driver to set the channel. */
 
 	return 0;

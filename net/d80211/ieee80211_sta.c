@@ -2370,6 +2370,7 @@ static void ieee80211_sta_save_oper_chan(struct net_device *dev)
 {
 	struct ieee80211_local *local = dev->priv;
 	local->scan_oper_channel = local->conf.channel;
+	local->scan_oper_channel_val = local->conf.channel_val;
 	local->scan_oper_power_level = local->conf.power_level;
 	local->scan_oper_freq = local->conf.freq;
 	local->scan_oper_phymode = local->conf.phymode;
@@ -2381,6 +2382,7 @@ static int ieee80211_sta_restore_oper_chan(struct net_device *dev)
 {
 	struct ieee80211_local *local = dev->priv;
 	local->conf.channel = local->scan_oper_channel;
+	local->conf.channel_val = local->scan_oper_channel_val;
 	local->conf.power_level = local->scan_oper_power_level;
 	local->conf.freq = local->scan_oper_freq;
 	local->conf.phymode = local->scan_oper_phymode;
@@ -2467,6 +2469,7 @@ static void ieee80211_sta_scan_timer(unsigned long ptr)
 #endif
 
 			local->conf.channel = chan->chan;
+			local->conf.channel_val = chan->val;
 			local->conf.power_level = chan->power_level;
 			local->conf.freq = chan->freq;
 			local->conf.phymode = mode->mode;

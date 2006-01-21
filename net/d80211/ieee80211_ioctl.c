@@ -1701,6 +1701,7 @@ int ieee80211_ioctl_siwfreq(struct net_device *dev,
 					continue;
 
 				local->conf.channel = chan->chan;
+				local->conf.channel_val = chan->val;
                                 local->conf.power_level = chan->power_level;
 				local->conf.freq = chan->freq;
 				local->conf.phymode = mode->mode;

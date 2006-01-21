@@ -380,6 +380,7 @@ struct ieee80211_local {
 	unsigned long last_scan_completed;
 	struct timer_list scan_timer;
 	int scan_oper_channel;
+	int scan_oper_channel_val;
 	int scan_oper_power_level;
 	int scan_oper_freq;
 	int scan_oper_phymode;

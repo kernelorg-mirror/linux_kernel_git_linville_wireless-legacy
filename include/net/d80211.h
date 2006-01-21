@@ -235,6 +235,7 @@ struct ieee80211_tx_status {
 struct ieee80211_conf {
 	int channel;			/* IEEE 802.11 channel number */
 	int freq;			/* MHz */
+	int channel_val;		/* hw specific value for the channel */
 
 	int mode;			/* IW_MODE_ */
 
@@ -325,6 +326,7 @@ struct ieee80211_scan_conf {
 			       * on */
         int scan_freq;        /* new freq in MHz to switch to for passive scan
 			       */
+	int scan_channel_val; /* hw specific value for the channel */
         int scan_phymode;     /* MODE_IEEE80211A, .. */
         unsigned char scan_power_level;
         unsigned char scan_antenna_max;
@@ -333,6 +335,7 @@ struct ieee80211_scan_conf {
         int running_channel; /* IEEE 802.11 channel number we operate on
 			      * normally */
         int running_freq;    /* freq in MHz we're operating on normally */
+	int running_channel_val; /* hw specific value for the channel */
         int running_phymode;
         unsigned char running_power_level;
         unsigned char running_antenna_max;
