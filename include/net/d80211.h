@@ -10,6 +10,7 @@
 #ifndef D80211_H
 #define D80211_H
 
+#include <linux/device.h>
 #include "d80211_shared.h"
 
 /* Note! Only ieee80211_tx_status_irqsafe() and ieee80211_rx_irqsave() can be

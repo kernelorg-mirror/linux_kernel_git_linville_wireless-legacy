@@ -9,6 +9,8 @@ obj-$(CONFIG_D80211) += 80211.o rate_control.o
 	ieee80211_proc.o \
 	ieee80211_scan.o \
 	ieee80211_sta.o \
+	ieee80211_dev.o \
+	ieee80211_sysfs.o \
 	michael.o \
 	tkip.o \
 	aes_ccm.o \

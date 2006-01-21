@@ -3839,7 +3839,7 @@ static void ieee80211_if_sdata_init(struct ieee80211_sub_if_data *sdata)
 
 
 static struct net_device *ieee80211_if_add(struct net_device *dev,
-					   char *name, int locked)
+					   const char *name, int locked)
 {
 	struct net_device *wds_dev = NULL, *tmp_dev;
         struct ieee80211_local *local = dev->priv;
@@ -3912,13 +3912,11 @@ static struct net_device *ieee80211_if_add(struct net_device *dev,
 
         list_add(&sdata->list, &local->sub_if_list);
 
-        strcpy(name, wds_dev->name);
-
         return wds_dev;
 }
 
 
-int ieee80211_if_add_wds(struct net_device *dev, char *name,
+int ieee80211_if_add_wds(struct net_device *dev, const char *name,
                          struct ieee80211_if_wds *wds, int locked)
 {
         struct net_device *wds_dev = NULL;
@@ -4004,7 +4002,7 @@ static void ieee80211_if_init(struct net_device *dev)
 
 
 int ieee80211_if_add_vlan(struct net_device *dev,
-                          char *name,
+                          const char *name,
                           struct ieee80211_if_vlan *vlan,
                           int locked)
 {
@@ -4041,7 +4039,7 @@ static void ieee80211_if_ap_init(struct ieee80211_sub_if_data *sdata)
 }
 
 
-int ieee80211_if_add_ap(struct net_device *dev, char *name, u8 *bssid,
+int ieee80211_if_add_ap(struct net_device *dev, const char *name, u8 *bssid,
 			  int locked)
 {
         struct ieee80211_local *local = dev->priv;
@@ -4088,7 +4086,7 @@ static void ieee80211_addr_inc(u8 *addr)
 }
 
 
-int ieee80211_if_add_sta(struct net_device *dev, char *name, int locked)
+int ieee80211_if_add_sta(struct net_device *dev, const char *name, int locked)
 {
 	struct ieee80211_local *local = dev->priv;
 	struct net_device *sta_dev;
@@ -4273,8 +4271,8 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 }
 
 
-static int ieee80211_if_remove(struct net_device *dev, char *name, int id,
-			       int locked)
+static int ieee80211_if_remove(struct net_device *dev, const char *name,
+			       int id, int locked)
 {
         struct ieee80211_local *local = dev->priv;
         struct list_head *ptr, *n;
@@ -4296,28 +4294,28 @@ static int ieee80211_if_remove(struct net_device *dev, char *name, int id,
 }
 
 
-int ieee80211_if_remove_wds(struct net_device *dev, char *name, int locked)
+int ieee80211_if_remove_wds(struct net_device *dev, const char *name, int locked)
 {
         return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_WDS,
 				   locked);
 }
 
 
-int ieee80211_if_remove_vlan(struct net_device *dev, char *name, int locked)
+int ieee80211_if_remove_vlan(struct net_device *dev, const char *name, int locked)
 {
         return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_VLAN,
 				   locked);
 }
 
 
-int ieee80211_if_remove_ap(struct net_device *dev, char *name, int locked)
+int ieee80211_if_remove_ap(struct net_device *dev, const char *name, int locked)
 {
 	return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_AP,
 				   locked);
 }
 
 
-int ieee80211_if_remove_sta(struct net_device *dev, char *name, int locked)
+int ieee80211_if_remove_sta(struct net_device *dev, const char *name, int locked)
 {
 	return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_STA,
 				   locked);
@@ -4432,6 +4430,7 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 	dev->tx_queue_len = 0;
 	dev->set_mac_address = ieee80211_set_mac_address;
 
+	local->dev_index = -1;
         local->wdev = dev;
 	local->mdev = mdev;
         local->rx_handlers = ieee80211_rx_handlers;
@@ -4559,6 +4558,15 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 		return -1;
 	}
 
+	result = ieee80211_dev_alloc_index(local);
+	if (result < 0)
+		return -1;
+
+	local->class_dev.dev = dev->class_dev.dev;
+	result = ieee80211_register_sysfs(local);
+	if (result < 0)
+		goto fail_sysfs;
+
 	local->conf.mode = IW_MODE_MASTER;
 	local->conf.beacon_int = 1000;
 
@@ -4568,7 +4576,7 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 
 	result = register_netdev(local->wdev);
 	if (result < 0)
-		return -1;
+		goto fail_1st_dev;
 
 	result = register_netdev(local->apdev);
 	if (result < 0)
@@ -4599,7 +4607,11 @@ fail_3rd_dev:
 	unregister_netdev(local->apdev);
 fail_2nd_dev:
 	unregister_netdev(local->wdev);
+fail_1st_dev:
 	sta_info_stop(local);
+	ieee80211_unregister_sysfs(local);
+fail_sysfs:
+	ieee80211_dev_free_index(local);
 	return result;
 }
 
@@ -4668,6 +4680,7 @@ void ieee80211_unregister_hw(struct net_device *dev)
 	}
 
 	sta_info_stop(local);
+	ieee80211_unregister_sysfs(local);
 
 	for (i = 0; i < IEEE80211_FRAGMENT_MAX; i++)
 		if (local->fragments[i].skb)
@@ -4690,6 +4703,7 @@ void ieee80211_unregister_hw(struct net_device *dev)
 	skb_queue_purge(&local->skb_queue_unreliable);
 
 	rate_control_free(local);
+	ieee80211_dev_free_index(local);
 }
 
 void ieee80211_free_hw(struct net_device *dev)
@@ -4822,6 +4836,8 @@ static int rate_control_initialize(struct ieee80211_local *local)
 static int __init ieee80211_init(void)
 {
 	struct sk_buff *skb;
+	int ret;
+
 	if (sizeof(struct ieee80211_tx_packet_data) > (sizeof(skb->cb))) {
 		printk("80211: ieee80211_tx_packet_data is bigger "
 		       "than the skb->cb (%d > %d)\n",
@@ -4829,10 +4845,14 @@ static int __init ieee80211_init(void)
 		       (int) sizeof(skb->cb));
 		return -EINVAL;
 	}
+	if ((ret = ieee80211_sysfs_init())) {
+		printk(KERN_WARNING "ieee80211_init: sysfs initialization failed\n");
+		return ret;
+	}
 
 	ieee80211_proc_init();
 	{
-		int ret = ieee80211_wme_register();
+		ret = ieee80211_wme_register();
 		if (ret) {
 			printk(KERN_DEBUG "ieee80211_init: failed to "
 			       "initialize WME (err=%d)\n", ret);
@@ -4849,6 +4869,7 @@ static void __exit ieee80211_exit(void)
 {
 	ieee80211_wme_unregister();
 	ieee80211_proc_deinit();
+	ieee80211_sysfs_deinit();
 }
 
 

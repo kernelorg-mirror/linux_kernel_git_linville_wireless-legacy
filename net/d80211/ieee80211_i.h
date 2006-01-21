@@ -302,6 +302,9 @@ struct ieee80211_local {
 	int open_count;
 	struct ieee80211_conf conf;
 
+	int dev_index;
+	struct class_device class_dev;
+
 	/* Tasklet and skb queue to process calls from IRQ mode. All frames
 	 * added to skb_queue will be processed, but frames in
 	 * skb_queue_unreliable may be dropped if the total length of these
@@ -496,16 +499,16 @@ void ieee80211_rx_mgmt(struct net_device *dev, struct sk_buff *skb,
 void ieee80211_prepare_rates(struct net_device *dev);
 void ieee80211_tx_set_iswep(struct ieee80211_txrx_data *tx);
 int ieee80211_if_add_wds(struct net_device *dev,
-                         char *name,
+                         const char *name,
                          struct ieee80211_if_wds *wds, int locked);
-int ieee80211_if_add_vlan(struct net_device *dev, char *name,
+int ieee80211_if_add_vlan(struct net_device *dev, const char *name,
 			  struct ieee80211_if_vlan *vlan, int locked);
-int ieee80211_if_add_ap(struct net_device *dev, char *name, u8 *bssid,
+int ieee80211_if_add_ap(struct net_device *dev, const char *name, u8 *bssid,
 			int locked);
 
-int ieee80211_if_remove_wds(struct net_device *dev, char *name, int locked);
-int ieee80211_if_remove_vlan(struct net_device *dev, char *name, int locked);
-int ieee80211_if_remove_ap(struct net_device *dev, char *name, int locked);
+int ieee80211_if_remove_wds(struct net_device *dev, const char *name, int locked);
+int ieee80211_if_remove_vlan(struct net_device *dev, const char *name, int locked);
+int ieee80211_if_remove_ap(struct net_device *dev, const char *name, int locked);
 int ieee80211_if_flush(struct net_device *dev, int locked);
 int ieee80211_if_update_wds(struct net_device *dev, char *name,
 			    struct ieee80211_if_wds *wds, int locked);
@@ -544,8 +547,8 @@ void ieee80211_stop_scan(struct net_device *dev);
 
 
 /* ieee80211.c */
-int ieee80211_if_add_sta(struct net_device *dev, char *name, int locked);
-int ieee80211_if_remove_sta(struct net_device *dev, char *name, int locked);
+int ieee80211_if_add_sta(struct net_device *dev, const char *name, int locked);
+int ieee80211_if_remove_sta(struct net_device *dev, const char *name, int locked);
 /* ieee80211_ioctl.c */
 int ieee80211_set_compression(struct ieee80211_local *local,
 			      struct net_device *dev, struct sta_info *sta);
@@ -569,5 +572,15 @@ struct sta_info * ieee80211_ibss_add_sta(struct net_device *dev,
 int ieee80211_sta_deauthenticate(struct net_device *dev, u16 reason);
 int ieee80211_sta_disassociate(struct net_device *dev, u16 reason);
 
+/* ieee80211_dev.c */
+int ieee80211_dev_alloc_index(struct ieee80211_local *local);
+void ieee80211_dev_free_index(struct ieee80211_local *local);
+struct ieee80211_local *ieee80211_dev_find(int index);
+
+/* ieee80211_sysfs.c */
+int ieee80211_register_sysfs(struct ieee80211_local *local);
+void ieee80211_unregister_sysfs(struct ieee80211_local *local);
+int ieee80211_sysfs_init(void);
+void ieee80211_sysfs_deinit(void);
 
 #endif /* IEEE80211_I_H */
