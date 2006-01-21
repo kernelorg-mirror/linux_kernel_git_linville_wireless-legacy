@@ -671,10 +671,10 @@ void ieee80211_install_qdisc(struct net_device *dev)
 	/* same handle as would be allocated by qdisc_alloc_handle() */
 	qdisc->handle = 0x80010000;
 
-	write_lock(&qdisc_tree_lock);
+	qdisc_lock_tree(dev);
 	list_add_tail(&qdisc->list, &dev->qdisc_list);
 	dev->qdisc_sleeping = qdisc;
-	write_unlock(&qdisc_tree_lock);
+	qdisc_unlock_tree(dev);
 }
 
 
