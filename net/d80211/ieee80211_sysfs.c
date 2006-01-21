@@ -52,6 +52,33 @@ static ssize_t store_remove_iface(struct class_device *dev,
 	return res < 0 ? res : len;
 }
 
+static ssize_t show_max_iface_count(struct class_device *dev,
+				    char *buf)
+{
+	struct ieee80211_local *local = to_ieee80211_local(dev);
+
+	return sprintf(buf, "%d\n", local->conf.bss_count);
+}
+
+static ssize_t store_max_iface_count(struct class_device *dev,
+				     const char *buf, size_t len)
+{
+	struct ieee80211_local *local = to_ieee80211_local(dev);
+	unsigned long new_count;
+	char *endp;
+	int res;
+
+	if (!capable(CAP_NET_ADMIN))
+		return -EPERM;
+	new_count = simple_strtoul(buf, &endp, 0);
+	if (endp == buf)
+		return -EINVAL;
+	rtnl_lock();
+	res = ieee80211_set_bss_count(local->mdev, new_count, NULL);
+	rtnl_unlock();
+	return res < 0 ? res : len;
+}
+
 #ifdef CONFIG_HOTPLUG
 static int ieee80211_uevent(struct class_device *cd, char **envp,
 			    int num_envp, char *buf, int size)
@@ -72,6 +99,8 @@ static int ieee80211_uevent(struct class_device *cd, char **envp,
 static struct class_device_attribute ieee80211_class_dev_attrs[] = {
 	__ATTR(add_iface, S_IWUSR, NULL, store_add_iface),
 	__ATTR(remove_iface, S_IWUSR, NULL, store_remove_iface),
+	__ATTR(max_iface_count, S_IRUGO | S_IWUSR,
+	       show_max_iface_count, store_max_iface_count),
 };
 
 static struct class ieee80211_class = {

@@ -552,6 +552,8 @@ int ieee80211_if_remove_sta(struct net_device *dev, const char *name, int locked
 /* ieee80211_ioctl.c */
 int ieee80211_set_compression(struct ieee80211_local *local,
 			      struct net_device *dev, struct sta_info *sta);
+int ieee80211_set_bss_count(struct net_device *dev, int new_count,
+			    u8 *bssid_mask);
 /* ieee80211_sta.c */
 void ieee80211_sta_timer(unsigned long ptr);
 void ieee80211_sta_rx_mgmt(struct net_device *dev, struct sk_buff *skb,
