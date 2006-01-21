@@ -4800,6 +4800,10 @@ void ieee80211_rate_control_unregister(struct rate_control_ops *ops)
 static int rate_control_initialize(struct ieee80211_local *local)
 {
 	struct rate_control_algs *algs;
+
+	if (!ieee80211_rate_ctrl_algs)
+		request_module("ieee80211_rate_control");
+
 	for (algs = ieee80211_rate_ctrl_algs; algs; algs = algs->next) {
 		local->rate_ctrl = algs->ops;
 		local->rate_ctrl_priv = rate_control_alloc(local);
