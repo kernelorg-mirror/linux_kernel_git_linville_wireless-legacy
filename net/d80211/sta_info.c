@@ -258,10 +258,6 @@ static inline int sta_info_buffer_expired(struct sk_buff *skb)
          * beacon interval */
 
         pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
-
-        if (pkt_data->magic != IEEE80211_CB_MAGIC)
-                return 1;
-
 	return time_after(jiffies, pkt_data->jiffies + STA_TX_BUFFER_EXPIRE);
 }
 

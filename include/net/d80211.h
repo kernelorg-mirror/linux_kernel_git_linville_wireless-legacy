@@ -141,9 +141,6 @@ struct ieee80211_tx_control {
 	unsigned int retry_limit:8;
 	/* duration field for RTS/CTS frame */
 	unsigned int rts_cts_duration:16;
-	/* TODO: change these bit flags to use one unsigned int variable and
-	 * defines with BIT(n). These are copied to TX status structure and
-	 * this will make the code faster and smaller. */
 	unsigned int req_tx_status:1; /* request TX status callback for this
 				       * frame */
 	unsigned int do_not_encrypt:1; /* send this frame without encryption;
@@ -177,21 +174,24 @@ struct ieee80211_tx_control {
 	unsigned int sw_retry_attempt:4; /* no. of times hw has tried to
 		      * transmit frame (not incl. hw retries) */
 
-	int rateidx; /* internal 80211.o rateidx, to be copied to tx_status */
+	int rateidx; /* internal 80211.o rateidx */
 	int alt_retry_rate; /* retry rate for the last retries, given as the
 			     * hw specific value for the rate (from
 			     * struct ieee80211_rate). To be used to limit
 			     * packet dropping when probing higher rates, if hw
 			     * supports multiple retry rates. -1 = not used */
+	struct ieee80211_sub_if_data *sdata; /* internal */
 };
 
-#define IEEE80211_CB_MAGIC 0xAAB80211
-
+/* Stored in sk_buff->cb */
 struct ieee80211_tx_packet_data {
-        unsigned int magic;
-        struct ieee80211_tx_control control;
-        unsigned long jiffies;
         struct ieee80211_sub_if_data *sdata;
+	unsigned long jiffies;
+	unsigned int req_tx_status:1;
+	unsigned int do_not_encrypt:1;
+	unsigned int pkt_probe_resp:1;
+	unsigned int requeue:1;
+	unsigned int queue:4;
 };
 
 #define RX_FLAG_MMIC_ERROR       0x1
@@ -200,9 +200,7 @@ struct ieee80211_tx_packet_data {
 
 /* Receive status. The low-level driver should provide this information
  * (the subset supported by hardware) to the 802.11 code with each received
- * frame.
- * Current implementation copies this into skb->cb, so it must be less than
- * 48 bytes. */
+ * frame. */
 struct ieee80211_rx_status {
         u64 hosttime;
 	u64 mactime;
@@ -219,24 +217,18 @@ struct ieee80211_rx_status {
  * (the subset supported by hardware) to the 802.11 code for each transmit
  * frame. */
 struct ieee80211_tx_status {
-	/* flags copied from struct ieee80211_tx_control) */
-	unsigned int req_tx_status:1; /* whether TX status was explicitly
-				       * requested */
-	unsigned int rate_ctrl_probe:1; /* whether this was a probe packet from
-					 * rate control */
+	/* copied ieee80211_tx_control structure */
+	struct ieee80211_tx_control control;
+
 	unsigned int tx_filtered:1;
-
-	/* following three fields are only used with Atheros Super A/G */
-	unsigned int turbo_prime_notify:1; /* notify HostAPd - CTS for Turbo
-					    * Prime is sent */
-        int queue_length;      /* information about TX queue */
-        int queue_number;
-
-	int ack; /* whether the TX frame was ACKed */
+	unsigned int ack:1; /* whether the TX frame was ACKed */
 	int ack_signal; /* measured signal strength of the ACK frame */
 	int excessive_retries;
 	int retry_count;
-	int rateidx; /* internal 80211.o rateidx, to be copied to tx_status */
+
+	/* following two fields are only used with Atheros Super A/G */
+	int queue_length;      /* information about TX queue */
+	int queue_number;
 };
 
 

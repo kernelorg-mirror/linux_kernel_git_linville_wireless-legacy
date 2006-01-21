@@ -1212,7 +1212,7 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 	struct ieee80211_tx_control control;
 	struct ieee80211_tx_packet_data *pkt_data;
 	struct ieee80211_sub_if_data *sdata;
-	int ret = 1;
+	int ret;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
@@ -1220,18 +1220,16 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 	 * copy control out of the skb so other people can use skb->cb
 	 */
 	pkt_data = (struct ieee80211_tx_packet_data *)skb->cb;
-	if (unlikely(pkt_data->magic != IEEE80211_CB_MAGIC)) {
-		printk(KERN_WARNING "%s: Someone messed with our skb->cb\n",
-		       dev->name);
-		dev_kfree_skb(skb);
-		return 0;
-	}
-	memcpy(&control, &pkt_data->control,
-	       sizeof(struct ieee80211_tx_control));
+	memset(&control, 0, sizeof(struct ieee80211_tx_control));
+	control.sdata = pkt_data->sdata;
+	control.req_tx_status = pkt_data->req_tx_status;
+	control.do_not_encrypt = pkt_data->do_not_encrypt;
+	control.pkt_type = pkt_data->pkt_probe_resp ? PKT_PROBE_RESP : PKT_NORMAL;
+	control.requeue = pkt_data->requeue;
+	control.queue = pkt_data->queue;
 
 	ret = ieee80211_tx(dev, skb, &control,
-			   pkt_data->sdata->type ==
-			   IEEE80211_SUB_IF_TYPE_MGMT);
+			   control.sdata->type == IEEE80211_SUB_IF_TYPE_MGMT);
 
         return ret;
 }
@@ -1415,9 +1413,8 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 
 	pkt_data = (struct ieee80211_tx_packet_data *)skb->cb;
 	memset(pkt_data, 0, sizeof(struct ieee80211_tx_packet_data));
-	pkt_data->magic = IEEE80211_CB_MAGIC;
 	pkt_data->sdata = sdata;
-	pkt_data->control.do_not_encrypt = no_encrypt;
+	pkt_data->do_not_encrypt = no_encrypt;
 
 	skb->dev = sdata->master;
 	sdata->stats.tx_packets++;
@@ -1468,12 +1465,11 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
         pkt_data = (struct ieee80211_tx_packet_data *)skb->cb;
 	memset(pkt_data, 0, sizeof(struct ieee80211_tx_packet_data));
-	pkt_data->magic = IEEE80211_CB_MAGIC;
         pkt_data->sdata = sdata;
 
 	if (WLAN_FC_GET_TYPE(fc) == WLAN_FC_TYPE_MGMT &&
 	    WLAN_FC_GET_STYPE(fc) == WLAN_FC_STYPE_PROBE_RESP)
-		pkt_data->control.pkt_type = PKT_PROBE_RESP;
+		pkt_data->pkt_probe_resp = 1;
 
         skb->priority = 20; /* use hardcode priority for mgmt TX queue */
 	skb->dev = sdata->master;
@@ -1483,14 +1479,14 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	 * to request TX callback for hostapd. BIT(1) is checked.
 	 */
 	if ((fc & BIT(1)) == BIT(1)) {
-		pkt_data->control.req_tx_status = 1;
+		pkt_data->req_tx_status = 1;
 		fc &= ~BIT(1);
 		hdr->frame_control = cpu_to_le16(fc);
 	}
 
 
 
-	pkt_data->control.do_not_encrypt = !(fc & WLAN_FC_ISWEP);
+	pkt_data->do_not_encrypt = !(fc & WLAN_FC_ISWEP);
 
 	sdata->stats.tx_packets++;
         sdata->stats.tx_bytes += skb->len;
@@ -2405,7 +2401,7 @@ static int ap_sta_ps_end(struct net_device *dev, struct sta_info *sta)
 	while ((skb = skb_dequeue(&sta->tx_filtered)) != NULL) {
 		pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
 		sent++;
-		pkt_data->control.requeue = 1;
+		pkt_data->requeue = 1;
 		dev_queue_xmit(skb);
 	}
 	while ((skb = skb_dequeue(&sta->ps_tx_buf)) != NULL) {
@@ -2417,7 +2413,7 @@ static int ap_sta_ps_end(struct net_device *dev, struct sta_info *sta)
 		       "since STA not sleeping anymore\n", dev->name,
 		       MAC2STR(sta->addr), sta->aid);
 #endif /* IEEE80211_VERBOSE_DEBUG_PS */
-		pkt_data->control.requeue = 1;
+		pkt_data->requeue = 1;
 		dev_queue_xmit(skb);
 	}
 
@@ -3493,9 +3489,13 @@ void ieee80211_rx_irqsafe(struct net_device *dev, struct sk_buff *skb,
 			  struct ieee80211_rx_status *status)
 {
         struct ieee80211_local *local = dev->priv;
+	struct ieee80211_rx_status *saved;
 
         skb->dev = dev;
-        memcpy(skb->cb, status, sizeof(struct ieee80211_rx_status));
+	saved = kmalloc(sizeof(struct ieee80211_rx_status), GFP_ATOMIC);
+	if (saved)
+		memcpy(saved, status, sizeof(struct ieee80211_rx_status));
+	memcpy(skb->cb, &saved, sizeof(saved));
         skb->pkt_type = ieee80211_rx_msg;
         skb_queue_tail(&local->skb_queue, skb);
         tasklet_schedule(&local->tasklet);
@@ -3506,43 +3506,23 @@ void ieee80211_tx_status_irqsafe(struct net_device *dev, struct sk_buff *skb,
 				 struct ieee80211_tx_status *status)
 {
         struct ieee80211_local *local = dev->priv;
+	struct ieee80211_tx_status *saved;
 	int tmp;
 
-	if (status->tx_filtered || status->excessive_retries) {
-		/* Need to save a copy of skb->cb somewhere. Storing it in the
-		 * end of the data might not be the most efficient way of doing
-		 * this (since it may require reallocation of packet data), but
-		 * should be good enough for now since tx_filtered or
-		 * excessive_retries should not be triggered that often. */
-		if (skb_is_nonlinear(skb)) {
-			if (skb_linearize(skb, GFP_ATOMIC)) {
-				printk(KERN_DEBUG "%s: Failed to linearize "
-				       "skb\n", dev->name);
-				dev_kfree_skb_irq(skb);
-				return;
-			}
-		}
-		if (skb_tailroom(skb) < sizeof(skb->cb) &&
-		    pskb_expand_head(skb, 0, sizeof(skb->cb), GFP_ATOMIC)) {
-			printk(KERN_DEBUG "%s: Failed to store skb->cb "
-			       "in skb->data for TX filtered frame\n",
-			       dev->name);
-			dev_kfree_skb_irq(skb);
-			return;
-		}
-		memcpy(skb_put(skb, sizeof(skb->cb)), skb->cb,
-		       sizeof(skb->cb));
-	}
-
         skb->dev = dev;
-        memcpy(skb->cb, status, sizeof(struct ieee80211_tx_status));
+	saved = kmalloc(sizeof(struct ieee80211_tx_status), GFP_ATOMIC);
+	if (saved)
+		memcpy(saved, status, sizeof(struct ieee80211_tx_status));
+	memcpy(skb->cb, &saved, sizeof(saved));
         skb->pkt_type = ieee80211_tx_status_msg;
-	skb_queue_tail(status->req_tx_status ?
+	skb_queue_tail(status->control.req_tx_status ?
 		       &local->skb_queue : &local->skb_queue_unreliable, skb);
 	tmp = skb_queue_len(&local->skb_queue) +
 		skb_queue_len(&local->skb_queue_unreliable);
 	while (tmp > IEEE80211_IRQSAFE_QUEUE_LIMIT &&
 	       (skb = skb_dequeue(&local->skb_queue_unreliable))) {
+		memcpy(&saved, skb->cb, sizeof(saved));
+		kfree(saved);
 		dev_kfree_skb_irq(skb);
 		tmp--;
 		I802_DEBUG_INC(local->tx_status_drop);
@@ -3555,36 +3535,36 @@ static void ieee80211_tasklet_handler(unsigned long data)
 {
         struct ieee80211_local *local = (struct ieee80211_local *) data;
         struct sk_buff *skb;
-	struct ieee80211_rx_status rx_status;
-	struct ieee80211_tx_status tx_status;
+	struct ieee80211_rx_status *rx_status;
+	struct ieee80211_tx_status *tx_status;
 
 	while ((skb = skb_dequeue(&local->skb_queue)) ||
 	       (skb = skb_dequeue(&local->skb_queue_unreliable))) {
                 switch (skb->pkt_type) {
 		case ieee80211_rx_msg:
-			/* Make a copy of the RX status because the original
-			 * skb may be freed during processing. Clear skb->type
-			 * in order to not confuse kernel netstack. */
 			memcpy(&rx_status, skb->cb, sizeof(rx_status));
+			if (!rx_status) {
+				if (net_ratelimit())
+					printk(KERN_WARNING "%s: Not enough memory, dropping packet",
+					       skb->dev->name);
+				dev_kfree_skb(skb);
+				return;
+			}
+			/* Clear skb->type in order to not confuse kernel
+			 * netstack. */
 			skb->pkt_type = 0;
-			ieee80211_rx(skb->dev, skb, &rx_status);
+			ieee80211_rx(skb->dev, skb, rx_status);
+			kfree(rx_status);
 			break;
 		case ieee80211_tx_status_msg:
-			/* Make a copy of the TX status because the original
-			 * skb may be freed during processing. */
 			memcpy(&tx_status, skb->cb, sizeof(tx_status));
-			skb->pkt_type = 0;
-			if ((tx_status.tx_filtered ||
-			     tx_status.excessive_retries) &&
-			    skb->len >= sizeof(skb->cb)) {
-				/* Restore skb->cb from the copy that was made
-				 * in ieee80211_tx_status_irqsafe() */
-				memcpy(skb->cb,
-				       skb->data + skb->len - sizeof(skb->cb),
-				       sizeof(skb->cb));
-				skb_trim(skb, skb->len - sizeof(skb->cb));
+			if (!tx_status) {
+				dev_kfree_skb(skb);
+				return;
 			}
-			ieee80211_tx_status(skb->dev, skb, &tx_status);
+			skb->pkt_type = 0;
+			ieee80211_tx_status(skb->dev, skb, tx_status);
+			kfree(tx_status);
 			break;
 		default: /* should never get here! */
 			printk(KERN_ERR "%s: Unknown message type (%d)\n",
@@ -3598,12 +3578,23 @@ static void ieee80211_tasklet_handler(unsigned long data)
 
 /* Remove added headers (e.g., QoS control), encryption header/MIC, etc. to
  * make a prepared TX frame (one that has been given to hw) to look like brand
- * new IEEE 802.11 frame that is ready to go through TX processing again. */
+ * new IEEE 802.11 frame that is ready to go through TX processing again.
+ * Also, tx_packet_data in cb is restored from tx_control. */
 static void ieee80211_remove_tx_extra(struct ieee80211_local *local,
 				      struct ieee80211_key *key,
-				      struct sk_buff *skb)
+				      struct sk_buff *skb,
+				      struct ieee80211_tx_control *control)
 {
 	int hdrlen, iv_len, mic_len;
+	struct ieee80211_tx_packet_data *pkt_data;
+
+	pkt_data = (struct ieee80211_tx_packet_data *)skb->cb;
+	pkt_data->sdata = control->sdata;
+	pkt_data->req_tx_status = control->req_tx_status;
+	pkt_data->do_not_encrypt = control->do_not_encrypt;
+	pkt_data->pkt_probe_resp = (control->pkt_type == PKT_PROBE_RESP);
+	pkt_data->requeue = control->requeue;
+	pkt_data->queue = control->queue;
 
 	if (key == NULL)
 		return;
@@ -3653,8 +3644,6 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 	struct sk_buff *skb2;
         struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) skb->data;
         struct ieee80211_local *local = dev->priv;
-	struct ieee80211_tx_packet_data *pkt_data =
-		(struct ieee80211_tx_packet_data *) skb->cb;
 	u16 frag, type;
 	u32 msg_type;
 
@@ -3705,14 +3694,14 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 			    skb_queue_len(&sta->tx_filtered) <
 			    STA_MAX_TX_BUFFER) {
 				ieee80211_remove_tx_extra(local, sta->key,
-							  skb);
+							  skb, &status->control);
 				skb_queue_tail(&sta->tx_filtered, skb);
 			} else if (!(sta->flags & WLAN_STA_PS) &&
-				   !pkt_data->control.requeue) {
+				   !status->control.requeue) {
 				/* Software retry the packet once */
-				pkt_data->control.requeue = 1;
+				status->control.requeue = 1;
 				ieee80211_remove_tx_extra(local, sta->key,
-							  skb);
+							  skb, &status->control);
 				dev_queue_xmit(skb);
 			} else {
 				if (net_ratelimit()) {
@@ -3770,7 +3759,7 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 			local->dot11FailedCount++;
         }
 
-        if (!status->req_tx_status) {
+        if (!status->control.req_tx_status) {
 		dev_kfree_skb(skb);
 		return;
 	}
@@ -4695,6 +4684,9 @@ void ieee80211_unregister_hw(struct net_device *dev)
 
 	ieee80211_proc_deinit_interface(local);
 
+	if (skb_queue_len(&local->skb_queue)
+			|| skb_queue_len(&local->skb_queue_unreliable))
+		printk(KERN_WARNING "%s: skb_queue not empty", dev->name);
 	skb_queue_purge(&local->skb_queue);
 	skb_queue_purge(&local->skb_queue_unreliable);
 
@@ -4831,13 +4823,6 @@ static int __init ieee80211_init(void)
 		printk("80211: ieee80211_tx_packet_data is bigger "
 		       "than the skb->cb (%d > %d)\n",
 		       (int) sizeof(struct ieee80211_tx_packet_data),
-		       (int) sizeof(skb->cb));
-		return -EINVAL;
-	}
-	if (sizeof(struct ieee80211_rx_status) > sizeof(skb->cb)) {
-		printk("80211: ieee80211_rx_status is bigger "
-		       "than the skb->cb (%d > %d)\n",
-		       (int) sizeof(struct ieee80211_rx_status),
 		       (int) sizeof(skb->cb));
 		return -EINVAL;
 	}
