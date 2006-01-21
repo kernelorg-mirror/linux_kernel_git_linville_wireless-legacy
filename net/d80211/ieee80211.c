@@ -4405,20 +4405,18 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 		return NULL;
 
         mdev->priv = (struct net_device *)
-                (((long) mdev +
-                  sizeof(struct net_device) +
-                  sizeof(struct ieee80211_sub_if_data) + 3)
-                 & ~3);
+		((char *) mdev +
+		 ((sizeof(struct net_device) + 3) & ~3) +
+		 ((sizeof(struct ieee80211_sub_if_data) + 3) & ~3));
 	local = mdev->priv;
 	local->hw_priv = (void *)
-                (((long) local + sizeof(struct ieee80211_local) + 3) & ~3);
+		((char *) local + ((sizeof(struct ieee80211_local) + 3) & ~3));
 	apdev = (struct net_device *)
-		(((long) local->hw_priv + priv_data_len + 3) & ~3);
+		((char *) local->hw_priv + ((priv_data_len + 3) & ~3));
         dev = (struct net_device *)
-		(((long) apdev +
-		  sizeof(struct net_device) +
-		  sizeof(struct ieee80211_sub_if_data) + 3)
-                 & ~3);
+		((char *) apdev +
+		 ((sizeof(struct net_device) + 3) & ~3) +
+		 ((sizeof(struct ieee80211_sub_if_data) + 3) & ~3));
         dev->priv = local;
 
 	ether_setup(dev);
@@ -4490,7 +4488,7 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 		goto fail;
 
         apdev = (struct net_device *)
-                (((long) local->hw_priv + priv_data_len + 3) & ~3);
+		((char *) local->hw_priv + ((priv_data_len + 3) & ~3));
         local->apdev = apdev;
 	ether_setup(apdev);
 	apdev->priv = local;

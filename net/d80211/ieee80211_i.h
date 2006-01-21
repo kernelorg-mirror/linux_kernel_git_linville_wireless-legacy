@@ -288,7 +288,9 @@ struct ieee80211_sub_if_data {
 };
 
 #define IEEE80211_DEV_TO_SUB_IF(dev) ((struct ieee80211_sub_if_data *) \
-                     (((long)dev + sizeof(struct net_device) + 3) & ~3))
+		((char *)(dev) + ((sizeof(struct net_device) + 3) & ~3)))
+#define IEEE80211_SUB_IF_TO_DEV(sub_if) ((struct net_device *) \
+		((char *)(sub_if) - ((sizeof(struct net_device) + 3) & ~3)))
 
 
 struct ieee80211_local {
