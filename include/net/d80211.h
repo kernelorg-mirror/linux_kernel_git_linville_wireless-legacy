@@ -681,6 +681,8 @@ int ieee80211_set_aid_for_sta(struct net_device *dev, u8 *peer_address,
  */
 int ieee80211_get_hdrlen_from_skb(struct sk_buff *skb);
 
+/* Like ieee80211_get_hdrlen_from_skb() but takes a FC in CPU order. */
+int ieee80211_get_hdrlen(u16 fc);
 
 /* Function for net interface operation. IEEE 802.11 may use multiple kernel
  * netdevices for each hardware device. The low-level driver does not "see"

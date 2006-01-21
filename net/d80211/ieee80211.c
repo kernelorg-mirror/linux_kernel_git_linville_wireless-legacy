@@ -4866,6 +4866,7 @@ EXPORT_SYMBOL(ieee80211_get_hw_conf);
 EXPORT_SYMBOL(ieee80211_set_aid_for_sta);
 EXPORT_SYMBOL(ieee80211_rx_irqsafe);
 EXPORT_SYMBOL(ieee80211_tx_status_irqsafe);
+EXPORT_SYMBOL(ieee80211_get_hdrlen);
 EXPORT_SYMBOL(ieee80211_get_hdrlen_from_skb);
 EXPORT_SYMBOL(ieee80211_rate_control_register);
 EXPORT_SYMBOL(ieee80211_rate_control_unregister);

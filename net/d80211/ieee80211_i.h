@@ -485,7 +485,6 @@ struct ieee80211_local {
 
 
 /* ieee80211.c */
-int ieee80211_get_hdrlen(u16 fc);
 int ieee80211_hw_config(struct net_device *dev);
 struct ieee80211_key_conf *
 ieee80211_key_data2conf(struct ieee80211_local *local,
