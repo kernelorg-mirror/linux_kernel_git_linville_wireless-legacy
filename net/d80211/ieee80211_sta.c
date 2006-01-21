@@ -210,8 +210,8 @@ static ParseRes ieee802_11_parse_elems(u8 *start, size_t len,
 		pos += elen;
 	}
 
-	if (left)
-		return ParseFailed;
+	/* Do not trigger error if left == 1 as Apple Airport base stations
+	 * send AssocResps that are one spurious byte too long. */
 
 	return unknown ? ParseUnknown : ParseOK;
 }
