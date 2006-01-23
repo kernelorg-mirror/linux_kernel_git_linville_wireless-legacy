@@ -9,6 +9,10 @@
 #ifndef IEEE80211_PROC_H
 #define IEEE80211_PROC_H
 
+#include <linux/netdevice.h>
+#include "ieee80211_i.h"
+#include "sta_info.h"
+
 #ifdef CONFIG_PROC_FS
 
 void ieee80211_proc_init_sta(struct ieee80211_local *local,

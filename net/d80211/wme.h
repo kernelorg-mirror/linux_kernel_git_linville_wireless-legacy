@@ -8,7 +8,12 @@
  * published by the Free Software Foundation.
  */
 
+#ifndef _WME_H
+#define _WME_H
+
 #include <asm/byteorder.h>
+#include <linux/netdevice.h>
+#include <linux/types.h>
 #include <net/pkt_sched.h>
 
 #define QOS_CONTROL_LEN 2
@@ -51,3 +56,4 @@ void ieee80211_install_qdisc(struct net_device *dev);
 int ieee80211_wme_register(void);
 void ieee80211_wme_unregister(void);
 
+#endif

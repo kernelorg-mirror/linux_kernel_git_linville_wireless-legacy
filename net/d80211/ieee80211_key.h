@@ -10,6 +10,9 @@
 #ifndef IEEE80211_KEY_H
 #define IEEE80211_KEY_H
 
+#include <linux/types.h>
+#include <net/d80211.h>
+
 /* ALG_TKIP
  * struct ieee80211_key::key is encoded as a 256-bit (32 byte) data block:
  * Temporal Encryption Key (128 bits)

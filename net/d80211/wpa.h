@@ -9,6 +9,10 @@
 #ifndef WPA_H
 #define WPA_H
 
+#include <linux/skbuff.h>
+#include <linux/types.h>
+#include "ieee80211_i.h"
+
 ieee80211_txrx_result
 ieee80211_tx_h_michael_mic_add(struct ieee80211_txrx_data *tx);
 ieee80211_txrx_result

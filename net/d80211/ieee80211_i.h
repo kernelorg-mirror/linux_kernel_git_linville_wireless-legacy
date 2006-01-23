@@ -10,6 +10,16 @@
 #ifndef IEEE80211_I_H
 #define IEEE80211_I_H
 
+#include <linux/kernel.h>
+#include <linux/device.h>
+#include <linux/if_ether.h>
+#include <linux/interrupt.h>
+#include <linux/list.h>
+#include <linux/netdevice.h>
+#include <linux/skbuff.h>
+#include "ieee80211_key.h"
+#include "sta_info.h"
+
 /* ieee80211.o internal definitions, etc. These are not included into
  * low-level drivers. */
 
@@ -20,9 +30,6 @@
 #define IEEE80211_MAX_SSID_LEN 32
 
 struct ieee80211_local;
-
-#include "ieee80211_key.h"
-#include "sta_info.h"
 
 #define BIT(x) (1 << (x))
 

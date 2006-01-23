@@ -10,6 +10,8 @@
 #ifndef MICHAEL_H
 #define MICHAEL_H
 
+#include <linux/types.h>
+
 #define MICHAEL_MIC_LEN 8
 
 void michael_mic(u8 *key, u8 *da, u8 *sa, u8 priority,

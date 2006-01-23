@@ -10,6 +10,8 @@
 #ifndef D80211_COMMON_H
 #define D80211_COMMON_H
 
+#include <linux/types.h>
+
 /*
  * This is common header information with user space. It is used on all
  * frames sent to wlan#ap interface.

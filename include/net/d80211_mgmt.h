@@ -12,6 +12,7 @@
 #ifndef D802_11_MGMT_H
 #define D802_11_MGMT_H
 
+#include <linux/types.h>
 
 struct ieee80211_mgmt {
 	u16 frame_control;

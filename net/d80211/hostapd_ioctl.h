@@ -13,6 +13,8 @@
 #ifndef HOSTAPD_IOCTL_H
 #define HOSTAPD_IOCTL_H
 
+#include <linux/types.h>
+
 #ifndef __KERNEL__
 #include "ieee80211_shared.h"
 #endif /* __KERNEL__ */

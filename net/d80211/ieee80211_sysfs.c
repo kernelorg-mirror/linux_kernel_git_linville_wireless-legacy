@@ -9,9 +9,7 @@
 #include <linux/kernel.h>
 #include <linux/device.h>
 #include <linux/if.h>
-#include <linux/if_ether.h>
 #include <linux/interrupt.h>
-#include <linux/netdevice.h>
 #include <linux/rtnetlink.h>
 #include <net/d80211.h>
 #include "ieee80211_i.h"

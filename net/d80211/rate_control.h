@@ -10,6 +10,13 @@
 #ifndef RATE_CONTROL
 #define RATE_CONTROL
 
+#include <linux/netdevice.h>
+#include <linux/skbuff.h>
+#include <linux/types.h>
+#include <net/d80211.h>
+#include "ieee80211_i.h"
+#include "sta_info.h"
+
 #define RATE_CONTROL_NUM_DOWN 20
 #define RATE_CONTROL_NUM_UP   15
 
