@@ -25,8 +25,8 @@ CFLAGS += -DBCM43xx_VERSION=$(VERSION) -I/lib/modules/$(KVER)/include
 ifneq ($(KERNELRELEASE),)
 # call from kernel build system
 
-obj-m := bcm43xx.o
-bcm43xx-objs := bcm43xx_main.o bcm43xx_dma.o $(DEBUGFS_OBJ) \
+obj-m := bcm43xx-d80211.o
+bcm43xx-d80211-objs := bcm43xx_main.o bcm43xx_dma.o $(DEBUGFS_OBJ) \
 		bcm43xx_radio.o bcm43xx_phy.o \
 		bcm43xx_power.o bcm43xx_wx.o \
 		bcm43xx_pio.o bcm43xx_ilt.o \

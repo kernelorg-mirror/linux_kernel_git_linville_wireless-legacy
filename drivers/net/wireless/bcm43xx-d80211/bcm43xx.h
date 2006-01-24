@@ -12,9 +12,9 @@
 #include <asm/io.h>
 
 #include <linux/wireless.h>
-#include <net/ieee80211.h>
-#include <net/ieee80211_mgmt.h>
-#include <net/ieee80211_common.h>
+#include <net/d80211.h>
+#include <net/d80211_mgmt.h>
+#include <net/d80211_common.h>
 
 #include "bcm43xx_debugfs.h"
 #include "bcm43xx_leds.h"
@@ -961,8 +961,8 @@ int bcm43xx_pci_write_config32(struct bcm43xx_private *bcm, int offset, u32 valu
 # error "The driver will _NOT_ compile on your kernel. Please upgrade to the latest 2.6 kernel."
 # error "DO NOT COMPLAIN ABOUT BUGS. UPDATE FIRST AND TRY AGAIN."
 #else
-# if !defined(CONFIG_IEEE80211_MODULE) && !defined(CONFIG_IEEE80211)
-#  error "Generic IEEE 802.11 Networking Stack (CONFIG_IEEE80211) not available."
+# if !defined(CONFIG_D80211_MODULE) && !defined(CONFIG_D80211)
+#  error "Generic IEEE 802.11 Networking Stack (CONFIG_D80211) not available."
 # endif
 # ifndef IEEE80211_VERSION
 #  error "Devicescape IEEE 802.11 Stack required."
