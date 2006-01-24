@@ -539,6 +539,19 @@ config USB_ZD1201
 	  To compile this driver as a module, choose M here: the
 	  module will be called zd1201.
 
+config PRISM54_USB
+	tristate "Linksys USB wireless adapters"
+	depends on USB && IEEE80211 && NET_RADIO && IEEE80211_SOFTMAC && EXPERIMENTAL
+	select FW_LOADER
+	---help---
+	  This enables support for USB wireless adapters such as
+	  Linksys WUSB54G(+P).
+
+	  If you enable this you will need a firmware file as well.
+	  You will need to copy this to /lib/firmware/isl3890usb.
+	  You can get this firmware file from the Prism54 project page:
+	  <http://prism54.org>
+
 source "drivers/net/wireless/hostap/Kconfig"
 source "drivers/net/wireless/bcm43xx/Kconfig"
 source "drivers/net/wireless/zd1211rw/Kconfig"
