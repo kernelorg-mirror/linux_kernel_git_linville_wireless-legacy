@@ -1195,7 +1195,6 @@ p54u_disconnect(struct usb_interface *interface)
 }
 
 static struct usb_driver p54u_driver = {
-	.owner = THIS_MODULE,
 	.name = DRV_NAME,
 	.probe = p54u_probe,
 	.disconnect = p54u_disconnect,
