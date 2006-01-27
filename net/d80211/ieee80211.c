@@ -1,6 +1,6 @@
 /*
  * Copyright 2002-2005, Instant802 Networks, Inc.
- * Copyright 2005, Devicescape Software, Inc.
+ * Copyright 2005-2006, Devicescape Software, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -3874,6 +3874,8 @@ static struct net_device *ieee80211_if_add(struct net_device *dev,
 
 	memcpy(wds_dev->dev_addr, dev->dev_addr, ETH_ALEN);
 	wds_dev->hard_start_xmit = ieee80211_subif_start_xmit;
+	wds_dev->wireless_handlers =
+		(struct iw_handler_def *) &ieee80211_iw_handler_def;
         wds_dev->do_ioctl = ieee80211_ioctl;
 	wds_dev->change_mtu = ieee80211_change_mtu;
         wds_dev->tx_timeout = ieee80211_tx_timeout;
@@ -4421,6 +4423,8 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 	memcpy(dev->name, "wlan%d", 7);
 
         dev->hard_start_xmit = ieee80211_subif_start_xmit;
+	dev->wireless_handlers =
+		(struct iw_handler_def *) &ieee80211_iw_handler_def;
         dev->do_ioctl = ieee80211_ioctl;
 	dev->change_mtu = ieee80211_change_mtu;
         dev->tx_timeout = ieee80211_tx_timeout;
@@ -4510,6 +4514,8 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 
 	ether_setup(mdev);
 	mdev->hard_start_xmit = ieee80211_master_start_xmit;
+	mdev->wireless_handlers =
+		(struct iw_handler_def *) &ieee80211_iw_handler_def;
         mdev->do_ioctl = ieee80211_ioctl;
 	mdev->change_mtu = ieee80211_change_mtu;
         mdev->tx_timeout = ieee80211_tx_timeout;
