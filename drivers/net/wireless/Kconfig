@@ -517,6 +517,8 @@ config BCM43XX_D80211_DEBUG
 	  Say Y, because the driver is still very experimental and
 	  this will help you get it running.
 
+source "drivers/net/wireless/rt2x00/Kconfig"
+
 # yes, this works even when no drivers are selected
 config NET_WIRELESS
 	bool
