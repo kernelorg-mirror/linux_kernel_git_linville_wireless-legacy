@@ -19,6 +19,12 @@
 #include "bcm43xx_debugfs.h"
 #include "bcm43xx_leds.h"
 
+/* workaround */
+#undef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
+# define CONFIG_BCM43XX_DEBUG
+#endif
+
 
 #define DRV_NAME			__stringify(KBUILD_MODNAME)
 #define DRV_VERSION			__stringify(BCM43xx_VERSION)
