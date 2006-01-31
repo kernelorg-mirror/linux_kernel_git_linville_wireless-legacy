@@ -19,21 +19,11 @@
 #include "bcm43xx_debugfs.h"
 #include "bcm43xx_leds.h"
 
-/* workaround */
-#undef CONFIG_BCM43XX_DEBUG
-#ifdef CONFIG_BCM43XX_D80211_DEBUG
-# define CONFIG_BCM43XX_DEBUG
-#endif
 
-
-#define DRV_NAME			__stringify(KBUILD_MODNAME)
-#define DRV_VERSION			__stringify(BCM43xx_VERSION)
-#define BCM43xx_DRIVER_NAME		DRV_NAME " driver " DRV_VERSION
-#define PFX				DRV_NAME ": "
+#define PFX				KBUILD_MODNAME ": "
 
 #define BCM43xx_SWITCH_CORE_MAX_RETRIES	10
 #define BCM43xx_IRQWAIT_MAX_RETRIES	50
-#define BCM43xx_TX_TIMEOUT		(10 * HZ)
 
 #define BCM43xx_IO_SIZE			8192
 #define BCM43xx_REG_ACTIVE_CORE		0x80
@@ -383,7 +373,7 @@ enum {
 #ifdef assert
 # undef assert
 #endif
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 #define assert(expr) \
 	do {									\
 		if (unlikely(!(expr))) {					\
@@ -404,35 +394,17 @@ enum {
 #ifdef dprintkl
 # undef dprintkl
 #endif
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 # define dprintkl		printkl
 #else
 # define dprintkl(f, x...)	do { /* nothing */ } while (0)
-#endif
-
-/* Helper macro for if branches.
- * An if branch marked with this macro is only taken in DEBUG mode.
- * Example:
- *	if (DEBUG_ONLY(foo == bar)) {
- *		do something
- *	}
- *	In DEBUG mode, the branch will be taken if (foo == bar).
- *	In non-DEBUG mode, the branch will never be taken.
- */
-#ifdef DEBUG_ONLY
-# undef DEBUG_ONLY
-#endif
-#ifdef CONFIG_BCM43XX_DEBUG
-# define DEBUG_ONLY(x)	(x)
-#else
-# define DEBUG_ONLY(x)	0
 #endif
 
 /* debugging printk() */
 #ifdef dprintk
 # undef dprintk
 #endif
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 # define dprintk(f, x...)  do { printk(f ,##x); } while (0)
 #else
 # define dprintk(f, x...)  do { /* nothing */ } while (0)
@@ -760,7 +732,7 @@ struct bcm43xx_private {
 	const struct firmware *initvals1;
 
 	/* Debugging stuff follows. */
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 	struct bcm43xx_dfsentry *dfsentry;
 	atomic_t mmio_print_cnt;
 	atomic_t pcicfg_print_cnt;
@@ -807,7 +779,7 @@ struct bcm43xx_lopair * bcm43xx_get_lopair(struct bcm43xx_phyinfo *phy,
 
 
 /* MMIO read/write functions. Debug and non-debug variants. */
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 
 static inline
 u16 bcm43xx_read16(struct bcm43xx_private *bcm, u16 offset)
@@ -920,7 +892,7 @@ int bcm43xx_pci_write_config32(struct bcm43xx_private *bcm, int offset, u32 valu
 #define bcm43xx_pciprint_enable(bcm)		atomic_inc(&(bcm)->pcicfg_print_cnt)
 #define bcm43xx_pciprint_disable(bcm)		atomic_dec(&(bcm)->pcicfg_print_cnt)
 
-#else /* CONFIG_BCM43XX_DEBUG*/
+#else /* CONFIG_BCM43XX_D80211_DEBUG*/
 
 #define bcm43xx_read16(bcm, offset)		ioread16((bcm)->mmio_addr + core_offset(bcm) + (offset))
 #define bcm43xx_write16(bcm, offset, value)	iowrite16((value), (bcm)->mmio_addr + core_offset(bcm) + (offset))
@@ -938,7 +910,7 @@ int bcm43xx_pci_write_config32(struct bcm43xx_private *bcm, int offset, u32 valu
 #define bcm43xx_pciprint_enable(bcm)		do { /* nothing */ } while (0)
 #define bcm43xx_pciprint_disable(bcm)		do { /* nothing */ } while (0)
 
-#endif /* CONFIG_BCM43XX_DEBUG*/
+#endif /* CONFIG_BCM43XX_D80211_DEBUG*/
 
 
 /** Limit a value between two limits */

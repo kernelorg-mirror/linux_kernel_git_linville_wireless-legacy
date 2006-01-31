@@ -75,10 +75,10 @@ int request_slot(struct bcm43xx_dmaring *ring)
 	ring->current_slot = slot;
 	ring->used_slots++;
 
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 	if (ring->used_slots > ring->max_used_slots)
 		ring->max_used_slots = ring->used_slots;
-#endif /* CONFIG_BCM43XX_DEBUG*/
+#endif /* CONFIG_BCM43XX_D80211_DEBUG*/
 
 	return slot;
 }
@@ -956,7 +956,7 @@ void bcm43xx_dma_rx(struct bcm43xx_dmaring *ring)
 	u32 status;
 	u16 descptr;
 	int slot, current_slot;
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 	int used_slots = 0;
 #endif
 
@@ -969,7 +969,7 @@ void bcm43xx_dma_rx(struct bcm43xx_dmaring *ring)
 	slot = ring->current_slot;
 	for ( ; slot != current_slot; slot = next_slot(ring, slot)) {
 		dma_rx(ring, &slot);
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 		if (++used_slots > ring->max_used_slots)
 			ring->max_used_slots = used_slots;
 #endif

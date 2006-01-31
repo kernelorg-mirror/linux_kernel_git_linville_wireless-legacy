@@ -82,13 +82,13 @@ static int modparam_noleds;
 module_param_named(noleds, modparam_noleds, int, 0444);
 MODULE_PARM_DESC(noleds, "Turn off all LED activity");
 
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 static char modparam_fwpostfix[64];
 module_param_string(fwpostfix, modparam_fwpostfix, 64, 0444);
 MODULE_PARM_DESC(fwpostfix, "Postfix for .fw files. Useful for debugging.");
 #else
 # define modparam_fwpostfix  ""
-#endif /* CONFIG_BCM43XX_DEBUG*/
+#endif /* CONFIG_BCM43XX_D80211_DEBUG*/
 
 
 /* If you want to debug with just a single device, enable this,
@@ -1786,12 +1786,12 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 	int activity = 0;
 	unsigned long flags;
 
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 	u32 _handled = 0x00000000;
 # define bcmirq_handled(irq)	do { _handled |= (irq); } while (0)
 #else
 # define bcmirq_handled(irq)	do { /* nothing */ } while (0)
-#endif /* CONFIG_BCM43XX_DEBUG*/
+#endif /* CONFIG_BCM43XX_D80211_DEBUG*/
 
 	spin_lock_irqsave(&bcm->lock, flags);
 	reason = bcm->irq_reason;
@@ -1878,7 +1878,7 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 	bcmirq_handled(~(bcm->irq_savedstate));
 	/* IRQ_PIO_WORKAROUND is handled in the top-half. */
 	bcmirq_handled(BCM43xx_IRQ_PIO_WORKAROUND);
-#ifdef CONFIG_BCM43XX_DEBUG
+#ifdef CONFIG_BCM43XX_D80211_DEBUG
 	if (unlikely(reason & ~_handled)) {
 		printkl(KERN_WARNING PFX
 			"Unhandled IRQ! Reason: 0x%08x,  Unhandled: 0x%08x,  "
@@ -2224,7 +2224,7 @@ static int bcm43xx_initialize_irq(struct bcm43xx_private *bcm)
 	}
 #endif
 	res = request_irq(bcm->irq, bcm43xx_interrupt_handler,
-			  SA_SHIRQ, DRV_NAME, bcm);
+			  SA_SHIRQ, KBUILD_MODNAME, bcm);
 	if (res) {
 		printk(KERN_ERR PFX "Cannot register IRQ%d\n", bcm->irq);
 		return -EFAULT;
@@ -4174,7 +4174,7 @@ static int bcm43xx_attach_board(struct bcm43xx_private *bcm)
 	}
 #endif
 
-	err = pci_request_regions(pci_dev, DRV_NAME);
+	err = pci_request_regions(pci_dev, KBUILD_MODNAME);
 	if (err) {
 		printk(KERN_ERR PFX
 		       "could not access PCI resources (%i)\n", err);
@@ -4691,7 +4691,7 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 	if (!ieee)
 		goto out;
 	ieee->version = IEEE80211_VERSION;
-	ieee->name = DRV_NAME;
+	ieee->name = KBUILD_MODNAME;
 	ieee->host_gen_beacon = 1;
 	ieee->rx_includes_fcs = 1;
 	ieee->tx = bcm43xx_net_hard_start_xmit;
@@ -4716,7 +4716,7 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 	/* initialize the bcm43xx_private struct */
 	bcm = bcm43xx_priv(net_dev);
 	memset(bcm, 0, sizeof(*bcm));
-	wq = create_workqueue(DRV_NAME "_wq");
+	wq = create_workqueue(KBUILD_MODNAME "_wq");
 	if (!wq) {
 		err = -ENOMEM;
 		goto err_free_netdev;
@@ -4890,7 +4890,7 @@ static int bcm43xx_resume(struct pci_dev *pdev)
 #endif				/* CONFIG_PM */
 
 static struct pci_driver bcm43xx_pci_driver = {
-	.name = BCM43xx_DRIVER_NAME,
+	.name = KBUILD_MODNAME,
 	.id_table = bcm43xx_pci_tbl,
 	.probe = bcm43xx_init_one,
 	.remove = __devexit_p(bcm43xx_remove_one),
@@ -4902,7 +4902,7 @@ static struct pci_driver bcm43xx_pci_driver = {
 
 static int __init bcm43xx_init(void)
 {
-	printk(KERN_INFO BCM43xx_DRIVER_NAME "\n");
+	printk(KERN_INFO KBUILD_MODNAME " driver\n");
 	bcm43xx_debugfs_init();
 	return pci_register_driver(&bcm43xx_pci_driver);
 }
