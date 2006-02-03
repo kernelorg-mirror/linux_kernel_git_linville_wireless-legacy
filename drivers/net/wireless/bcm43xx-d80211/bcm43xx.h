@@ -731,6 +731,9 @@ struct bcm43xx_private {
 	const struct firmware *initvals0;
 	const struct firmware *initvals1;
 
+	/* Cached beacon template while uploading the template. */
+	struct sk_buff *cached_beacon;
+
 	/* Debugging stuff follows. */
 #ifdef CONFIG_BCM43XX_D80211_DEBUG
 	struct bcm43xx_dfsentry *dfsentry;

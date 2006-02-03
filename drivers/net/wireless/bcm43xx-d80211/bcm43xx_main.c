@@ -1695,44 +1695,24 @@ void handle_irq_pmq(struct bcm43xx_private *bcm)
 	bcm43xx_write16(bcm, BCM43xx_MMIO_PS_STATUS, 0x0002);
 }
 
-static void bcm43xx_generate_beacon_template(struct bcm43xx_private *bcm,
-					     u16 ram_offset, u16 shm_size_offset)
+static void bcm43xx_write_beacon_template(struct bcm43xx_private *bcm,
+					  u16 ram_offset,
+					  u16 shm_size_offset)
 {
-	u32 value;
-	u16 size = 0;
+	u32 tmp;
+	u16 i, size;
+	const u8 *data;
 
-	/* Timestamp. */
-	//FIXME: assumption: The chip sets the timestamp
-	value = 0;
-	bcm43xx_ram_write(bcm, ram_offset++, value);
-	bcm43xx_ram_write(bcm, ram_offset++, value);
-	size += 8;
+	data = (const u8 *)(bcm->cached_beacon->data);
+	size = min(bcm->cached_beacon->len, (unsigned int)17);
 
-	/* Beacon Interval / Capability Information */
-	value = 0x0000;//FIXME: Which interval?
-	value |= (1 << 0) << 16; /* ESS */
-	value |= (1 << 2) << 16; /* CF Pollable */	//FIXME?
-	value |= (1 << 3) << 16; /* CF Poll Request */	//FIXME?
-//FIXME: open WEP	if (!bcm->ieee->open_wep)
-		value |= (1 << 4) << 16; /* Privacy */
-	bcm43xx_ram_write(bcm, ram_offset++, value);
-	size += 4;
-
-	/* SSID */
-	//TODO
-
-	/* FH Parameter Set */
-	//TODO
-
-	/* DS Parameter Set */
-	//TODO
-
-	/* CF Parameter Set */
-	//TODO
-
-	/* TIM */
-	//TODO
-
+	for (i = 0; i < size; i += sizeof(u32)) {
+		tmp = (u32)((data + i)[0]);
+		tmp |= (u32)((data + i)[1]) << 8;
+		tmp |= (u32)((data + i)[2]) << 16;
+		tmp |= (u32)((data + i)[3]) << 24;
+		bcm43xx_ram_write(bcm, ram_offset + i, tmp);
+	}
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, shm_size_offset, size);
 }
 
@@ -1744,7 +1724,22 @@ void handle_irq_beacon(struct bcm43xx_private *bcm)
 	bcm->irq_savedstate &= ~BCM43xx_IRQ_BEACON;
 	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD);
 
+	if (!bcm->cached_beacon) {
+		struct ieee80211_tx_control control;
+
+		/* No cached template available, yet.
+		 * Request the 80211 subsystem to generate a new beacon
+		 * frame and use it as template.
+		 */
+		bcm->cached_beacon = ieee80211_beacon_get(bcm->net_dev, 0, &control);
+		if (!bcm->cached_beacon) {
+			dprintkl(KERN_WARNING PFX "Could not generate beacon template.\n");
+			goto ack;
+		}
+	}
+
 	if ((status & 0x1) && (status & 0x2)) {
+ack:
 		/* ACK beacon IRQ. */
 		bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON,
 				BCM43xx_IRQ_BEACON);
@@ -1752,12 +1747,12 @@ void handle_irq_beacon(struct bcm43xx_private *bcm)
 		return;
 	}
 	if (!(status & 0x1)) {
-		bcm43xx_generate_beacon_template(bcm, 0x68, 0x18);
+		bcm43xx_write_beacon_template(bcm, 0x68, 0x18);
 		status |= 0x1;
 		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD, status);
 	}
 	if (!(status & 0x2)) {
-		bcm43xx_generate_beacon_template(bcm, 0x468, 0x1A);
+		bcm43xx_write_beacon_template(bcm, 0x468, 0x1A);
 		status |= 0x2;
 		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD, status);
 	}
@@ -4790,6 +4785,7 @@ static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 	ieee80211_unregister_hw(net_dev);
 	bcm43xx_detach_board(bcm);
 	destroy_workqueue(bcm->workqueue);
+	kfree_skb(bcm->cached_beacon);
 	assert(bcm->ucode == NULL);
 	ieee80211_free_hw(net_dev);
 	kfree(ieee);
