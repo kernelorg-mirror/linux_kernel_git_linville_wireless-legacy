@@ -55,8 +55,8 @@ if [ -z "$(grep -e bcm43xx /proc/modules)" ]; then
 	exit 1
 fi
 
-add_sta_source="./.add_sta.c"
-add_sta="./.add_sta"
+add_sta_source="/tmp/add_sta.c"
+add_sta="/tmp/add_sta"
 cat > $add_sta_source <<__EOF__
 #include <stdint.h>
 #include <string.h>
