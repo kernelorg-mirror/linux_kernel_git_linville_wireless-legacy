@@ -4785,7 +4785,8 @@ static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 	ieee80211_unregister_hw(net_dev);
 	bcm43xx_detach_board(bcm);
 	destroy_workqueue(bcm->workqueue);
-	kfree_skb(bcm->cached_beacon);
+	if (bcm->cached_beacon)
+		kfree_skb(bcm->cached_beacon);
 	assert(bcm->ucode == NULL);
 	ieee80211_free_hw(net_dev);
 	kfree(ieee);
