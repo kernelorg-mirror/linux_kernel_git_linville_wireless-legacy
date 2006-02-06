@@ -629,8 +629,8 @@ void ieee80211_free_hw(struct net_device *dev);
 /* Receive frame callback function. The low-level driver uses this function to
  * send received frames to the IEEE 802.11 code. Receive buffer (skb) must
  * start with IEEE 802.11 header. */
-void ieee80211_rx(struct net_device *dev, struct sk_buff *skb,
-		  struct ieee80211_rx_status *status);
+void __ieee80211_rx(struct net_device *dev, struct sk_buff *skb,
+		    struct ieee80211_rx_status *status);
 void ieee80211_rx_irqsafe(struct net_device *dev, struct sk_buff *skb,
 			  struct ieee80211_rx_status *status);
 

@@ -3261,8 +3261,8 @@ static void ieee80211_sta_rx_broadcast(struct ieee80211_txrx_data *rx)
  * This is the receive path handler. It is called by a low level driver when an
  * 802.11 MPDU is received from the hardware.
  */
-void ieee80211_rx(struct net_device *dev, struct sk_buff *skb,
-		  struct ieee80211_rx_status *status)
+void __ieee80211_rx(struct net_device *dev, struct sk_buff *skb,
+		    struct ieee80211_rx_status *status)
 {
 	struct ieee80211_local *local = dev->priv;
 	struct sta_info *sta;
@@ -3553,7 +3553,7 @@ static void ieee80211_tasklet_handler(unsigned long data)
 			/* Clear skb->type in order to not confuse kernel
 			 * netstack. */
 			skb->pkt_type = 0;
-			ieee80211_rx(skb->dev, skb, rx_status);
+			__ieee80211_rx(skb->dev, skb, rx_status);
 			kfree(rx_status);
 			break;
 		case ieee80211_tx_status_msg:
@@ -4884,7 +4884,7 @@ EXPORT_SYMBOL(ieee80211_register_hw);
 EXPORT_SYMBOL(ieee80211_update_hw);
 EXPORT_SYMBOL(ieee80211_unregister_hw);
 EXPORT_SYMBOL(ieee80211_free_hw);
-EXPORT_SYMBOL(ieee80211_rx);
+EXPORT_SYMBOL(__ieee80211_rx);
 EXPORT_SYMBOL(ieee80211_tx_status);
 EXPORT_SYMBOL(ieee80211_beacon_get);
 EXPORT_SYMBOL(ieee80211_get_buffered_bc);
