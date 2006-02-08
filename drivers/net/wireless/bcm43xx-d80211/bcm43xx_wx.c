@@ -39,16 +39,6 @@
 #include "bcm43xx_main.h"
 #include "bcm43xx_radio.h"
 
-/* Define to enable a printk on each wx handler function invocation */
-//#define BCM43xx_WX_DEBUG
-
-
-#ifdef BCM43xx_WX_DEBUG
-# define printk_wx		printk
-#else
-# define printk_wx(x...)	do { /* nothing */ } while (0)
-#endif
-#define wx_enter()		printk_wx(KERN_INFO PFX "WX handler called: %s\n", __FUNCTION__);
 
 #define MAX_WX_STRING		80
 
@@ -61,8 +51,6 @@ static int bcm43xx_wx_set_nick(struct net_device *net_dev,
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
 	unsigned long flags;
 	size_t len;
-
-	wx_enter();
 
 	spin_lock_irqsave(&bcm->lock, flags);
 	len =  min((size_t)data->data.length, (size_t)IW_ESSID_MAX_SIZE);
@@ -82,8 +70,6 @@ static int bcm43xx_wx_get_nick(struct net_device *net_dev,
 	unsigned long flags;
 	size_t len;
 
-	wx_enter();
-
 	spin_lock_irqsave(&bcm->lock, flags);
 	len = strlen(bcm->nick) + 1;
 	memcpy(extra, bcm->nick, len);
@@ -102,8 +88,6 @@ static int bcm43xx_wx_set_interfmode(struct net_device *net_dev,
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
 	unsigned long flags;
 	int mode, err = 0;
-
-	wx_enter();
 
 	mode = *((int *)extra);
 	switch (mode) {
@@ -155,8 +139,6 @@ static int bcm43xx_wx_get_interfmode(struct net_device *net_dev,
 	unsigned long flags;
 	int mode;
 
-	wx_enter();
-
 	spin_lock_irqsave(&bcm->lock, flags);
 	mode = bcm->current_core->radio->interfmode;
 	spin_unlock_irqrestore(&bcm->lock, flags);
@@ -188,8 +170,6 @@ static int bcm43xx_wx_set_shortpreamble(struct net_device *net_dev,
 	unsigned long flags;
 	int on;
 
-	wx_enter();
-
 	on = *((int *)extra);
 	spin_lock_irqsave(&bcm->lock, flags);
 	bcm->short_preamble = !!on;
@@ -206,8 +186,6 @@ static int bcm43xx_wx_get_shortpreamble(struct net_device *net_dev,
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
 	unsigned long flags;
 	int on;
-
-	wx_enter();
 
 	spin_lock_irqsave(&bcm->lock, flags);
 	on = bcm->short_preamble;
