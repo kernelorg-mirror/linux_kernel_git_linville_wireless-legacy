@@ -2174,6 +2174,13 @@ M:	corey@world.std.com
 L:	linux-kernel@vger.kernel.org
 S:	Maintained
 
+Ralink rt2x00 WLAN driver
+P: rt2x00 project
+M: rt2400-devel@lists.sourceforge.net
+L: rt2400-devel@lists.sourceforge.net
+W: http://rt2x00.serialmonkey.com/
+S: Maintained
+
 RANDOM NUMBER DRIVER
 P:	Matt Mackall
 M:	mpm@selenic.com
