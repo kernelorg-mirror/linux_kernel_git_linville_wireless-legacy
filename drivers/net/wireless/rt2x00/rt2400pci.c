@@ -2268,11 +2268,15 @@ rt2400pci_remove(struct pci_dev *pci_dev)
 }
 
 #ifdef CONFIG_PM
+static int rt2400pci_suspend(struct pci_dev *pci_dev, pm_message_t state);
+static int rt2400pci_resume(struct pci_dev *pci_dev);
+
 static int
 rt2400pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 {
 	struct net_device	*net_dev = pci_get_drvdata(pci_dev);
 	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
+	int			counter = 0;
 	u32			reg = 0;
 
 	NOTICE("Going to sleep.\n");
@@ -2280,21 +2284,42 @@ rt2400pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	if(ieee80211_netif_oper(net_dev, NETIF_DETACH))
 		return -EBUSY;
 
-	reg = 0;
+	rt2x00_register_read(rt2x00pci, PWRCSR1, &reg);
 	rt2x00_set_field32(&reg, PWRCSR1_SET_STATE, 1);
 	rt2x00_set_field32(&reg, PWRCSR1_BBP_DESIRE_STATE, 1);
 	rt2x00_set_field32(&reg, PWRCSR1_RF_DESIRE_STATE, 1);
 	rt2x00_set_field32(&reg, PWRCSR1_PUT_TO_SLEEP, 1);
 	rt2x00_register_write(rt2x00pci, PWRCSR1, reg);
 
-	if(pci_enable_wake(pci_dev, pci_choose_state(pci_dev, state), 1)
-	|| pci_save_state(pci_dev)
-	|| pci_set_power_state(pci_dev, pci_choose_state(pci_dev, state))){
-		ERROR("Failed to suspend device.\n");
-		return -EIO;
+	/*
+	 * Device is not guarenteed to be asleep yet.
+	 * We must wait untill the register indicates
+	 * device has been correctly put to sleep.
+	 */
+	for(counter = 0; counter < REGISTER_BUSY_COUNT; counter++){
+		rt2x00_register_read(rt2x00pci, PWRCSR1, &reg);
+		if((rt2x00_get_field32(reg, PWRCSR1_BBP_CURR_STATE) == 1)
+		&& (rt2x00_get_field32(reg, PWRCSR1_RF_CURR_STATE) == 1))
+			break;
+		NOTICE("Waiting for device to sleep.\n");
+		msleep(10);
 	}
 
+	if(counter == REGISTER_BUSY_COUNT)
+		goto exit;
+
+	if(pci_enable_wake(pci_dev, pci_choose_state(pci_dev, state), 1)
+	|| pci_save_state(pci_dev)
+	|| pci_set_power_state(pci_dev, pci_choose_state(pci_dev, state)))
+		goto exit;
+
 	return 0;
+
+exit:
+	ERROR("Failed to suspend device.\n");
+
+	rt2400pci_resume(pci_dev);
+	return -EIO;
 }
 
 static int
@@ -2313,6 +2338,7 @@ rt2400pci_resume(struct pci_dev *pci_dev)
 		return -EIO;
 	}
 
+	rt2x00_register_read(rt2x00pci, PWRCSR1, &reg);
 	rt2x00_set_field32(&reg, PWRCSR1_SET_STATE, 1);
 	rt2x00_set_field32(&reg, PWRCSR1_BBP_DESIRE_STATE, 3);
 	rt2x00_set_field32(&reg, PWRCSR1_RF_DESIRE_STATE, 3);

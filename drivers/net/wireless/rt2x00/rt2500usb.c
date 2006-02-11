@@ -2121,11 +2121,16 @@ rt2500usb_disconnect(struct usb_interface *usb_intf)
 }
 
 #ifdef CONFIG_PM
+static int rt2500usb_suspend(
+	struct usb_interface *usb_intf, pm_message_t state);
+static int rt2500usb_resume(struct usb_interface *usb_intf);
+
 static int
 rt2500usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 {
 	struct net_device	*net_dev = usb_get_intfdata(usb_intf);
 	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	int			counter = 0;
 	u16			reg = 0;
 
 	NOTICE("Going to sleep.\n");
@@ -2133,14 +2138,29 @@ rt2500usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	if(ieee80211_netif_oper(net_dev, NETIF_DETACH))
 		return -EBUSY;
 
-	reg = 0;
+	rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_SET_STATE, 1);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_BBP_DESIRE_STATE, 1);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_RF_DESIRE_STATE, 1);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_PUT_TO_SLEEP, 1);
 	rt2x00_register_write(rt2x00usb, MAC_CSR17, reg);
 
+	/*
+	 * Device is not guarenteed to be asleep yet.
+	 * We must wait untill the register indicates
+	 * device has been correctly put to sleep.
+	 */
+	for(counter = 0; counter < REGISTER_BUSY_COUNT; counter++){
+		rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
+		if((rt2x00_get_field16_nb(reg, MAC_CSR17_BBP_CURR_STATE) == 1)
+		&& (rt2x00_get_field16_nb(reg, MAC_CSR17_RF_CURR_STATE) == 1))
 	return 0;
+		NOTICE("Waiting for device to sleep.\n");
+		msleep(10);
+	}
+
+	rt2500usb_resume(usb_intf);
+	return -EIO;
 }
 
 static int
@@ -2152,6 +2172,7 @@ rt2500usb_resume(struct usb_interface *usb_intf)
 
 	NOTICE("Waking up.\n");
 
+	rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_SET_STATE, 1);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_BBP_DESIRE_STATE, 3);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_RF_DESIRE_STATE, 3);
