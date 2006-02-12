@@ -14,24 +14,21 @@ following text.
 *** wpa_supplicant tool are required. We are working on it...
 
 
-1)  You need to patch the kernel with latest ieee80211-devicescape patchset:
-    ftp://ftp.kernel.org/pub/linux/kernel/people/jbenc/ieee80211-devicescape-XXXXXX.tar.bz2
-    These patches are diffed against the netdev-2.6 GIT tree. See
-    the file GIT-ORIGIN for more information.
-    It is usually a good idea to apply them to the netdev-2.6 code.
-    If you want a patch against Mainline Vanilla Kernel, there are inofficial
-    patches available at:
-    ftp://ftp.berlios.de/pub/bcm43xx/dscape_vanilla/
-
-    Getting latest netdev-2.6 kernel using Cogito:
-    cg-clone http://www.kernel.org/pub/scm/linux/kernel/git/jgarzik/netdev-2.6.git
+1)  You need to patch the kernel with the ieee80211-devicescape stack
+    and the bcm43xx-dscape port.
+    Both are available in one cummulative at:
+    ftp://ftp.bu3sch.de/bcm43xx-snapshots/all-in-one/bcm43xx-dscape/
+    Read the instructions on http://bcm43xx.berlios.de/ for how to apply
+    this patch.
 
     Patch the kernel, compile and install it.
-    When configuring, enable "Networking/Generic IEEE 802.11 Networking Stack"
+    When configuring, enable
+    "Networking/Generic IEEE 802.11 Networking Stack (dscape)"
+    and
+    "Device Drivers/Network device support/Wireless LAN (non-hamradio)/Broadcom BCM43xx wireless support (DeviceScape stack)"
     Reboot.
-    If you configured dscape as modules, load the dscape modules:
-    modprobe 80211
-    modprobe rate_control
+    If you configured dscape as modules, load the dscape module:
+    modprobe d80211
 
 2)  Add dscape support to wpa_supplicant:
     Download latest stable version of wpa_supplicant from:
@@ -57,31 +54,25 @@ following text.
 		priority=3
 	}
 
-4)  Download and compile the bcm43xx-dscape driver.
-    Snapshots can be downloaded from:
-    ftp://ftp.berlios.de/pub/bcm43xx/snapshots/bcm43xx-dscape-XXXXXXXX.tar.bz2
-    UnTar the archive and type make to build the driver.
+4)  Take a bottle of your favourite beer, open it and take a swallow.
 
-5)  Take a bottle of your favourite beer, open it and take a swallow.
-
-6)  Now it's time to bring the driver up.
-    Do insmod ./bcm43xx.ko to load the driver.
+5)  Now it's time to bring the driver up.
+    Do modprobe bcm43xx-d80211 to load the driver.
     There is an ugly bash script to bring the driver up after insmod.
-    It's found in the bcm43xx-dscape package and is called "sta_up.sh"
-    Call ./sta_up.sh --help to get some usage information.
-    It may suffice to call ./sta_up.sh without any parameters. See
+    It is found in the "scripts" subdirectory of the patched kernel
+    tree and is called "bcm43xx-d80211-sta_up.sh".
+    Call scripts/bcm43xx-d80211-sta_up.sh --help to get some usage information.
+    It may suffice to call scripts/bcm43xx-d80211-sta_up.sh without any parameters. See
     the help. Default parameters, which are used when called without parameters,
     are explained there.
 
-7)  If you want to access the internet, make sure your default route
+6)  If you want to access the internet, make sure your default route
     is correctly set up with your gateway's IP:
     route add default gw 192.168.xxx.xxx
 
-8)  Take another swallow from your bottle of beer and test if it works:
+7)  Take another swallow from your bottle of beer and test if it works:
     ping www.kernel.org
 
-9)  If it works, drink the rest of your beer. Otherwise read this HOWTO again,
+8)  If it works, drink the rest of your beer. Otherwise read this HOWTO again,
     and again and again. Complain to bcm43xx-dev@lists.berlios.de, if it still
     does not work.
-
-
