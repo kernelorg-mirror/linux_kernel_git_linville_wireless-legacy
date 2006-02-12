@@ -110,13 +110,13 @@ struct bcm43xx_txhdr {
 
 struct sk_buff;
 
-void FASTCALL(bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
-				     struct bcm43xx_txhdr *txhdr,
-				     const unsigned char *fragment_data,
-				     const unsigned int fragment_len,
-				     const int is_first_fragment,
-				     const u16 cookie,
-				     struct ieee80211_tx_control *txctl));
+void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
+			    struct bcm43xx_txhdr *txhdr,
+			    const unsigned char *fragment_data,
+			    const unsigned int fragment_len,
+			    const int is_first_fragment,
+			    const u16 cookie,
+			    struct ieee80211_tx_control *txctl);
 
 /* RX header as received from the hardware. */
 struct bcm43xx_rxhdr {
@@ -253,9 +253,9 @@ int bcm43xx_is_cck_rate(int rate)
 void bcm43xx_tsf_read(struct bcm43xx_private *bcm, u64 *tsf);
 void bcm43xx_tsf_write(struct bcm43xx_private *bcm, u64 tsf);
 
-void FASTCALL(bcm43xx_rx(struct bcm43xx_private *bcm,
-			 struct sk_buff *skb,
-			 struct bcm43xx_rxhdr *rxhdr));
+void bcm43xx_rx(struct bcm43xx_private *bcm,
+		struct sk_buff *skb,
+		struct bcm43xx_rxhdr *rxhdr);
 
 void bcm43xx_set_iwmode(struct bcm43xx_private *bcm,
 			int iw_mode);
