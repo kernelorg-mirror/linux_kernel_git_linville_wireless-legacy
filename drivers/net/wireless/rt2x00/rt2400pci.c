@@ -399,14 +399,8 @@ static void
 rt2400pci_config_channel(struct rt2x00_pci *rt2x00pci,
 	int rf2, int channel, int freq)
 {
-	u32			rf1 = 0;
-	u32			rf3 = 0;
-
-	rf1 = cpu_to_le32(0x00022058);
-	if(rt2x00_rf(&rt2x00pci->chip, RF2420))
-		rf3 = cpu_to_le32(0x00000111);
-	else
-		rf3 = cpu_to_le32(0x00000101);
+	u32			rf1 = rt2x00pci->rf1;
+	u32			rf3 = rt2x00pci->rf3;
 
 	INFO("Switching channel. RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x.\n",
 		rf1, rf2, rf3);
@@ -1870,30 +1864,61 @@ rt2400pci_init_hw_channels(struct rt2x00_pci *rt2x00pci,
 	struct ieee80211_channel *channels)
 {
 	int				counter = 0;
+	u16				eeprom = 0;
+	u32 vals[] = {
+		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016,
+		0x000c202a, 0x000c203e, 0x000c2052, 0x000c2066,
+		0x000c207a, 0x000c208e, 0x000c20a2, 0x000c20b6,
+		0x000c20ca, 0x000c20fa
+	};
 
 	/*
-	 * Put the initialization of channels 1-13 in a loop,
-	 * channel 14 needs to be initialized seperately.
+	 * Channel initialization.
+	 * First we set the basic variables.
 	 */
 	for(counter = 0; counter < 13; counter++){
 		channels[counter].chan = counter + 1;
-		channels[counter].freq =
-			2407 + ((counter + 1) * 5);
-		channels[counter].val =
-			cpu_to_le32(0x000c1fda + (counter * 0x14));
-		channels[counter].flag =
-			IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN
-			| IEEE80211_CHAN_W_IBSS;
+		channels[counter].freq = 2407 + ((counter + 1) * 5);
+		channels[counter].flag = IEEE80211_CHAN_W_IBSS
+			| IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
+		channels[counter].val = cpu_to_le32(vals[counter]);
+		channels[counter].antenna_max = 0xff;
+	}
+
+	channels[13].chan = 14;
+	channels[13].freq = 2484;
+	channels[13].flag = IEEE80211_CHAN_W_IBSS
+		| IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
+	channels[13].val = cpu_to_le32(vals[13]);
+	channels[13].antenna_max = 0xff;
+
+	/*
+	 * Set TX power, each EEPROM TXpower entry
+	 * contains the TXpower value for 2 channels.
+	 */
+	for(counter = 0; counter < EEPROM_TXPOWER_SIZE; counter++){
+		rt2x00_eeprom_read(rt2x00pci,
+			EEPROM_TXPOWER_START + counter, &eeprom);
+
+		channels[(counter * 2)].power_level =
+			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_1);
+		if(channels[(counter * 2)].power_level > 0x7f)
+			channels[(counter * 2)].power_level = 0x27;
+
+		channels[(counter * 2) + 1].power_level =
+			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_2);
+		if(channels[(counter * 2) + 1].power_level > 0x7f)
+			channels[(counter * 2) + 1].power_level = 0x27;
 	}
 
 	/*
-	 * Channel 14 initialization.
+	 * Set device specific, but channel independent RF values.
 	 */
-	channels[13].chan = 14;
-	channels[13].freq = 2484;
-	channels[13].val = cpu_to_le32(0x000c20fa);
-	channels[13].flag = IEEE80211_CHAN_W_SCAN |
-		IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_IBSS;
+	rt2x00pci->rf1 = cpu_to_le32(0x00022058);
+	if(rt2x00_rf(&rt2x00pci->chip, RF2420))
+		rt2x00pci->rf3 = cpu_to_le32(0x00000111);
+	else
+		rt2x00pci->rf3 = cpu_to_le32(0x00000101);
 }
 
 static void
