@@ -1772,29 +1772,6 @@ rt2400pci_tx_last_beacon(struct net_device *net_dev)
 }
 
 /*
- * IEEE80211 configuration block.
- */
-static struct ieee80211_hw ieee80211_hw = {
-	.version		= IEEE80211_VERSION,
-	.name			= "rt2400pci",
-	.tx			= rt2400pci_tx,
-	.reset			= rt2400pci_reset,
-	.open			= rt2400pci_open,
-	.stop			= rt2400pci_stop,
-	.config			= rt2400pci_config,
-	.passive_scan		= rt2400pci_passive_scan,
-	.get_stats		= rt2400pci_get_stats,
-	.set_mac_address	= rt2400pci_set_mac_address,
-	.set_retry_limit	= rt2400pci_set_retry_limit,
-	.conf_tx		= rt2400pci_conf_tx,
-	.get_tx_stats		= rt2400pci_get_tx_stats,
-	.get_tsf		= rt2400pci_get_tsf,
-	.reset_tsf		= rt2400pci_reset_tsf,
-	.beacon_update		= rt2400pci_beacon_update,
-	.tx_last_beacon		= rt2400pci_tx_last_beacon,
-};
-
-/*
  * Device initialization functions.
  */
 static int
@@ -1958,24 +1935,50 @@ rt2400pci_init_hw_rates(struct rt2x00_pci *rt2x00pci,
 static int
 rt2400pci_init_hw(struct rt2x00_pci *rt2x00pci)
 {
-	ieee80211_hw.host_gen_beacon = 1;
-	ieee80211_hw.device_hides_wep = 0;
-	ieee80211_hw.rx_includes_fcs = 0;
-	ieee80211_hw.host_broadcast_ps_buffering = 1;
-	ieee80211_hw.wep_include_iv = 1;
-	ieee80211_hw.data_nullfunc_ack = 1;
-	ieee80211_hw.no_tkip_wmm_hwaccel = 1;
-	ieee80211_hw.extra_hdr_room = 0;
-	ieee80211_hw.device_strips_mic = 0;
-	ieee80211_hw.fraglist = 0;
+	struct ieee80211_hw	*hw = &rt2x00pci->hw;
+
+	/*
+	 * IEEE80211 Function callbacks.
+	 */
+	hw->tx			= rt2400pci_tx;
+	hw->reset		= rt2400pci_reset;
+	hw->open		= rt2400pci_open;
+	hw->stop		= rt2400pci_stop;
+	hw->config		= rt2400pci_config;
+	hw->passive_scan	= rt2400pci_passive_scan;
+	hw->get_stats		= rt2400pci_get_stats;
+	hw->set_mac_address	= rt2400pci_set_mac_address;
+	hw->set_retry_limit	= rt2400pci_set_retry_limit;
+	hw->conf_tx		= rt2400pci_conf_tx;
+	hw->get_tx_stats	= rt2400pci_get_tx_stats;
+	hw->get_tsf		= rt2400pci_get_tsf;
+	hw->reset_tsf		= rt2400pci_reset_tsf;
+	hw->beacon_update	= rt2400pci_beacon_update;
+	hw->tx_last_beacon	= rt2400pci_tx_last_beacon;
+
+	/*
+	 * IEEE80211 Variables.
+	 */
+	hw->version = IEEE80211_VERSION;
+	hw->name = DRV_NAME;
+	hw->host_gen_beacon = 1;
+	hw->device_hides_wep = 0;
+	hw->rx_includes_fcs = 0;
+	hw->host_broadcast_ps_buffering = 1;
+	hw->wep_include_iv = 1;
+	hw->data_nullfunc_ack = 1;
+	hw->no_tkip_wmm_hwaccel = 1;
+	hw->extra_hdr_room = 0;
+	hw->device_strips_mic = 0;
+	hw->fraglist = 0;
 
 	/*
 	 * RF2420 is capable of faster channel switches.
 	 */
 	if(rt2x00_rf(&rt2x00pci->chip, RF2420))
-		ieee80211_hw.channel_change_time = 100;
+		hw->channel_change_time = 100;
 	else
-		ieee80211_hw.channel_change_time = 2500;
+		hw->channel_change_time = 2500;
 
 	/*
 	 * We have 2 TX queues: TX and PRIO.
@@ -1984,52 +1987,52 @@ rt2400pci_init_hw(struct rt2x00_pci *rt2x00pci)
 	 * we can increase performance since we
 	 * will have support for high priority TX frames.
 	 */
-	ieee80211_hw.queues = 2;
+	hw->queues = 2;
 
 	/*
 	 * RT2400 only supports 802.11b.
 	 * Allocate memory for 14 OFDM channels and 4 CCK rates.
 	 */
-	ieee80211_hw.num_modes = 1;
-	ieee80211_hw.modes =
+	hw->num_modes = 1;
+	hw->modes =
 		kzalloc(sizeof(struct ieee80211_hw_modes), GFP_KERNEL);
-	if(!ieee80211_hw.modes)
+	if(!hw->modes)
 		goto exit;
 
-	ieee80211_hw.modes->num_channels = 14;
-	ieee80211_hw.modes->channels =
+	hw->modes->num_channels = 14;
+	hw->modes->channels =
 		kzalloc(sizeof(struct ieee80211_channel) * 14, GFP_KERNEL);
-	if(!ieee80211_hw.modes->channels)
+	if(!hw->modes->channels)
 		goto exit_free_modes;
 
-	ieee80211_hw.modes->num_rates = 4;
-	ieee80211_hw.modes->rates =
+	hw->modes->num_rates = 4;
+	hw->modes->rates =
 		kzalloc(sizeof(struct ieee80211_rate) * 4, GFP_KERNEL);
-	if(!ieee80211_hw.modes->channels)
+	if(!hw->modes->channels)
 		goto exit_free_channels;
 
 	/*
 	 * Initialize modes.
 	 */
-	ieee80211_hw.modes->mode = MODE_IEEE80211B;
+	hw->modes->mode = MODE_IEEE80211B;
 
-	rt2400pci_init_hw_channels(rt2x00pci, ieee80211_hw.modes->channels);
-	rt2400pci_init_hw_rates(rt2x00pci, ieee80211_hw.modes->rates);
+	rt2400pci_init_hw_channels(rt2x00pci, hw->modes->channels);
+	rt2400pci_init_hw_rates(rt2x00pci, hw->modes->rates);
 
 	/*
 	 * xr_end is only used on Atheros cards.
 	 */
-	ieee80211_hw.modes->xr_end = 0;
+	hw->modes->xr_end = 0;
 
 	return 0;
 
 exit_free_channels:
-	kfree(ieee80211_hw.modes->channels);
-	ieee80211_hw.modes->channels = NULL;
+	kfree(hw->modes->channels);
+	hw->modes->channels = NULL;
 
 exit_free_modes:
-	kfree(ieee80211_hw.modes);
-	ieee80211_hw.modes = NULL;
+	kfree(hw->modes);
+	hw->modes = NULL;
 
 exit:
 	ERROR("Allocation ieee80211 modes failed.\n");
@@ -2131,13 +2134,13 @@ rt2400pci_uninitialize(struct net_device *net_dev)
 		rt2x00pci->workqueue = NULL;
 	}
 
-	if(likely(ieee80211_hw.modes)){
-		if(likely(ieee80211_hw.modes->channels))
-			kfree(ieee80211_hw.modes->channels);
-		if(likely(ieee80211_hw.modes->rates))
-			kfree(ieee80211_hw.modes->rates);
-		kfree(ieee80211_hw.modes);
-		ieee80211_hw.modes = NULL;
+	if(likely(rt2x00pci->hw.modes)){
+		if(likely(rt2x00pci->hw.modes->channels))
+			kfree(rt2x00pci->hw.modes->channels);
+		if(likely(rt2x00pci->hw.modes->rates))
+			kfree(rt2x00pci->hw.modes->rates);
+		kfree(rt2x00pci->hw.modes);
+		rt2x00pci->hw.modes = NULL;
 	}
 }
 
@@ -2148,6 +2151,7 @@ static int
 rt2400pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
 {
 	struct net_device	*net_dev = NULL;
+	struct rt2x00_pci	*rt2x00pci = NULL;
 	int			status = 0;
 
 	if(unlikely(id->driver_data != RT2460)){
@@ -2192,8 +2196,9 @@ rt2400pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
 		ERROR("Failed to initialize device.\n");
 		goto exit_free_device;
 	}
+	rt2x00pci = ieee80211_dev_hw_data(net_dev);
 
-	status = ieee80211_register_hw(net_dev, &ieee80211_hw);
+	status = ieee80211_register_hw(net_dev, &rt2x00pci->hw);
 	if(status){
 		ERROR("Failed to register device.\n");
 		goto exit_uninitialize_device;

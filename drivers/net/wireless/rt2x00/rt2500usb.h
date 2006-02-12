@@ -139,8 +139,8 @@
 #define MAC_CSR17_SET_STATE		FIELD16(0x0001)
 #define MAC_CSR17_BBP_DESIRE_STATE	FIELD16(0x0006)
 #define MAC_CSR17_RF_DESIRE_STATE	FIELD16(0x0018)
-#define MAC_CSR17_BBP_CURRENT_STATE	FIELD16(0x0060)
-#define MAC_CSR17_RF_CURRENT_STATE	FIELD16(0x0180)
+#define MAC_CSR17_BBP_CURR_STATE	FIELD16(0x0060)
+#define MAC_CSR17_RF_CURR_STATE		FIELD16(0x0180)
 #define MAC_CSR17_PUT_TO_SLEEP		FIELD16(0x0200)
 
 /*
@@ -506,6 +506,14 @@
 #define EEPROM_BBP_REG_ID		FIELD16(0xff00)
 
 /*
+ * EEPROM TXPOWER
+ */
+#define EEPROM_TXPOWER_START		0x3c
+#define EEPROM_TXPOWER_SIZE		7
+#define EEPROM_TXPOWER_1		FIELD16(0x00ff)
+#define EEPROM_TXPOWER_2		FIELD16(0xff00)
+
+/*
  * USB request types.
  */
 #define USB_VENDOR_REQUEST		( USB_TYPE_VENDOR | USB_RECIP_DEVICE )
@@ -652,9 +660,21 @@ struct rt2x00_usb{
 	struct usb_interface			*usb_intf;
 
 	/*
+	 * IEEE80211 Configuration block.
+	 */
+	struct ieee80211_hw			hw;
+
+	/*
 	 * Chipset identification.
 	 */
 	struct _rt2x00_chip			chip;
+
+	/*
+	 * RF values for channel switching.
+	 */
+	u32					rf1;
+	u32					rf3;
+	u32					rf4;
 
 	/*
 	 * Queue for deferred interrupt work.

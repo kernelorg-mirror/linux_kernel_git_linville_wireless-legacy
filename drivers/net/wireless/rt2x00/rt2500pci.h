@@ -961,6 +961,14 @@
 #define EEPROM_BBP_REG_ID		FIELD16(0xff00)
 
 /*
+ * EEPROM TXPOWER
+ */
+#define EEPROM_TXPOWER_START		0x23
+#define EEPROM_TXPOWER_SIZE		7
+#define EEPROM_TXPOWER_1		FIELD16(0x00ff)
+#define EEPROM_TXPOWER_2		FIELD16(0xff00)
+
+/*
  * DMA ring defines and data structures.
  */
 
@@ -1141,9 +1149,21 @@ struct rt2x00_pci{
 	struct pci_dev				*pci_dev;
 
 	/*
+	 * IEEE80211 Configuration block.
+	 */
+	struct ieee80211_hw			hw;
+
+	/*
 	 * Chipset identification.
 	 */
 	struct _rt2x00_chip			chip;
+
+	/*
+	 * RF values for channel switching.
+	 */
+	u32					rf1;
+	u32					rf3;
+	u32					rf4;
 
 	/*
 	 * csr_addr
