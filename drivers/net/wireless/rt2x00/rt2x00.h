@@ -506,7 +506,7 @@ static inline void
 rt2x00_ring_index_inc(struct data_ring *ring)
 {
 	ring->index++;
-	if(ring->index >= ring->stats.limit)
+	if (ring->index >= ring->stats.limit)
 		ring->index = 0;
 	ring->stats.len++;
 }
@@ -515,7 +515,7 @@ static inline void
 rt2x00_ring_index_done_inc(struct data_ring *ring)
 {
 	ring->index_done++;
-	if(ring->index_done >= ring->stats.limit)
+	if (ring->index_done >= ring->stats.limit)
 		ring->index_done = 0;
 	ring->stats.len--;
 	ring->stats.count++;
