@@ -390,7 +390,7 @@ static void ieee80211_set_associated(struct net_device *dev,
 static void ieee80211_sta_tx(struct net_device *dev, struct sk_buff *skb,
 			     int encrypt, int probe_resp)
 {
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_tx_packet_data *pkt_data;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
@@ -731,7 +731,7 @@ static void ieee80211_associated(struct net_device *dev,
 		}
 		sta_info_release(local, sta);
 	}
-	if (disassoc) {	
+	if (disassoc) {
 		union iwreq_data wrqu;
 		memset(wrqu.ap_addr.sa_data, 0, ETH_ALEN);
 		wrqu.ap_addr.sa_family = ARPHRD_ETHER;
@@ -1435,7 +1435,6 @@ static void ieee80211_rx_bss_info(struct net_device *dev,
 			/* No matching rates - this should not really happen.
 			 * Make sure that at least one rate is marked
 			 * supported to avoid issues with TX rate ctrl. */
-			
 			sta->supp_rates = sdata->u.sta.supp_rates_bits;
 		}
 		if (sta->supp_rates != prev_rates) {
@@ -1713,7 +1712,7 @@ static void ieee80211_rx_mgmt_probe_req(struct net_device *dev,
 void ieee80211_sta_rx_mgmt(struct net_device *dev, struct sk_buff *skb,
 			   struct ieee80211_rx_status *rx_status)
 {
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_if_sta *ifsta;
 	struct ieee80211_mgmt *mgmt;
 	u16 fc;
@@ -1862,7 +1861,7 @@ static void ieee80211_sta_merge_ibss(struct net_device *dev,
 void ieee80211_sta_timer(unsigned long ptr)
 {
 	struct net_device *dev;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_if_sta *ifsta;
 
 	dev = (struct net_device *) ptr;
@@ -1980,7 +1979,7 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 	struct ieee80211_rate *rate;
 	struct rate_control_extra extra;
 	u8 *pos;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 
 	/* Remove possible STA entries from other IBSS networks. */
 	sta_info_flush(local, NULL);
@@ -2132,7 +2131,7 @@ static int ieee80211_sta_create_ibss(struct net_device *dev,
 {
 	struct ieee80211_local *local = dev->priv;
 	struct ieee80211_sta_bss *bss;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	u8 bssid[ETH_ALEN], *pos;
 	int i;
 
@@ -2236,7 +2235,7 @@ static int ieee80211_sta_find_ibss(struct net_device *dev,
 #endif /* IEEE80211_IBSS_DEBUG */
 
 	/* Selected IBSS not found in current scan results - try to scan */
-	if (ifsta->state == IEEE80211_IBSS_JOINED && 
+	if (ifsta->state == IEEE80211_IBSS_JOINED &&
 	    !ieee80211_sta_active_ibss(dev)) {
 		mod_timer(&ifsta->timer,
 			  jiffies + IEEE80211_IBSS_MERGE_INTERVAL);
@@ -2277,7 +2276,7 @@ static int ieee80211_sta_find_ibss(struct net_device *dev,
 
 int ieee80211_sta_set_ssid(struct net_device *dev, char *ssid, size_t len)
 {
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_if_sta *ifsta;
 	struct ieee80211_local *local = dev->priv;
 
@@ -2334,7 +2333,7 @@ int ieee80211_sta_set_ssid(struct net_device *dev, char *ssid, size_t len)
 
 int ieee80211_sta_get_ssid(struct net_device *dev, char *ssid, size_t *len)
 {
-        struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	struct ieee80211_if_sta *ifsta = &sdata->u.sta;
 	memcpy(ssid, ifsta->ssid, ifsta->ssid_len);
 	*len = ifsta->ssid_len;
@@ -2345,7 +2344,7 @@ int ieee80211_sta_get_ssid(struct net_device *dev, char *ssid, size_t *len)
 int ieee80211_sta_set_bssid(struct net_device *dev, u8 *bssid)
 {
 	struct ieee80211_local *local = dev->priv;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_if_sta *ifsta;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
@@ -2757,7 +2756,7 @@ int ieee80211_sta_scan_results(struct net_device *dev, char *buf, size_t len)
 
 int ieee80211_sta_set_extra_ie(struct net_device *dev, char *ie, size_t len)
 {
-        struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	struct ieee80211_if_sta *ifsta = &sdata->u.sta;
 	kfree(ifsta->extra_ie);
 	if (len == 0) {

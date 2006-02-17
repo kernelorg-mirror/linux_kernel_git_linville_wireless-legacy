@@ -505,9 +505,8 @@ void ieee80211_rx_mgmt(struct net_device *dev, struct sk_buff *skb,
 		       struct ieee80211_rx_status *status, u32 msg_type);
 void ieee80211_prepare_rates(struct net_device *dev);
 void ieee80211_tx_set_iswep(struct ieee80211_txrx_data *tx);
-int ieee80211_if_add_wds(struct net_device *dev,
-                         const char *name,
-                         struct ieee80211_if_wds *wds, int locked);
+int ieee80211_if_add_wds(struct net_device *dev, const char *name,
+			 struct ieee80211_if_wds *wds, int locked);
 int ieee80211_if_add_vlan(struct net_device *dev, const char *name,
 			  struct ieee80211_if_vlan *vlan, int locked);
 int ieee80211_if_add_ap(struct net_device *dev, const char *name, u8 *bssid,

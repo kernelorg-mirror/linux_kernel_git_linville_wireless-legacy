@@ -119,7 +119,7 @@ static inline unsigned classify_1d(struct sk_buff *skb, struct Qdisc *qd)
 	 * from VLAN tags, etc. */
 	if (skb->priority >= 256 && skb->priority <= 263)
 		return skb->priority - 256;
-	
+
 	/* check there is a valid IP header present */
 	offset = ieee80211_get_hdrlen_from_skb(skb) + 8 /* LLC + proto */;
 	if (skb->protocol != __constant_htons(ETH_P_IP) ||
@@ -150,8 +150,6 @@ static inline unsigned classify_1d(struct sk_buff *skb, struct Qdisc *qd)
 }
 
 
-
-
 static inline int wme_downgrade_ac(struct sk_buff *skb)
 {
 	switch (skb->priority) {
@@ -173,7 +171,7 @@ static inline int wme_downgrade_ac(struct sk_buff *skb)
 }
 
 
-/* positive return value indicates which queue to use 
+/* positive return value indicates which queue to use
  * negative return value indicates to drop the frame */
 static inline int classify80211(struct sk_buff *skb, struct Qdisc *qd)
 {
@@ -184,14 +182,14 @@ static inline int classify80211(struct sk_buff *skb, struct Qdisc *qd)
 	unsigned short fc = le16_to_cpu(hdr->frame_control);
 	int qos;
 	const int ieee802_1d_to_ac[8] = { 2, 3, 3, 2, 1, 1, 0, 0 };
-	
+
 	/* see if frame is data or non data frame */
 	if (unlikely(WLAN_FC_GET_TYPE(fc) != WLAN_FC_TYPE_DATA)) {
 		/* management frames go on AC_VO queue, but are sent
 		* without QoS control fields */
 		return IEEE80211_TX_QUEUE_DATA0;
 	}
-	
+
 	if (unlikely(pkt_data->sdata->type == IEEE80211_SUB_IF_TYPE_MGMT)) {
 		/* Data frames from hostapd (mainly, EAPOL) use AC_VO
 		* and they will include QoS control fields if
@@ -199,21 +197,18 @@ static inline int classify80211(struct sk_buff *skb, struct Qdisc *qd)
 		skb->priority = 7;
 		return ieee802_1d_to_ac[skb->priority];
 	}
-	
 
 	/* is this a QoS frame? */
 	qos = fc & (WLAN_FC_STYPE_QOS_DATA << 4);
-	
 
 	if (!qos) {
 		skb->priority = 0; /* required for correct WPA/11i MIC */
 		return ieee802_1d_to_ac[skb->priority];
 	}
-	
+
 	/* use the data classifier to determine what 802.1d tag the
 	* data frame has */
 	skb->priority = classify_1d(skb, qd);
-	
 
 	/* incase we are a client verify acm is not set for this ac */
 	for (; unlikely(local->wmm_acm & BIT(skb->priority)); )
@@ -224,7 +219,7 @@ static inline int classify80211(struct sk_buff *skb, struct Qdisc *qd)
 			return -1;
 		}
 	}
-	
+
 	/* look up which queue to use for frames with this 1d tag */
 	return ieee802_1d_to_ac[skb->priority];
 }
@@ -247,12 +242,15 @@ static int wme_qdiscop_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 	}
 
 	queue = classify80211(skb, qd);
-	
-	/* now we know the 1d priority, fill in the QoS header if there is one */
+
+	/* now we know the 1d priority, fill in the QoS header if there is one
+	 */
 	if (WLAN_FC_IS_QOS_DATA(fc)) {
-		struct qos_control *qc = (struct qos_control *) (skb->data + ieee80211_get_hdrlen(fc) - 2);
+		struct qos_control *qc = (struct qos_control *)
+			(skb->data + ieee80211_get_hdrlen(fc) - 2);
 		u8 *p = (u8 *) qc;
-		*p++ = 0; /* do this due to gcc's lack of optimization on bitfield ops */
+		*p++ = 0; /* do this due to gcc's lack of optimization on
+			   * bitfield ops */
 		*p = 0;
 		qc->tag1d = skb->priority;
 		if (local->wifi_wme_noack_test)
@@ -269,7 +267,7 @@ static int wme_qdiscop_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 #endif
 		queue = local->hw->queues - 1;
 	}
-	
+
 	if (unlikely(queue < 0)) {
 			kfree_skb(skb);
 			err = NET_XMIT_DROP;
@@ -290,7 +288,7 @@ static int wme_qdiscop_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 
 
 /* TODO: clean up the cases where master_hard_start_xmit
- * returns non 0 - it shouldn't ever do that. Once done we 
+ * returns non 0 - it shouldn't ever do that. Once done we
  * can remove this function */
 static int wme_qdiscop_requeue(struct sk_buff *skb, struct Qdisc* qd)
 {
@@ -397,7 +395,7 @@ static int wme_qdiscop_tune(struct Qdisc *qd, struct rtattr *opt)
 	/* copy any options to our local structure */
 /*	Ignore options block for now - always use static mapping
 	struct tc_ieee80211_qopt *qopt = RTA_DATA(opt);
-	
+
 	if (opt->rta_len < RTA_LENGTH(sizeof(*qopt)))
 		return -EINVAL;
 	memcpy(q->tag2queue, qopt->tag2queue, sizeof(qopt->tag2queue));
@@ -414,7 +412,7 @@ static int wme_qdiscop_init(struct Qdisc *qd, struct rtattr *opt)
 	struct ieee80211_local *local = dev->priv;
 	int queues = local->hw->queues;
 	int err = 0, i;
-	
+
 	/* check this device is an ieee80211 master type device */
 	if (dev->type != ARPHRD_IEEE80211)
 		return -EINVAL;
@@ -667,7 +665,7 @@ void ieee80211_install_qdisc(struct net_device *dev)
 		printk(KERN_ERR "%s: qdisc installation failed\n", dev->name);
 		return;
 	}
-	
+
 	/* same handle as would be allocated by qdisc_alloc_handle() */
 	qdisc->handle = 0x80010000;
 

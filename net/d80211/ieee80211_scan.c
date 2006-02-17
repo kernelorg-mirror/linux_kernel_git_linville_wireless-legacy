@@ -30,7 +30,7 @@ static void get_channel_params(struct ieee80211_local *local, int channel,
 				struct ieee80211_channel **chan)
 {
 	int m;
-	
+
 	for (m = 0; m < local->hw->num_modes; m++) {
 		*mode = &local->hw->modes[m];
 		if ((*mode)->mode == local->conf.phymode)
@@ -250,7 +250,7 @@ static void ieee80211_scan_stop(struct net_device *dev,
 	wait = (local->scan.interval * HZ * ((net_random() & 127) + 128)) /
 		128;
 	local->scan.timer.expires = jiffies + wait;
-		
+
 	add_timer(&local->scan.timer);
 }
 

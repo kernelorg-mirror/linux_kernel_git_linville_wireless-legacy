@@ -26,12 +26,12 @@ static int pfifo_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 		kfree_skb(skb);
 		return NET_XMIT_DROP;
 	}
-	
+
 	skb_queue_tail(q, skb);
 	qd->q.qlen++;
 	qd->bstats.bytes += skb->len;
 	qd->bstats.packets++;
-	
+
 	return NET_XMIT_SUCCESS;
 }
 
@@ -44,7 +44,7 @@ static int pfifo_requeue(struct sk_buff *skb, struct Qdisc* qd)
 	qd->q.qlen++;
 	qd->bstats.bytes += skb->len;
 	qd->bstats.packets++;
-	
+
 	return NET_XMIT_SUCCESS;
 }
 

@@ -184,7 +184,7 @@ struct prism2_hostapd_param {
 			u16 capability;
 			u8 supp_rates[32];
 			/* atheros_super_ag and enc_flags are only used with
-			 * IEEE80211_ATHEROS_SUPER_AG 
+			 * IEEE80211_ATHEROS_SUPER_AG
 			 */
 			u8 atheros_super_ag;
 			u8 atheros_xr_mode;
@@ -296,8 +296,8 @@ struct prism2_hostapd_param {
 			u16 mode; /* MODE_* */
 			u16 chan;
 			u32 flag;
-                        u8  power_level; /* regulatory limit in dBm */
-                        u8  antenna_max;
+			u8 power_level; /* regulatory limit in dBm */
+			u8 antenna_max;
 		} set_channel_flag;
                 struct {
                         u32 rd;
@@ -341,16 +341,16 @@ struct prism2_hostapd_param {
 			u8 pulse_height_threshold;
 			u8 pulse_rssi_threshold;
 			u8 pulse_inband_threshold;
-		}radar;
+		} radar;
 		struct {
 			unsigned int period;
 			unsigned int offset;
 			unsigned int duration;
-		}quiet;
+		} quiet;
 		struct {
 			unsigned int tx_power_min;
 			unsigned int tx_power_max;
-		}tx_power;
+		} tx_power;
 		struct {
 			u8 dummy[80]; /* Make sizeof() this struct large enough
 				       * with some compiler versions. */

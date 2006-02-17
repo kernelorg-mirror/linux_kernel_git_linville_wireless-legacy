@@ -322,8 +322,7 @@ ieee80211_tx_h_rate_ctrl(struct ieee80211_txrx_data *tx)
 	extra.startidx  = 0;
 	extra.endidx    = tx->local->num_curr_rates;
 
-
-        tx->u.tx.rate = rate_control_get_rate(tx->dev, tx->skb, &extra);
+	tx->u.tx.rate = rate_control_get_rate(tx->dev, tx->skb, &extra);
 	if (unlikely(extra.probe != NULL)) {
 		tx->u.tx.control->rate_ctrl_probe = 1;
 		tx->u.tx.probe_last_frag = 1;
@@ -375,7 +374,8 @@ ieee80211_tx_h_select_key(struct ieee80211_txrx_data *tx)
 		tx->key = tx->sta->key;
 	else if (tx->sdata->default_key)
 		tx->key = tx->sdata->default_key;
-	else if (tx->sdata->drop_unencrypted && !(tx->sdata->eapol && ieee80211_is_eapol(tx->skb))) {
+	else if (tx->sdata->drop_unencrypted &&
+		 !(tx->sdata->eapol && ieee80211_is_eapol(tx->skb))) {
 		I802_DEBUG_INC(tx->local->tx_handlers_drop_unencrypted);
 		return TXRX_DROP;
 	} else
@@ -407,7 +407,6 @@ ieee80211_tx_h_fragment(struct ieee80211_txrx_data *tx)
 
 	if (!tx->fragmented)
 		return TXRX_CONTINUE;
-
 
 	first = tx->skb;
 
@@ -755,7 +754,6 @@ ieee80211_tx_h_misc(struct ieee80211_txrx_data *tx)
 	    !control->use_rts_cts)
 		control->use_cts_protect = 1;
 
-
 	/* Setup duration field for the first fragment of the frame. Duration
 	 * for remaining fragments will be updated when they are being sent
 	 * to low-level driver in ieee80211_tx(). */
@@ -776,7 +774,6 @@ ieee80211_tx_h_misc(struct ieee80211_txrx_data *tx)
 		while (rate > tx->local->curr_rates &&
 		       !(rate->flags & IEEE80211_RATE_BASIC))
 			rate--;
-
 
 		if (control->use_rts_cts)
 			dur += ieee80211_frame_duration(tx->local, 10,
@@ -819,9 +816,9 @@ static void ieee80211_rate_limit(unsigned long data)
                         local->rate_limit_bucket = local->rate_limit_burst;
 		local->rate_limit_timer.expires = jiffies + HZ;
 		add_timer(&local->rate_limit_timer);
-        }
-
+	}
 }
+
 
 static ieee80211_txrx_result
 ieee80211_tx_h_rate_limit(struct ieee80211_txrx_data *tx)
@@ -839,7 +836,6 @@ ieee80211_tx_h_rate_limit(struct ieee80211_txrx_data *tx)
 	I802_DEBUG_INC(tx->local->tx_handlers_drop_rate_limit);
 	return TXRX_DROP;
 }
-
 
 
 static ieee80211_txrx_result
@@ -1220,7 +1216,8 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 	control.sdata = pkt_data->sdata;
 	control.req_tx_status = pkt_data->req_tx_status;
 	control.do_not_encrypt = pkt_data->do_not_encrypt;
-	control.pkt_type = pkt_data->pkt_probe_resp ? PKT_PROBE_RESP : PKT_NORMAL;
+	control.pkt_type =
+		pkt_data->pkt_probe_resp ? PKT_PROBE_RESP : PKT_NORMAL;
 	control.requeue = pkt_data->requeue;
 	control.queue = pkt_data->queue;
 
@@ -1324,7 +1321,7 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
                 ret = 0;
                 goto fail;
         }
-	
+
 	/* receiver is QoS enabled, use a QoS type frame */
 	sta = sta_info_get(local, hdr.addr1);
 	if (sta) {
@@ -1334,7 +1331,7 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 		}
 		sta_info_release(local, sta);
 	}
-	
+
 	hdr.frame_control = cpu_to_le16(fc);
 	hdr.duration_id = 0;
 	hdr.seq_ctrl = 0;
@@ -1423,10 +1420,9 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 	skb->nh.raw = skb->data + nh_pos;
 	skb->h.raw = skb->data + h_pos;
 
+	dev_queue_xmit(skb);
 
-        dev_queue_xmit(skb);
-
-        return 0;
+	return 0;
 
  fail:
 	if (!ret)
@@ -1459,7 +1455,7 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	hdr = (struct ieee80211_hdr *) skb->data;
 	fc = le16_to_cpu(hdr->frame_control);
 
-        pkt_data = (struct ieee80211_tx_packet_data *)skb->cb;
+	pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
 	memset(pkt_data, 0, sizeof(struct ieee80211_tx_packet_data));
         pkt_data->sdata = sdata;
 
@@ -1467,7 +1463,7 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	    WLAN_FC_GET_STYPE(fc) == WLAN_FC_STYPE_PROBE_RESP)
 		pkt_data->pkt_probe_resp = 1;
 
-        skb->priority = 20; /* use hardcode priority for mgmt TX queue */
+	skb->priority = 20; /* use hardcoded priority for mgmt TX queue */
 	skb->dev = sdata->master;
 
 	/*
@@ -1479,8 +1475,6 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 		fc &= ~BIT(1);
 		hdr->frame_control = cpu_to_le16(fc);
 	}
-
-
 
 	pkt_data->do_not_encrypt = !(fc & WLAN_FC_ISWEP);
 
@@ -1567,8 +1561,6 @@ static void ieee80211_beacon_add_tim(struct ieee80211_local *local,
 }
 
 
-
-
 struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 				      struct ieee80211_tx_control *control)
 {
@@ -1581,7 +1573,6 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	struct rate_control_extra extra;
 	u8 *b_head, *b_tail;
 	int bh_len, bt_len;
-
 
 	spin_lock_bh(&local->sub_if_lock);
 	if (bss_idx < 0 || bss_idx >= local->bss_dev_count)
@@ -1608,7 +1599,6 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	bh_len = ap->beacon_head_len;
 	bt_len = ap->beacon_tail_len;
 
-
 	skb = dev_alloc_skb(bh_len + bt_len + 256 /* maximum TIM len */);
 	if (!skb)
 		return NULL;
@@ -1623,7 +1613,6 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 
 	memset(&extra, 0, sizeof(extra));
 	extra.endidx = local->num_curr_rates;
-
 
 	rate = rate_control_get_rate(dev, skb, &extra);
 	if (rate == NULL) {
@@ -1645,10 +1634,10 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	control->rts_cts_duration = 0;
 	control->clear_dst_mask = 1;
 
-
 	ap->num_beacons++;
 	return skb;
 }
+
 
 struct sk_buff *
 ieee80211_get_buffered_bc(struct net_device *dev, int bss_idx,
@@ -1663,7 +1652,6 @@ ieee80211_get_buffered_bc(struct net_device *dev, int bss_idx,
 	struct net_device *bdev;
 	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_if_ap *bss;
-
 
 	spin_lock_bh(&local->sub_if_lock);
 	if (bss_idx < 0 || bss_idx >= local->bss_dev_count) {
@@ -1925,8 +1913,6 @@ static struct net_device * ieee80211_own_bssid(struct ieee80211_local *local,
 }
 
 
-
-
 static struct net_device * ieee80211_sta_bssid(struct ieee80211_local *local,
 					       u8 *addr, u8 *a1,
 					       int *sta_multicast)
@@ -2120,8 +2106,8 @@ ieee80211_rx_h_data(struct ieee80211_txrx_data *rx)
 		struct ethhdr *ehdr;
                 unsigned short len;
 		skb_pull(skb, hdrlen);
-                len = htons(skb->len);
-		ehdr = (struct ethhdr *)skb_push(skb, sizeof(struct ethhdr));
+		len = htons(skb->len);
+		ehdr = (struct ethhdr *) skb_push(skb, sizeof(struct ethhdr));
 		memcpy(ehdr->h_dest, dst, ETH_ALEN);
 		memcpy(ehdr->h_source, src, ETH_ALEN);
                 ehdr->h_proto = len;
@@ -3542,7 +3528,8 @@ static void ieee80211_tasklet_handler(unsigned long data)
 			memcpy(&rx_status, skb->cb, sizeof(rx_status));
 			if (!rx_status) {
 				if (net_ratelimit())
-					printk(KERN_WARNING "%s: Not enough memory, dropping packet",
+					printk(KERN_WARNING "%s: Not enough "
+					       "memory, dropping packet",
 					       skb->dev->name);
 				dev_kfree_skb(skb);
 				return;
@@ -3654,8 +3641,6 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 
 	if (status->excessive_retries) {
 		struct sta_info *sta;
-		
-
 		sta = sta_info_get(local, hdr->addr1);
 		if (sta) {
 			if (sta->flags & WLAN_STA_PS) {
@@ -3673,7 +3658,6 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 		struct sta_info *sta;
 		sta = sta_info_get(local, hdr->addr1);
 		if (sta) {
-
 			sta->tx_filtered_count++;
 
 			/* Clear the TX filter mask for this STA when sending
@@ -3691,14 +3675,16 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 			    skb_queue_len(&sta->tx_filtered) <
 			    STA_MAX_TX_BUFFER) {
 				ieee80211_remove_tx_extra(local, sta->key,
-							  skb, &status->control);
+							  skb,
+							  &status->control);
 				skb_queue_tail(&sta->tx_filtered, skb);
 			} else if (!(sta->flags & WLAN_STA_PS) &&
 				   !status->control.requeue) {
 				/* Software retry the packet once */
 				status->control.requeue = 1;
 				ieee80211_remove_tx_extra(local, sta->key,
-							  skb, &status->control);
+							  skb,
+							  &status->control);
 				dev_queue_xmit(skb);
 			} else {
 				if (net_ratelimit()) {
@@ -3943,7 +3929,6 @@ int ieee80211_if_add_wds(struct net_device *dev, const char *name,
 	       wds_dev->name, MAC2STR(sdata->u.wds.remote_addr));
 #endif /* CONFIG_D80211_VERBOSE_DEBUG */
 
-
 	ieee80211_proc_init_virtual(wds_dev);
 
         return 0;
@@ -3985,8 +3970,7 @@ int ieee80211_if_update_wds(struct net_device *dev, char *name,
 	/* Update WDS link data */
         memcpy(&sdata->u.wds, wds, sizeof(struct ieee80211_if_wds));
 
-
-        return 0;
+	return 0;
 }
 
 
@@ -3996,14 +3980,11 @@ static void ieee80211_if_init(struct net_device *dev)
 
         spin_lock_init(&local->sub_if_lock);
         INIT_LIST_HEAD(&local->sub_if_list);
-
 }
 
 
-int ieee80211_if_add_vlan(struct net_device *dev,
-                          const char *name,
-                          struct ieee80211_if_vlan *vlan,
-                          int locked)
+int ieee80211_if_add_vlan(struct net_device *dev, const char *name,
+			  struct ieee80211_if_vlan *vlan, int locked)
 {
         struct net_device *vlan_dev = NULL;
         struct ieee80211_sub_if_data *sdata = NULL;
@@ -4293,28 +4274,32 @@ static int ieee80211_if_remove(struct net_device *dev, const char *name,
 }
 
 
-int ieee80211_if_remove_wds(struct net_device *dev, const char *name, int locked)
+int ieee80211_if_remove_wds(struct net_device *dev, const char *name,
+			    int locked)
 {
         return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_WDS,
 				   locked);
 }
 
 
-int ieee80211_if_remove_vlan(struct net_device *dev, const char *name, int locked)
+int ieee80211_if_remove_vlan(struct net_device *dev, const char *name,
+			     int locked)
 {
         return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_VLAN,
 				   locked);
 }
 
 
-int ieee80211_if_remove_ap(struct net_device *dev, const char *name, int locked)
+int ieee80211_if_remove_ap(struct net_device *dev, const char *name,
+			   int locked)
 {
 	return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_AP,
 				   locked);
 }
 
 
-int ieee80211_if_remove_sta(struct net_device *dev, const char *name, int locked)
+int ieee80211_if_remove_sta(struct net_device *dev, const char *name,
+			    int locked)
 {
 	return ieee80211_if_remove(dev, name, IEEE80211_SUB_IF_TYPE_STA,
 				   locked);
@@ -4546,6 +4531,7 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 	return NULL;
 }
 
+
 int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 {
         struct ieee80211_local *local = dev->priv;
@@ -4659,6 +4645,7 @@ int ieee80211_update_hw(struct net_device *dev, struct ieee80211_hw *hw)
 	return 0;
 }
 
+
 void ieee80211_unregister_hw(struct net_device *dev)
 {
 	struct ieee80211_local *local = dev->priv;
@@ -4718,6 +4705,7 @@ void ieee80211_free_hw(struct net_device *dev)
 	kfree(dev);
 }
 
+
 /* Perform netif operations on all configured interfaces */
 int ieee80211_netif_oper(struct net_device *sdev, Netif_Oper op)
 {
@@ -4725,19 +4713,19 @@ int ieee80211_netif_oper(struct net_device *sdev, Netif_Oper op)
         struct ieee80211_sub_if_data *sdata =  IEEE80211_DEV_TO_SUB_IF(sdev);
         struct net_device *dev = sdata->master;
 
-        switch (op) {
-        case NETIF_ATTACH:
-            netif_device_attach(dev);
-            break;
-        case NETIF_DETACH:
-            netif_device_detach(dev);
-            break;
-        case NETIF_START:
-            netif_start_queue(dev);
-            break;
-        case NETIF_STOP:
-            break;
-        case NETIF_WAKE:
+	switch (op) {
+	case NETIF_ATTACH:
+		netif_device_attach(dev);
+		break;
+	case NETIF_DETACH:
+		netif_device_detach(dev);
+		break;
+	case NETIF_START:
+		netif_start_queue(dev);
+		break;
+	case NETIF_STOP:
+		break;
+	case NETIF_WAKE:
 		if (local->scan.in_scan == 0) {
 			netif_wake_queue(dev);
 #if 1
@@ -4745,15 +4733,15 @@ int ieee80211_netif_oper(struct net_device *sdev, Netif_Oper op)
 				__netif_schedule(dev);
 #endif
 		}
-            break;
-        case NETIF_IS_STOPPED:
-            if (netif_queue_stopped(dev))
-                return 1;
-            break;
-        case NETIF_UPDATE_TX_START:
-            dev->trans_start = jiffies;
-            break;
-        }
+		break;
+	case NETIF_IS_STOPPED:
+		if (netif_queue_stopped(dev))
+			return 1;
+		break;
+	case NETIF_UPDATE_TX_START:
+		dev->trans_start = jiffies;
+		break;
+	}
 
         return 0;
 }
@@ -4849,7 +4837,8 @@ static int __init ieee80211_init(void)
 		return -EINVAL;
 	}
 	if ((ret = ieee80211_sysfs_init())) {
-		printk(KERN_WARNING "ieee80211_init: sysfs initialization failed\n");
+		printk(KERN_WARNING "ieee80211_init: sysfs initialization "
+		       "failed\n");
 		return ret;
 	}
 

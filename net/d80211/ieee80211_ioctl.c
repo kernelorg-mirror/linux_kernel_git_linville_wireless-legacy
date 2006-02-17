@@ -76,7 +76,7 @@ static int ieee80211_ioctl_set_beacon(struct net_device *dev,
 		b_tail_len = &ap->beacon_tail_len;
 		break;
 	default:
-		printk(KERN_DEBUG "%s: unknown beacon flag %d\n", 
+		printk(KERN_DEBUG "%s: unknown beacon flag %d\n",
 		       dev->name, flag);
 		return -EINVAL;
 	}
@@ -85,7 +85,7 @@ static int ieee80211_ioctl_set_beacon(struct net_device *dev,
 	kfree(*b_tail);
 	*b_head = NULL;
 	*b_tail = NULL;
-	
+
 	*b_head_len = param->u.beacon.head_len;
 	*b_tail_len = param->u.beacon.tail_len;
 
@@ -174,8 +174,8 @@ static int ieee80211_ioctl_scan(struct net_device *dev,
 	if (local->hw->passive_scan == NULL)
 		return -EOPNOTSUPP;
 
-        if ((param->u.scan.now == 1) && (local->scan.in_scan == 1))
-                return -EBUSY;			
+	if ((param->u.scan.now == 1) && (local->scan.in_scan == 1))
+		return -EBUSY;
 
         if (param->u.scan.our_mode_only >= 0)
                 local->scan.our_mode_only = param->u.scan.our_mode_only;
@@ -193,12 +193,12 @@ static int ieee80211_ioctl_scan(struct net_device *dev,
         param->u.scan.our_mode_only = local->scan.our_mode_only;
         param->u.scan.interval = local->scan.interval;
         param->u.scan.listen = local->scan.time;
-        if (local->scan.in_scan == 1)
-			param->u.scan.last_rx = -1;
-        else {
-			param->u.scan.last_rx = local->scan.rx_packets;
-			local->scan.rx_packets = -1;
-		}
+	if (local->scan.in_scan == 1)
+		param->u.scan.last_rx = -1;
+	else {
+		param->u.scan.last_rx = local->scan.rx_packets;
+		local->scan.rx_packets = -1;
+	}
         param->u.scan.channel = local->hw->modes[local->scan.mode_idx].
 		channels[local->scan.chan_idx].chan;
 
@@ -213,8 +213,6 @@ static int ieee80211_ioctl_flush(struct net_device *dev,
 	sta_info_flush(local, NULL);
 	return 0;
 }
-
-
 
 
 static int ieee80211_ioctl_add_sta(struct net_device *dev,
@@ -273,8 +271,6 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 	sta->supp_rates = rates;
 
 	rate_control_rate_init(local, sta);
-
-
 
 	if (param->u.add_sta.wds_flags & 0x01)
 		sta->flags |= WLAN_STA_WDS;
@@ -351,6 +347,7 @@ static int ieee80211_ioctl_get_dot11counterstable(struct net_device *dev,
         return 0;
 }
 
+
 static int ieee80211_ioctl_get_info_sta(struct net_device *dev,
 					struct prism2_hostapd_param *param)
 {
@@ -360,18 +357,18 @@ static int ieee80211_ioctl_get_info_sta(struct net_device *dev,
 	if (param->sta_addr[0] == 0xff && param->sta_addr[1] == 0xff &&
 	    param->sta_addr[2] == 0xff && param->sta_addr[3] == 0xff &&
 	    param->sta_addr[4] == 0xff && param->sta_addr[5] == 0xff) {
-          struct ieee80211_sub_if_data *sdata;
-          struct net_device_stats *stats;
+		struct ieee80211_sub_if_data *sdata;
+		struct net_device_stats *stats;
 
-          sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-          stats = ieee80211_dev_stats(sdata->master);
-          param->u.get_info_sta.rx_bytes = stats->rx_bytes;
-          param->u.get_info_sta.tx_bytes = stats->tx_bytes;
-          /* go through all STAs and get STA with lowest max. rate */
-          param->u.get_info_sta.current_tx_rate =
-                  local->curr_rates[sta_info_min_txrate_get(local)].rate;
-          return 0;
-        }
+		sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+		stats = ieee80211_dev_stats(sdata->master);
+		param->u.get_info_sta.rx_bytes = stats->rx_bytes;
+		param->u.get_info_sta.tx_bytes = stats->tx_bytes;
+		/* go through all STAs and get STA with lowest max. rate */
+		param->u.get_info_sta.current_tx_rate =
+			local->curr_rates[sta_info_min_txrate_get(local)].rate;
+		return 0;
+	}
 
 	sta = sta_info_get(local, param->sta_addr);
 
@@ -574,7 +571,6 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 		}
 	}
 
-
 	if (alg == ALG_NONE) {
 		keyconf = NULL;
 		if (try_hwaccel && *key && local->hw->set_key &&
@@ -742,7 +738,6 @@ static int ieee80211_ioctl_get_encryption(struct net_device *dev,
 
 		key = &sta->key;
 	}
-
 
 	memset(param->u.crypt.seq_counter, 0, HOSTAP_SEQ_COUNTER_SIZE);
 	if (*key == NULL) {
@@ -1451,7 +1446,7 @@ static int ieee80211_ioctl_priv_hostapd(struct net_device *dev,
 		ret = ieee80211_ioctl_flush_ifs(dev, param);
 		break;
 	case PRISM2_HOSTAPD_SET_RADAR_PARAMS:
-		ret = ieee80211_ioctl_set_radar_params(dev, param); 
+		ret = ieee80211_ioctl_set_radar_params(dev, param);
 		break;
 	case PRISM2_HOSTAPD_SET_QUIET_PARAMS:
 		ret = ieee80211_ioctl_set_quiet_params(dev, param);
@@ -1917,7 +1912,7 @@ static int ieee80211_ioctl_siwrts(struct net_device *dev,
 	if (local->hw->set_rts_threshold) {
 		local->hw->set_rts_threshold(dev, local->rts_threshold);
 	}
-	 
+
 	return 0;
 }
 
@@ -1958,7 +1953,7 @@ static int ieee80211_ioctl_siwfrag(struct net_device *dev,
 		local->hw->set_frag_threshold(
 			dev, local->fragmentation_threshold);
 	}
-	 
+
 	return 0;
 }
 
@@ -2105,7 +2100,6 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 		sta->key = NULL;
 	}
 	spin_unlock_bh(&local->sta_lock);
-
 
 	memset(&key, 0, sizeof(key));
 	if (local->hw->set_key &&
@@ -2436,8 +2430,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		local->wifi_wme_noack_test = value;
 		break;
 
-
-
 	case PRISM2_PARAM_ALLOW_BROADCAST_ALWAYS:
 		local->allow_broadcast_always = value;
 		break;
@@ -2622,8 +2614,6 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 	case PRISM2_PARAM_WIFI_WME_NOACK_TEST:
 		*param = local->wifi_wme_noack_test;
 		break;
-
-
 
 	case PRISM2_PARAM_ALLOW_BROADCAST_ALWAYS:
 		*param = local->allow_broadcast_always;

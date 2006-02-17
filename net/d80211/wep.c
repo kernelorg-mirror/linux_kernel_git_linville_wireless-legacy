@@ -136,7 +136,7 @@ u8 * ieee80211_wep_add_iv(struct ieee80211_local *local,
 	}
 
 	hdrlen = ieee80211_get_hdrlen(fc);
-	newhdr = skb_push(skb, WEP_IV_LEN); 
+	newhdr = skb_push(skb, WEP_IV_LEN);
 	memmove(newhdr, newhdr + WEP_IV_LEN, hdrlen);
 	ieee80211_wep_get_iv(local, key, newhdr + hdrlen);
 	return newhdr + hdrlen;
