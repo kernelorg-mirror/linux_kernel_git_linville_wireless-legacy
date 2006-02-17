@@ -3325,6 +3325,7 @@ void __ieee80211_rx(struct net_device *dev, struct sk_buff *skb,
 			break;
 		}
 	}
+	skb = rx.skb; /* handlers are allowed to change skb */
 
 	if (res == TXRX_DROP || *handler == NULL)
 		dev_kfree_skb(skb);
