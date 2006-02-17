@@ -1328,7 +1328,12 @@ static int ieee80211_ioctl_set_quiet_params(struct net_device *dev,
 static int ieee80211_ioctl_set_radar_params(struct net_device *dev,
 					    struct prism2_hostapd_param *param)
 {
-	/* struct ieee80211_conf *conf = ieee80211_get_hw_conf(dev); */
+	struct ieee80211_conf *conf = ieee80211_get_hw_conf(dev);
+	conf->radar_firpwr_threshold = param->u.radar.radar_firpwr_threshold;
+	conf->radar_rssi_threshold = param->u.radar.radar_rssi_threshold;
+	conf->pulse_height_threshold = param->u.radar.pulse_height_threshold;
+	conf->pulse_rssi_threshold = param->u.radar.pulse_rssi_threshold;
+	conf->pulse_inband_threshold = param->u.radar.pulse_inband_threshold;
 	return 0;
 }
 

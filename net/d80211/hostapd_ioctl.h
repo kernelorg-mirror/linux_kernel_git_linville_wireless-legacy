@@ -336,12 +336,11 @@ struct prism2_hostapd_param {
 			u16 reason_code;
 		} mlme;
 		struct {
-			unsigned int value;
-		/* 	TODO
-			int pulse_width;
-			int num_pulse;
-			int period;
-		*/
+			u8 radar_firpwr_threshold;
+			u8 radar_rssi_threshold;
+			u8 pulse_height_threshold;
+			u8 pulse_rssi_threshold;
+			u8 pulse_inband_threshold;
 		}radar;
 		struct {
 			unsigned int period;

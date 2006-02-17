@@ -300,6 +300,11 @@ struct ieee80211_conf {
 	unsigned int quiet_offset; /* how far into the beacon is the quiet
 				    * period */
 	unsigned int quiet_period;
+	u8 radar_firpwr_threshold;
+	u8 radar_rssi_threshold;
+	u8 pulse_height_threshold;
+	u8 pulse_rssi_threshold;
+	u8 pulse_inband_threshold;
 };
 
 
