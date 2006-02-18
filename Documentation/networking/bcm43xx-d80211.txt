@@ -11,6 +11,8 @@ http://bcm-specs.sipsolutions.net/
 
 The project page is http://bcm43xx.berlios.de/
 
+This is a port of the bcm43xx driver for the devicescape ieee802.11
+stack.  
 
 Requirements
 ------------
@@ -18,21 +20,12 @@ Requirements
 1)	Linux Kernel 2.6.16 or later
 	http://www.kernel.org/
 
-	Please configure your kernel with:
-	a) CONFIG_IEEE80211 (required):
-		-> Networking
-		  -> Generic IEEE 802.11 Networking Stack
+	See Documentation/networking/bcm43xx-d80211-HOWTO.txt for further 
+	instructions. 
 
-	b) CONFIG_DEBUG_FS (optional):
-		-> Kernel hacking
-		  -> Debug Filesystem
+2)	Firmware Files
 
-2)	SoftMAC IEEE 802.11 Networking Stack extension
-	http://softmac.sipsolutions.net/
-
-3)	Firmware Files
-
-	Please try fwcutter. Fwcutter can extract the firmware from various 
-	binary driver files. It supports driver files from Windows, MacOS and 
-	Linux. You can get fwcutter from http://bcm43xx.berlios.de/.
-	Also, fwcutter comes with a README file for further instructions.
+	Please try bcm43xx-fwcutter. It can extract the firmware from various 
+	binary driver files and supports driver files from Windows, MacOS and 
+	Linux. You can get bcm43xx-fwcutter from http://bcm43xx.berlios.de/.
+	Also, bcm43xx-fwcutter comes with a README file for further instructions.
