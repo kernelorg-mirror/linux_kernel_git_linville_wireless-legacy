@@ -43,43 +43,6 @@
 #define MAX_WX_STRING		80
 
 
-static int bcm43xx_wx_set_nick(struct net_device *net_dev,
-			       struct iw_request_info *info,
-			       union iwreq_data *data,
-			       char *extra)
-{
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
-	unsigned long flags;
-	size_t len;
-
-	spin_lock_irqsave(&bcm->lock, flags);
-	len =  min((size_t)data->data.length, (size_t)IW_ESSID_MAX_SIZE);
-	memcpy(bcm->nick, extra, len);
-	bcm->nick[len] = '\0';
-	spin_unlock_irqrestore(&bcm->lock, flags);
-
-	return 0;
-}
-
-static int bcm43xx_wx_get_nick(struct net_device *net_dev,
-			       struct iw_request_info *info,
-			       union iwreq_data *data,
-			       char *extra)
-{
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
-	unsigned long flags;
-	size_t len;
-
-	spin_lock_irqsave(&bcm->lock, flags);
-	len = strlen(bcm->nick) + 1;
-	memcpy(extra, bcm->nick, len);
-	data->data.length = (__u16)len;
-	data->data.flags = 1;
-	spin_unlock_irqrestore(&bcm->lock, flags);
-
-	return 0;
-}
-
 static int bcm43xx_wx_set_interfmode(struct net_device *net_dev,
 				     struct iw_request_info *info,
 				     union iwreq_data *data,
@@ -323,16 +286,6 @@ out:
 }
 
 
-#ifdef WX
-# undef WX
-#endif
-#define WX(ioctl)  [(ioctl) - SIOCSIWCOMMIT]
-static const iw_handler bcm43xx_wx_handlers[] = {
-	WX(SIOCSIWNICKN)	= bcm43xx_wx_set_nick,
-	WX(SIOCGIWNICKN)	= bcm43xx_wx_get_nick,
-};
-#undef WX
-
 static const iw_handler bcm43xx_priv_wx_handlers[] = {
 	/* Set Interference Mitigation Mode. */
 	bcm43xx_wx_set_interfmode,
@@ -403,8 +356,6 @@ static const struct iw_priv_args bcm43xx_priv_wx_args[] = {
 };
 
 const struct iw_handler_def bcm43xx_wx_handlers_def = {
-	.standard		= bcm43xx_wx_handlers,
-	.num_standard		= ARRAY_SIZE(bcm43xx_wx_handlers),
 	.num_private		= ARRAY_SIZE(bcm43xx_priv_wx_handlers),
 	.num_private_args	= ARRAY_SIZE(bcm43xx_priv_wx_args),
 	.private		= bcm43xx_priv_wx_handlers,
