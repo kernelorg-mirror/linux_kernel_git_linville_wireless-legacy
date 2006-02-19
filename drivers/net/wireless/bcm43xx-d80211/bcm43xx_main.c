@@ -4587,7 +4587,13 @@ static void bcm43xx_netdev_setup(struct net_device *net_dev)
 #ifdef CONFIG_NET_POLL_CONTROLLER
 	net_dev->poll_controller = bcm43xx_net_poll_controller;
 #endif
+/* FIXME: We must not set wireless_handlers here, as this would
+ *        override the d80211 handlers.
+ *        But this is not bad, as we want to get rid of wireless_handlers
+ *        anyway. We only use private wireless_handlers in the bcm43xx driver.
+ *
 	net_dev->wireless_handlers = &bcm43xx_wx_handlers_def;
+ */
 	SET_ETHTOOL_OPS(net_dev, &bcm43xx_ethtool_ops);
 }
 
