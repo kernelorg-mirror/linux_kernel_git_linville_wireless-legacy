@@ -99,6 +99,7 @@ static struct class_device_attribute ieee80211_class_dev_attrs[] = {
 	__ATTR(remove_iface, S_IWUSR, NULL, store_remove_iface),
 	__ATTR(max_iface_count, S_IRUGO | S_IWUSR,
 	       show_max_iface_count, store_max_iface_count),
+	{}
 };
 
 static struct class ieee80211_class = {
