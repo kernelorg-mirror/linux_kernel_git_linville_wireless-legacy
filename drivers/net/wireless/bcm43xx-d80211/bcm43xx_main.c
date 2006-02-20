@@ -2,11 +2,11 @@
 
   Broadcom BCM43xx wireless driver
 
-  Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>,
-                     Stefano Brivio <st3@riseup.net>
-                     Michael Buesch <mbuesch@freenet.de>
-                     Danny van Dyk <kugelfang@gentoo.org>
-                     Andreas Jaggi <andreas.jaggi@waterwave.ch>
+  Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>
+  Copyright (c) 2005 Stefano Brivio <st3@riseup.net>
+  Copyright (c) 2005, 2006 Michael Buesch <mbuesch@freenet.de>
+  Copyright (c) 2005 Danny van Dyk <kugelfang@gentoo.org>
+  Copyright (c) 2005 Andreas Jaggi <andreas.jaggi@waterwave.ch>
 
   Some parts of the code in this file are derived from the ipw2200
   driver  Copyright(c) 2003 - 2004 Intel Corporation.
@@ -48,7 +48,7 @@
 #include "bcm43xx_dma.h"
 #include "bcm43xx_pio.h"
 #include "bcm43xx_power.h"
-#include "bcm43xx_wx.h"
+#include "bcm43xx_sysfs.h"
 #include "bcm43xx_ethtool.h"
 
 
@@ -3949,6 +3949,8 @@ static void bcm43xx_free_board(struct bcm43xx_private *bcm)
 	int i, err;
 	unsigned long flags;
 
+	bcm43xx_sysfs_unregister(bcm);
+
 	spin_lock_irqsave(&bcm->lock, flags);
 	bcm->initialized = 0;
 	bcm->shutting_down = 1;
@@ -4062,6 +4064,7 @@ static int bcm43xx_init_board(struct bcm43xx_private *bcm)
 		bcm43xx_mac_enable(bcm);
 	}
 	bcm43xx_periodic_tasks_setup(bcm);
+	bcm43xx_sysfs_register(bcm);
 
 	assert(err == 0);
 out:

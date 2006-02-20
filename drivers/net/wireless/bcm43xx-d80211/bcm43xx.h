@@ -8,6 +8,7 @@
 #include <linux/stringify.h>
 #include <linux/netdevice.h>
 #include <linux/pci.h>
+#include <linux/kobject.h>
 #include <asm/atomic.h>
 #include <asm/io.h>
 
@@ -18,6 +19,7 @@
 
 #include "bcm43xx_debugfs.h"
 #include "bcm43xx_leds.h"
+#include "bcm43xx_sysfs.h"
 
 
 #define PFX				KBUILD_MODNAME ": "
@@ -621,6 +623,9 @@ struct bcm43xx_key {
 };
 
 struct bcm43xx_private {
+	struct kobject kobj;
+	struct bcm43xx_sysfs sysfs;
+
 	struct ieee80211_hw *ieee;
 	struct ieee80211_low_level_stats ieee_stats;
 	int iw_mode;
@@ -749,6 +754,11 @@ struct bcm43xx_private * bcm43xx_priv(struct net_device *dev)
 	return ieee80211_dev_hw_data(dev);
 }
 
+static inline
+struct bcm43xx_private * kobj_to_bcm43xx(struct kobject *kobj)
+{
+	return container_of(kobj, struct bcm43xx_private, kobj);
+}
 
 /* Helper function, which returns a boolean.
  * TRUE, if PIO is used; FALSE, if DMA is used.
