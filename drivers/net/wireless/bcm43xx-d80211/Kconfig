@@ -23,7 +23,7 @@ config BCM43XX_D80211_PIO
 choice
 	prompt "BCM43xx data transfer mode"
 	depends on BCM43XX_D80211
-	default BCM43XX_D80211_DMA_AND_PIO
+	default BCM43XX_D80211_DMA_AND_PIO_MODE
 
 config BCM43XX_D80211_DMA_AND_PIO_MODE
 	bool "DMA + PIO"
