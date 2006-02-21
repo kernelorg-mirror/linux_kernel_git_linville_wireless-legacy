@@ -130,7 +130,7 @@ run ifconfig $sta_dev $ip_addr
 run ifconfig $sta_dev up
 run iwconfig $sta_dev mode managed
 
-run wpa_supplicant -B -Ddscape -i$sta_dev -c$wpasupp_conf
+run wpa_supplicant -B -Dwext -i$sta_dev -c$wpasupp_conf
 
 echo
 echo "You may want to set the default route, now:"

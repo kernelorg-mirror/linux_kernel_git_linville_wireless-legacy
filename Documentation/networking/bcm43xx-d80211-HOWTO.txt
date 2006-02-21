@@ -27,19 +27,8 @@ following text.
     and
     "Device Drivers/Network device support/Wireless LAN (non-hamradio)/Broadcom BCM43xx wireless support (DeviceScape stack)"
     Reboot.
-    If you configured dscape as modules, load the dscape module:
-    modprobe d80211
 
-2)  Add dscape support to wpa_supplicant:
-    Download latest stable version of wpa_supplicant from:
-    http://hostap.epitest.fi/
-    (As of this writing, latest stable is 0.4.7)
-    Download the corresponding dscape-support patch from:
-    ftp://ftp.kernel.org/pub/linux/kernel/people/jbenc/ieee80211-utils/wpa_supplicant/wpa_supplicant-0.4.7_dscape-02.patch
-    Patch wpa_supplicant (No, I won't describe the patching
-    process here ;) ), compile and install it.
-
-3)  Set up a wpa_supplicant config file in /etc/wpa_supplicant.conf
+2)  Set up a wpa_supplicant config file in /etc/wpa_supplicant.conf
     Here is an example for an AES WPA encrypted network:
 
 	# WPA AES encryption
@@ -54,9 +43,9 @@ following text.
 		priority=3
 	}
 
-4)  Take a bottle of your favourite beer, open it and take a swallow.
+3)  Take a bottle of your favourite beer, open it and take a swallow.
 
-5)  Now it's time to bring the driver up.
+4)  Now it's time to bring the driver up.
     Do modprobe bcm43xx-d80211 to load the driver.
     There is an ugly bash script to bring the driver up after insmod.
     It is found in the "scripts" subdirectory of the patched kernel
@@ -66,13 +55,13 @@ following text.
     the help. Default parameters, which are used when called without parameters,
     are explained there.
 
-6)  If you want to access the internet, make sure your default route
+5)  If you want to access the internet, make sure your default route
     is correctly set up with your gateway's IP:
     route add default gw 192.168.xxx.xxx
 
-7)  Take another swallow from your bottle of beer and test if it works:
+6)  Take another swallow from your bottle of beer and test if it works:
     ping www.kernel.org
 
-8)  If it works, drink the rest of your beer. Otherwise read this HOWTO again,
+7)  If it works, drink the rest of your beer. Otherwise read this HOWTO again,
     and again and again. Complain to bcm43xx-dev@lists.berlios.de, if it still
     does not work.
