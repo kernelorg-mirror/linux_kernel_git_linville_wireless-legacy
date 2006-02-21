@@ -365,6 +365,7 @@ int bcm43xx_sysfs_register(struct bcm43xx_private *bcm)
 {
 	int err;
 
+	assert(bcm->initialized);
 	err = bcm43xx_kobj_register(bcm);
 	if (err)
 		goto out;
