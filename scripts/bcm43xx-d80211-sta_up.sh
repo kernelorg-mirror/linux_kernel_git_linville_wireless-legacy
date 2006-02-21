@@ -55,8 +55,11 @@ if [ -z "$(grep -e bcm43xx /proc/modules)" ]; then
 	exit 1
 fi
 
-add_sta_source="/tmp/add_sta.c"
 add_sta="/tmp/add_sta"
+add_sta_source="/tmp/add_sta.c"
+if [ -x "$add_sta" ]; then
+	add_sta_source="/dev/null"
+fi
 cat > $add_sta_source <<__EOF__
 #include <stdint.h>
 #include <string.h>
@@ -117,7 +120,12 @@ int main(int argc, char **argv)
 	return 0;
 }
 __EOF__
-run gcc -O0 -o $add_sta $add_sta_source
+if [ -x "$add_sta" ]; then
+	echo "NOT building the add_sta helper program, because it already exists."
+	echo "If you want to re-build add_sta, remove the file \"${add_sta}\"."
+else
+	run gcc -O0 -o $add_sta $add_sta_source
+fi
 
 killall wpa_supplicant 2>/dev/null
 run $add_sta $wlan_dev $sta_dev
