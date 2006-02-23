@@ -8,4 +8,5 @@ bcm43xx-d80211-objs := bcm43xx_main.o bcm43xx_ilt.o \
 		       bcm43xx_radio.o bcm43xx_phy.o \
 		       bcm43xx_power.o bcm43xx_sysfs.o \
 		       bcm43xx_leds.o bcm43xx_ethtool.o \
+		       bcm43xx_xmit.o \
 		       $(bcm43xx-d80211-obj-y)
