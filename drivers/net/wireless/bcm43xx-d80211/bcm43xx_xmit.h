@@ -14,7 +14,7 @@
 
 /* struct bcm43xx_plcp_hdr4 */
 _bcm43xx_declare_plcp_hdr(4);
-/* struct bcm430c_plcp_hdr6 */
+/* struct bcm43xx_plcp_hdr6 */
 _bcm43xx_declare_plcp_hdr(6);
 
 #undef _bcm43xx_declare_plcp_hdr
