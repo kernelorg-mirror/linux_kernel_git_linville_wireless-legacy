@@ -25,6 +25,7 @@
 #include <linux/netdevice.h>
 #include <linux/wireless.h>
 #include <linux/list.h>
+#include <linux/firmware.h>
 
 #ifdef MADWIFI
 #include <linux/version.h>
@@ -38,8 +39,7 @@
 #include "islsm_protocol.h"
 #include "islsm_alloc.h"
 #include "islsm_uart.h"
-
-#include "islsm_smioctl.h"	/* Just for  #define ISLSM_FW_NAME_LEN 33 */
+#include "islsm_bra.h"
 
 struct tx_queue {
 	uint8_t                 id;	/* one of 06, 07, 08, 09 : are there more ? */
@@ -82,6 +82,9 @@ enum islsm_state {
 	ISLSM_SOFTMAC,
 };
 
+/* callback typedefs */
+typedef int (*islsm_tx_t) (struct sk_buff *);
+
 struct islsm {
 
 	/* intersil-firmware specific state machine
@@ -99,17 +102,36 @@ struct islsm {
 	struct tx_queue         tx_queues[ISLSM_NR_TX_QUEUES];
 	int                     err;
 
-	/* lmac allocator */
+	/*
+	 * Parameters set by the BRA parsing
+	 */
+	/* LMAC type */
+	enum islsm_fw_type      fw_type;
+	/* LMAC memory mapping */
+	/* Generic LMac framespace */
 	uint32_t                frame_mem_start;
 	uint32_t                frame_mem_end;
-	/* specialized */
-	/* space at the beginning for control frames */
+	/* specialized LMac framespace */
+	/* reserved space for control frames */
 	uint32_t                txframe_mem_start;
 	uint32_t                txframe_mem_end;
+	/* reserved space for rx frames */
 	uint32_t                rxframe_mem_start;
+	/* memory allocator proper */
 	mem_descr_t             memory;
 
+	/* Rate index table */
+	/* The frame format uses indexes in a table for specifying the
+	 * sending rate of various frames. This rate table is present in
+	 * the BRA. We mirror it here for use as a lookup table */
+	char                    bra_rate_table[ISLSM_BRA_RATE_TABLE_SIZE];
+
+	/*
+	 * Other parameters (sort this mess)
+	 */
+
 	/* firmware name */
+#define ISLSM_FW_NAME_LEN 33
 	char                    firmware_name[ISLSM_FW_NAME_LEN + 1];
 
 	/* reserve this much space ahead of the skb for the needs of the
@@ -126,19 +148,27 @@ struct islsm {
 
 	struct sm_p             smpar;
 
-	/* number of rates defined in the readback */
-	uint8_t                 option4_nelems;
+	/*
+	 * Parameters and data set by parsing of the EEPROM contents
+	 */
 
-	uint8_t                *mgmt_frame;
+	/* number of rates defined in the readback */
+	uint8_t                 pa_points_per_curve;
+
+	uint8_t                *eeprom;
+	size_t                  eeprom_size;
+	size_t                  pda_offset;
+	size_t                  pda_length;
+	/* FIXME : these arrays are *huge* (255 elements) -- we should
+	 * get rid of them */
 #ifdef MADWIFI
-	islsm_freq_struct1_t    finfo3[IEEE80211_CHAN_MAX];
-	islsm_freq_substruct2_t finfo4[IEEE80211_CHAN_MAX][ISLSM_CHANNEL_DEFS];
-	islsm_freq_struct3_t    finfo6[IEEE80211_CHAN_MAX];
+	struct wlan_pda_output_limits_channel_rev0_s output_pwr_limits[IEEE80211_CHAN_MAX];
+	struct fw_cal_data_sample finfo4[IEEE80211_CHAN_MAX][ISLSM_POINTS_PER_CURVE];
+	struct wlan_pda_iq_autocal_s    finfo6[IEEE80211_CHAN_MAX];
 #else				/* MADWIFI */
-	islsm_freq_struct1_t    finfo3[ISLSM_NR_CHANNELS + 1];
-	islsm_freq_substruct2_t finfo4[ISLSM_NR_CHANNELS +
-				       1][ISLSM_CHANNEL_DEFS];
-	islsm_freq_struct3_t    finfo6[ISLSM_NR_CHANNELS + 1];
+	struct wlan_pda_output_limits_channel_rev0_s output_pwr_limits[ISLSM_NR_CHANNELS + 1];
+	struct fw_cal_data_sample finfo4[ISLSM_NR_CHANNELS + 1][ISLSM_POINTS_PER_CURVE];
+	struct wlan_pda_iq_autocal_s    finfo6[ISLSM_NR_CHANNELS + 1];
 #endif
 	unsigned int		last_chan;
 
@@ -151,7 +181,7 @@ struct islsm {
 	struct timer_list       scan_ch;	/* AP scan timer */
 #endif				/* MADWIFI */
 
-//      struct timer_list       stats_update;
+/* 	struct timer_list       stats_update; */
 	struct net_device_stats statistics;
 #ifdef CONFIG_NET_WIRELESS
 	struct iw_statistics    iwstatistics;
@@ -171,8 +201,7 @@ struct islsm {
 	int                     (*isl_boot) (struct net_device *);
 	int                     (*isl_stop) (struct net_device *);
 	/* transmits the data in the skb to the lmac */
-	int                     (*isl_tx) (struct net_device *,
-					   struct sk_buff *, u32);
+	islsm_tx_t              isl_tx;
 
 	/* device operations */
 	int                     (*isl_romboot) (struct islsm *);
@@ -206,14 +235,14 @@ struct islsm {
 	struct net_device      *netdev;
 #ifndef MADWIFI
 	struct ieee80211_device *ieee;
-	struct ieee80211_softmac *softmac;
+	struct ieee80211softmac_device *softmac;
 #endif
 
-   	/* This is the structure below us, filled with p54u or islpci
+	/* This is the structure below us, filled with p54u or islpci
 	 * device reference */
 	/* This must be the last item so that it points to the data
 	 * allocated beyond this structure by alloc_islsm */
-	u8 priv[0];
+	u8 priv[];
 };
 
 /*
@@ -239,60 +268,102 @@ static inline void *islsm_priv(struct net_device *dev) {
 
 #endif /* MADWIFI */
 
+/*
+ * Control block used by islsm
+ */
+struct islsm_cb {
+	u32 lmac_addr;
+};
+#define SET_LMAC_ADDR(skb, addr) ( ((struct islsm_cb *)skb->cb)->lmac_addr = addr )
+#define LMAC_ADDR_OF_SKB(skb) ( ((struct islsm_cb *)skb->cb)->lmac_addr )
+
 struct net_device *alloc_islsm(int sizeof_priv);
 void free_islsm(struct net_device *dev);
 int register_islsm(struct net_device *netdev);
 void unregister_islsm(struct net_device *netdev);
 
+int islsm_mode_set_filter(struct net_device *netdev, int mode);
+
 extern int              islsm_wait_timeout(struct islsm *islsm,
 					   unsigned int delay);
 
 /* now the helper functions, for sending packets */
-int                     islsm_outofband_msg(struct net_device *netdev,
-					    void *buf, unsigned int size);
+int                     islsm_outofband_msg(struct islsm *islsm,
+					    void *buf, size_t size);
 
-int                     islsm_stats_readback(struct net_device *netdev);
+int                     islsm_stats_readback(struct islsm *islsm);
 
-void                    islsm_make_control_led(struct net_device *netdev,
+void                    islsm_make_control_led(struct islsm *islsm,
 					       char *buf, uint16_t mode,
 					       uint16_t perm_setting,
 					       uint16_t temp_setting,
 					       uint16_t duration);
 
-void                    islsm_make_freequeue(struct net_device *netdev,
+void                    islsm_make_freequeue(struct islsm *islsm,
 					     char *buf, uint8_t queue_id);
 
-int                     islsm_set_filter(struct net_device *netdev,
+int                     islsm_set_filter(struct islsm *islsm,
 					 uint16_t filter_type,
 					 uint8_t *bssid, uint16_t magic2,
 					 uint32_t magic3, uint16_t magic8,
 					 uint16_t magic9);
 
-int                     islsm_freq_change(struct net_device *netdev,
+int                     islsm_freq_change(struct islsm *islsm,
 					  uint16_t channel, uint16_t freq,
 					  uint16_t magic1, uint16_t magic2);
 
-int                     islsm_data_tx(struct net_device *netdev,
-				      unsigned short padding,
-				      struct sm_tx_p *txp, struct sk_buff *skb);
+int                     islsm_data_tx(struct islsm *islsm, struct sm_tx_p *txp,
+				      struct sk_buff *skb);
 
-int                     islsm_eeprom_readback(struct net_device *netdev);
+int                     islsm_eeprom_readback(struct islsm *islsm);
 
-int                     islsm_ping_device(struct net_device *netdev, unsigned length);
+int                     islsm_activate_leds(struct islsm *islsm);
+
+int                     islsm_ping_device(struct islsm *islsm, unsigned length);
 
 /* now the helper functions, for receiving packets */
-void                    islsm_data_input(struct net_device *netdev,
-					 struct sk_buff *skb);
-void                    islsm_bootup_input(struct net_device *netdev,
-					   struct sk_buff *skb);
-void                    islsm_parse_eeprom(struct net_device *netdev);
+void                    islsm_data_input(struct sk_buff *skb);
+void                    islsm_bootup_input(struct sk_buff *skb);
+int                     islsm_parse_eeprom(struct islsm *islsm);
 
-/* lmac management */
-int                     islsm_parse_firmware(struct net_device *netdev,
-					     void *data, unsigned int len);
+int                     islsm_request_firmware(const struct firmware **fw,
+					       struct islsm *device);
 
 /* protocol settings */
-void                    islsm_params_init(struct net_device *netdev);
+void                    islsm_params_init(struct islsm *islsm);
+
+/* helper function to get rid of -- replace with a standard one from one
+ * of the stacks */
+static inline unsigned int
+islsm_ref_to_chan(unsigned int ref)
+{
+	/* FIXME : only works for the B/G band, we now need it for the A
+	   band */
+#ifdef MADWIFI
+	return ieee80211_mhz2ieee(ref, IEEE80211_CHAN_2GHZ);
+#else
+	/* kludgy as hell */
+	unsigned int out;
+#define ISLSM_REF_CHAN0 0x0967
+	if (ref <= ISLSM_REF_CHAN0) {
+		printk(KERN_ERR
+		       "%s: Problem requesting channel of ref %i : too small\n",
+		       "islsm", ref);
+		return 0;
+	}
+	out = (ref - ISLSM_REF_CHAN0) / 5;
+	if (out > 14) {
+		if (ref == 2484)
+			return 14;
+		printk(KERN_ERR
+		       "%s: Problem requesting channel of ref %i : "
+		       "channel %i too big\n", "islsm", ref, out);
+		return 0;
+	}
+	return out;
+#undef ISLSM_REF_CHAN0
+#endif				/* MADWIFI */
+}
 
 int			islsm_chan_to_freq(unsigned int chan);
 unsigned int		islsm_freq_to_chan(int freq);

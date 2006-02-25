@@ -51,29 +51,39 @@
  * by the length (in 32 bit words) of the data in the record.
  */
 struct s_bootrec_hdr {
-	unsigned long code;
-	unsigned long length;
+	uint32_t code;
+	uint32_t length;
 };
 
 /* Generic bootrecord structure that can be mapped to each bootrecord */
 struct s_bootrecord {
 	struct s_bootrec_hdr hdr;
-	char start_of_data;
+	char data[];
 };
-
 
 /* The Component ID is a unique identification of the component
  * Component IDs are defined in "interface.h"
  */
+
+/* endianness-independent */
+/* FIXME : is there a nice way to write this constant in C from
+   something like
+   { 'F', 'M', 'A', 'C' }
+   { 'L', 'M', '8', '6' }
+*/
+#define FW_FMAC 0x464d4143
+#define FW_LM86 0x4c4d3836
+#define FW_LM87 0x4c4d3837
+
 struct s_bootrec_comp_id {
 	struct s_bootrec_hdr hdr;
-	unsigned long id;
+	uint32_t id;
 };
 
 /* The Version String is a zero terminated ASCII string */
 struct s_bootrec_comp_ver {
 	struct s_bootrec_hdr hdr;
-	char ver_string[VER_STRING_SIZE * sizeof(long)];
+	char ver_string[VER_STRING_SIZE * sizeof(uint32_t)];
 };
 
 /*
@@ -93,9 +103,9 @@ struct s_bootrec_comp_ver {
  * the exposed interfaces of other components that are available.
  */
 struct s_bootrec_dep_if {
-	unsigned short role;
-	unsigned short if_id;
-	unsigned short variant;
+	uint16_t role;
+	uint16_t if_id;
+	uint16_t variant;
 } __attribute__((packed));
 
 /*
@@ -104,11 +114,31 @@ struct s_bootrec_dep_if {
  * with which variants this interface is compatible with.
  */
 struct s_bootrec_exp_if {
-	unsigned short role;
-	unsigned short if_id;
-	unsigned short variant;
-	unsigned short btm_compat;
-	unsigned short top_compat;
+	uint16_t role;
+	uint16_t if_id;
+	uint16_t variant;
+	uint16_t btm_compat;
+	uint16_t top_compat;
+} __attribute__((packed));
+
+void islsm_print_exp_if(struct s_bootrec_exp_if *, unsigned int);
+
+/*
+ * The description interface defines several properties of the
+ * component, such as memory layout. I'd guess the structure itself is
+ * hardware-dependent.
+ */
+
+#define ISLSM_BRA_RATE_TABLE_SIZE 20
+struct s_bootrec_descr {
+	uint32_t unk1;
+	uint32_t frame_mem_start;
+	uint32_t frame_mem_end;
+	int16_t  bound0;
+	uint16_t val0;
+	int16_t  bound1;
+	uint16_t val1;
+	uint8_t  rate_table[ISLSM_BRA_RATE_TABLE_SIZE];
 } __attribute__((packed));
 
 /* The Bootrecord End defines the end of the bootrecords.
@@ -116,33 +146,49 @@ struct s_bootrec_exp_if {
  */
 struct s_bootrec_end {
 	struct s_bootrec_hdr hdr;
-	unsigned short CRC;
-	unsigned short pad;
-	unsigned long MD5[4];
+	uint16_t CRC;
+	uint16_t pad;
+	uint32_t MD5[4];
 };
 
+
+/*
+ * Some magic numbers
+ */
+#define PACK_MAGIC 0x5041434b
+#define FW_VERSION_STRING_LEN 70
+
 /* Some inline helper functions */
+
+static inline int safe_bootrecord(const struct s_bootrecord *bootrec, char *end_of_data) {
+	uint32_t length = le32_to_cpu(bootrec->hdr.length);
+	if (end_of_data < bootrec->data ||
+	    end_of_data < (char *)bootrec + length * sizeof(uint32_t))
+		return -1;
+	return 0;
+}
 
 /*
  * Returns 0 if the passed bootrecord is valid, -1 otherwise.
  */
 static inline int valid_bootrecord(const struct s_bootrecord *bootrec)
 {
+	uint32_t length = le32_to_cpu(bootrec->hdr.length);
+	uint32_t code = le32_to_cpu(bootrec->hdr.code);
 	/* length too big */
-	if(bootrec->hdr.length > (BR_MAX_BRA_SIZE / sizeof(long))) {
-                printk(KERN_ERR "bra parsing: bootrecord too long (length=%ld)\n", bootrec->hdr.length);
-                return -1;
-        }
+	if (length > (BR_MAX_BRA_SIZE / sizeof(uint32_t))) {
+		printk(KERN_ERR "bra parsing: bootrecord too long (length=%u)\n", length);
+		return -1;
+	}
 
-	if(bootrec->hdr.code == BR_CODE_END_OF_BRA)
+	if(code == BR_CODE_END_OF_BRA)
 		return 0;
 
 	/* no valid code */
-	if((bootrec->hdr.code < BR_CODE_MIN) ||
-	   (bootrec->hdr.code > BR_CODE_MAX)) {
-                printk(KERN_ERR "bra_parsing: Bootrecord illegal code\n");
+	if((code < BR_CODE_MIN) || (code > BR_CODE_MAX)) {
+		printk(KERN_ERR "bra_parsing: Bootrecord illegal code\n");
 		return -1;
-         }
+	 }
 
 	return 0;
 }
@@ -153,11 +199,13 @@ static inline int valid_bootrecord(const struct s_bootrecord *bootrec)
  */
 static inline int nof_dep_interfaces(const struct s_bootrecord *bootrec)
 {
-	if((bootrec->hdr.code != BR_CODE_DEPENDENT_IF) ||
-	   (valid_bootrecord(bootrec)))
+	uint32_t length = le32_to_cpu(bootrec->hdr.length);
+	uint32_t code = le32_to_cpu(bootrec->hdr.code);
+
+	if((code != BR_CODE_DEPENDENT_IF) || (valid_bootrecord(bootrec)))
 		return -1;
 
-	return (bootrec->hdr.length * sizeof(long)) / sizeof(struct s_bootrec_dep_if);
+	return (length * sizeof(uint32_t)) / sizeof(struct s_bootrec_dep_if);
 }
 
 /*
@@ -166,11 +214,13 @@ static inline int nof_dep_interfaces(const struct s_bootrecord *bootrec)
  */
 static inline int nof_exp_interfaces(const struct s_bootrecord *bootrec)
 {
-	if((bootrec->hdr.code != BR_CODE_EXPOSED_IF) ||
-	   (valid_bootrecord(bootrec)))
+	uint32_t length = le32_to_cpu(bootrec->hdr.length);
+	uint32_t code = le32_to_cpu(bootrec->hdr.code);
+
+	if((code != BR_CODE_EXPOSED_IF) || valid_bootrecord(bootrec))
 		return -1;
 
-	return (bootrec->hdr.length * sizeof(long)) / sizeof(struct s_bootrec_exp_if);
+	return (length * sizeof(uint32_t)) / sizeof(struct s_bootrec_exp_if);
 }
 
 /*
@@ -178,7 +228,8 @@ static inline int nof_exp_interfaces(const struct s_bootrecord *bootrec)
  */
 static inline int bootrecord_size(const struct s_bootrecord *bootrec)
 {
-	return (sizeof(struct s_bootrec_hdr) + (bootrec->hdr.length * sizeof(long)));
+	uint32_t length = le32_to_cpu(bootrec->hdr.length);
+	return (sizeof(struct s_bootrec_hdr) + (length * sizeof(uint32_t)));
 }
 
 /*
@@ -187,8 +238,8 @@ static inline int bootrecord_size(const struct s_bootrecord *bootrec)
 static inline struct s_bootrecord *next_bootrecord(const struct s_bootrecord *bootrec)
 {
 	struct s_bootrecord *next;
-	
-	next = (struct s_bootrecord *)((int)bootrec + bootrecord_size(bootrec));	
+
+	next = (struct s_bootrecord *)((uint8_t *)bootrec + bootrecord_size(bootrec));
 	return next;
 }
 
@@ -211,7 +262,7 @@ static inline struct s_bootrecord *next_bootrecord(const struct s_bootrecord *bo
 #define BR_IF_ID_SNMP_IF		0x0004	// SNMP Interface between Application <-> Firmware
 #define BR_IF_ID_SNWNMP_IF		0x0005	// SNWNMP Interface between Application <-> Firmware
 #define BR_IF_ID_HTTP_IF		0x0006	// HTTP Interface between Application <-> Firmware
-#define BR_IF_ID_MANUF_TST_IF	        0x0007	// Manufacturing and Test Interface between Application <-> Firmware
+#define BR_IF_ID_MANUF_TST_IF		0x0007	// Manufacturing and Test Interface between Application <-> Firmware
 #define BR_IF_ID_DEBUG_IF		0x0008	// PolDebug Interface between Application <-> Firmware
 // The PRODUCT and OEM interface are conceptual interfaces for product differentiation
 #define BR_IF_ID_PRODUCT_IF		0x0009

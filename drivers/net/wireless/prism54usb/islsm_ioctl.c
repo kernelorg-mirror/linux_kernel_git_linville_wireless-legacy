@@ -35,6 +35,7 @@
 #include "net80211/ieee80211_linux.h"
 #else
 #include <linux/etherdevice.h>
+#include <net/ieee80211softmac_wx.h>
 #endif				/* MADWIFI */
 
 /*
@@ -48,7 +49,7 @@ static int
 islsm_ioctl_sendannouncedpkt(struct net_device *netdev,
     struct iw_request_info *unused, union iwreq_data *u, char *extra)
 {
-//      struct p54u *sc = dev->priv;
+	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	char *data;
 	size_t pktsize;
 	int err = 0;
@@ -70,7 +71,7 @@ islsm_ioctl_sendannouncedpkt(struct net_device *netdev,
 	data = u->data.pointer;
 
 	/* note : this does not work with second-generation devices */
-	islsm_outofband_msg(netdev, data, pktsize);
+	islsm_outofband_msg(islsm, data, pktsize);
       exit:
 	FN_EXIT1(err);
 	return err;
@@ -136,7 +137,7 @@ prism54_set_freq(struct net_device *netdev, struct iw_request_info *info,
 	}
 
 	/* XXX Semaphore here */
-	islsm_freq_change(netdev,
+	islsm_freq_change(islsm,
 			  c, islsm_chan_to_freq(c),
 			  ISLSM_TX_CONTROL_CHANNEL_MAGIC1_SCAN,
 			  ISLSM_TX_CONTROL_CHANNEL_MAGIC2_SCAN);
@@ -165,15 +166,11 @@ prism54_set_mode(struct net_device *ndev, struct iw_request_info *info,
 	int mode = data->mode;
 	int err = 0;
 
+	/* XXX Locking */
 	switch (mode) {
 	case IW_MODE_MONITOR:
 		islsm->ieee->iw_mode = mode;
 		ndev->type = ARPHRD_IEEE80211;
-		if (!(ndev->flags & IFF_RUNNING))
-			break;
-		err = islsm_set_filter(ndev,
-				       ISLSM_TX_CONTROL_FILTER_MONITOR,
-				       ndev->broadcast, 0, 0, 0, 0);
 		break;
 
 	case IW_MODE_ADHOC:
@@ -181,19 +178,17 @@ prism54_set_mode(struct net_device *ndev, struct iw_request_info *info,
 	/* case IW_MODE_MASTER: */ /* XXX support AP mode */
 		islsm->ieee->iw_mode = mode;
 		ndev->type = ARPHRD_ETHER;
-		if (!(ndev->flags & IFF_RUNNING))
-			break;
-		err = islsm_set_filter(ndev,
-				       ISLSM_TX_CONTROL_FILTER_NOTYPE,
-				       ndev->broadcast, 0, 0, 0, 0);
 		break;
 
 	default:
 		return -EINVAL;
 	}
 
-	if (err)
-		printk(KERN_WARNING "error setting filter : %i", err);
+	if (ndev->flags & IFF_RUNNING) {
+		err = islsm_mode_set_filter(ndev, mode);
+		if (err)
+			printk(KERN_WARNING "error setting filter : %i", err);
+	}
 
 	return 0;
 }
@@ -299,64 +294,11 @@ prism54_get_range(struct net_device *ndev, struct iw_request_info *info,
 	return 0;
 }
 
-/* Set AP address*/
-
-static int
-prism54_set_wap(struct net_device *ndev, struct iw_request_info *info,
-		union iwreq_data *wrqu, char *extra)
-{
-	struct islsm *islsm = ISLSM_OF_NETDEV(ndev);
-	struct sockaddr *awrq = &wrqu->ap_addr;
-	unsigned long flags;
-
-	static const unsigned char any[] = {
-		0xff, 0xff, 0xff, 0xff, 0xff, 0xff
-	};
-	static const unsigned char off[] = {
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-	};
-
-	if (awrq->sa_family != ARPHRD_ETHER)
-		return -EINVAL;
-
-	if (compare_ether_addr(any, awrq->sa_data) == 0 ||
-	    compare_ether_addr(off, awrq->sa_data) == 0) {
-		/* XXX Not yet */
-		return -EINVAL;
-	}
-
-	spin_lock_irqsave(&islsm->ieee->lock, flags);
-	memcpy(islsm->ieee->bssid, awrq->sa_data, ETH_ALEN);
-	spin_unlock_irqrestore(&islsm->ieee->lock, flags);
-
-/* 	/\* set the bssid -- does this make sense when in AP mode? *\/ */
-/* 	rvalue = mgt_set_request(priv, DOT11_OID_BSSID, 0, &bssid); */
-
-	return 0;
-}
-
-/* get AP address*/
-
-static int
-prism54_get_wap(struct net_device *ndev, struct iw_request_info *info,
-		union iwreq_data *wrqu, char *extra)
-{
-	struct islsm *islsm = ISLSM_OF_NETDEV(ndev);
-	struct ieee80211_device *ieee = islsm->ieee;
-	unsigned long flags;
-
-	spin_lock_irqsave(&ieee->lock, flags);
-	wrqu->ap_addr.sa_family = ARPHRD_ETHER;
-	memcpy(wrqu->ap_addr.sa_data, ieee->bssid, ETH_ALEN);
-	spin_unlock_irqrestore(&ieee->lock, flags);
-	return 0;
-}
-
 static int
 prism54_set_scan(struct net_device *dev, struct iw_request_info *info,
-		 struct iw_param *vwrq, char *extra)
+		 union iwreq_data *data, char *extra)
 {
-	/* hehe the device does this automagicaly */
+	/* We only do a passive scan for now. */
 	return 0;
 }
 
@@ -381,14 +323,14 @@ static const iw_handler prism54_handler[] = {
 	NULL,	//      iw_handler_get_spy,     /* SIOCGIWSPY */
 	NULL,	//      iw_handler_set_thrspy,  /* SIOCSIWTHRSPY */
 	NULL,	//      iw_handler_get_thrspy,  /* SIOCGIWTHRSPY */
-	prism54_set_wap,		/* SIOCSIWAP */
-	prism54_get_wap,		/* SIOCGIWAP */
+	ieee80211softmac_wx_set_wap,	/* SIOCSIWAP */
+	ieee80211softmac_wx_get_wap,	/* SIOCGIWAP */
 	NULL,				/* 0x16 -- hole -- */
 	NULL,				/* SIOCGIWAPLIST depreciated */
-	(iw_handler) prism54_set_scan,	/* SIOCSIWSCAN */
-	NULL,	//      (iw_handler) prism54_get_scan,  /* SIOCGIWSCAN */
-	NULL,	//      (iw_handler) prism54_set_essid, /* SIOCSIWESSID */
-	NULL,	//      (iw_handler) prism54_get_essid, /* SIOCGIWESSID */
+	prism54_set_scan,		/* SIOCSIWSCAN */
+	ieee80211softmac_wx_get_scan_results,	/* SIOCGIWSCAN */
+	ieee80211softmac_wx_set_essid,	/* SIOCSIWESSID */
+	ieee80211softmac_wx_get_essid,	/* SIOCGIWESSID */
 	NULL,	//      (iw_handler) prism54_set_nick,  /* SIOCSIWNICKN */
 	NULL,	//      (iw_handler) prism54_get_nick,  /* SIOCGIWNICKN */
 	NULL,				/* 0x1E -- hole -- */

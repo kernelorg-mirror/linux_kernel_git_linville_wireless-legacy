@@ -23,87 +23,244 @@
 #include "islsm_log.h"
 #include "isl_sm.h"
 
+#ifdef MADWIFI
+#define DRV_NAME "islsm"
+#else
+#include "islusb_dev.h"
+#endif
+
+#define U16_OF_STRUCT(x,struc) uint16_t x = le16_to_cpu(struc->x)
+void islsm_print_exp_if(struct s_bootrec_exp_if *exp_if, unsigned int loglvl) {
+	U16_OF_STRUCT(role,exp_if);
+	U16_OF_STRUCT(if_id,exp_if);
+	U16_OF_STRUCT(variant,exp_if);
+	U16_OF_STRUCT(btm_compat,exp_if);
+	U16_OF_STRUCT(top_compat,exp_if);
+
+	islog(loglvl, "exposed interface : "
+	      "role %i, if_id %i variant %i, "
+	      "bottom_compat %i, top_compat %i\n",
+	      role, if_id, variant,
+	      btm_compat, top_compat);
+}
+
+static void bootrec_dep_if(struct s_bootrec_dep_if *dep_if) {
+	U16_OF_STRUCT(role,dep_if);
+	U16_OF_STRUCT(if_id,dep_if);
+	U16_OF_STRUCT(variant,dep_if);
+
+	islog(L_FW, "exported interface : "
+	      "role %i, if_id %i variant %i",
+	      role, if_id, variant);
+}
+#undef U16_OF_STRUCT
+
 /* Intersil's BootRecordArea parsing function.
  *
  * This function should be able to check that the firmware is correct for
  * the device. It also should set the islsm parameters accordingly, maybe
  * looking into this header.
  */
-int
-islsm_parse_firmware(struct net_device *netdev, void *data, unsigned int len)
+static int
+islsm_parse_firmware(struct islsm *islsm,
+		     const void *const data, const unsigned len)
 {
-	unsigned int run_length = 0;
-	unsigned int max_offset = len;
-	short end = 0;
+	struct s_bootrecord *bootrec = 0;
+	int err = 0;
+	int end = 0;
+	uint32_t *fw_data = (uint32_t *) data;
+	const uint32_t *fw_end_data = fw_data + len / sizeof(*fw_data);
 
 	FN_ENTER;
 
-	// offset is wrong in case of X2. X2 should accomodate for this
-	/* skip the signature of the file */
-	run_length += 2 * sizeof (uint32_t);
+	/* the start of the firmware file is filled with ARM code.
+	   skip it. */
+	while (fw_data < fw_end_data && *fw_data != 0)
+		fw_data++;
 
-	/* find the beginning of umac header */
-	while (run_length < max_offset) {
-		int info = *((uint32_t *) (data + run_length));
-		if (info)
-			break;
-		run_length += sizeof (uint32_t);
-	}
+	/* find the beginning of umac header after a section of zero
+	 * padding */
+	while (fw_data < fw_end_data && *fw_data == 0)
+		fw_data++;
 
-	islog(L_FW, "found start of umac description at offset %i\n",
-	      run_length);
+	/* we've normally reached the first bootrec */
+	bootrec = (struct s_bootrecord *)fw_data;
+	islog(L_FW, "found start of umac description at offset %td\n",
+	      fw_data - (uint32_t *)data);
 
-	while (!end && run_length < max_offset) {
-		struct islsm_fw_option *option;
-		uint32_t option_magic;
-		unsigned int next_option_offset;
+	while (!end) {
+		unsigned length;
+		uint32_t code;
+		char *bdata;
 
-		option = (struct islsm_fw_option *) (data + run_length);
-		option_magic = le32_to_cpu(option->magic);
-		next_option_offset =
-		    le32_to_cpu(option->length) * sizeof (uint32_t);
-		islog(L_FW, "option magic %08x length %08x flags %04x\n",
-		      option_magic, next_option_offset, (option_magic >> 16));
-
-		if (run_length + next_option_offset > max_offset) {
-			islog(L_FW, "option too long, aborting\n");
+		/* Security check */
+		err = safe_bootrecord(bootrec, (char*)fw_end_data);
+		if (err) {
+			islog(L_FW, "unsafe bootrecord, aborting\n");
 			break;
 		}
 
-		switch (option_magic & 0xffff) {
-		case LMAC_OPT_1:
-			/* should completely abort */
-			if (strncmp(option->data, "LM86", 4))
-				printk("islsm: opt1 is not a LM86, are you "
-				       "trying to upload a non-softmac firmware!?\n");
-		case LMAC_OPT_2:
-			islog(L_FW, "string option: '%.*s'\n",
-			      next_option_offset, (char *) option->data);
+		err = valid_bootrecord(bootrec);
+		if (err) {
+			islog(L_FW, "invalid bootrecord, aborting\n");
 			break;
+		}
 
-		case LMAC_OPT_FINAL:
-			islog(L_FW, "final option\n");
+		length = le32_to_cpu(bootrec->hdr.length) * sizeof(uint32_t);
+		code = le32_to_cpu(bootrec->hdr.code);
+		bdata = bootrec->data;
+
+		switch (code) {
+		case BR_CODE_COMPONENT_ID:
+		{
+			uint32_t id = ((struct s_bootrec_comp_id*)bootrec)->id;
+			switch (be32_to_cpu(id)) {
+			case FW_FMAC:
+				islog(L_FW, "Uploading FreeMAC firmware\n");
+				islsm->fw_type = ISLSM_FW_FMAC;
+				break;
+			case FW_LM86:
+				islog(L_FW, "Uploading LM86 firmware\n");
+				islsm->fw_type = ISLSM_FW_LM86;
+				break;
+			case FW_LM87:
+				islog(L_FW, "Uploading LM87 firmware\n");
+				islsm->fw_type = ISLSM_FW_LM87;
+				/* reserve space for the CRC */
+				islsm->device_tx_header_space += sizeof(u32);
+				/* in case we're dealing with 3887
+				 * devices, we must also include
+				 * headroom for the address -- possibly
+				 * this should be done for all frames */
+				islsm->device_tx_header_space += sizeof(u32);
+				break;
+			default:
+				printk(KERN_WARNING "Uploading unsupported firmware signature %08x\n",
+				       id);
+			}
+			break;
+		}
+		case BR_CODE_COMPONENT_VERSION:
+			islog(L_FW, "Component version: '%.*s'\n", length, bdata);
+			break;
+		case BR_CODE_DESCR:
+		{
+			struct s_bootrec_descr *descr= (struct s_bootrec_descr *)bdata;
+			int16_t b0 = le16_to_cpu(descr->bound0);
+			int16_t b1 = le16_to_cpu(descr->bound1);
+			int16_t v0 = le16_to_cpu(descr->val0);
+			int16_t v1 = le16_to_cpu(descr->val1);
+			islsm->frame_mem_start = le32_to_cpu(descr->frame_mem_start);
+			islsm->frame_mem_end   = le32_to_cpu(descr->frame_mem_end);
+			memcpy(islsm->bra_rate_table,descr->rate_table,ISLSM_BRA_RATE_TABLE_SIZE);
+
+			/* Unknown fields */
+			islog(L_FW, "descriptor option, frame memory space [%x,%x],\n"
+			      " unk1 is %08x, bounds are [%i,%i]"
+			      " and associated values [%i,%i]\n",
+			      islsm->frame_mem_start,
+			      islsm->frame_mem_end,
+			      le32_to_cpu(descr->unk1),
+			      b0, b1, v0, v1);
+			break;
+		}
+		case BR_CODE_EXPOSED_IF:
+		{
+			int i;
+			struct s_bootrec_exp_if *exp_if= (void *) bdata;
+			int no = nof_exp_interfaces(bootrec);
+			if (no < 0)
+				break;
+			for(i = 0; i < no; i++)
+				islsm_print_exp_if(exp_if++,L_FW);
+			break;
+		}
+		case BR_CODE_DEPENDENT_IF:
+			/* this should make the difference between usb
+			   and pci devices, for instance */
+		{
+			int i;
+			struct s_bootrec_dep_if *dep_if= (void *) bdata;
+			int no = nof_dep_interfaces(bootrec);
+			if (no < 0)
+				break;
+			for(i = 0; i < no; i++)
+				bootrec_dep_if(dep_if++);
+			break;
+		}
+		case BR_CODE_END_OF_BRA:
+		case LEGACY_BR_CODE_END_OF_BRA:
+		{
+			struct s_bootrec_end *bootrec_end = (struct s_bootrec_end *)bootrec;
+			islog(L_FW, "final option CRC %08x\n",
+			      le16_to_cpu(bootrec_end->CRC));
 			end = 1;
-
-		case LMAC_OPT_3:
-		case LMAC_OPT_4:
+			break;
+		}
 		default:
+			islog(L_FW, "unknown option %08x length %08x, dumped:\n",
+			      code, length);
 			if (isl_debug & L_FW) {
-				printk("option values:\n");
-				isl_dump_bytes(option->data,
-					       next_option_offset);
+				isl_dump_bytes(bdata,length);
 			}
 		}
-		run_length += sizeof (*option) + next_option_offset;
+
+		bootrec = next_bootrecord(bootrec);
 	}
 
-	// we've reached the version string, print it
-	if (end)
-		islog(L_FW, "firmware version string: '%*.s'\n",
-		      FW_VERSION_STRING_LEN, (char *) (data + run_length));
+	/* we've reached the version string, print it */
+	if (end) {
+		islog(L_FW, "firmware version string: '%.*s'\n",
+		      FW_VERSION_STRING_LEN, (char*) bootrec);
+	}
+
+	FN_EXIT1(err);
+	return err;
+}
+
+int islsm_request_firmware(const struct firmware **fw, struct islsm *islsm) {
+	struct net_device *netdev = NETDEV_OF_ISLSM(islsm);
+	const char *fw_name = islsm->firmware_name;
+	const struct firmware *fw_entry;
+	int err;
+
+	err = request_firmware(fw, fw_name, netdev->class_dev.dev);
+	if (err) {
+		printk(KERN_ERR "%s: Request firmware for '%s' failed: %i\n",
+		       DRV_NAME, fw_name, err);
+		goto exit;
+	}
+
+	fw_entry = *fw;
+
+	/* parse the firmware */
+	err = islsm_parse_firmware(islsm,fw_entry->data,fw_entry->size);
+	if (err) {
+		printk(KERN_ERR "%s: Firmware parsing failed: %i\n",
+		       DRV_NAME, err);
+		goto exit_release_firmware;
+	}
+
+	islsm->rxframe_mem_start = islsm->frame_mem_end - ISLSM_RXSPACE;
+
+	/* initialize the memory allocator accordingly */
+	err = islsm_alloc_create(&islsm->memory,
+				 islsm->frame_mem_start,
+				 islsm->rxframe_mem_start);
+	if (err) {
+		printk(KERN_ERR "%s: unable to setup memory allocator\n",
+		       DRV_NAME);
+		goto exit_release_firmware;
+	}
 
 	FN_EXIT1(0);
 	return 0;
+
+ exit_release_firmware:
+	release_firmware(fw_entry);
+ exit:
+	FN_EXIT1(err);
+	return err;
 }
 
-EXPORT_SYMBOL(islsm_parse_firmware);
+EXPORT_SYMBOL(islsm_request_firmware);

@@ -25,6 +25,7 @@
 #include <linux/types.h>
 #include <linux/string.h>
 #include <linux/kernel.h>
+#include <linux/jiffies.h>
 
 #define ISL_DEBUG 2
 
@@ -53,17 +54,28 @@
 */
 
 enum {
+	/* generic debug */
 	L_DEBUG = (ISL_DEBUG > 1) * 0x0001,
+	/* function tracing */
 	L_FUNC = (ISL_DEBUG > 0) * 0x0002,
+	/* IRQ data, use with care */
 	L_IRQ = (ISL_DEBUG > 0) * 0x0004,
-	L_DATA = (ISL_DEBUG > 1) * 0x0008,
+	/* UART data */
+	L_DATA =  (ISL_DEBUG > 1) * 0x0008,
+	/* device IOCTLs */
 	L_IOCTL = (ISL_DEBUG > 0) * 0x0010,
+	/* raw protocol islsm frames
+	   input (R) and output (T) */
 	L_BUFR = (ISL_DEBUG > 1) * 0x0020,
 	L_BUFT = (ISL_DEBUG > 1) * 0x0040,
+	/* firmware & PDA parsing infos */
 	L_FW = (ISL_DEBUG > 0) * 0x0080,
-	L_ASSOC = (ISL_DEBUG > 0) * 0x0100,
+	L_PDA = (ISL_DEBUG > 0) * 0x0100,
+	/* allocator debug */
 	L_ALLOC = (ISL_DEBUG > 1) * 0x0200,
-	L_INPUT = (ISL_DEBUG > 0) * 0x0400,
+	/* frame interpretation, input, output */
+	L_SM_INPUT  = (ISL_DEBUG > 0) * 0x0400,
+	L_SM_OUTPUT = (ISL_DEBUG > 0) * 0x0800,
 	L_ANY = 0xffff,
 };
 
@@ -143,6 +155,30 @@ static inline const char *sanitize_str(const char *s)
 	if (t)
 		return t + 1;
 	return s;
+}
+
+/* raw output data debug */
+static inline void
+islsm_txdata_debug(const unsigned int queue,
+		   const void *_data, const int len)
+{
+	if (isl_debug & L_BUFT) {
+		unsigned long int time = jiffies;
+		printk(KERN_CRIT "[OUT +%-6ld] %02x\n", time, queue);
+		isl_dump_bytes(_data, len);
+	}
+}
+
+/* raw input data debug */
+static inline void
+islsm_rxdata_debug(const unsigned int queue,
+		   const void *data, const int len)
+{
+	if (isl_debug & L_BUFR) {
+		unsigned long time = jiffies;
+		printk(KERN_CRIT "[IN +%-6ld] %02x\n", time, queue);
+		isl_dump_bytes(data, len);
+	}
 }
 
 #endif				/* _HAVE_ISLSL_LOG_H_ */

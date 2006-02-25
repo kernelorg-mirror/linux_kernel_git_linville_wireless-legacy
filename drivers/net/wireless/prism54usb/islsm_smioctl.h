@@ -60,9 +60,6 @@ typedef char            islsm_firmware_name_t[ISLSM_FW_NAME_LEN];
 /* send the firmware a ping message */
 #define ISLSM_IOCSENDPING _IO(ISLSM_IOC_MAGIC, 2)
 
-/* set firmware name */
-#define ISLSM_IOCSFWNAME _IOW(ISLSM_IOC_MAGIC, (0 | ISLSM_IOC_STATE_CTRL), islsm_firmware_name_t)
-
 /* set protocol constants */
 //#define ISLSM_IOCSPROTO  _IOW(ISLSM_IOC_MAGIC, 1 | ISLSM_IOC_STATE_CTRL)
 

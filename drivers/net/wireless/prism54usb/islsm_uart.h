@@ -80,8 +80,8 @@ typedef struct {
 } uart_instance_t;
 
 /* queue management exported and used in the irq handler */
-#define UARTPCI_TXQSIZE     (32 * 1024)
-#define UARTPCI_RXQSIZE     (32 * 1024)
+#define UARTPCI_TXQSIZE     (4 * 1024)
+#define UARTPCI_RXQSIZE     (4 * 1024)
 
 /* interface functions */
 void                    uart_release_dev(struct islsm *islsm);

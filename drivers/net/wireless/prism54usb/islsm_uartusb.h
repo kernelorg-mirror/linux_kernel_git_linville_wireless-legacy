@@ -25,8 +25,6 @@
 
 #include "islsm_uart.h"
 #include "islsm_log.h"
-/* FIXME : double include of net2280.h */
-//#include "islusb_dev.h"
 
 static void             uart_cts_cb(struct urb *urb, struct pt_regs *regs);
 static void             uart_dr_cb(struct urb *urb, struct pt_regs *regs);
@@ -131,7 +129,7 @@ static void uart_cts_cb(struct urb *urb, struct pt_regs *regs)
 	struct islsm           *device = (struct islsm *) urb->context;
 	uart_instance_t        *uart = &device->uart;
 	unsigned long           flags;
-	uint32_t                data;
+	char                    data;
 
 	islog(L_DEBUG, "CTS urb returning\n");
 

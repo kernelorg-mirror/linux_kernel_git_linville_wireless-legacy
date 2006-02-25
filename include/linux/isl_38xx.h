@@ -117,4 +117,11 @@ isl38xx_w32_flush(void __iomem *base, u32 val, unsigned long offset)
 #define ISL38XX_CTRL_STAT_STARTHALTED           0x40000000
 #define ISL38XX_CTRL_STAT_HOST_OVERRIDE         0x80000000
 
+/* Some flags for the isl hardware registers controlling DMA inside the
+ * chip */
+#define ISL38XX_DMA_STATUS_DONE                 0x00000001
+#define ISL38XX_DMA_STATUS_READY                0x00000002
+#define NET2280_EPA_FIFO_PCI_ADDR               0x20000000
+#define ISL38XX_DMA_MASTER_CONTROL_TRIGGER      0x00000004
+
 #endif /* _LINUX_ISL_38XX_H */

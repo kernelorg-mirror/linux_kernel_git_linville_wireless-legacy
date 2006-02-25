@@ -27,14 +27,21 @@
 #include <linux/if_ether.h>
 #endif				/* __linux__ */
 
-/* firmware definitions */
-#define FW_VERSION_STRING_LEN 20
+#include "islsm_pda.h"
 
 /**** protocol parameters ****/
+/* hardware versions */
 enum islsm_versions {
 	ISLSM_DEVICE_USB_VER1 = 0,
 	ISLSM_DEVICE_USB_VER2,
 	ISLSM_DEVICE_PCI_VER1,
+};
+
+/* firmware versions */
+enum islsm_fw_type {
+	ISLSM_FW_LM86 = 0,
+	ISLSM_FW_LM87,
+	ISLSM_FW_FMAC,
 };
 
 #define ISLSM_TX_TIMEOUT		(HZ/10)
@@ -46,15 +53,11 @@ enum islsm_versions {
  * relies on the madwifi stack. Plan is to port is to the hostap API.
  * If you would like to do this, please contact me */
 
-// assuming those values are common
-// if not, dispatch and add a field in islsm
-// This equals 512 * 8 bits
-#define ISLSM_MAX_FRAME_SIZE	4096
-// we need 3 bytes more for alignment purposes
+/* Control frames are at maximum 0x400 + header space */
+#define ISLSM_MAX_FRAME_SIZE	2048
+#define ISLSM_MAX_CONTROL       0x400
+/* we need 3 bytes more for alignment purposes */
 #define ISLSM_ALIGN_SPACE       3
-#define ISLSM_INIT_BLOCK	0x03fc
-#define ISLSM_MGMT_MEM_SIZE     0x2000
-
 #define ISLSM_RXSPACE           0x3500
 
 /*
@@ -170,6 +173,56 @@ The variable part is at the same location in v2 devices
 
 #define SIZE_NET2280_H sizeof(struct islsm_tx)
 
+/* newer header, seen in DELL 1450 a/b/g usb dongle -- for lm87
+ * firmwares.
+ *
+ * The hardware encapsulation also has changes for the 3887
+ * with these newer firmwares -- the address is put right into the
+ * packet, instead of having one packet for itself.
+ *
+ * All of this is to be checked for PCI and USB + net2280
+ */
+typedef struct islsm_lm87_hdr {
+	/* the following checksum seems computed on the data payload,
+	   including any padding that may have been added (ie, raw
+	   packet size minus 4 bytes, not the size present in the
+	   following fields) */
+	u32      checksum;
+	char     data[];
+} islsm_lm87_hdr_t;
+
+/* custom Intersil CRC routine, used for all packets in very recent
+   firmwares (still have to sort out how to distinguish them from the
+   ones evoked below). Probably standard CRC32. Yes, connexant has
+   better things to do than to make reverse-engeneering difficult. */
+static inline u32
+islsm_crc(const u32 *data, size_t length) {
+	size_t i;
+	u32 crc = 0;
+	for(i = 0; i < length; i+=4) {
+		crc ^= *data++;
+		crc = (crc >> 5) ^ (crc << 3);
+	}
+	return crc;
+}
+
+/*
+ * This version of the checksum is used for instance in the 2.6.X.X,
+ * lm86 series, where it is used to checksum only the data packets.
+ * Unfortunately I can't seem to be able to put my hands on such a
+ * firmware image...
+ */
+static inline u32
+islsm_crc_data(const u8 *data, size_t length) {
+	size_t i;
+	u32 crc = 0;
+	for(i = 0; i < length; i+=4) {
+		crc ^= *data++;
+		crc = (crc >> 5) ^ (crc << 3);
+	}
+	return crc;
+}
+
 /*
  * structure accounting for the different queues a prio queue would
  * probably be better. Must be able to link between queue and packet, so
@@ -201,10 +254,11 @@ struct islsm_id {
 /* actually 2*uint8_t, channel + flags */
 	uint16_t                magic1;
 /* TX magic numbers */
-#define ISLSM_TX_MGMT_ID   0x4000
-#define ISLSM_TX_BEACON_ID 0x4002
+#define ISLSM_TX_MGMT_ID   0x0000
+#define ISLSM_TX_BEACON_ID 0x0002
 /* sometimes data packets begin like this */
-#define ISLSM_TX_DATA_ID   0x4010
+#define ISLSM_TX_DATA_ID   0x0010
+#define ISLSM_TX_PAD_FLAG  0x4000
 
 /* Actually i think all bits in the first byte are meaningless and are
  * copied indiscriminately in the response packet. But looking at data
@@ -318,139 +372,30 @@ struct islsm_tx_control {
 
 #define SIZE_TX_CONTROL sizeof(struct islsm_tx_control)
 
-/* subtypes neede for mgmt readback frame */
-
-struct islsm_freq_struct3 {
-	uint16_t                freq;
-	uint16_t                data[4];
-} __attribute__ ((packed));
-typedef struct islsm_freq_struct3 islsm_freq_struct3_t;
-
-struct islsm_mgmt_rx_header {
-	uint32_t                magic1;
-	uint16_t                padding1;
-	uint16_t                preamble_length;	/* this is null for linksys devices, but is not null for SMC dongles, for instance */
-	uint32_t                padding2;
-	char                    data[];
-} __attribute__ ((packed));
-
-#define MGMT_MAX_FRAME_SIZE 0x100
-struct islsm_mgmt_option {
-	/* length of magic + data, in 16 bit words */
-	uint16_t                length;
-	uint16_t                magic;
-#define MGMT_NAME_OPTION     0x0001
-#define MGMT_SERIAL_OPTION   0x0003
-
-#define MGMT_MAC_OPTION      0x0101
-
-#define MGMT_HWRX_OPTION     0x1001
-#define MGMT_HWTYPE_OPTION   0x1002
-
-#define MGMT_FREQ_3_OPTION   0x1903	// array, with array length
-#define MGMT_FREQ_4_OPTION   0x1904	// array, with array length, padded
-#define MGMT_FREQ_5_OPTION   0x1905
-#define MGMT_FREQ_6_OPTION   0x1906	// may be an array, without array length
-#define MGMT_FINALCRC_OPTION 0x0000
-#define MGMT_END_OPTION      0xffff
-	char                    data[];
-} __attribute__ ((packed));
-
-struct islsm_hwrx_option {
-	uint32_t                pad1;
-#define RX_FILTER_CONST      0x88
-	uint8_t                 rx_filter_info;
-	uint8_t                 pad2[15];
-};
-
-struct islsm_hw_option {
-	uint8_t                 unk1;
-#define HW_UNK1 0x03
-	uint8_t                 isl;
-#define HW_3887 0x87
-#define HW_3880 0x86
-#define HW_3886 0x80
-	uint16_t                unk2;
-#define HW_UNK2 0x5501
-} __attribute__ ((packed));
-
-struct islsm_fw_option {
-	/* length of data, in 32 bit words, le */
-	uint32_t                magic;
-	uint32_t                length;
-#define LMAC_OPT_1 0x1
-#define LMAC_OPT_2 0x2
-#define LMAC_OPT_3 0x4
-#define LMAC_OPT_4 0x101
-#define LMAC_OPT_FINAL 0xff
-#define LMAC_OPT_FLAG (1<<31)
-	char                    data[];
-} __attribute__ ((packed));
-
-/**** MGMT_FREQ3 ****/
-
-struct islsm_freq_struct1 {
-	uint16_t                freq;	/* in MHz */
-	uint8_t                 data[6];
-} __attribute__ ((packed));
-typedef struct islsm_freq_struct1 islsm_freq_struct1_t;
-
-struct islsm_mgmt_freq3_option {
-	/* number of elements */
-	uint8_t                 flags;
-	uint8_t                 nelem;
-	struct islsm_freq_struct1 data[];
-} __attribute__ ((packed));
-
-/**** MGMT_FREQ4 ****/
-
-/* uncomplete information */
-struct islsm_freq_option4_s {
-	uint16_t                head;
-	uint8_t                 tail;
-} __attribute__ ((packed));
-
-struct islsm_freq_option4_f {
-	uint16_t                head;
-	uint8_t                 subtails[4];
-	uint8_t                 tail;
-} __attribute__ ((packed));
-
-/* complete information, in command packet */
-#define ISLSM_CHANNEL_DEFS 8
-struct islsm_freq_substruct2 {
-	struct islsm_freq_option4_f command;
-	uint8_t                 padding;	/* separator; zero */
-} __attribute__ ((packed));
-
-typedef struct islsm_freq_substruct2 islsm_freq_substruct2_t;
-
-struct islsm_freq_option4 {
-	uint16_t                freq;
-	char                    data[];
-} __attribute__ ((packed));
-
-struct islsm_mgmt_freq4_option {
-	/* seen as 1 on Nicolas's device. maybe size of padding, in
-	 * option of array ? -- of extended or not ? */
-#define FREQ4_TYPE_SHORT    0x0
-	/* seen on Nicolas' device */
-#define FREQ4_TYPE_EXTENDED 0x1
-	uint8_t                 flags;
-	uint8_t                 nfreqs;
-	/* this nsettings is 7 for nicolas' device, 8 for others. Is
-	 * this the number of antenna, for instance ? */
-	uint8_t                 nsettings;
-	uint8_t                 type;
-// Type here depends on above type and flags
-	char                    data[];
-} __attribute__ ((packed));
-
 /*
  * Frequency setting packet
  */
+
+#define ISLSM_POINTS_PER_CURVE 8
+
+struct fw_out_levels {
+	uint8_t                 val_barker;
+	uint8_t                 val_bpsk;
+	uint8_t                 val_qpsk;
+	uint8_t                 val_16qam;
+	uint8_t                 val_64qam;
+} __attribute__ ((packed));
+
+struct fw_cal_data_sample {
+	struct wlan_pda_pa_curve_data_sample_rev1_s sample;
+	/* zero-padded */
+	uint8_t                 padding;
+} __attribute__ ((packed));
+
 struct islsm_tx_control_channel {
+	/* This is a bitfield */
 	uint16_t                magic1;
+	/* this is a timing -- maybe CIFS, beacon interval, dwell time ? */
 	uint16_t                magic2;
 /* Setting when passive-scanning */
 #define ISLSM_TX_CONTROL_CHANNEL_MAGIC1_SCAN          0x2
@@ -478,27 +423,18 @@ struct islsm_tx_control_channel {
  */
 #define ISLSM_TX_CONTROL_CHANNEL_MAGIC1_SET2          0x3
 	uint8_t                 padding1[20];
-	/* This is the channel definition, coming directly from the
-	 * MGMT_FREQ6_OPTION */
-	struct islsm_freq_struct3 freq;
-
-	/* I guess this is the number of predefined settings for the
-	 * radio. I only have one problem, i don't know what each of
-	 * these configuration means, nor how to select which one...  */
-	/* number of available settings and initial values are found
-	 * during the mgmt readback in the MGMT_FREQ4_OPTION */
-	uint8_t                 nsettings;
-
-	/* Following 5 8-bits fields are unknown. They seem to come from
-	 * the MGMT_FREQ_3_OPTION */
-	uint8_t                 unknown1;	/* field unknown, the only one -- well no, goes
-						 * with the following ones, i'd say */
-	uint8_t                 l1data[4];	/* filled with values from l1 */
-
-	/* The settings proper, zero-separated */
-	struct islsm_freq_substruct2 str[ISLSM_CHANNEL_DEFS];
-	uint32_t                padding;	/* filled with 0 in old firmware, repeat of l1data
-						 * in newer devices */
+	/* These are the IQ autocalibration parameters, whatever
+	   this means */
+	struct wlan_pda_iq_autocal_s freq;
+	/* number of points on the PA calibration curves */
+	uint8_t                 pa_points_per_curve;
+	/* PA levels for the various modulations */
+	struct fw_out_levels    output_pwr_levels;
+	/* The curve data, for interpolation to the above PA level */
+	/* FIXME : move to dynamic number of elements */
+	struct fw_cal_data_sample curve_data[ISLSM_POINTS_PER_CURVE];
+	uint32_t                padding;	/* filled with 0 in old firmware, repeat of output_power_limit
+						 * from the PDA in newer devices */
 } __attribute__ ((packed));
 
 #define SIZE_TX_CONTROL_CHANNEL sizeof(struct islsm_tx_control_channel)
@@ -556,6 +492,10 @@ struct islsm_tx_control_filter {
 	/* Those two fields are still to be understood. There are
 	   certain hints in the firmware though. Somebody should take
 	   on this */
+	/* FIXME : this *seems* to be a maximal packet size. It's set
+	   around the MTU for standard frames, and 0x10 bytes less for
+	   the version1 devices, which have a 0x10 bytes
+	   overhead... what a coincidence... */
 	uint16_t                magic7;
 #define ISLSM_TX_CONTROL_FILTER_MAGIC7_VER1 0x0610
 #define ISLSM_TX_CONTROL_FILTER_MAGIC7_VER2 0x0620
@@ -668,21 +608,40 @@ struct islsm_tx_control_allocdata {
 
 #define SIZE_TX_CONTROL_ALLOCDATA sizeof(struct islsm_tx_control_allocdata)
 #define FULL_TX_CONTROL_ALLOCDATA SIZE_TX_CONTROL + SIZE_TX_CONTROL_ALLOCDATA
-#define TX_MAX_PADDING 4
+#define TX_MAX_PADDING (4 - 1)
 
 #define ISLSM_SIZE_STATS 0x24
 
 /*
  * eeprom readback packet
  */
-struct islsm_control_eeprom {
+struct islsm_control_eeprom_lm86 {
 	uint16_t                offset;
 	uint16_t                len;
 	char                    data[];
 } __attribute__ ((packed));
 
-#define SIZE_CONTROL_EEPROM sizeof(struct islsm_control_eeprom)
-#define FULL_CONTROL_EEPROM SIZE_TX_CONTROL + SIZE_TX_CONTROL_ALLOCDATA
+/* same, for lm87 */
+/* I think the maximum framesize is 0x400 -- this includes
+   the frame plus crc for lm87 */
+#define ISLSM_EEPROM_SIZE       0x2000
+#define SIZE_CONTROL_EEPROM     sizeof(struct islsm_control_eeprom_lm86)
+
+struct islsm_control_eeprom_lm87 {
+	u32                     address;
+	u16                     len;
+	/* always 0xf */
+	u16                     unknown;
+	/* magic is LOCK */
+#define ISLSM_LOCK 0x4c4f434b
+	u32                     magic;
+	char                    data[];
+} __attribute__ ((packed));
+
+union islsm_control_eeprom {
+	struct islsm_control_eeprom_lm86 lm86;
+	struct islsm_control_eeprom_lm87 lm87;
+};
 
 /*
  * packet reporting successfull frequency setting

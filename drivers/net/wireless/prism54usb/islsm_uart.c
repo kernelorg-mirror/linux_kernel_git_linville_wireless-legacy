@@ -42,6 +42,8 @@
 #include "islsm_uart.h"
 #include "islsm_smioctl.h"
 #include "islsm_log.h"
+/* will allow to get rid of some ioctls easily */
+#include "islsm_sysfs.h"
 
 // MODULE_DESCRIPTION("Prism54 UART-over-softmac driver");
 // MODULE_AUTHOR("Jean-Baptiste Note <jean-baptiste.note@m4x.org>");
@@ -54,8 +56,6 @@
 /* The name for our device, as it will appear in /proc/devices */
 #define DEVICE_NAME        "islsm"
 #define DRV_NAME           "isluart"
-#define UARTPCI_TXQSIZE     (32 * 1024)
-#define UARTPCI_RXQSIZE     (32 * 1024)
 #define ISLSM_OF_FILE(f)    ((struct islsm *)(f)->private_data)
 #define UART_OF_FILE(f)     (&((struct islsm *)(f)->private_data)->uart)
 
@@ -111,8 +111,7 @@ uart_initq(uart_instance_t *uart, struct queue_s *queue, int size)
 static void
 uart_cleanupq(struct queue_s *queue)
 {
-	if (queue->q)
-		kfree(queue->q);
+	kfree(queue->q);
 }
 
 static int
@@ -177,7 +176,7 @@ uart_read(struct file *filp, char *buffer, size_t length, loff_t *offset)
 	int bytes_read, uart_size, err;
 	DECLARE_WAITQUEUE(wait, current);
 
-	islog(L_FUNC, "uart_read(%p,%p, %d)\n", filp, buffer, length);
+	islog(L_FUNC, "uart_read(%p,%p, %zd)\n", filp, buffer, length);
 
 	err = 0;
 
@@ -248,7 +247,7 @@ uart_write(struct file *filp, const char *buffer, size_t length, loff_t *offset)
 	char c;
 	int tries = 0;
 
-	islog(L_FUNC, "uart_write(%p,%p, %d)\n", filp, buffer, length);
+	islog(L_FUNC, "uart_write(%p,%p, %zd)\n", filp, buffer, length);
 
 	/* while there are still bytes to be written */
 	/* the idea there is that the data TX will happen
@@ -372,21 +371,6 @@ uart_ioctl(struct inode *inode, struct file *filp,
 			return -ENOTTY;
 		device->isl_write_devmem(device, reg_arg.val, reg_arg.addr);
 		return 0;
-	case ISLSM_IOCSFWNAME:
-		{
-			char tmp_fw_name[ISLSM_FW_NAME_LEN];
-			err =
-			    copy_from_user(tmp_fw_name, (char *) arg,
-					   ISLSM_FW_NAME_LEN);
-			if (err)
-				return -EFAULT;
-			memcpy(device->firmware_name, tmp_fw_name,
-			       ISLSM_FW_NAME_LEN);
-			device->firmware_name[ISLSM_FW_NAME_LEN] = 0;
-			islog(L_IOCTL, "New firmware name %s\n",
-			      device->firmware_name);
-			return 0;
-		}
 	case ISLSM_IOCBOOTROM:
 		{
 			/* only OK for PCI and PCI+USB */
@@ -416,7 +400,7 @@ uart_ioctl(struct inode *inode, struct file *filp,
 		}
 	case ISLSM_IOCSENDPING:
 	{
-		islsm_ping_device(NETDEV_OF_ISLSM(device), 0x30);
+		islsm_ping_device(device, 0x30);
 		/* should wait for the response */
 		return 0;
 	}
@@ -500,16 +484,23 @@ uart_init_dev(struct islsm *islsm)
 				NULL, dev, NULL,
 				"islsm%d", minor);
 
-        if (IS_ERR(c)) {
-                /* Not fatal */
-                printk(KERN_WARNING
-                       "%s: Unable to add device to class for islsm %d, error %ld\n",
-                       DRV_NAME, minor, PTR_ERR(c));
-        }
+	if (IS_ERR(c)) {
+		/* Not fatal */
+		printk(KERN_WARNING
+		       "%s: Unable to add device to class for islsm %d, error %ld\n",
+		       DRV_NAME, minor, PTR_ERR(c));
+		goto failed;
+	}
+
+	/* create the sysfs entries */
+	class_set_devdata(c, islsm);
+	err = islsm_sysfs_create_files(c);
+	if (err)
+		goto failed_uart;
 
 	FN_EXIT1(0);
 	return 0;
-	
+
  failed_uart:
 	uart_cleanup(uart);
  failed:
@@ -565,7 +556,7 @@ uart_init_module(void)
 	}
 
 	major = MAJOR(dev);
-	islog(L_DEBUG, "islsm_uart: registered device major %d\n", major);	
+	islog(L_DEBUG, "islsm_uart: registered device major %d\n", major);
 
 	goto out;
 

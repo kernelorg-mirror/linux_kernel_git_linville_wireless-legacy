@@ -82,6 +82,10 @@ islsm_close(struct net_device *netdev)
 	// Is this called in case of a hot unplug ?
 	FN_ENTER;
 
+#ifndef MADWIFI
+	ieee80211softmac_stop(netdev);
+#endif
+
 	// Shutdown should be called unconditionally
 	if (netdev->flags & IFF_RUNNING) {
 		islog(L_DEBUG, "%s: Running on close, shutting down 802.11\n",
@@ -214,7 +218,7 @@ islsm_statistics(struct net_device *netdev)
 	/* trigger a statistics update
 	   The data collected is not used for now */
 	if (netdev->flags & IFF_RUNNING)
-		(void) islsm_stats_readback(netdev);
+		(void) islsm_stats_readback(islsm);
 	return &islsm->statistics;
 }
 
@@ -243,7 +247,7 @@ islsm_ioctl(struct net_device *ndev, struct ifreq *rq, int cmd)
 		break;
 	}
 	if (error)
-		islog(L_IOCTL, "%s: problem with ioctl %02x, return value %i",
+		islog(L_IOCTL, "%s: problem with ioctl %02x, return value %i\n",
 		      DRV_NAME, cmd, error);
 	return error;
 }
@@ -270,7 +274,7 @@ islsm_beacon_alloc(struct net_device *netdev, struct ieee80211_node *ni)
 	if (skb == NULL)
 		return -ENOMEM;
 
-	err = islsm_data_tx(netdev, 4, &(islsm->smpar.beacon), skb);
+	err = islsm_data_tx(islsm, &(islsm->smpar.beacon), skb);
 	return err;
 }
 
@@ -365,10 +369,10 @@ islsm_newstate(struct ieee80211com *ic, enum ieee80211_state nstate, int arg)
 	// FIXME : we will get errors on hot unplug. is this a problem ?
 	// This is a problem. Don't know why, but it is. It seems to
 	// make madwifi stuck. So silently ignore.
-	(void) islsm_freq_change(netdev, channel, chan->ic_freq,
+	(void) islsm_freq_change(islsm, channel, chan->ic_freq,
 				 chan_m1, chan_m2);
 
-	(void) islsm_set_filter(netdev, mode, bssid,
+	(void) islsm_set_filter(islsm, mode, bssid,
 				magic2, magic3, magic8, magic9);
 
 /* what is ni_associd ?
@@ -475,46 +479,36 @@ islsm_init(struct net_device *netdev)
 
 	/* Hardware state machine reset */
 	/* should be reset, not boot */
-	if (islsm->isl_boot(netdev)) {
+	err = islsm->isl_boot(netdev);
+	if (err) {
 		printk(KERN_ERR "%s: unable to boot device\n", DRV_NAME);
-		err = -EIO;
 		goto done;
 	}
 
-	/* to be gotten from bra parsing */
-	islsm->frame_mem_start = 0x00020200;
-	islsm->frame_mem_end = 0x00024200;
-	islsm->rxframe_mem_start = islsm->frame_mem_end - ISLSM_RXSPACE;
-//      islsm->frame_mem_end = 0x00026000;
-
-	/* initialize the memory allocator */
-	err = islsm_alloc_create(&islsm->memory,
-				 islsm->frame_mem_start, islsm->frame_mem_end);
-	if (err)
+	err = islsm_eeprom_readback(islsm);
+	if (err) {
+		printk(KERN_ERR "%s: unable to readback the eeprom\n", DRV_NAME);
 		goto done;
+	}
 
-	err = islsm_eeprom_readback(netdev);
-	if (err)
-		goto failed_mgmt_readback;
-	islsm_parse_eeprom(netdev);
+	/* initialize protocol parameters */
+	islsm_params_init(islsm);
 
-	/* initialize protocol parameters once the readback is
-	   finished */
-	islsm_params_init(netdev);
+	islsm_activate_leds(islsm);
 
 	/* submit initial data on data pipe */
 	/* this seems to allow frequency change successfully */
-	islsm_outofband_msg(netdev,
+	islsm_outofband_msg(islsm,
 			    magicpkt_table[islsm->device_version].data,
 			    magicpkt_table[islsm->device_version].len);
 
-	islsm_set_filter(netdev,
+	islsm_set_filter(islsm,
 			 ISLSM_TX_CONTROL_FILTER_NOTYPE, bssid,
 			 ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM3, 1,
 			 0, ISLSM_TX_CONTROL_FILTER_MAGIC9_FORM1);
 
 	// This one may not be necessary any more.
-	islsm_set_filter(netdev,
+	islsm_set_filter(islsm,
 			 ISLSM_TX_CONTROL_FILTER_NOTYPE, bssid,
 			 ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM2,
 			 ISLSM_TX_CONTROL_FILTER_MAGIC3_FORM1, 0, 0);
@@ -543,10 +537,7 @@ islsm_init(struct net_device *netdev)
 			ieee80211_new_state(ic, IEEE80211_S_SCAN, -1);
 	} else
 		ieee80211_new_state(ic, IEEE80211_S_RUN, -1);
-	goto done;
 
-      failed_mgmt_readback:
-	islsm_alloc_destroy(&islsm->memory);
       done:
 	FN_EXIT1(err);
 	return err;
@@ -630,7 +621,7 @@ islsm_tx_start(struct ieee80211com *ic, struct ieee80211_node *ni,
 	uint8_t rateset[8] =
 	    { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, };
 	struct sm_tx_p *txp;
-	int i, padding;
+	int i;
 
 	FN_ENTER;
 
@@ -673,16 +664,13 @@ islsm_tx_start(struct ieee80211com *ic, struct ieee80211_node *ni,
 			/* send frame to probe slot, freeing the previously allocated probe
 			 * slot. The frame is emitted when a specific frequency change packet is
 			 * sent */
-			padding = 2;
 			txp = &(islsm->smpar.probe);
 			break;
 		case IEEE80211_FC0_SUBTYPE_BEACON:
 			/* update the beacon reference ? */
-			padding = 4;
 			txp = &(islsm->smpar.beacon);
 			break;
 		default:
-			padding = 4;
 			txp = &(islsm->smpar.mgmt);
 			break;
 		}
@@ -691,7 +679,6 @@ islsm_tx_start(struct ieee80211com *ic, struct ieee80211_node *ni,
 
 	case IEEE80211_FC0_TYPE_DATA:
 		/* should do rate calculation */
-		padding = 4;
 		txp = &(islsm->smpar.data);
 
 /* 		if (ic->ic_fixed_rate != -1) { */
@@ -718,7 +705,7 @@ islsm_tx_start(struct ieee80211com *ic, struct ieee80211_node *ni,
 	for (i = 0; i < 8; i++)
 		rateset[i] = rate;
 
-	err = islsm_data_tx(netdev, padding, txp, skb);
+	err = islsm_data_tx(islsm, txp, skb);
 
       exit:
 	if (err)
@@ -753,7 +740,7 @@ islsm_reset(struct net_device *netdev)
 	FN_ENTER;
 
 	channel = ieee80211_mhz2ieee(chan->ic_freq, 0);
-	islsm_freq_change(netdev, channel, chan->ic_freq, chan_m1, chan_m2);
+	islsm_freq_change(islsm, channel, chan->ic_freq, chan_m1, chan_m2);
 
 	if (ic->ic_state == IEEE80211_S_RUN)
 		netif_wake_queue(netdev);	/* restart xmit */
@@ -827,8 +814,6 @@ islsm_init(struct net_device *netdev)
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	int err = 0;
 
-	uint8_t *bssid = netdev->broadcast;
-
 	FN_ENTER;
 
 	/* resize skbs in monitor mode -- good idea, leave enough
@@ -837,53 +822,34 @@ islsm_init(struct net_device *netdev)
 	/* tell the powers that be what we really are */
 	netdev->type = (islsm->ieee->iw_mode == IW_MODE_MONITOR) ?
 	    ARPHRD_IEEE80211 : ARPHRD_ETHER;
-/* P3 */ printk("islsm_init: type 0x%x\n", netdev->type);
 
 	/* Hardware state machine reset */
 	/* this is not a reset */
-	if (islsm->isl_boot(netdev)) {
-		printk(KERN_WARNING "unable to boot device\n");
-		err = -EIO;
+	err = islsm->isl_boot(netdev);
+	if (err) {
+		printk(KERN_ERR "%s: unable to boot device\n", DRV_NAME);
 		goto done;
 	}
 
-	/* to be gotten from bra parsing */
-	islsm->frame_mem_start = 0x00020200;
-	islsm->frame_mem_end = 0x00024200;
-	islsm->rxframe_mem_start = islsm->frame_mem_end - ISLSM_RXSPACE;
-//      islsm->frame_mem_end = 0x00026000;
-
-	/* initialize the memory allocator */
-	err = islsm_alloc_create(&islsm->memory,
-				 islsm->frame_mem_start, islsm->frame_mem_end);
-	if (err)
+	err = islsm_eeprom_readback(islsm);
+	if (err) {
+		printk(KERN_ERR "%s: unable to readback the eeprom\n", DRV_NAME);
 		goto done;
-
-	err = islsm_eeprom_readback(netdev);
-	if (err)
-		goto failed_mgmt_readback;
-	islsm_parse_eeprom(netdev);
+	}
 
 	/* initialize parameters
 	   once the readback is finished */
-	islsm_params_init(netdev);
+	islsm_params_init(islsm);
+
+	islsm_activate_leds(islsm);
 
 	/* submit initial data on data pipe */
 	/* this seems to allow frequency change successfully */
-	islsm_outofband_msg(netdev,
+	islsm_outofband_msg(islsm,
 			    magicpkt_table[islsm->device_version].data,
 			    magicpkt_table[islsm->device_version].len);
 
-	islsm_set_filter(netdev,
-			 ISLSM_TX_CONTROL_FILTER_NOTYPE, bssid,
-			 ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM3, 1,
-			 0, ISLSM_TX_CONTROL_FILTER_MAGIC9_FORM1);
-
-	// This one may not be necessary any more.
-	islsm_set_filter(netdev,
-			 ISLSM_TX_CONTROL_FILTER_NOTYPE, bssid,
-			 ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM2,
-			 ISLSM_TX_CONTROL_FILTER_MAGIC3_FORM1, 0, 0);
+	islsm_mode_set_filter(netdev, islsm->ieee->iw_mode);
 
 	// Start the statistics update cycle
 //      mod_timer(&islsm->stats_update, jiffies + ((HZ * ISLSM_STATSTIME) / 1000));
@@ -896,15 +862,65 @@ islsm_init(struct net_device *netdev)
 	netdev->flags |= IFF_RUNNING;
 	netif_start_queue(netdev);
 
-	FN_EXIT1(err);
+	ieee80211softmac_start(netdev);
+
+	FN_EXIT1(0);
 	return 0;
 
-      failed_mgmt_readback:
-	islsm_alloc_destroy(&islsm->memory);
       done:
 	FN_EXIT1(err);
 	return err;
 }
+
+int islsm_mode_set_filter(struct net_device *netdev, int mode)
+{
+	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
+	int rc;
+
+	switch (mode) {
+	case IW_MODE_MONITOR:
+		rc = islsm_set_filter(islsm,
+			ISLSM_TX_CONTROL_FILTER_MONITOR, netdev->broadcast,
+			ISLSM_TX_CONTROL_FILTER_MAGIC2_MONITOR,
+			ISLSM_TX_CONTROL_FILTER_MAGIC3_MONITOR,
+			0, 0);
+		if (rc != 0)
+			return rc;
+		break;
+
+	case IW_MODE_ADHOC:
+		rc = islsm_set_filter(islsm,
+			ISLSM_TX_CONTROL_FILTER_ADHOC, netdev->broadcast,
+			ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM2,
+			ISLSM_TX_CONTROL_FILTER_MAGIC3_FORM1,
+			0, 0);
+		if (rc != 0)
+			return rc;
+		break;
+
+	case IW_MODE_INFRA:
+		rc = islsm_set_filter(islsm,
+			ISLSM_TX_CONTROL_FILTER_NOTYPE, netdev->broadcast,
+			ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM3, 1,
+			0, ISLSM_TX_CONTROL_FILTER_MAGIC9_FORM1);
+		if (rc != 0)
+			return rc;
+		// This one may not be necessary any more.
+		rc = islsm_set_filter(islsm,
+			ISLSM_TX_CONTROL_FILTER_NOTYPE, islsm->ieee->bssid,
+			ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM2,
+			ISLSM_TX_CONTROL_FILTER_MAGIC3_FORM1,
+			0, 0);
+		if (rc != 0)
+			return rc;
+		break;
+
+	default:
+		;
+	}
+	return 0;
+}
+EXPORT_SYMBOL(islsm_mode_set_filter);
 
 static int islsm_reset(struct net_device *netdev)
 {
@@ -918,14 +934,47 @@ static int islsm_reset(struct net_device *netdev)
 	uint16_t chan_m2 = ISLSM_TX_CONTROL_CHANNEL_MAGIC2_TX;
 
 	freq = islsm_chan_to_freq(chan);
-/* P3 */ printk("reset to channel %d frequency %d\n", chan, freq);
-	islsm_freq_change(netdev, chan, freq, chan_m1, chan_m2);
+	islsm_freq_change(islsm, chan, freq, chan_m1, chan_m2);
 
 	/* mode = ISLSM_TX_CONTROL_FILTER_NOTYPE; */
 	/* (void) islsm_set_filter(netdev, mode, bssid,
 				magic2, magic3, magic8, magic9); */
 
 	return 0;
+}
+
+/* This is called from an eventd on the current softmac... */
+static void islsm_set_chan(struct net_device *netdev, u8 c)
+{
+	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
+
+	/* XXX Semaphore here */
+	islsm_freq_change(islsm,
+			  c, islsm_chan_to_freq(c),
+			  ISLSM_TX_CONTROL_CHANNEL_MAGIC1_SCAN,
+			  ISLSM_TX_CONTROL_CHANNEL_MAGIC2_SCAN);
+	islsm->last_chan = c;
+}
+
+static void islsm_geo_init(struct ieee80211_device *ieee)
+{
+	struct ieee80211_geo geo;
+	struct ieee80211_channel *chan;
+	int i;
+	u8 channel;
+
+	memset(&geo, 0, sizeof(geo));
+
+	for (i = 0, channel = 1; channel < 15; channel++) {
+		chan = &geo.bg[i++];
+		chan->freq = islsm_chan_to_freq(channel);
+		chan->channel = channel;
+	}
+	geo.bg_channels = i;
+
+	strcpy(geo.name, "US ");	/* XXX J-B is in FR or EU. */
+
+	ieee80211_set_geo(ieee, &geo);
 }
 #endif				/* MADWIFI */
 
@@ -934,13 +983,17 @@ alloc_islsm(int sizeof_priv)
 {
 	struct net_device *netdev;
 	struct islsm *islsm;
-	// struct ieee80211_device *ieee;
-
+#ifdef MADWIFI
+	struct ieee80211com *ic;
+	netdev = alloc_etherdev(sizeof(struct islsm)+sizeof_priv);
+#else
+	struct ieee80211_device *ieee;
 	netdev = alloc_ieee80211softmac(sizeof(struct islsm)+sizeof_priv);
- 	if (!netdev) {
- 		printk(KERN_ERR "%s: Unable allocate netdevice.\n", DRV_NAME);
- 		return NULL;
- 	}
+#endif				/* MADWIFI */
+	if (!netdev) {
+		printk(KERN_ERR "%s: Unable allocate netdevice.\n", DRV_NAME);
+		return NULL;
+	}
 
 	islsm = ISLSM_OF_NETDEV(netdev);
 	islsm->netdev = netdev;
@@ -983,7 +1036,7 @@ alloc_islsm(int sizeof_priv)
 	ic->ic_debug = (u_int32_t) - 1;
 	ic->ic_devstats = &islsm->statistics;
 
-	
+
 	ic->ic_init = islsm_init;
 	ic->ic_reset = islsm_reset;
 	ic->ic_newassoc = islsm_newassoc;
@@ -1037,17 +1090,32 @@ alloc_islsm(int sizeof_priv)
 	ieee80211_media_init(ic, islsm_media_change, ieee80211_media_status);
 #else
 
-	islsm->ieee->iw_mode = IW_MODE_AUTO;	/* Needed? XXX */
-	// bcm->ieee->tx_headroom = sizeof(struct bcm43xx_txhdr);
-	// bcm->ieee->set_security = bcm43xx_ieee80211_set_security;
-	// bcm->ieee->hard_start_xmit = bcm43xx_ieee80211_hard_start_xmit;
+	ieee = islsm->ieee;
+
+	ieee->iw_mode = IW_MODE_AUTO;	/* Needed? XXX */
+
+	ieee->modulation = IEEE80211_CCK_MODULATION;
+	ieee->mode = IEEE_B;
+	ieee->freq_band = IEEE80211_24GHZ_BAND;
+
+	islsm_geo_init(ieee);
+
+	/* default to sw encryption for now */
+	// bcm->ieee->host_build_iv = 0;
+	// bcm->ieee->host_encrypt = 1;
+	// bcm->ieee->host_decrypt = 1;
+
+	// ieee->tx_headroom = sizeof(struct bcm43xx_txhdr);
+	// ieee->set_security = bcm43xx_ieee80211_set_security;
+	// ieee->hard_start_xmit = bcm43xx_ieee80211_hard_start_xmit;
+
+	islsm->softmac->set_channel = islsm_set_chan;
 #endif				/* MADWIFI */
 
 	/* Just a sanity check */
 	islsm_alloc_test(&islsm->memory);
 
 	/* LMAC initialization */
-	islsm->netdev = netdev;
 	init_completion(&islsm->dev_init_comp);
 	islsm->minor = minor++;
 

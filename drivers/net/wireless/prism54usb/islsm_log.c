@@ -54,6 +54,7 @@ void isl_dump_bytes(const void *_data, int num)
 		ptr += 16;
 	}
 	if (num > 0) {
+		printk(KERN_CRIT "%04x:", (uint16_t) (ptr - data));
 		while (--num > 0)
 			printk("%02X ", *ptr++);
 		printk("%02X\n", *ptr);

@@ -1,6 +1,6 @@
 /*
   Copyright 2004 Feyd
-  Copyright 2004, 2005 Jean-Baptiste Note
+  Copyright 2004, 2005, 2006 Jean-Baptiste Note
 
   This file is part of prism54usb.
 
@@ -34,59 +34,55 @@
 #include <linux/isl_38xx.h>
 #include <asm/uaccess.h>
 
-// get rid of this here, it's only needed for the alloc_etherdev ?
-// #include <linux/netdevice.h>
-// #include <linux/etherdevice.h>
-
 #include "islusb_dev.h"
 #include "isl_sm.h"
 #include "islsm_log.h"
+#include "islsm_rom.h"
 
 /* I more and more tend to think that those two usb modules should be
    split : one for usb version1, another for usb version 2 */
-// #define ISL_USBPCI 1
-// #include "islsm_uartpci.h"
+#define ISL_USBPCI 1
+#include "islsm_uartpci.h"
 
-// #include "islsm_uartusb.h"
+#include "islsm_uartusb.h"
 
 int load_fw;
 
 static const struct usb_device_id p54u_table[] = {
-	{USB_DEVICE(0x5041, 0x2234)},	/* Linksys WUSB54G */
-	{USB_DEVICE(0x5041, 0x2235)},	/* Linksys WUSB54G Portable */
-	{USB_DEVICE(0x1915, 0x2234)},	/* Linksys WUSB54G OEM */
-	{USB_DEVICE(0x1915, 0x2235)},	/* Linksys WUSB54G Portable OEM */
+	/* Version 1 devices (pci chip + net2280) */
 	{USB_DEVICE(0x0506, 0x0a11)},	/* 3COM 3CRWE254G72 */
-	{USB_DEVICE(0x2001, 0x3701)},	/* DLink DWL-G120 Spinnaker */
-	{USB_DEVICE(0x2001, 0x3703)},	/* DLink DWL-G122 */
-	{USB_DEVICE(0x0cde, 0x0006)},	/* Medion 40900, Roper Europe */
+	{USB_DEVICE(0x0707, 0xee06)},	/* SMC 2862W-G */
+	{USB_DEVICE(0x083a, 0x4501)},	/* Accton 802.11g WN4501 USB */
+	{USB_DEVICE(0x083a, 0x4502)},	/* Siemens Gigaset USB Adapter */
 	{USB_DEVICE(0x0846, 0x4200)},	/* Netgear WG121 */
 	{USB_DEVICE(0x0846, 0x4210)},	/* Netgear WG121 the second ? */
 	{USB_DEVICE(0x0846, 0x4220)},	/* Netgear WG111 */
-	{USB_DEVICE(0x0707, 0xee06)},	/* SMC 2862W-G */
+	{USB_DEVICE(0x0cde, 0x0006)},	/* Medion 40900, Roper Europe */
 	{USB_DEVICE(0x124a, 0x4023)},	/* Shuttle PN15, Airvast WM168g, IOGear GWU513 */
-	{USB_DEVICE(0x083a, 0x4501)},	/* Accton 802.11g WN4501 USB */
-	{USB_DEVICE(0x083a, 0x4502)},	/* Siemens Gigaset USB Adapter */
+	{USB_DEVICE(0x1915, 0x2234)},	/* Linksys WUSB54G OEM */
+	{USB_DEVICE(0x1915, 0x2235)},	/* Linksys WUSB54G Portable OEM */
+	{USB_DEVICE(0x2001, 0x3701)},	/* DLink DWL-G120 Spinnaker */
+	{USB_DEVICE(0x2001, 0x3703)},	/* DLink DWL-G122 */
+	{USB_DEVICE(0x5041, 0x2234)},	/* Linksys WUSB54G */
+	{USB_DEVICE(0x5041, 0x2235)},	/* Linksys WUSB54G Portable */
 
-/* Version 2 devices, experimental support */
-	{USB_DEVICE(0x0846, 0x4240)},	/* Netgear WG111, recent version */
-	{USB_DEVICE(0x0cde, 0x0008)},	/* Sagem XG703A */
-	{USB_DEVICE(0x1435, 0x0427)},	/* Inventel UR054G */
-	{USB_DEVICE(0x0BF8, 0x1009)},   /* FUJITSU E-5400 USB D1700*/
-
-/* Devices from the Tivo driver ; don't know which are second
- * generation and which first generation, but they should be supported */
-
-	{USB_DEVICE(0x09AA, 0x1000)},	/* Spinnaker Proto board */
-	{USB_DEVICE(0x413C, 0x8102)},	/* Spinnaker DUT */
-	{USB_DEVICE(0x0846, 0x4240)},	/* Netgear WG111 */
+	/* Version 2 devices (3887) */
 	{USB_DEVICE(0x050D, 0x7050)},	/* Belkin F5D7050 ver 1000 */
-	{USB_DEVICE(0x0915, 0x2000)},	/* Cohiba Proto board */
-	{USB_DEVICE(0x0915, 0x2002)},	/* Cohiba Proto board */
 	{USB_DEVICE(0x0572, 0x2000)},	/* Cohiba Proto board */
 	{USB_DEVICE(0x0572, 0x2002)},	/* Cohiba Proto board */
-	{USB_DEVICE(0x413C, 0x8104)},	/* Cohiba Proto board */
+	{USB_DEVICE(0x0707, 0xee13)},   /* SMC 2862W-G version 2 */
+	{USB_DEVICE(0x083a, 0x4521)},   /* Siemens Gigaset USB Adapter 54 version 2 */
+	{USB_DEVICE(0x0846, 0x4240)},	/* Netgear WG111 */
+	{USB_DEVICE(0x0915, 0x2000)},	/* Cohiba Proto board */
+	{USB_DEVICE(0x0915, 0x2002)},	/* Cohiba Proto board */
+	{USB_DEVICE(0x0baf, 0x0118)},   /* U.S. Robotics U5 802.11g Adapter*/
+	{USB_DEVICE(0x0BF8, 0x1009)},   /* FUJITSU E-5400 USB D1700*/
+	{USB_DEVICE(0x0cde, 0x0008)},	/* Sagem XG703A */
 	{USB_DEVICE(0x0D8E, 0x3762)},	/* DLink DWL-G120 Cohiba */
+	{USB_DEVICE(0x09AA, 0x1000)},	/* Spinnaker Proto board */
+	{USB_DEVICE(0x1435, 0x0427)},	/* Inventel UR054G */
+	{USB_DEVICE(0x413C, 0x8102)},	/* Spinnaker DUT */
+	{USB_DEVICE(0x413C, 0x8104)},	/* Cohiba Proto board */
 	{}
 };
 
@@ -115,18 +111,7 @@ MODULE_DEVICE_TABLE(usb, p54u_table);
 static void
 islusb_mdelay(int ms)
 {
-	int t = (ms * HZ + 500) / 1000;
-
-	if (!t && ms)
-		t = 1;
-
-	set_current_state(TASK_UNINTERRUPTIBLE);
-	while (t) {
-		//printk("t: %i\n", t);
-		t = schedule_timeout(t);
-	}
-
-	return;
+	msleep(ms);
 }
 
 static int
@@ -539,42 +524,54 @@ p54u_reset_dev(struct p54u *p54u)
 }
 
 static int
-p54u_reset_dev2(struct p54u *p54u)
-{
+p54u_send_abort_sequence(struct islsm *islsm) {
+	struct p54u *p54u = P54U_OF_ISLSM(islsm);
 	static char *init_string = "~~~~";
 	void *init_buf;
-
-	FN_ENTER;
+	int err;
 
 	init_buf = kmalloc(strlen(init_string), GFP_KERNEL);
-
 	if (!init_buf)
 		return -ENOMEM;
 
 	memcpy(init_buf, init_string, strlen(init_string));
+	err =
+	    p54u_bulk_msg(p54u, P54U_PIPE_DATA, init_buf, strlen(init_string));
+	kfree(init_buf);
+	return err;
+}
+
+static int
+p54u_reset_dev2(struct islsm *islsm)
+{
+	int err;
+	struct p54u *p54u = P54U_OF_ISLSM(islsm);
+
+	FN_ENTER;
 
 	/* really simple : start the urbs on data pipe,
 	   send reinit sequence, and you're all set */
-	p54u->err = rx_queue_refill(p54u, &p54u->data_rx);
-	p54u->err =
-	    p54u_bulk_msg(p54u, P54U_PIPE_DATA, init_buf, strlen(init_string));
-	// give him device to respond. Should wait on sem ?
-	// NB : that's what joerg's driver does ; wait 100 ms.
-	// Bad coders !
-	islusb_mdelay(100);
-	kfree(init_buf);
+	err = rx_queue_refill(p54u, &p54u->data_rx);
+	if (err)
+		goto out;
 
-	FN_EXIT1(p54u->err);
-	return p54u->err;
+	err = p54u_send_abort_sequence(islsm);
+	if (err)
+		goto out;
+
+	islusb_mdelay(100);
+
+out:
+	FN_EXIT1(err);
+	return err;
 }
 
 static int
 p54u_load_firmware(struct p54u *p54u, const struct firmware *fw_entry)
 {
-	u32 reg;
 	void *data, *fw_buf;
-	size_t len;
-	int err, i, j;
+	int err, remains;
+	unsigned offset = 0;
 
 	FN_ENTER;
 
@@ -584,48 +581,81 @@ p54u_load_firmware(struct p54u *p54u, const struct firmware *fw_entry)
 
 	/* Firmware */
 	data = fw_entry->data;
-	i = fw_entry->size;
-	j = 0;
+	remains = fw_entry->size;
 
-	while (i > 0) {
-		len = i > P54U_FW_BLOCK ? P54U_FW_BLOCK : i;
+	if ((remains & 3) != 0)
+		printk(KERN_ERR "%s: error, firmware length must be 32-bits aligned",
+		       DRV_NAME);
+
+	/* past this point we guarantee that len will always be
+	   a multiple of 4, which is necessary for the DMA engine
+	   to work properly */
+	while (remains > 0) {
+		u32 reg;
+		int len;
+		len = min(remains, P54U_FW_BLOCK);
 
 		memcpy(fw_buf, data, len);
+
+		/* we upload a chunk of the firmware into the Net2280's
+		   endpoint fifos */
 		p54u->err = p54u_bulk_msg(p54u, P54U_PIPE_DATA, fw_buf, len);
 
 		if (p54u->err) {
-			printk(KERN_ERR
-			       "%s: error writing firmware block: writen %i of %i.\n",
-			       DRV_NAME, j, fw_entry->size);
+			printk(KERN_ERR "%s: error writing firmware block", DRV_NAME);
 			goto do_release;
 		}
 
-		data += P54U_FW_BLOCK;
-		i -= P54U_FW_BLOCK;
+		data += len;
+		remains -= len;
 
-		/* Magic */
+		/* Now we control the ISL chip so that it reads back the
+		 * chunk of firmware from the Net2280's fifos */
+
+		/* Set the window to the base of the slave DMA RX engine
+		 * of the chip */
 		p54u_dev_writel(p54u, ISL38XX_DIR_MEM_BASE_REG, 0xc0000f00);
+		/* Do a reset of the pci slave RX dma engine */
 		p54u_dev_writel(p54u, 0x0020 | ISL38XX_DIRECT_MEM_WIN, 0);
 		p54u_dev_writel(p54u, 0x0020 | ISL38XX_DIRECT_MEM_WIN, 1);
+		/* Setup the slave RX engine */
 		p54u_dev_writel(p54u, 0x0024 | ISL38XX_DIRECT_MEM_WIN, len);
 		p54u_dev_writel(p54u, 0x0028 | ISL38XX_DIRECT_MEM_WIN,
-				j | ISL38XX_DEV_FIRMWARE_ADDRES);
+				ISL38XX_DEV_FIRMWARE_ADDRES + offset);
+		/* Then setup the master dma register. This is accessed
+		 * not through the memory window, but through the
+		 * standard mapping. The in-arm address is around
+		 * 0xc0000960 */
+		/* Please have a look at net2280_dma.c in the freemac
+		   project for more details */
+		/* set the PCI address we DMA from */
+		p54u_dev_writel(p54u, 0x0060, NET2280_EPA_FIFO_PCI_ADDR);
+		/* length of the DMA, in 32-bits words */
+		p54u_dev_writel(p54u, 0x0064, len >> 2);
+		/* actually start the _read_ DMA */
+		p54u_dev_writel(p54u, 0x0068, ISL38XX_DMA_MASTER_CONTROL_TRIGGER);
 
-		p54u_dev_writel(p54u, 0x0060, 0x20000000);
-		p54u_dev_writel(p54u, 0x0064, len / 4);
-		p54u_dev_writel(p54u, 0x0068, 4);
-		reg = p54u_dev_readl(p54u, 0x102c);
-		if (i > 0)
-			p54u_brg_writel(p54u, NET2280_EPA_STAT,
-					NET2280_FIFO_FLUSH);
-		if (p54u->err) {
-			printk("%s: error updating registers: "
-			       "writen %i of %i.\n",
-			       DRV_NAME, j, fw_entry->size);
+		/* readback the slave DMA RX engine state */
+		/* wait for the dma to complete -- we could also
+		 * busy-wait on the register */
+
+		islusb_mdelay(10);
+		reg = p54u_dev_readl(p54u, 0x002c | ISL38XX_DIRECT_MEM_WIN);
+		if (reg != (reg | ISL38XX_DMA_STATUS_DONE | ISL38XX_DMA_STATUS_READY)) {
+			p54u->err = -EBUSY;
+			printk(KERN_ERR "%s: firmware dma engine error\n", DRV_NAME);
 			goto do_release;
 		}
-		j += P54U_FW_BLOCK;
 
+
+		if (remains > 0)
+			p54u_brg_writel(p54u, NET2280_EPA_STAT, NET2280_FIFO_FLUSH);
+		if (p54u->err) {
+			printk(KERN_ERR "%s: error flushing net2280 fifos", DRV_NAME);
+			goto do_release;
+		}
+
+		offset += len;
 	}
 
 	kfree(fw_buf);
@@ -635,7 +665,8 @@ p54u_load_firmware(struct p54u *p54u, const struct firmware *fw_entry)
 	return 0;
 
       do_release:
-	printk("%s: firmware load error: %i\n", DRV_NAME, p54u->err);
+	printk("%s: firmware upload wrote %i of %zd, error %i\n",
+	       DRV_NAME, offset, fw_entry->size, p54u->err);
 	err = p54u->err;
 	p54u->err = 0;
 	kfree(fw_buf);
@@ -677,7 +708,7 @@ static int
 p54u_boot_fw2(struct islsm *islsm)
 {
 	struct p54u *p54u = P54U_OF_ISLSM(islsm);
-	static char *go_string = "y   g\r";
+	static char *go_string = "g\r";
 	void *fw_buf;
 	/* The bootrom has control */
 
@@ -690,31 +721,45 @@ p54u_boot_fw2(struct islsm *islsm)
 	}
 
 	/* send GO */
-	/* maybe 79 is y, e18f is a length, 95 an opcode */
-#define JUMP_ADDR 0x8fe19579
-//5a61635a
 	strcpy(fw_buf, go_string);
-	*(u32 *) (fw_buf) = cpu_to_le32(JUMP_ADDR);
 
 	p54u->err = p54u_bulk_msg(p54u, P54U_PIPE_DATA,
 				  fw_buf, strlen(go_string));
 
-	/* FIXME : only wait for OK */
-	/* wait for OK and g */
+	/* The firmware should respond with g. Then we're on our own. */
 	p54u->err = islsm_wait_timeout(islsm, HZ);
 
 	kfree(fw_buf);
+	/* The lm87 firmware need 350ms to boot */
+	islusb_mdelay(350);
 
 	FN_EXIT1(p54u->err);
 	return p54u->err;
 }
 
 static int
-p54u_load_firmware2(struct p54u *p54u, const struct firmware *fw_entry)
+islrom_build_x2(struct x2_header *header,
+		uint32_t fw_load_addr, uint32_t fw_length)
 {
-	void *data, *fw_buf;
+	uint32_t crc;
+	memcpy(header->signature, X2_SIGNATURE, X2_SIGNATURE_SIZE);
+	header->cmd.fw_load_addr = cpu_to_le32(fw_load_addr);
+	header->cmd.fw_length = cpu_to_le32(fw_length);
+	crc = islrom_crc32(&header->cmd, sizeof (header->cmd));
+	header->crc = cpu_to_le32(crc);
+	return 0;
+}
+
+static int
+p54u_load_firmware2(struct islsm *islsm, const struct firmware *fw_entry)
+{
+	struct p54u *p54u = P54U_OF_ISLSM(islsm);
+	struct usb_device *usbdev = p54u->usbdev;
 	static char *start_string = "~~~~<\r";
+	void *data, *fw_buf;
 	unsigned int length, read, written, remains;
+	uint32_t crc;
+	int alen;
 
 	FN_ENTER;
 
@@ -731,7 +776,13 @@ p54u_load_firmware2(struct p54u *p54u, const struct firmware *fw_entry)
 	strcpy(fw_buf, start_string);
 	length = strlen(start_string);
 
+	/* build the X2 header */
+	islrom_build_x2(fw_buf + length,
+			ISL38XX_DEV_FIRMWARE_ADDRES, fw_entry->size);
+	length += sizeof(struct x2_header);
+
 	while (remains > 0 && (p54u->err == 0)) {
+		int pipe;
 		written =
 		    remains >
 		    (P54U_FW_BLOCK - length) ? (P54U_FW_BLOCK -
@@ -740,14 +791,16 @@ p54u_load_firmware2(struct p54u *p54u, const struct firmware *fw_entry)
 		    firmware_escape_write_buffer(fw_buf + length, data,
 						 written);
 
-		/* directly transfert the data */
-		p54u->err = p54u_bulk_msg(p54u, P54U_PIPE_DATA, fw_buf,
-					  length + written);
+		/* directly transfert the data -- no debug, it causes
+		 * kmalloc errors */
+		pipe = usb_sndbulkpipe(usbdev, P54U_PIPE_DATA);
+		p54u->err = usb_bulk_msg(usbdev, pipe, fw_buf,
+					 length + written, &alen, 2*HZ);
 
 		if (p54u->err) {
 			printk(KERN_ERR
 			       "%s: error writing firmware block:"
-			       "remains %i of %i.\n",
+			       "remains %i of %zd.\n",
 			       DRV_NAME, remains, fw_entry->size);
 		}
 
@@ -756,17 +809,25 @@ p54u_load_firmware2(struct p54u *p54u, const struct firmware *fw_entry)
 		length = 0;
 	}
 
+	/* now send the checksum of the firmware */
+	crc = islrom_crc32(fw_entry->data, fw_entry->size);
+	*((uint32_t *)fw_buf) = cpu_to_le32(crc);
+	p54u->err = p54u_bulk_msg(p54u, P54U_PIPE_DATA, fw_buf, sizeof(uint32_t));
+
 	kfree(fw_buf);
 
-	/* FIXME : wait for OK */
-
+	/* At this point the firmware sends back an "OK" string */
+	p54u->err = islsm_wait_timeout(islsm,HZ);
 	islog(L_DEBUG, "%s: send firmware done\n", DRV_NAME);
+
+	/* Now we send the go command */
 
 	FN_EXIT1(p54u->err);
 	return p54u->err;
 }
 
 #if 0
+
 static int
 isl_load_firmware_rom(struct islsm *device)
 {
@@ -785,7 +846,7 @@ isl_load_firmware_rom(struct islsm *device)
 		return err;
 	}
 
-	err = p54u_load_firmware2(p54u, fw_entry);
+	err = p54u_load_firmware2(device, fw_entry);
 	err = p54u_boot_fw2(device);
 
 	return err;
@@ -869,23 +930,9 @@ p54u_boot(struct net_device *netdev)
 	/* Allocations. Here only software can fault */
 	p54u->state = P54U_BOOT;
 
-	err = request_firmware(&fw_entry,
-			       islsm->firmware_name, netdev->class_dev.dev);
-
-	if (err) {
-		printk(KERN_ERR "%s: Request firmware failed: %i\n",
-		       DRV_NAME, err);
-		FN_EXIT1(err);
-		return err;
-	}
-	// then we should check if we're okay
-	// This begs for X2 header generation !
-#define X2_LEN 0x10
-	(void) islsm_parse_firmware(netdev,
-				    (p54u->device_version ==
-				     P54U_DEVICE_VER1) ? fw_entry->
-				    data : fw_entry->data + X2_LEN,
-				    fw_entry->size);
+	err = islsm_request_firmware(&fw_entry, islsm);
+	if (err)
+		goto exit;
 
 	/* usb operations */
       try_again:
@@ -894,7 +941,7 @@ p54u_boot(struct net_device *netdev)
 		if (p54u->device_version == P54U_DEVICE_VER1)
 			err = p54u_reset_dev(p54u);
 		if (p54u->device_version == P54U_DEVICE_VER2)
-			err = p54u_reset_dev2(p54u);
+			err = p54u_reset_dev2(islsm);
 	}
 
 	/* past this point, the bootrom has control (to be checked for
@@ -905,7 +952,7 @@ p54u_boot(struct net_device *netdev)
 		if (p54u->device_version == P54U_DEVICE_VER1)
 			err = p54u_load_firmware(p54u, fw_entry);
 		if (p54u->device_version == P54U_DEVICE_VER2)
-			err = p54u_load_firmware2(p54u, fw_entry);
+			err = p54u_load_firmware2(islsm, fw_entry);
 	}
 
 	/* the firmware has been loaded and booted, now we just
@@ -933,8 +980,9 @@ p54u_boot(struct net_device *netdev)
 	p54u->state = P54U_RUN;
 	p54u->running = 1;
 
-      exit_release_firmware:
+ exit_release_firmware:
 	release_firmware(fw_entry);
+ exit:
 	FN_EXIT1(err);
 	return err;
 }
@@ -1051,22 +1099,18 @@ p54u_probe(struct usb_interface *interface, const struct usb_device_id *id)
 		islsm->device_tx_header_space = SIZE_NET2280_H;
 		islsm->device_version = ISLSM_DEVICE_USB_VER1;
 
-#if 0
 		/* (pci-specific) device callbacks */
 		islsm->isl_read_pcireg = isl_read_pcireg;
 		islsm->isl_write_pcireg = isl_write_pcireg;
 		islsm->isl_write_devmem = isl_write_devmem;
 		islsm->isl_read_devmem = isl_read_devmem;
-#endif
 		islsm->isl_romboot = isl_rombot;
 		islsm->isl_load_fw = isl_load_fw;
 
-#if 0
 		/* uart callbacks */
 		islsm->uart_prot_init = uart_prot_init;
 		islsm->uart_prot_exit = uart_prot_exit;
 		islsm->uart_cts = uart_cts;
-#endif
 
 		/* firmware name default */
 		strcpy(islsm->firmware_name, P54U_IMAGE_FILE);
@@ -1083,7 +1127,7 @@ p54u_probe(struct usb_interface *interface, const struct usb_device_id *id)
 		islsm->device_tx_header_space = 0;
 		islsm->device_version = ISLSM_DEVICE_USB_VER2;
 		/* possibly maybe */
-		islsm->isl_romboot = isl_rombot;
+		islsm->isl_romboot = p54u_send_abort_sequence;
 		islsm->isl_load_fw = isl_load_fw;
 
 		/* unknown and probably unavailable */
@@ -1092,15 +1136,13 @@ p54u_probe(struct usb_interface *interface, const struct usb_device_id *id)
 		islsm->isl_write_devmem = 0;
 		islsm->isl_read_devmem = 0;
 
-#if 0
 		/* uart procotol initialization */
 		islsm->uart_prot_init = uartusb_prot_init;
 		islsm->uart_prot_exit = uartusb_prot_exit;
 		islsm->uart_cts = uartusb_cts;
-#endif
 
 		/* firmware name default */
-		strcpy(islsm->firmware_name, P54U_IMAGE_FILE_X2);
+		strcpy(islsm->firmware_name, IMAGE_FILE_3887);
 	}
 
 	error = p54u_alloc_buffers(p54u);

@@ -41,7 +41,7 @@ E:  Ad=8f(I) Atr=03(Int.) MxPS=   4 Ivl=125us
 
  */
 #include <linux/usb.h>
-#include <linux/usb_net2280.h>
+#include <linux/usb/net2280.h>
 #include <linux/netdevice.h>	/* net_device */
 
 #define DRV_NAME "prism54usb"
@@ -140,6 +140,7 @@ E:  Ad=8f(I) Atr=03(Int.) MxPS=   4 Ivl=125us
 
 #define P54U_IMAGE_FILE		"isl3890usb"
 #define P54U_IMAGE_FILE_X2	"isl3887usb"
+#define IMAGE_FILE_3887		"isl3887usb_bare"
 
 //#define P54U_MAX_FRAME_SIZE   16384
 // Where the hell did it come from ??
@@ -275,13 +276,7 @@ the softmac not to free the transfert buffer.
 
 /* associated functions
 
-rx_queue_refill (refills the queue after processing of the data);
-rx_queue_ack (acknowledges a packet);
-
-rx_queue_process : atomically does
- rx_queue_get (get a rx'd buffer);
- rx_queue_free (tell we're done with the rx'd buffer -- refill there ?);
-
+   XXX
 */
 
 /* TX QUEUES DESCRIPTION
@@ -320,13 +315,7 @@ BUFFER ALLOCATION:
 */
 
 /* associated functions :
-
-   - submit a tx frame. Argument : skb + u32 (hardware pipe)
-
-   - complete tx of a frame
-
-   - refill_tx : free skb of frame (can it be done in the callback, in complete_tx ?)
-
+   XXX
 */
 
 typedef struct {
@@ -334,6 +323,8 @@ typedef struct {
 	struct urb             *data_urb;	/* actual data to send */
 	struct sk_buff         *skb;	/* data buffer */
 } usb_command_t;
+
+struct p54u;
 
 struct p54u_pipe {
 	/* these three should go into a struct */
@@ -345,8 +336,9 @@ struct p54u_pipe {
 	unsigned int            c;
 	unsigned int            p;
 
-	/* bottom half to be run on data rx */
-	struct work_struct      bh;
+	/* bottom half to be run on data rx/tx */
+	spinlock_t              lock;
+	struct tasklet_struct   task;
 
 	/* usb characteristics :replace with endp descrptor ? */
 	u8                      addr;	/* the address of the endpoint */
@@ -354,6 +346,9 @@ struct p54u_pipe {
 	size_t                  buffer_size;	/* the size of the buffer to allocate */
 	int                     interval;
 	int                     endp;
+
+	/* our container p54u instance */
+	struct p54u            *p54u;
 };
 
 /* Structure to hold all of our device specific stuff */
@@ -367,6 +362,7 @@ struct p54u {
 	   the consistency of these accesses
 	 */
 	struct semaphore        reg_sem;
+	struct work_struct      int_bh;
 
 	/* running should gicle, state is preferred */
 	int                     running;
@@ -407,7 +403,5 @@ u32                     p54u_reg_rw(struct p54u *device, int write,
 				    int ep, int port, u32 addr, u32 val);
 
 /* tx callbacks for usb devices */
-int                     tx_submit_ver2(struct net_device *netdev,
-				       struct sk_buff *skb, u32 address);
-int                     tx_submit_ver1(struct net_device *netdev,
-				       struct sk_buff *skb, u32 address);
+int                     tx_submit_ver2(struct sk_buff *skb);
+int                     tx_submit_ver1(struct sk_buff *skb);
