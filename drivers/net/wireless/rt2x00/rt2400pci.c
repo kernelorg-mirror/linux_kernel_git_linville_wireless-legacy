@@ -43,6 +43,9 @@
 
 #include <asm/io.h>
 
+/*
+ * Set enviroment defines for rt2x00.h
+ */
 #define DRV_NAME			"rt2400pci"
 
 #ifdef CONFIG_RT2400PCI_DEBUG
@@ -753,7 +756,7 @@ rt2400pci_rxdone(void *data)
 
 			memcpy(skb_put(skb, size), entry->data_addr, size);
 
-			ieee80211_rx(net_dev, skb, &ring->params.rx);
+			__ieee80211_rx(net_dev, skb, &ring->params.rx);
 		}
 
 		rt2x00_set_field32(&rxd->word0, RXD_W0_OWNER_NIC, 1);
@@ -2076,7 +2079,7 @@ rt2400pci_initialize(struct pci_dev *pci_dev, struct net_device *net_dev)
 		return -ENOMEM;
 	}
 
-	rt2x00pci->workqueue = create_singlethread_workqueue("rt2400pci");
+	rt2x00pci->workqueue = create_singlethread_workqueue(DRV_NAME);
 	if(!rt2x00pci->workqueue)
 		goto exit_iounmap;
 
@@ -2097,9 +2100,9 @@ rt2400pci_initialize(struct pci_dev *pci_dev, struct net_device *net_dev)
 		goto exit_destroy_workqueue;
 
 #ifdef CONFIG_RT2400PCI_BUTTON
-	strcpy(acpi_device_class(&rt2x00pci->acpi_dev), "rt2400pci_button");
-	strcpy(acpi_device_bid(&rt2x00pci->acpi_dev), "rt2400pci");
-	strcpy(acpi_device_name(&rt2x00pci->acpi_dev), "rt2400pci");
+	strcpy(acpi_device_class(&rt2x00pci->acpi_dev), DRV_NAME "_button");
+	strcpy(acpi_device_bid(&rt2x00pci->acpi_dev), DRV_NAME);
+	strcpy(acpi_device_name(&rt2x00pci->acpi_dev), DRV_NAME);
 
 	init_timer(&rt2x00pci->poll_timer);
 

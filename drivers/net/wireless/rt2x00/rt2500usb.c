@@ -19,8 +19,8 @@
  */
 
 /*
-	Module: rt2x00usb
-	Abstract: rt2x00usb device specific routines.
+	Module: rt2500usb
+	Abstract: rt2500usb device specific routines.
 	Supported chipsets: RT2570.
  */
 
@@ -37,7 +37,10 @@
 #include <net/iw_handler.h>
 #include <net/d80211.h>
 
-#define DRV_NAME			"rt2x00usb"
+/*
+ * Set enviroment defines for rt2x00.h
+ */
+#define DRV_NAME			"rt2500usb"
 
 #ifdef CONFIG_RT2500USB_DEBUG
 #define CONFIG_RT2X00_DEBUG
@@ -651,7 +654,7 @@ rt2500usb_rxdone(void *data)
 
 			memcpy(skb_put(skb, size), entry->data_addr, size);
 
-			ieee80211_rx(net_dev, skb, &ring->params.rx);
+			__ieee80211_rx(net_dev, skb, &ring->params.rx);
 		}
 
 		usb_submit_urb(entry->urb, GFP_ATOMIC);
@@ -2003,7 +2006,7 @@ rt2500usb_initialize(struct usb_interface *usb_intf,
 
 	rt2x00usb->usb_intf = usb_intf;
 
-	rt2x00usb->workqueue = create_singlethread_workqueue("rt2500usb");
+	rt2x00usb->workqueue = create_singlethread_workqueue(DRV_NAME);
 	if(!rt2x00usb->workqueue)
 		return -ENODEV;
 
@@ -2200,6 +2203,7 @@ static struct usb_device_id rt2500usb_device_table[] = {
 	{ USB_DEVICE(0x14b2, 0x3c02), .driver_info = RT2570},
 	/* D-LINK */
 	{ USB_DEVICE(0x2001, 0x3c00), .driver_info = RT2570},
+	{ USB_DEVICE(0x07d1, 0x3c03), .driver_info = RT2570},
 	/* Gigabyte */
 	{ USB_DEVICE(0x1044, 0x8001), .driver_info = RT2570},
 	{ USB_DEVICE(0x1044, 0x8007), .driver_info = RT2570},
