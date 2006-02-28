@@ -1,16 +1,21 @@
 #ifndef BCM43xx_SYSFS_H_
 #define BCM43xx_SYSFS_H_
 
-#include <linux/list.h>
-#include <linux/types.h>
-#include <linux/sysfs.h>
+#include <linux/device.h>
 
 
 struct bcm43xx_sysfs {
-	struct bin_attribute file_sprom;
-	struct bin_attribute file_interfmode;
-	struct bin_attribute file_preamble;
+	struct device_attribute attr_sprom;
+	struct device_attribute attr_interfmode;
+	struct device_attribute attr_preamble;
 };
+
+#define devattr_to_bcm(attr, attr_name)	({				\
+	struct bcm43xx_sysfs *__s; struct bcm43xx_private *__p;		\
+	__s = container_of((attr), struct bcm43xx_sysfs, attr_name);	\
+	__p = container_of(__s, struct bcm43xx_private, sysfs);		\
+	__p;								\
+					})
 
 struct bcm43xx_private;
 

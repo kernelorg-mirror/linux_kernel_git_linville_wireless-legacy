@@ -71,31 +71,94 @@ static int get_boolean(const char *buf, size_t count)
 	return -EINVAL;
 }
 
-static ssize_t bcm43xx_sysfs_read_interfmode(struct kobject *kobj,
-					     char *buf, loff_t off,
-					     size_t count)
+static ssize_t bcm43xx_attr_sprom_show(struct device *dev,
+				       struct device_attribute *attr,
+				       char *buf)
 {
-	struct bcm43xx_private *bcm = kobj_to_bcm43xx(kobj);
+	struct bcm43xx_private *bcm = devattr_to_bcm(attr, attr_sprom);
+	u16 *sprom;
 	unsigned long flags;
-	int err;
+	int i, err;
 
 	if (!capable(CAP_NET_ADMIN))
 		return -EPERM;
-	if (off > 0)
-		return 0;
+
+	assert(BCM43xx_SPROM_SIZE * sizeof(u16) <= PAGE_SIZE);
+	sprom = kmalloc(BCM43xx_SPROM_SIZE * sizeof(*sprom),
+			GFP_KERNEL);
+	if (!sprom)
+		return -ENOMEM;
+	spin_lock_irqsave(&bcm->lock, flags);
+	assert(bcm->initialized);
+	err = bcm43xx_sprom_read(bcm, sprom);
+	if (!err) {
+		for (i = 0; i < BCM43xx_SPROM_SIZE; i++) {
+			buf[i * 2] = sprom[i] & 0x00FF;
+			buf[i * 2 + 1] = (sprom[i] & 0xFF00) >> 8;
+		}
+	}
+	spin_unlock_irqrestore(&bcm->lock, flags);
+	kfree(sprom);
+
+	return err ? err : BCM43xx_SPROM_SIZE * sizeof(u16);
+}
+
+static ssize_t bcm43xx_attr_sprom_store(struct device *dev,
+					struct device_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct bcm43xx_private *bcm = devattr_to_bcm(attr, attr_sprom);
+	u16 *sprom;
+	unsigned long flags;
+	int i, err;
+
+	if (!capable(CAP_NET_ADMIN))
+		return -EPERM;
+
+	if (count != BCM43xx_SPROM_SIZE * sizeof(u16))
+		return -EINVAL;
+	sprom = kmalloc(BCM43xx_SPROM_SIZE * sizeof(*sprom),
+			GFP_KERNEL);
+	if (!sprom)
+		return -ENOMEM;
+	for (i = 0; i < BCM43xx_SPROM_SIZE; i++) {
+		sprom[i] = buf[i * 2] & 0xFF;
+		sprom[i] |= ((u16)(buf[i * 2 + 1] & 0xFF)) << 8;
+	}
+	spin_lock_irqsave(&bcm->lock, flags);
+	assert(bcm->initialized);
+	err = bcm43xx_sprom_write(bcm, sprom);
+	spin_unlock_irqrestore(&bcm->lock, flags);
+	kfree(sprom);
+
+	return err ? err : count;
+
+}
+
+static ssize_t bcm43xx_attr_interfmode_show(struct device *dev,
+					    struct device_attribute *attr,
+					    char *buf)
+{
+	struct bcm43xx_private *bcm = devattr_to_bcm(attr, attr_interfmode);
+	unsigned long flags;
+	int err;
+	ssize_t count = 0;
+
+	if (!capable(CAP_NET_ADMIN))
+		return -EPERM;
 
 	spin_lock_irqsave(&bcm->lock, flags);
 	assert(bcm->initialized);
 
 	switch (bcm->current_core->radio->interfmode) {
 	case BCM43xx_RADIO_INTERFMODE_NONE:
-		strncpy(buf, "0 (No Interference Mitigation)\n", count);
+		count = snprintf(buf, PAGE_SIZE, "0 (No Interference Mitigation)\n");
 		break;
 	case BCM43xx_RADIO_INTERFMODE_NONWLAN:
-		strncpy(buf, "1 (Non-WLAN Interference Mitigation)\n", count);
+		count = snprintf(buf, PAGE_SIZE, "1 (Non-WLAN Interference Mitigation)\n");
 		break;
 	case BCM43xx_RADIO_INTERFMODE_MANUALWLAN:
-		strncpy(buf, "2 (WLAN Interference Mitigation)\n", count);
+		count = snprintf(buf, PAGE_SIZE, "2 (WLAN Interference Mitigation)\n");
 		break;
 	default:
 		assert(0);
@@ -104,21 +167,20 @@ static ssize_t bcm43xx_sysfs_read_interfmode(struct kobject *kobj,
 
 	spin_unlock_irqrestore(&bcm->lock, flags);
 	return err ? err : count;
+
 }
 
-static ssize_t bcm43xx_sysfs_write_interfmode(struct kobject *kobj,
-					      char *buf, loff_t off,
-					      size_t count)
+static ssize_t bcm43xx_attr_interfmode_store(struct device *dev,
+					     struct device_attribute *attr,
+					     const char *buf, size_t count)
 {
-	struct bcm43xx_private *bcm = kobj_to_bcm43xx(kobj);
+	struct bcm43xx_private *bcm = devattr_to_bcm(attr, attr_interfmode);
 	unsigned long flags;
 	int err;
 	int mode;
 
 	if (!capable(CAP_NET_ADMIN))
 		return -EPERM;
-	if (off > 0)
-		return 0;
 
 	mode = get_integer(buf, count);
 	switch (mode) {
@@ -135,9 +197,6 @@ static ssize_t bcm43xx_sysfs_write_interfmode(struct kobject *kobj,
 		mode = BCM43xx_RADIO_INTERFMODE_AUTOWLAN;
 		break;
 	default:
-		printk(KERN_ERR PFX "interfmode allowed parameters are: "
-				    "0 => None,  1 => Non-WLAN,  2 => WLAN,  "
-				    "3 => Auto-WLAN\n");
 		return -EINVAL;
 	}
 
@@ -155,26 +214,25 @@ static ssize_t bcm43xx_sysfs_write_interfmode(struct kobject *kobj,
 	return err ? err : count;
 }
 
-static ssize_t bcm43xx_sysfs_read_preamble(struct kobject *kobj,
-					   char *buf, loff_t off,
-					   size_t count)
+static ssize_t bcm43xx_attr_preamble_show(struct device *dev,
+					  struct device_attribute *attr,
+					  char *buf)
 {
-	struct bcm43xx_private *bcm = kobj_to_bcm43xx(kobj);
+	struct bcm43xx_private *bcm = devattr_to_bcm(attr, attr_preamble);
 	unsigned long flags;
 	int err;
+	ssize_t count;
 
 	if (!capable(CAP_NET_ADMIN))
 		return -EPERM;
-	if (off > 0)
-		return 0;
 
 	spin_lock_irqsave(&bcm->lock, flags);
 	assert(bcm->initialized);
 
 	if (bcm->short_preamble)
-		strncpy(buf, "1 (Short Preamble enabled)\n", count);
+		count = snprintf(buf, PAGE_SIZE, "1 (Short Preamble enabled)\n");
 	else
-		strncpy(buf, "0 (Short Preamble disabled)\n", count);
+		count = snprintf(buf, PAGE_SIZE, "0 (Short Preamble disabled)\n");
 
 	err = 0;
 	spin_unlock_irqrestore(&bcm->lock, flags);
@@ -182,19 +240,17 @@ static ssize_t bcm43xx_sysfs_read_preamble(struct kobject *kobj,
 	return err ? err : count;
 }
 
-static ssize_t bcm43xx_sysfs_write_preamble(struct kobject *kobj,
-					    char *buf, loff_t off,
-					    size_t count)
+static ssize_t bcm43xx_attr_preamble_store(struct device *dev,
+					   struct device_attribute *attr,
+					   const char *buf, size_t count)
 {
-	struct bcm43xx_private *bcm = kobj_to_bcm43xx(kobj);
+	struct bcm43xx_private *bcm = devattr_to_bcm(attr, attr_preamble);
 	unsigned long flags;
 	int err;
 	int value;
 
 	if (!capable(CAP_NET_ADMIN))
 		return -EPERM;
-	if (off > 0)
-		return 0;
 
 	value = get_boolean(buf, count);
 	if (value < 0)
@@ -210,180 +266,58 @@ static ssize_t bcm43xx_sysfs_write_preamble(struct kobject *kobj,
 	return err ? err : count;
 }
 
-static ssize_t bcm43xx_sysfs_read_sprom(struct kobject *kobj,
-					char *buf, loff_t off,
-					size_t count)
+int bcm43xx_sysfs_register(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_private *bcm = kobj_to_bcm43xx(kobj);
-	u16 *sprom;
-	unsigned long flags;
-	int i, err;
-
-	if (!capable(CAP_NET_ADMIN))
-		return -EPERM;
-	if (off > 0)
-		return 0;
-
-	if (count != BCM43xx_SPROM_SIZE * sizeof(*sprom))
-		return -EINVAL;
-	sprom = kmalloc(BCM43xx_SPROM_SIZE * sizeof(*sprom),
-			GFP_KERNEL);
-	if (!sprom)
-		return -ENOMEM;
-	spin_lock_irqsave(&bcm->lock, flags);
-	assert(bcm->initialized);
-	err = bcm43xx_sprom_read(bcm, sprom);
-	if (!err) {
-		for (i = 0; i < BCM43xx_SPROM_SIZE; i++) {
-			buf[i * 2] = sprom[i] & 0x00FF;
-			buf[i * 2 + 1] = (sprom[i] & 0xFF00) >> 8;
-		}
-	}
-	spin_unlock_irqrestore(&bcm->lock, flags);
-	kfree(sprom);
-
-	return err ? err : count;
-}
-
-static ssize_t bcm43xx_sysfs_write_sprom(struct kobject *kobj,
-					 char *buf, loff_t off,
-					 size_t count)
-{
-	struct bcm43xx_private *bcm = kobj_to_bcm43xx(kobj);
-	u16 *sprom;
-	unsigned long flags;
-	int i, err;
-
-	if (!capable(CAP_NET_ADMIN))
-		return -EPERM;
-	if (off > 0)
-		return 0;
-
-	if (count != BCM43xx_SPROM_SIZE * sizeof(*sprom))
-		return -EINVAL;
-	sprom = kmalloc(BCM43xx_SPROM_SIZE * sizeof(*sprom),
-			GFP_KERNEL);
-	if (!sprom)
-		return -ENOMEM;
-	for (i = 0; i < BCM43xx_SPROM_SIZE; i++) {
-		sprom[i] = buf[i * 2] & 0xFF;
-		sprom[i] |= ((u16)(buf[i * 2 + 1] & 0xFF)) << 8;
-	}
-	spin_lock_irqsave(&bcm->lock, flags);
-	assert(bcm->initialized);
-	err = bcm43xx_sprom_write(bcm, sprom);
-	spin_unlock_irqrestore(&bcm->lock, flags);
-	kfree(sprom);
-
-	return err ? err : count;
-}
-
-static void bcm43xx_sysfs_removefiles(struct bcm43xx_private *bcm)
-{
+	struct device *dev = &bcm->pci_dev->dev;
 	struct bcm43xx_sysfs *sysfs = &bcm->sysfs;
-
-	sysfs_remove_bin_file(&bcm->kobj, &sysfs->file_preamble);
-	sysfs_remove_bin_file(&bcm->kobj, &sysfs->file_interfmode);
-	sysfs_remove_bin_file(&bcm->kobj, &sysfs->file_sprom);
-}
-
-static int bcm43xx_sysfs_createfiles(struct bcm43xx_private *bcm)
-{
-	struct bcm43xx_sysfs *sysfs = &bcm->sysfs;
-	struct bin_attribute *attr;
 	int err;
 
-	attr = &(sysfs->file_sprom);
-	attr->attr.name = "sprom";
-	attr->attr.owner = THIS_MODULE;
-	attr->attr.mode = 0600;
-	attr->size = BCM43xx_SPROM_SIZE * 2;
-	attr->private = bcm;
-	attr->read = bcm43xx_sysfs_read_sprom;
-	attr->write = bcm43xx_sysfs_write_sprom;
-	err = sysfs_create_bin_file(&bcm->kobj, attr);
+	assert(bcm->initialized);
+
+	sysfs->attr_sprom.attr.name = "sprom";
+	sysfs->attr_sprom.attr.owner = THIS_MODULE;
+	sysfs->attr_sprom.attr.mode = 0600;
+	sysfs->attr_sprom.show = bcm43xx_attr_sprom_show;
+	sysfs->attr_sprom.store = bcm43xx_attr_sprom_store;
+	err = device_create_file(dev, &sysfs->attr_sprom);
 	if (err)
 		goto out;
 
-	attr = &(sysfs->file_interfmode);
-	attr->attr.name = "interference";
-	attr->attr.owner = THIS_MODULE;
-	attr->attr.mode = 0600;
-	attr->size = GENERIC_FILESIZE;
-	attr->private = bcm;
-	attr->read = bcm43xx_sysfs_read_interfmode;
-	attr->write = bcm43xx_sysfs_write_interfmode;
-	err = sysfs_create_bin_file(&bcm->kobj, attr);
+	sysfs->attr_interfmode.attr.name = "interference";
+	sysfs->attr_interfmode.attr.owner = THIS_MODULE;
+	sysfs->attr_interfmode.attr.mode = 0600;
+	sysfs->attr_interfmode.show = bcm43xx_attr_interfmode_show;
+	sysfs->attr_interfmode.store = bcm43xx_attr_interfmode_store;
+	err = device_create_file(dev, &sysfs->attr_interfmode);
 	if (err)
 		goto err_remove_sprom;
 
-	attr = &(sysfs->file_preamble);
-	attr->attr.name = "shortpreamble";
-	attr->attr.owner = THIS_MODULE;
-	attr->attr.mode = 0600;
-	attr->size = GENERIC_FILESIZE;
-	attr->private = bcm;
-	attr->read = bcm43xx_sysfs_read_preamble;
-	attr->write = bcm43xx_sysfs_write_preamble;
-	err = sysfs_create_bin_file(&bcm->kobj, attr);
+	sysfs->attr_preamble.attr.name = "shortpreamble";
+	sysfs->attr_preamble.attr.owner = THIS_MODULE;
+	sysfs->attr_preamble.attr.mode = 0600;
+	sysfs->attr_preamble.show = bcm43xx_attr_preamble_show;
+	sysfs->attr_preamble.store = bcm43xx_attr_preamble_store;
+	err = device_create_file(dev, &sysfs->attr_preamble);
 	if (err)
 		goto err_remove_interfmode;
 
 out:
 	return err;
-
 err_remove_interfmode:
-	sysfs_remove_bin_file(&bcm->kobj, &sysfs->file_interfmode);
+	device_remove_file(dev, &sysfs->attr_interfmode);
 err_remove_sprom:
-	sysfs_remove_bin_file(&bcm->kobj, &sysfs->file_sprom);
-	goto out;
-}
-
-static void bcm43xx_kobj_unregister(struct bcm43xx_private *bcm)
-{
-	kobject_unregister(&bcm->kobj);
-}
-
-static int bcm43xx_kobj_register(struct bcm43xx_private *bcm)
-{
-	int err;
-
-	err = kobject_set_name(&bcm->kobj, "%s", bcm->net_dev->name);
-	if (err)
-		goto out;
-	bcm->kobj.parent = &(THIS_MODULE->mkobj.kobj);
-	err = kobject_register(&bcm->kobj);
-	if (err)
-		goto out;
-
-	err = 0;
-out:
-	return err;
-}
-
-int bcm43xx_sysfs_register(struct bcm43xx_private *bcm)
-{
-	int err;
-
-	assert(bcm->initialized);
-	err = bcm43xx_kobj_register(bcm);
-	if (err)
-		goto out;
-	err = bcm43xx_sysfs_createfiles(bcm);
-	if (err)
-		goto err_kobj_unreg;
-
-out:
-	return err;
-err_kobj_unreg:
-	bcm43xx_kobj_unregister(bcm);
+	device_remove_file(dev, &sysfs->attr_sprom);
 	goto out;
 }
 
 void bcm43xx_sysfs_unregister(struct bcm43xx_private *bcm)
 {
-	bcm43xx_sysfs_removefiles(bcm);
-	bcm43xx_kobj_unregister(bcm);
+	struct device *dev = &bcm->pci_dev->dev;
+	struct bcm43xx_sysfs *sysfs = &bcm->sysfs;
+
+	device_remove_file(dev, &sysfs->attr_preamble);
+	device_remove_file(dev, &sysfs->attr_interfmode);
+	device_remove_file(dev, &sysfs->attr_sprom);
 }
 
 /* vim: set ts=8 sw=8 sts=8: */

@@ -8,7 +8,6 @@
 #include <linux/stringify.h>
 #include <linux/netdevice.h>
 #include <linux/pci.h>
-#include <linux/kobject.h>
 #include <asm/atomic.h>
 #include <asm/io.h>
 
@@ -601,7 +600,6 @@ struct bcm43xx_key {
 };
 
 struct bcm43xx_private {
-	struct kobject kobj;
 	struct bcm43xx_sysfs sysfs;
 
 	struct ieee80211_hw *ieee;
@@ -722,12 +720,6 @@ static inline
 struct bcm43xx_private * bcm43xx_priv(struct net_device *dev)
 {
 	return ieee80211_dev_hw_data(dev);
-}
-
-static inline
-struct bcm43xx_private * kobj_to_bcm43xx(struct kobject *kobj)
-{
-	return container_of(kobj, struct bcm43xx_private, kobj);
 }
 
 /* Helper function, which returns a boolean.
