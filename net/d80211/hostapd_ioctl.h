@@ -13,10 +13,8 @@
 #ifndef HOSTAPD_IOCTL_H
 #define HOSTAPD_IOCTL_H
 
+#ifdef __KERNEL__
 #include <linux/types.h>
-
-#ifndef __KERNEL__
-#include "ieee80211_shared.h"
 #endif /* __KERNEL__ */
 
 #define PRISM2_IOCTL_PRISM2_PARAM (SIOCIWFIRSTPRIV + 0)
