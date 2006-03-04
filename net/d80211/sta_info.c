@@ -214,7 +214,7 @@ void sta_info_free(struct ieee80211_local *local, struct sta_info *sta,
 				kfree(key);
 			}
 		}
-		kfree(sta->key);
+		ieee80211_key_free(sta->key);
 		sta->key = NULL;
 	} else if (sta->key_idx_compression != HW_KEY_IDX_INVALID) {
 		struct ieee80211_key_conf conf;

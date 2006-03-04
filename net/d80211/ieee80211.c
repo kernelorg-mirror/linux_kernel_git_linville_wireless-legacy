@@ -31,6 +31,7 @@
 #include "wpa.h"
 #include "tkip.h"
 #include "wme.h"
+#include "aes_ccm.h"
 
 
 /* See IEEE 802.1H for LLC/SNAP encapsulation/decapsulation */
@@ -79,6 +80,14 @@ ieee80211_key_data2conf(struct ieee80211_local *local,
 	memcpy(conf->key, data->key, data->keylen);
 
 	return conf;
+}
+
+
+void ieee80211_key_free(struct ieee80211_key *key)
+{
+	if (key && key->alg == ALG_CCMP)
+		ieee80211_aes_key_free(key->u.ccmp.tfm);
+	kfree(key);
 }
 
 
@@ -4146,7 +4155,7 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 			local->hw->set_key(dev, DISABLE_KEY, addr,
 					   local->keys[i], 0);
 #endif
-		kfree(sdata->keys[i]);
+		ieee80211_key_free(sdata->keys[i]);
 	}
 
 	switch (sdata->type) {

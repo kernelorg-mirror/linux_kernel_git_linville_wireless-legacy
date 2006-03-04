@@ -587,11 +587,11 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 
 		if (sdata->default_key == *key)
 			sdata->default_key = NULL;
-		kfree(*key);
+		ieee80211_key_free(*key);
 		*key = NULL;
 	} else {
 		if (*key == NULL || (*key)->keylen < key_len) {
-			kfree(*key);
+			ieee80211_key_free(*key);
 			*key = kmalloc(sizeof(struct ieee80211_key) +
 				       key_len, GFP_ATOMIC);
 			if (*key == NULL) {
@@ -616,8 +616,14 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 			/* Initialize AES key state here as an optimization
 			 * so that it does not need to be initialized for every
 			 * packet. */
-			ieee80211_aes_key_setup_encrypt(
-				(*key)->u.ccmp.aes_state, (*key)->key);
+			(*key)->u.ccmp.tfm = ieee80211_aes_key_setup_encrypt(
+				(*key)->key);
+			if ((*key)->u.ccmp.tfm == NULL) {
+				kfree(*key);
+				*key = NULL;
+				ret = -ENOMEM;
+				goto done;
+			}
 		}
 
 		if (try_hwaccel &&
@@ -2078,7 +2084,7 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 				local->hw->set_key(dev, DISABLE_KEY, addr,
 						   keyconf, 0);
 			kfree(keyconf);
-			kfree(sdata->keys[i]);
+			ieee80211_key_free(sdata->keys[i]);
 			sdata->keys[i] = NULL;
 		}
 		sdata->default_key = NULL;
@@ -2096,7 +2102,7 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 			local->hw->set_key(dev, DISABLE_KEY, sta->addr,
 					   keyconf, sta->aid);
 		kfree(keyconf);
-		kfree(sta->key);
+		ieee80211_key_free(sta->key);
 		sta->key = NULL;
 	}
 	spin_unlock_bh(&local->sta_lock);
