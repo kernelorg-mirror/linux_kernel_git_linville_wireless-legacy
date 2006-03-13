@@ -283,7 +283,7 @@ void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
 			    const u16 cookie,
 			    struct ieee80211_tx_control *txctl)
 {
-	const struct bcm43xx_phyinfo *phy = bcm->current_core->phy;
+	const struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	const struct ieee80211_hdr *wireless_header = (const struct ieee80211_hdr *)fragment_data;
 	const int use_encryption = (!txctl->do_not_encrypt && txctl->key_idx >= 0);
 	u8 bitrate;
@@ -379,8 +379,8 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 				   u8 in_rssi, int ofdm,
 				   int adjust_2053, int adjust_2050)
 {
-	struct bcm43xx_radioinfo *radio = bcm->current_core->radio;
-	struct bcm43xx_phyinfo *phy = bcm->current_core->phy;
+	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	s32 tmp;
 
 	switch (radio->version) {
@@ -439,7 +439,7 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 static s8 bcm43xx_rssinoise_postprocess(struct bcm43xx_private *bcm,
 					u8 in_rssi)
 {
-	struct bcm43xx_phyinfo *phy = bcm->current_core->phy;
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	s8 ret;
 
 	if (phy->type == BCM43xx_PHYTYPE_A) {
@@ -455,6 +455,7 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 		struct sk_buff *skb,
 		struct bcm43xx_rxhdr *rxhdr)
 {
+	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_plcp_hdr4 *plcp;
 	struct ieee80211_rx_status status;
 	const u16 rxflags1 = le16_to_cpu(rxhdr->flags1);
@@ -483,7 +484,7 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 		status.rate = bcm43xx_plcp_get_bitrate_ofdm(plcp);
 	else
 		status.rate = bcm43xx_plcp_get_bitrate_cck(plcp);
-	status.channel = bcm->current_core->radio->channel;
+	status.channel = radio->channel;
 
 	bcm->stats.last_rx = jiffies;
 	ieee80211_rx_irqsafe(bcm->net_dev, skb, &status);
