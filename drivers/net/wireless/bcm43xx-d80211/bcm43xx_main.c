@@ -4001,8 +4001,11 @@ static int bcm43xx_net_hard_start_xmit(struct net_device *net_dev,
 static int bcm43xx_net_reset(struct net_device *net_dev)
 {
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	unsigned long flags;
 
+	bcm43xx_lock_mmio(bcm, flags);
 	bcm43xx_controller_restart(bcm, "IEEE reset");
+	bcm43xx_unlock_mmio(bcm, flags);
 
 	return 0;
 }
