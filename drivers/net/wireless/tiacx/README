@@ -10,7 +10,7 @@ grep for '//SM' to see the code added to standalone acx driver code.
 Contact:
 netdev@vger.kernel.org
 acx100-devel@lists.sourceforge.net
-softmac-dev@sipsolutions.net 
+softmac-dev@sipsolutions.net
 
 Bug reports:
 
@@ -50,12 +50,12 @@ You need to have git and cogito installed.
 cg-clone rsync://git.kernel.org/pub/scm/linux/kernel/git/linville/wireless-2.6.git wireless-2.6.git
 cd wireless-2.6.git
 # Get a branch
-cg-branch-add r-softmac-all 'rsync://git.kernel.org/pub/scm/linux/kernel/git/linville/wireless-2.6.git#softmac-all'
-cg-fetch r-softmac-all
+cg-branch-add r-softmac 'rsync://git.kernel.org/pub/scm/linux/kernel/git/linville/wireless-2.6.git#softmac'
+cg-fetch r-softmac
 # Switch to it (make it current)
-git-checkout r-softmac-all
+git-checkout r-softmac
 # Pull updates from remote master tree
-cg-update r-softmac-all
+cg-update r-softmac
 
 You will have a complete Linux kernel in wireless-2.6.git/.
 Replace drivers/net/wireless/tiacx/* by files from this tarball.

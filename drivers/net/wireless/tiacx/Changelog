@@ -70,6 +70,11 @@ TODO: from Efthym <efthym@gmx.net>:
 13:13:32 wlan0: tx error 0x20, buf 05!
 13:13:32 wlan0: tx error 0x20, buf 06!
 
+[20060301] 0.4.7
+* Carlos Martin <carlos@cmartin.tk>
+  - splitted monolithic module into acx-common + acx-pci + acx-usb
+    modules
+
 [20060212] 0.4.6
 * Carlos Martin <carlos@cmartin.tk>
   - Fix breakage of "Get rid of circular list of adev's"
@@ -79,7 +84,7 @@ TODO: from Efthym <efthym@gmx.net>:
 * Get rid of circular list of adev's
 
 [20060208]
-* Change the acx_ioctl_{get,set}_encode functions to use 
+* Change the acx_ioctl_{get,set}_encode functions to use
   the 80211 stack in the kernel, so they become mere wrappers.
 
 [20060206]

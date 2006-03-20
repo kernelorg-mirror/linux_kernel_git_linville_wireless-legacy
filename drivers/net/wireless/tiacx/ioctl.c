@@ -2734,3 +2734,5 @@ const struct iw_handler_def acx_ioctl_handler_def =
 	.get_wireless_stats = acx_e_get_wireless_stats
 #endif /* IW > 5 */
 };
+
+EXPORT_SYMBOL_GPL(acx_ioctl_handler_def);
