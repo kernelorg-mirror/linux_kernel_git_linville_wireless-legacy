@@ -7153,12 +7153,12 @@ acx_e_init_module(void)
 		"recommended, visit http://acx100.sf.net in case "
 		"of further questions/discussion\n");
 
-#if defined(CONFIG_ACX_PCI_BOOL)
+#if defined(CONFIG_ACX_PCI)
 	r1 = acxpci_e_init_module();
 #else
 	r1 = -EINVAL;
 #endif
-#if defined(CONFIG_ACX_USB_BOOL)
+#if defined(CONFIG_ACX_USB)
 	r2 = acxusb_e_init_module();
 #else
 	r2 = -EINVAL;
@@ -7172,10 +7172,10 @@ acx_e_init_module(void)
 static void __exit
 acx_e_cleanup_module(void)
 {
-#if defined(CONFIG_ACX_PCI_BOOL)
+#if defined(CONFIG_ACX_PCI)
 	acxpci_e_cleanup_module();
 #endif
-#if defined(CONFIG_ACX_USB_BOOL)
+#if defined(CONFIG_ACX_USB)
 	acxusb_e_cleanup_module();
 #endif
 }
