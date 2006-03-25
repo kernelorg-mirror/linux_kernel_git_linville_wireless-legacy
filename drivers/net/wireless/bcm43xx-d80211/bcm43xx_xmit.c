@@ -489,5 +489,3 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 	bcm->stats.last_rx = jiffies;
 	ieee80211_rx_irqsafe(bcm->net_dev, skb, &status);
 }
-
-/* vim: set ts=8 sw=8 sts=8: */
