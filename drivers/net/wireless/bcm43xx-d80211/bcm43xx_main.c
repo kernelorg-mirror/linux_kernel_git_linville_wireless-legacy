@@ -422,7 +422,10 @@ static void bcm43xx_short_slot_timing_disable(struct bcm43xx_private *bcm)
 	bcm->short_slot = 0;
 }
 
-//FIXME: rename this func?
+/* FIXME: To get the MAC-filter working, we need to implement the
+ *        following functions (and rename them :)
+ */
+#if 0
 static void bcm43xx_disassociate(struct bcm43xx_private *bcm)
 {
 	bcm43xx_mac_suspend(bcm);
@@ -443,7 +446,6 @@ static void bcm43xx_disassociate(struct bcm43xx_private *bcm)
 
 	bcm43xx_shm_write32(bcm, BCM43xx_SHM_WIRELESS, 0x0004, 0x000003ff);
 
-//FIXME
 #if 0
 	if (bcm43xx_current_phy(bcm)->type == BCM43xx_PHYTYPE_G &&
 	    ieee80211_is_ofdm_rate(bcm->softmac->txrates.default_rate))
@@ -453,17 +455,15 @@ static void bcm43xx_disassociate(struct bcm43xx_private *bcm)
 	bcm43xx_mac_enable(bcm);
 }
 
-//FIXME: rename this func?
 static void bcm43xx_associate(struct bcm43xx_private *bcm,
 			      const u8 *mac)
 {
-//FIXME	memcpy(bcm->ieee->bssid, mac, ETH_ALEN);
-
 	bcm43xx_mac_suspend(bcm);
 	bcm43xx_macfilter_set(bcm, BCM43xx_MACFILTER_ASSOC, mac);
 	bcm43xx_write_mac_bssid_templates(bcm);
 	bcm43xx_mac_enable(bcm);
 }
+#endif
 
 /* Enable a Generic IRQ. "mask" is the mask of which IRQs to enable.
  * Returns the _previously_ enabled IRQ mask.

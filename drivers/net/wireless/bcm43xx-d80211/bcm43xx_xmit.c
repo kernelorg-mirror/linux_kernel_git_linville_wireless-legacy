@@ -436,6 +436,8 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 	return (s8)tmp;
 }
 
+//TODO
+#if 0
 static s8 bcm43xx_rssinoise_postprocess(struct bcm43xx_private *bcm,
 					u8 in_rssi)
 {
@@ -450,6 +452,7 @@ static s8 bcm43xx_rssinoise_postprocess(struct bcm43xx_private *bcm,
 
 	return ret;
 }
+#endif
 
 void bcm43xx_rx(struct bcm43xx_private *bcm,
 		struct sk_buff *skb,
