@@ -23,8 +23,11 @@
  * PCI and PCI+net2280 for uart.
  */
 
+#include <linux/pci.h> /* for PCI_COMMAND_XXX */
+#include <linux/isl_38xx.h>
 #include "islsm_log.h"
 #include "islsm_uart.h"
+#include "isl_sm.h"
 
 #if defined(ISL_PCI)
 
@@ -68,12 +71,13 @@ isl_write_pcireg(struct islsm *islsm, uint32_t value, uint32_t address)
 }
 #elif defined(ISL_USBPCI)
 
+#include "islusb_net2280.h"
+
 static inline uint32_t isl_read_pcireg(struct islsm *islsm, uint32_t address)
 {
 	uint32_t                reg;
 	struct p54u            *p54u = P54U_OF_ISLSM(islsm);
-	reg = p54u_dev_readl(p54u, address);
-	udelay(ISL38XX_WRITEIO_DELAY);
+	(void) p54u_dev_readl(p54u, &reg, address);
 	return reg;
 }
 
@@ -81,7 +85,7 @@ static inline void
 isl_write_pcireg(struct islsm *islsm, uint32_t value, uint32_t address)
 {
 	struct p54u            *p54u = P54U_OF_ISLSM(islsm);
-	p54u_dev_writel(p54u, address, value);
+	p54u_dev_writel(p54u, value, address);
 	udelay(ISL38XX_WRITEIO_DELAY);
 }
 

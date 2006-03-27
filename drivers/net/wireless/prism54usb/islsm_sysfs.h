@@ -24,3 +24,4 @@
 #define ISLSM_OF_CLASSDEV(x) (struct islsm *) class_get_devdata(x)
 
 int islsm_sysfs_create_files(struct class_device *);
+void islsm_sysfs_remove_files(struct class_device *dev);

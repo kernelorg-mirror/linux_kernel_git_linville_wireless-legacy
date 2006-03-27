@@ -40,21 +40,15 @@
 #include "islusb_dev.h"
 #include "isl_sm.h"
 #include "islsm_log.h"
-
-#ifdef PCIUART
-#define ISL_USBPCI 1
-#include "islsm_uartpci.h"
-#endif
+#include "islusb_net2280.h"
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,12)
 #define BULK_TIMEOUT   2000
-#define RW_TIMEOUT     1000
 #else
 #define BULK_TIMEOUT   2 * HZ
-#define RW_TIMEOUT     1 * HZ
 #endif
 
-void
+static inline void
 p54u_mdelay(int ms)
 {
 	/*
@@ -104,7 +98,7 @@ p54u_submit_urb(struct urb *urb, int flags)
 
 /* callback common to all bulk endpoints */
 static
-void p54u_urb_callback(struct urb *urb, struct pt_regs *regs);
+void p54u_bulk_urb_callback(struct urb *urb, struct pt_regs *regs);
 static
 void p54u_nil_urb_callback(struct urb *urb, struct pt_regs *regs);
 static struct urb *
@@ -115,26 +109,22 @@ p54u_alloc_urb(struct usb_device *usbdev, struct p54u_pipe *queue);
 
 /* Should be called under lock ? */
 static int
-rx_queue_add(struct p54u *p54u, struct p54u_pipe *queue)
+rx_queue_add(struct p54u_pipe *queue, usb_command_t *cmd)
 {
+	struct p54u *p54u = queue->p54u;
 	struct sk_buff *skb;
 	int err;
 	size_t buffer_size;
-	usb_command_t *command;
 	struct urb *urb;
 
-	command = &queue->ringbuf[queue->p % queue->len];
-
 	/* realloc urb if needed */
-	/* needed only in non-atomic context */
-	if (!command->data_urb)
-		command->data_urb = p54u_alloc_urb(p54u->usbdev, queue);
-	urb = command->data_urb;
+	if (!cmd->data_urb)
+		cmd->data_urb = p54u_alloc_urb(p54u->usbdev, queue);
+	urb = cmd->data_urb;
 	if (!urb)
 		return -ENOMEM;
 
-	/* realloc skb -- skb recycling not authorized for now */
-	BUG_ON(command->skb);
+	WARN_ON(cmd->skb);
 	buffer_size = queue->buffer_size;
 	skb = dev_alloc_skb(buffer_size);
 
@@ -147,20 +137,16 @@ rx_queue_add(struct p54u *p54u, struct p54u_pipe *queue)
 	skb_push(skb, skb_headroom(skb));
 	skb_trim(skb, 0);
 
-	command->skb = skb;
+	cmd->skb = skb;
 
 	urb->transfer_buffer = skb->data;
 	urb->transfer_buffer_length = buffer_size;
 
-	err = usb_submit_urb(urb, GFP_KERNEL);
+	err = usb_submit_urb(urb, GFP_ATOMIC);
 	if (err) {
-		/* unalloc everything we allocd... Just in case we run
-		 * again (maybe recycling would be good here, and
-		 * usefull: for instance, we may recover in case there's
-		 * a bandwidth problem */
 		islog(L_DEBUG, "could not submit rx urb : %i\n", err);
 		dev_kfree_skb(skb);
-		command->skb = 0;
+		cmd->skb = 0;
 	}
 
 	return err;
@@ -175,23 +161,8 @@ remove_net2280_header(struct sk_buff *skb)
 	return;
 }
 
-static int
-rx_cmd(struct p54u *p54u, usb_command_t *cmd) {
-	struct sk_buff *skb = cmd->skb;
-	struct urb *urb = cmd->data_urb;
-	int err = 0;
-
-	if (urb->status) {
-		/* urb was fucked up */
-		islog(L_DEBUG, "rx urb bad status : %i\n",
-		      urb->status);
-		dev_kfree_skb(skb);
-		err = -EIO;
-		goto out;
-	}
-
-	(void) skb_put(skb, urb->actual_length);
-
+static void
+rx_cmd(struct p54u *p54u, struct sk_buff *skb) {
 	if (p54u->state == P54U_RUN) {
 		/* switch according to hardware type */
 		if (p54u->device_version == P54U_DEVICE_VER1)
@@ -207,62 +178,98 @@ rx_cmd(struct p54u *p54u, usb_command_t *cmd) {
 			dev_kfree_skb(skb);
 		}
 	}
-
- out:
-	cmd->skb = 0;
-	return err;
 }
 
 /* This could to be replaced by skb_dequeue at some point */
-static usb_command_t *
-rx_queue_cmd_dequeue(struct p54u_pipe *queue) {
+static struct sk_buff *
+rx_queue_skb_dequeue(struct p54u_pipe *queue, int *err) {
 	unsigned len = queue->len;
-	usb_command_t *cmd = 0;
+	usb_command_t *cmd;
+	struct sk_buff *skb = 0;
+	struct urb *urb;
 	unsigned long flags;
 
+	/* after queue->f increase and spinlock release, the packet is
+	   in another range and can be refilled at any moment by a
+	   concurrent process -- so we need more work than just
+	   returning it -- this will be sufficient when doing 
+	   fully-dynamic allocation of urbs  */
+
 	spin_lock_irqsave(&queue->lock,flags);
-	if (queue->f < queue->c)
-		cmd = &queue->ringbuf[queue->f++ % len];
+
+	if (queue->f >= queue->c)
+		goto out;
+
+	cmd = &queue->ringbuf[queue->f++ % len];
+
+	skb = cmd->skb;
+	cmd->skb = 0;
+
+	urb = cmd->data_urb;
+	if (urb->status) {
+		/* urb was fucked up */
+		islog(L_DEBUG, "rx urb bad status : %i\n",
+		      urb->status);
+		dev_kfree_skb(skb);
+		*err = -EIO;
+	} else {
+		(void) skb_put(skb, urb->actual_length);
+	}
+
+ out:
 	spin_unlock_irqrestore(&queue->lock,flags);
 
-	return cmd;
+	return skb;
 }
 
 static int
 rx_queue_process(struct p54u *p54u, struct p54u_pipe *queue)
 {
 	int err = 0;
-	usb_command_t *cmd;
+	struct sk_buff *skb;
 
 	/* for all acked packets in the queue */
-	while ( (cmd = rx_queue_cmd_dequeue(queue)) )
-		err = rx_cmd(p54u, cmd);
+	while ( (skb = rx_queue_skb_dequeue(queue, &err)) ) {
+		if (err)
+			break;
+		rx_cmd(p54u, skb);
+	}
 
 	return err;
+}
+
+static usb_command_t *
+_rx_queue_cmd_refill(struct p54u_pipe *queue) {
+	usb_command_t *cmd = 0;
+	unsigned len = queue->len;
+
+ 	if (queue->p < queue->f + len)
+		cmd = &queue->ringbuf[queue->p++ % len];
+
+	return cmd;
 }
 
 int
 rx_queue_refill(struct p54u *p54u, struct p54u_pipe *queue)
 {
-	/* iterates and refill buffer */
-	/* needs serialization against ourselves */
-	/* needs only to have a consistent queue->f if we're serialized
-	 * against ourselves. It's no big problem if queue->f changes
-	 * from under us ; it is if queue->p is changed ! */
-	/* produce-lock */
+	usb_command_t *cmd;
 	int err = 0;
+	unsigned long flags;
+
 	if (p54u->state == P54U_SHUTDOWN) {
 		islog(L_DEBUG, "not refilling queue %02x in shutdown state\n",
 		      queue->addr);
 		return 0;
 	}
 
-	BUG_ON(queue->p - queue->f > queue->len);
-	while ((queue->p - queue->f) < queue->len) {
-		if ((err = rx_queue_add(p54u, queue)))
+	spin_lock_irqsave(&queue->lock,flags);
+	while ( (cmd = _rx_queue_cmd_refill(queue)) ) {
+		err = rx_queue_add(queue, cmd);
+		if (err)
 			break;
-		queue->p++;
 	}
+	spin_unlock_irqrestore(&queue->lock,flags);
+
 	return err;
 }
 
@@ -271,18 +278,11 @@ p54u_rx_bh(unsigned long data)
 {
 	struct p54u_pipe *pipe = (void *)data;
 	struct p54u *p54u = pipe->p54u;
-	unsigned long flags;
 	int err;
 
 	err = rx_queue_process(p54u, pipe);
-
-	/* TODO: have rx_queue_add take the usb_command_t as argument;
-	   and put this refill thing into rx_queue_process
-	*/
-	spin_lock_irqsave(&pipe->lock,flags);
 	if (!err)
 		rx_queue_refill(p54u, pipe);
-	spin_unlock_irqrestore(&pipe->lock,flags);
 
 	return;
 }
@@ -290,22 +290,26 @@ p54u_rx_bh(unsigned long data)
 static inline void
 rx_queue_cancel(struct p54u_pipe *queue, unsigned int index)
 {
-	index = index % queue->len;
-	usb_unlink_urb(queue->ringbuf[index].data_urb);
+	usb_command_t *cmd = &queue->ringbuf[index % queue->len];
+	struct urb *descr = cmd->descr_urb;
+	if (descr)
+		usb_unlink_urb(descr);
+	usb_unlink_urb(cmd->data_urb);
 }
 
-/* only these are exported */
-void
+static void
 rx_queue_empty(struct p54u_pipe *queue)
-{
-	unsigned int start = queue->c;
-	unsigned int end = queue->p;
-	BUG_ON(start > end);
-	/* queue lock should not be needed */
-	/* do this with irq disabled */
+{	
+	unsigned int start;
+	unsigned int end;
+	unsigned long flags;
+
+	spin_lock_irqsave(&queue->lock,flags);
+	start = queue->c;
+	end = queue->p;
 	while (start < end)
 		rx_queue_cancel(queue, start++);
-
+	spin_unlock_irqrestore(&queue->lock,flags);
 }
 
 /* TODO : queue unalloc function */
@@ -318,25 +322,13 @@ p54u_alloc_urb(struct usb_device *usbdev, struct p54u_pipe *queue)
 {
 	struct urb *urb;
 
-	urb = usb_alloc_urb(0, GFP_KERNEL);
+	urb = usb_alloc_urb(0, GFP_ATOMIC);
 	if (!urb)
 		return 0;
 
-	switch (queue->type) {
-	case USB_ENDPOINT_XFER_BULK:
-		usb_fill_bulk_urb(urb, usbdev, queue->endp, 0,
-				  queue->buffer_size,
-				  p54u_urb_callback, queue);
-		break;
-	case USB_ENDPOINT_XFER_INT:
-		usb_fill_int_urb(urb, usbdev, queue->endp, 0,
-				 queue->buffer_size,
-				 p54u_urb_callback, queue,
-				 queue->interval);
-		break;
-	default:
-		printk(KERN_ERR "%s: unrecognized queue type\n", DRV_NAME);
-	}
+	usb_fill_bulk_urb(urb, usbdev, queue->endp, 0,
+			  queue->buffer_size,
+			  p54u_bulk_urb_callback, queue);
 
 	return urb;
 }
@@ -410,25 +402,20 @@ tx_queue_add(struct p54u *p54u, struct p54u_pipe *queue, unsigned int index)
 	return -ENOMEM;
 }
 
-static inline void
-tx_queue_process(struct p54u *p54u, struct p54u_pipe *queue)
+static void
+tx_queue_process(struct p54u_pipe *queue)
 {
 	unsigned long final = queue->c;
-	(void) p54u;
-	/* should lock, no problem on !smp */
-	/* queue_lock */
-	/* need serialization against ourselves. no big deal if queue->c
-	   changes from under us ; big problem if we change or decide to
-	   change queue->f at the same time. Maybe with atomic
-	   inc_and_compare we could be set... investigate this ! */
+
 	/* for all acked packets in the queue */
 	BUG_ON(queue->f > final);
 	while (queue->f < final) {
 		unsigned int index = queue->f % queue->len;
 		struct sk_buff *skb = queue->ringbuf[index].skb;
-		/* free can be done unatomically */
 		queue->ringbuf[index].skb = (struct sk_buff *) 0;
-		dev_kfree_skb(skb);
+		/* FIXME : the skb must be successfull for this to be
+		   called */
+		islsm_txskb_free(skb);
 		queue->f++;
 	}
 }
@@ -438,146 +425,26 @@ static void
 p54u_tx_bh(unsigned long data)
 {
 	struct p54u_pipe *pipe = (void *)data;
-	struct p54u *p54u = pipe->p54u;
 	unsigned long flags;
 
 	spin_lock_irqsave(&pipe->lock,flags);
-	tx_queue_process(p54u, pipe);
+	tx_queue_process(pipe);
 	spin_unlock_irqrestore(&pipe->lock,flags);
 
-	return;
-}
-
-/* INTERRUPT QUEUE. MUST BE OF SIZE ONE ! */
-/* disable interrupt in ISL */
-/* The prevents us from going to tasklet style for the int queue */
-static void
-isl_process_interrupt(struct islsm *islsm)
-{
-	u32 reg;
-	struct p54u *p54u = P54U_OF_ISLSM(islsm);
-
-	p54u_dev_writel(p54u, ISL38XX_INT_EN_REG, 0);
-
-	do {
-		/* read the raised interrupts */
-		reg = p54u_dev_readl(p54u, ISL38XX_INT_IDENT_REG);
-		islog(L_IRQ, "isl int vector: %08x\n", reg);
-
-		/* mask interrupts that we are not concerned with */
-#ifdef PCIUART
-		reg &= (ISL38XX_INT_IDENT_INIT |
-			ISL38XX_DEV_INT_PCIUART_CTS |
-			ISL38XX_DEV_INT_PCIUART_DR);
-#else
-		reg &= ISL38XX_INT_IDENT_INIT;
-#endif
-
-		if (!reg)
-			break;
-
-		/* ack interrupts */
-		p54u_dev_writel(p54u, ISL38XX_INT_ACK_REG, reg);
-
-		if (reg & ISL38XX_INT_IDENT_INIT) {
-			islog(L_DEBUG,
-			      "isl init flag set, firmware has booted !\n");
-			complete(&islsm->dev_init_comp);
-		}
-#ifdef PCIUART
-		if (reg & ISL38XX_DEV_INT_PCIUART_CTS) {
-			islog(L_IRQ, "IRQ: UARTPCI CTS\n");
-			uart_cts(islsm);
-		}
-
-		if (reg & ISL38XX_DEV_INT_PCIUART_DR) {
-			islog(L_IRQ, "IRQ: UARTPCI DR\n");
-			uart_dr(islsm);
-		}
-#endif
-		/* ack the interrupts */
-	} while (reg != 0);
-
-	/* clear the interrupt at net2280 level
-	   the net2280 is in host mode */
-	p54u_brg_writel(p54u, NET2280_IRQSTAT1, NET2280_PCI_INTA_INTERRUPT);
-
-	/* reenable interrupts in ISL -- note that we should really have
-	 * a cache of the enable mask */
-#ifdef PCIUART
-	p54u_dev_writel(p54u, ISL38XX_INT_EN_REG,
-			ISL38XX_INT_IDENT_PCIUART_CTS |
-			ISL38XX_INT_IDENT_PCIUART_DR);
-#else
-	/* p54u_dev_writel(p54u, ISL38XX_INT_EN_REG, 0); */ /* Already zero */
-#endif
-}
-
-void
-p54u_int_bh(void *data)
-{
-	struct islsm *islsm = data;
-	struct p54u *p54u = P54U_OF_ISLSM(islsm);
-	struct p54u_pipe *queue = &p54u->int_rx;
-	struct sk_buff *skb;
-	usb_command_t *cmd;
-	int pending = 0;
-	int err = 0;
-
-	/* Warning, this can loop indefinitely under heavy load */
-	BUG_ON(queue->f > queue->c);
-	while (queue->f < queue->c) {
-		cmd = &queue->ringbuf[queue->f % queue->len];
-		skb = cmd->skb;
-		// unlikely
-		if (cmd->data_urb->status || cmd->data_urb->actual_length < 4) {
-			islog(L_IRQ, "bad int urb : status %i, length %i\n",
-			      cmd->data_urb->status,
-			      cmd->data_urb->actual_length);
-			err = -EIO;
-		} else {
-			(void) skb_put(skb, cmd->data_urb->actual_length);
-
-			pending = le32_to_cpu(*(int *) skb->data);
-			islog(L_IRQ, "interrupt vector %08x\n", pending);
-
-			if (pending & NET2280_PCI_INTA_INTERRUPT)
-				isl_process_interrupt(islsm);
-		}
-		/* recycle the same sk_buff */
-		skb_trim(skb, 0);
-		queue->f++;
-	}
-
-	// likely
-	if (err == 0 && p54u->state != P54U_SHUTDOWN)
-		BUG_ON(queue->p > queue->f + queue->len);
-		while (queue->p < queue->f + queue->len) {
-			cmd = &queue->ringbuf[queue->p % queue->len];
-			skb = cmd->skb;
-			if (p54u_submit_urb(cmd->data_urb, GFP_KERNEL))
-				break;
-			queue->p++;
-		}
 	return;
 }
 
 /* QUEUE MANAGEMENT */
 /* Agnostic functions */
 static void
-p54u_urb_callback(struct urb *urb, struct pt_regs *regs)
+p54u_bulk_urb_callback(struct urb *urb, struct pt_regs *regs)
 {
 	struct p54u_pipe *queue = (struct p54u_pipe *) urb->context;
 	/* TODO : spin lock for c, or atomic. Check in what context the
 	 * callback is called. Is it serialized against callbacks on the
 	 * same endpoint ? */
 	queue->c++;
-
-	/* schedule tasklet for data queues */
-	if (queue->buffer_size == 4)
-		schedule_work(&queue->p54u->int_bh);
-	else
-		tasklet_schedule(&queue->task);
+	tasklet_schedule(&queue->task);
 
 	return;
 }
@@ -588,34 +455,12 @@ p54u_nil_urb_callback(struct urb *urb, struct pt_regs *regs)
 	return;
 }
 
-static inline void
-p54u_queue_cancel(struct p54u_pipe *queue, unsigned int index)
-{
-	index = index % queue->len;
-	usb_unlink_urb(queue->ringbuf[index].data_urb);
-	if (queue->ringbuf[index].descr_urb)
-		usb_unlink_urb(queue->ringbuf[index].descr_urb);
-}
-
-static void
-p54u_queue_empty(struct p54u_pipe *queue)
-{
-	unsigned int start = queue->c;
-	unsigned int end = queue->p;
-	/* queue lock should not be needed */
-	islog(L_DEBUG, "emptying the queue %02x from %i to %i\n", queue->addr,
-	      start, end);
-	while (start < end)
-		p54u_queue_cancel(queue, start++);
-}
-
 /* only these are exported */
 int
 p54u_queue_init(struct p54u *p54u,
 		struct usb_endpoint_descriptor *desc, struct p54u_pipe *queue)
 {
 	struct usb_device *usbdev = p54u->usbdev;
-	struct islsm *islsm = usb_get_intfdata(p54u->interface);
 
 	/* some needed fields init. Maybe I should just have the desc
 	 * saved instead of copying all its fields. */
@@ -624,45 +469,29 @@ p54u_queue_init(struct p54u *p54u,
 	 * -- it's worth nothing
 	 *
 	 */
-	queue->type = desc->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK;
 	queue->addr = desc->bEndpointAddress;
 	queue->interval = desc->bInterval;
 
 	queue->p54u = p54u;
+	queue->len = P54U_QUEUE_LEN;
+	queue->buffer_size = P54U_MAX_FRAME_SIZE;
 
-	switch (queue->type) {
-	case USB_ENDPOINT_XFER_BULK:
-		queue->len = P54U_QUEUE_LEN;
-		queue->buffer_size = P54U_MAX_FRAME_SIZE;
-		/* Maybe we should limit ourselves to only one bh for BULK type */
-		if (queue->addr & USB_DIR_IN) {
-			queue->endp =
-			    usb_rcvbulkpipe(usbdev,
-					    queue->
-					    addr & USB_ENDPOINT_NUMBER_MASK);
-			tasklet_init(&queue->task, p54u_rx_bh,
-				     (unsigned long)queue);
-		} else {
-			queue->endp =
-			    usb_sndbulkpipe(usbdev,
-					    queue->
-					    addr & USB_ENDPOINT_NUMBER_MASK);
-			tasklet_init(&queue->task, p54u_tx_bh,
-				     (unsigned long)queue);
-		}
-		break;
-	case USB_ENDPOINT_XFER_INT:
-		queue->len = 1;
-		queue->buffer_size = 4;
-		/* what is the interval ? */
-		queue->interval = 6;
+	if (queue->addr & USB_DIR_IN) {
 		queue->endp =
-		    usb_rcvintpipe(usbdev,
-				   queue->addr & USB_ENDPOINT_NUMBER_MASK);
-		INIT_WORK(&p54u->int_bh, p54u_int_bh, islsm);
-		break;
+			usb_rcvbulkpipe(usbdev,
+					queue->
+					addr & USB_ENDPOINT_NUMBER_MASK);
+		tasklet_init(&queue->task, p54u_rx_bh,
+			     (unsigned long)queue);
+	} else {
+		queue->endp =
+			usb_sndbulkpipe(usbdev,
+					queue->
+					addr & USB_ENDPOINT_NUMBER_MASK);
+		tasklet_init(&queue->task, p54u_tx_bh,
+			     (unsigned long)queue);
 	}
-
+	
 	spin_lock_init(&queue->lock);
 
 	/* queue proper init */
@@ -698,7 +527,8 @@ p54u_queue_destroy(struct p54u_pipe *queue)
 	if (!queue || !(queue->ringbuf))
 		return;
 
-	p54u_queue_empty(queue);
+	/* actually works for tx queues */
+	rx_queue_empty(queue);
 
 	/* wait for the urb to become free. Maybe i shouldn't set the
 	 * async unlink flag ? */
@@ -713,21 +543,15 @@ p54u_queue_destroy(struct p54u_pipe *queue)
 
 	/* wait for the last bh to do its job */
 	/* upping f will happen in the bh */
-	BUG_ON(queue->c > queue->f);
+	BUG_ON(queue->f > queue->c);
 	while (queue->f < queue->c) {
 		islog(L_DEBUG,
 		      "waiting for urbs in [%i %i[, queue %02x to be bh'd\n",
 		      queue->f, queue->c, queue->addr);
-		if (queue->buffer_size == 4) {
-			schedule_work(&queue->p54u->int_bh);
-			flush_scheduled_work();
-		}
-		else
-			tasklet_schedule(&queue->task);
+		tasklet_schedule(&queue->task);
 	}
 
-	if (queue->buffer_size != 4)
-		tasklet_kill(&queue->task);
+	tasklet_kill(&queue->task);
 
 	/* free the alloc'd urbs. This is simple,
 	   usb_free_urb and dev_kfree_skb can be called on nulls. */
@@ -743,59 +567,6 @@ p54u_queue_destroy(struct p54u_pipe *queue)
 	queue->ringbuf = 0;
 
 	return;
-}
-
-/* more factorization needed */
-static
-int tx_queue_submit(struct p54u_pipe *queue, struct sk_buff *skb);
-
-int
-tx_submit_ver1(struct sk_buff *skb)
-{
-	struct p54u *p54u = P54U_OF_NETDEV(skb->dev);
-	u32 lmac_addr = LMAC_ADDR_OF_SKB(skb);
-	int len = skb->len;
-	int err = 0;
-	struct islsm_tx *islsm_tx;
-
-	/* headroom should have been allocated by upper layers */
-	BUG_ON(skb_headroom(skb) < SIZE_NET2280_H);
-
-	islsm_tx = (struct islsm_tx *) skb_push(skb, SIZE_NET2280_H);
-	memset(skb->data, 0, SIZE_NET2280_H);
-	islsm_tx->arm_addr = cpu_to_le32(lmac_addr);
-	islsm_tx->length = cpu_to_le16(len);
-
-	/* this is the limit payload that will trigger a
-	   split */
-#define LIMIT 0x400
-	if (len + SIZE_NET2280_H < LIMIT) {
-		islsm_tx->follower = cpu_to_le16(0);
-		err = tx_queue_submit(&p54u->data_tx, skb);
-	} else {
-		/* we overflow the max size, we must split the frame */
-		islsm_tx->follower = cpu_to_le16(ISLSM_MGMT_FOLLOWUP);
-		// This one is not announced ! f* !
-		// Should take care of this in the lower
-		// functions ?
-		err = p54u_bulk_msg(p54u, P54U_PIPE_MGMT,
-				    skb->data, SIZE_NET2280_H);
-		//tx_queue_submit (netdev, &p54u->mgmt_tx, skb, queue);
-		if (!err) {
-			skb_pull(skb, SIZE_NET2280_H);
-			err = tx_queue_submit(&p54u->mgmt_tx, skb);
-		}
-	}
-	return err;
-}
-
-int
-tx_submit_ver2(struct sk_buff *skb)
-{
-	struct p54u *p54u = P54U_OF_NETDEV(skb->dev);
-	int err;
-	err = tx_queue_submit(&p54u->data_tx, skb);
-	return err;
 }
 
 /* TODO: move the usb_command_t into the control block -- and only queue
@@ -850,7 +621,7 @@ static int
 tx_queue_submit_lm86_3886(usb_command_t *command, struct sk_buff *skb)
 {
 	int err;
-	struct p54u_reg reg;
+	struct net2280_reg_write reg;
 	unsigned int pipe;
 	int val;
 	struct urb *data_urb = command->data_urb;
@@ -899,27 +670,33 @@ tx_queue_submit_lm86_3886(usb_command_t *command, struct sk_buff *skb)
 	return err;
 }
 
-/* TODO : split in two functions for each transport */
-static int
+/* TODO: when tx path has been simplified, this function will be
+   duplicated into the chip-specific files, so that we don't have to
+   case here against the device version -- which is completely useless,
+   as this is called from device-specific callbacks... */
+int
 tx_queue_submit(struct p54u_pipe *queue, struct sk_buff *skb)
 {
 	struct islsm *islsm = ISLSM_OF_NETDEV(skb->dev);
 	struct p54u *p54u = P54U_OF_ISLSM(islsm);
 	usb_command_t *command;
+	unsigned long flags;
 	int err;
-
-	/* Should lock until submitted, to make sure submittion is in correct
-	 * order */
 
 	if (p54u->state != P54U_RUN) {
 		islog(L_DEBUG, "dismissed packet sending attempt while not running\n");
 		return -EIO;
 	}
 
-	BUG_ON(queue->p > queue->f + queue->len);
+	/* Lock until submitted, to make sure urb submit is in correct
+	 * order wrt the queue */
+	spin_lock_irqsave(&queue->lock, flags);
 
-	if (queue->p == queue->f + queue->len)
-		return -ENOSPC;
+	BUG_ON(queue->p > queue->f + queue->len);
+	if (queue->p == queue->f + queue->len) {
+		err = -ENOSPC;
+		goto err_unlock;
+	}
 
 	command = &queue->ringbuf[queue->p % queue->len];
 
@@ -950,114 +727,7 @@ tx_queue_submit(struct p54u_pipe *queue, struct sk_buff *skb)
 		queue->p++;
 	}
 
-	/* unlock */
+ err_unlock:
+	spin_unlock_irqrestore(&queue->lock, flags);
 	return err;
 }
-
-/* SPECIFIC FUNCTIONS */
-
-/* sleeping locks */
-static inline void
-islusb_lock_reg(struct p54u *p54u)
-{
-	down(&p54u->reg_sem);
-}
-
-static inline void
-islusb_unlock_reg(struct p54u *p54u)
-{
-	up(&p54u->reg_sem);
-}
-
-/* TODO : cleanup this mess */
-u32
-p54u_reg_rw(struct p54u *p54u, int write, int ep, int port, u32 addr, u32 val)
-{
-	struct usb_device *usbdev = p54u->usbdev;
-	struct p54u_reg reg;
-	unsigned int pipe;
-	int len, retlen;
-	int err;
-
-	reg.port = cpu_to_le16(port);
-	reg.addr = cpu_to_le32(addr);
-	reg.val =
-	    ((port & P54U_PORT_U32) ==
-	     P54U_PORT_U32) ? cpu_to_le32(val) : cpu_to_le32(val & 0xffff);
-	len = write ? P54U_REG_WSIZE : P54U_REG_RSIZE;
-
-	islusb_lock_reg(p54u);
-
-	pipe = usb_sndbulkpipe(usbdev, ep & USB_ENDPOINT_NUMBER_MASK);
-
-	err = usb_bulk_msg(usbdev, pipe, &reg, len, &retlen, RW_TIMEOUT);
-
-	islsm_txdata_debug(ep, &reg, len);
-
-	if (err) {
-		printk(KERN_ERR "%s: %s %02x %04x %08x %08x: failed: %i\n",
-		       DRV_NAME, write ? "Write" : "Read",
-		       ep, port, addr, val, err);
-		//p54u->err = err;
-		if (write && (ep == P54U_PIPE_DEV) && (len != retlen)) {
-			/* something bad happened, but we know how to cope with this case. We should do it for reads, too */
-			printk(KERN_ERR
-			       "expected to write %i but wrote %i on dev pipe, resetting\n",
-			       len, retlen);
-
-			/* clear stall */
-			usb_clear_halt(usbdev, pipe);
-			/* resubmit only once */
-			err = usb_bulk_msg(usbdev, pipe, &reg, len, &retlen, RW_TIMEOUT);
-			if (err) {
-				printk(KERN_ERR
-				       "%s: %s %02x %04x %08x %08x: failed: %i\n",
-				       DRV_NAME, write ? "Write" : "Read", ep,
-				       port, addr, val, err);
-				p54u->err = err;
-			}
-		} else {
-			p54u->err = err;
-		}
-
-		islusb_unlock_reg(p54u);
-		return 0;
-	}
-
-	if (write) {
-//              udelay(ISL38XX_WRITEIO_DELAY);
-		islusb_unlock_reg(p54u);
-		return 0;
-	}
-
-	pipe = usb_rcvbulkpipe(usbdev, ep & USB_ENDPOINT_NUMBER_MASK);
-	len = sizeof (reg.val);
-
-	err = usb_bulk_msg(usbdev, pipe, &reg.val, len, &len, RW_TIMEOUT);
-
-	if (err) {
-		printk(KERN_ERR
-		       "%s: Register read %02x %04x %08x %08x: failed: %i\n",
-		       DRV_NAME, ep, port, addr, val, err);
-		p54u->err = err;
-		islusb_unlock_reg(p54u);
-		return 0;
-	}
-
-	islsm_rxdata_debug(ep | USB_DIR_IN, &reg.val, len);
-
-	islusb_unlock_reg(p54u);
-
-	return ((port & P54U_PORT_U32) ==
-		P54U_PORT_U32) ? le32_to_cpu(reg.val) : (le32_to_cpu(reg.
-								     val) &
-							 0xffff);
-}
-
-/* TODO: */
-/*
-   We have 40 bytes of data in the CB. Use them !
-	BUG_ON (sizeof (((struct sk_buff *)0)->cb)
-			< sizeof (struct skb_data));
-
-*/

@@ -56,16 +56,16 @@
 enum {
 	/* generic debug */
 	L_DEBUG = (ISL_DEBUG > 1) * 0x0001,
-	/* function tracing */
+	/* function tracing -- through debugfs & relayfs */
 	L_FUNC = (ISL_DEBUG > 0) * 0x0002,
 	/* IRQ data, use with care */
 	L_IRQ = (ISL_DEBUG > 0) * 0x0004,
-	/* UART data */
+	/* UART data -- through debugfs & relayfs */
 	L_DATA =  (ISL_DEBUG > 1) * 0x0008,
 	/* device IOCTLs */
 	L_IOCTL = (ISL_DEBUG > 0) * 0x0010,
 	/* raw protocol islsm frames
-	   input (R) and output (T) */
+	   input (R) and output (T) -- through debugfs & relayfs */
 	L_BUFR = (ISL_DEBUG > 1) * 0x0020,
 	L_BUFT = (ISL_DEBUG > 1) * 0x0040,
 	/* firmware & PDA parsing infos */
@@ -73,7 +73,7 @@ enum {
 	L_PDA = (ISL_DEBUG > 0) * 0x0100,
 	/* allocator debug */
 	L_ALLOC = (ISL_DEBUG > 1) * 0x0200,
-	/* frame interpretation, input, output */
+	/* frame interpretation, input, output -- through debugfs & relayfs */
 	L_SM_INPUT  = (ISL_DEBUG > 0) * 0x0400,
 	L_SM_OUTPUT = (ISL_DEBUG > 0) * 0x0800,
 	L_ANY = 0xffff,

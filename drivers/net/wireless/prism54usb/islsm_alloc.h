@@ -80,36 +80,6 @@
 /* latest firmwares (lm87) seem to need 0x60 */
 #define ISLSM_80211_FW_HEADROOM 0x70
 
-enum block_status {
-	FREE = 0,
-	ALLOCED,
-};
-
-// description of one block of memory
-typedef struct mem_block {
-
-	/* the length of the block must be maintained at boundaries,
-	 * for the first and last block of the contiguous blocks
-	 * length starts from zero; it can be seen as the offset between
-	 * the first and the last block of the region */
-
-	unsigned                length;
-
-	/* status of the block, only useful for the first block of a
-	 * contiguous region */
-	enum block_status       status;
-
-	/* ISL status of the block -- need to understand what's
-	   in there */
-	//struct sk_buff          skb;
-
-	/* The block is either located in a
-	   chain of free and occupied blocks,
-	   or is part of a block */
-	struct list_head        chain;
-
-} mem_block_t;
-
 /* various kind of frames */
 
 /* control frames which do not need a response can be freed as soon as
@@ -128,7 +98,8 @@ typedef struct mem_block {
 /* control block of the tx skbs, allocator-specific part */
 struct islsm_alloc_cb {
 	u32                     lmac_addr;
-	unsigned                alloc_flags;
+	unsigned                flags;
+	unsigned                len;
 	/* access is serialized islsm->alloc->slock */
 	struct list_head        chain;
 };
@@ -137,31 +108,29 @@ struct islsm_alloc_cb {
 typedef struct mem_descr {
 	uint32_t                start_addr;
 	uint32_t                end_addr;
-
-	/* The memory layout of the device is represented as an array of
-	 * mem_block_t
-	 */
-	mem_block_t            *memarray;
-	unsigned                memarray_size;
-
 	spinlock_t              slock;
-
-	struct list_head        free;
-	/* sorted list of allocated skbs */
 	struct list_head        indevice_skbs;
 } mem_descr_t;
 
-void                    islsm_alloc_test(mem_descr_t *mem);
 int                     islsm_alloc_create(mem_descr_t *, uint32_t start,
 					   uint32_t end);
 void                    islsm_alloc_destroy(mem_descr_t *);
 
 /* functions exported to other modules */
-uint32_t                islsm_alloc(mem_descr_t *, size_t size);
+int                     islsm_alloc(mem_descr_t *mem, struct sk_buff *skb);
 void                    islsm_free(mem_descr_t *, uint32_t addr);
+ssize_t                 islsm_alloc_dump(mem_descr_t *mem, char *buf);
 
-/* new allocation functions should replace above shortly */
-/* uint32_t                islsm_alloc(struct islsm *, struct skb_buff *skb); */
-/* uint32_t                islsm_free(struct islsm *, uint32_t addr); */
+#define LMAC_ADDR_OF_SKB(skb) ( ((struct islsm_alloc_cb *)skb->cb)->lmac_addr )
+#define LMAC_ALLOC_FLAGS(skb) ( ((struct islsm_alloc_cb *)skb->cb)->flags )
+
+/* This is an intermediate step which relies on the old
+   allocator to do the job. Will completely redo under the hood
+   ultimately */
+static inline void 
+islsm_alloc_set_flags(struct sk_buff *skb, unsigned flags) {
+	struct islsm_alloc_cb *alloc = (void *)skb->cb;
+	alloc->flags = flags;
+}
 
 #endif				/* _HAS_ISLSM_ALLOC_H */

@@ -20,157 +20,23 @@
 
 */
 
-/*
+#ifndef _HAS_ISLUSB_DEV_H
+#define _HAS_ISLUSB_DEV_H
 
-T:  Bus=01 Lev=01 Prnt=01 Port=03 Cnt=01 Dev#=  2 Spd=480 MxCh= 0
-D:  Ver= 2.00 Cls=ff(vend.) Sub=00 Prot=00 MxPS=64 #Cfgs=  1
-P:  Vendor=5041 ProdID=2234 Rev= 2.02
-C:* #Ifs= 1 Cfg#= 1 Atr=80 MxPwr=500mA
-I:  If#= 0 Alt= 0 #EPs=11 Cls=ff(vend.) Sub=00 Prot=00 Driver=(none)
-E:  Ad=01(O) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=81(I) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=02(O) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=82(I) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=83(I) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=84(I) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=8d(I) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=0d(O) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=8e(I) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=0e(O) Atr=02(Bulk) MxPS= 512 Ivl=0ms
-E:  Ad=8f(I) Atr=03(Int.) MxPS=   4 Ivl=125us
-
- */
 #include <linux/usb.h>
-#include <linux/usb/net2280.h>
 #include <linux/netdevice.h>	/* net_device */
 
 #define DRV_NAME "prism54usb"
-
-/* read/write transactions are initiated according
-   to the size of the packet sent to the endpoint.
-*/
-#define P54U_REG_WSIZE		(sizeof(struct p54u_reg))
-#define P54U_REG_RSIZE		(P54U_REG_WSIZE - (sizeof(u32)))
-
-/* Access through CFGOUT (DEP_CFG register :
-   P54U_PIPE_BRG =		0x0d) */
-/* access to memory mapped config registers */
-#define P54U_PORT_BRG		0x0010
-/* access to PCI configuration registers */
-#define P54U_PORT_BRG_CFG	0x0000
-
-/* Access through PCIOUT ( DEP_CFG register :
-   P54U_PIPE_DEV =		0x0e) */
-/* p54u-specific configuration (reserved bits used) */
-/* 7.6.5.3 in net2280 doc */
-/* 11.7.1 for bit signification */
-/* read/writes to the device pci address space */
-/* 0x8000 means : DMA_READ_LINE_ENABLE */
-/* 0x0000 means : memory space read/write */
-#define P54U_PORT_DEV		0x0800
-/* read/writes to the device pci
-   0x0080 means : read / write in CFG space space */
-#define P54U_PORT_DEV_CFG	0x0880
-
-/* this is actually a byte enable mask */
-/* first 4 bits, byte enable mask */
-/* bit 4 0x10, means read/write -- unused here, as well as
- * master_start */
-#define P54U_PORT_U16		0x0003
-#define P54U_PORT_U32		0x000f
-
-#define P54U_PORT_BRG_U32	(P54U_PORT_BRG | P54U_PORT_U32)
-#define P54U_PORT_BRG_CFG_U32	(P54U_PORT_BRG_CFG | P54U_PORT_U32)
-#define P54U_PORT_BRG_CFG_U16	(P54U_PORT_BRG_CFG | P54U_PORT_U16)
-
-#define P54U_PORT_DEV_U32	(P54U_PORT_DEV | P54U_PORT_U32)
-#define P54U_PORT_DEV_CFG_U32	(P54U_PORT_DEV_CFG | P54U_PORT_U32)
-#define P54U_PORT_DEV_CFG_U16	(P54U_PORT_DEV_CFG | P54U_PORT_U16)
-
-/* pci */
-#define NET2280_BASE		0x10000000
-#define NET2280_BASE2		0x20000000
-
-/* gpio */
-#define P54U_BRG_POWER_UP	(1 << GPIO0_DATA)
-#define P54U_BRG_POWER_DOWN	(1 << GPIO1_DATA)
-
-/* devinit */
-#define NET2280_CLK_4Mhz	(15 << LOCAL_CLOCK_FREQUENCY)
-#define NET2280_CLK_30Mhz	(2 << LOCAL_CLOCK_FREQUENCY)
-#define NET2280_CLK_60Mhz	(1 << LOCAL_CLOCK_FREQUENCY)
-#define NET2280_CLK_STOP	(0 << LOCAL_CLOCK_FREQUENCY)
-#define NET2280_PCI_ENABLE	(1 << PCI_ENABLE)
-#define NET2280_PCI_SOFT_RESET	(1 << PCI_SOFT_RESET)
-
-/* enpoints */
-#define NET2280_CLEAR_NAK_OUT_PACKETS_MODE	(1 << CLEAR_NAK_OUT_PACKETS_MODE)
-#define NET2280_FIFO_FLUSH			(1 << FIFO_FLUSH)
-
-/* irq */
-#define NET2280_USB_INTERRUPT_ENABLE		(1 << USB_INTERRUPT_ENABLE)
-#define NET2280_PCI_INTA_INTERRUPT		(1 << PCI_INTA_INTERRUPT)
-#define NET2280_PCI_INTA_INTERRUPT_ENABLE	(1 << PCI_INTA_INTERRUPT_ENABLE)
-
-/* registers */
-#define NET2280_DEVINIT		0x00
-#define NET2280_USBIRQENB1	0x24
-#define NET2280_IRQSTAT1	0x2c
-#define NET2280_FIFOCTL         0x38
-#define NET2280_GPIOCTL		0x50
-#define NET2280_RELNUM		0x88
-#define NET2280_EPA_RSP		0x324
-#define NET2280_EPA_STAT	0x32c
-#define NET2280_EPB_STAT	0x34c
-#define NET2280_EPC_RSP		0x364
-#define NET2280_EPC_STAT	0x36c
-#define NET2280_EPD_STAT	0x38c
-
-#define NET2280_EPA_CFG     0x320
-#define NET2280_EPB_CFG     0x340
-#define NET2280_EPC_CFG     0x360
-#define NET2280_EPD_CFG     0x380
-#define NET2280_EPE_CFG     0x3A0
-#define NET2280_EPF_CFG     0x3C0
-
-#define P54U_DEV_BASE		0x40000000
-
-#define P54U_TRDY_TIMEOUT	0x40
-#define P54U_RETRY_TIMEOUTG	0x41
 
 #define P54U_IMAGE_FILE		"isl3890usb"
 #define P54U_IMAGE_FILE_X2	"isl3887usb"
 #define IMAGE_FILE_3887		"isl3887usb_bare"
 
-//#define P54U_MAX_FRAME_SIZE   16384
-// Where the hell did it come from ??
+/* Should be reduced as 
+   max(0x400, mru + rx_headers) */
 #define P54U_MAX_FRAME_SIZE	4096
-//#define P54U_QUEUE_LEN        16
-//FIXME if the queue is too small, this won't work
-//#define P54U_QUEUE_LEN                16
-// two does not work very well -- there are dropped packets, including
-// the auth packets.
-// increasing the size seems to be the solution
-// 8 should be okay. a state change triggers at most 3-4 packets
-
 #define P54U_QUEUE_LEN          16
 #define P54U_FW_BLOCK		512
-
-#define p54u_brg_writel(dev, addr, val)		p54u_reg_rw(dev, 1, P54U_PIPE_BRG, P54U_PORT_BRG_U32, addr, val)
-#define p54u_pcicfg_brg_writel(dev, addr, val)	p54u_reg_rw(dev, 1, P54U_PIPE_BRG, P54U_PORT_BRG_CFG_U32, addr, val)
-#define p54u_pcicfg_brg_writew(dev, addr, val)	p54u_reg_rw(dev, 1, P54U_PIPE_BRG, P54U_PORT_BRG_CFG_U16, addr, (val & 0xffff))
-
-#define p54u_dev_writel(dev, reg, val)		p54u_reg_rw(dev, 1, P54U_PIPE_DEV, P54U_PORT_DEV_U32, (P54U_DEV_BASE | reg), val)
-#define p54u_pcicfg_dev_writel(dev, addr, val)	p54u_reg_rw(dev, 1, P54U_PIPE_DEV, P54U_PORT_DEV_CFG_U32, addr, val)
-#define p54u_pcicfg_dev_writew(dev, addr, val)	p54u_reg_rw(dev, 1, P54U_PIPE_DEV, P54U_PORT_DEV_CFG_U16, addr, (val & 0xffff))
-
-#define p54u_brg_readl(dev, addr)		p54u_reg_rw(dev, 0, P54U_PIPE_BRG, P54U_PORT_BRG_U32, addr, 0)
-#define p54u_pcicfg_brg_readl(dev, addr)	p54u_reg_rw(dev, 0, P54U_PIPE_BRG, P54U_PORT_BRG_CFG_U32, addr, 0)
-#define p54u_pcicfg_brg_readw(dev, addr)	(p54u_reg_rw(dev, 0, P54U_PIPE_BRG, P54U_PORT_BRG_CFG_U16, addr, 0) & 0xffff)
-
-#define p54u_dev_readl(dev, reg)		p54u_reg_rw(dev, 0, P54U_PIPE_DEV, P54U_PORT_DEV_U32, (P54U_DEV_BASE | reg), 0)
-#define p54u_pcicfg_dev_readl(dev, addr)	p54u_reg_rw(dev, 0, P54U_PIPE_DEV, P54U_PORT_DEV_CFG_U32, addr, 0)
-#define p54u_pcicfg_dev_readw(dev, addr)	(p54u_reg_rw(dev, 0, P54U_PIPE_DEV, P54U_PORT_DEV_CFG_U16, addr, 0) & 0xffff)
 
 /* pipes 3 and 4 are not used by the driver */
 #define P54U_PIPE_NUMBER 9
@@ -212,10 +78,16 @@ enum p54u_versions {
 	P54U_DEVICE_VER2,
 };
 
-struct p54u_reg {
+/* net2280.h ? */
+struct net2280_reg_write {
 	u16                     port;
 	u32                     addr;
 	u32                     val;
+} __attribute__ ((packed));
+
+struct net2280_reg_read {
+	u16                     port;
+	u32                     addr;
 } __attribute__ ((packed));
 
 struct p54u_mgmt_tx {
@@ -356,32 +228,24 @@ struct p54u {
 	struct usb_device      *usbdev;	/* save off the usb device pointer */
 	struct usb_interface   *interface;	/* save off the usb device pointer */
 
-	/* this semaphore avoids contention
-	   when reading/writing registers with
-	   p54u_reg_rw. It is not used to ensure
-	   the consistency of these accesses
-	 */
-	struct semaphore        reg_sem;
-	struct work_struct      int_bh;
-
-	/* running should gicle, state is preferred */
-	int                     running;
 	int                     state;
-	int                     err;
+	/* version-specific handling */
+	int                     device_version;
 
-	/* pipes. May be regrouped in an array */
+	/* Bulk data pipes */
 	struct p54u_pipe        data_tx;
 	struct p54u_pipe        data_rx;
 	struct p54u_pipe        mgmt_tx;
 	struct p54u_pipe        mgmt_rx;
-	struct p54u_pipe        int_rx;
 
-	/* URBs for 3887 uart handling */
+	/* net2280-specific variables */
+	struct semaphore        reg_sem;
+	struct work_struct      int_bh;
+	struct urb             *int_urb;
+
+	/* 3887-specific URBs for uart-over-usb */
 	struct urb             *dr;
 	struct urb             *cts;
-
-	/* version-specific handling */
-	int                     device_version;
 };
 
 extern int              load_fw;
@@ -399,9 +263,8 @@ int                     rx_queue_refill(struct p54u *p54u,
 /* usb transport functions */
 int                     p54u_bulk_msg(struct p54u *device,
 				      unsigned int ep, void *data, int len);
-u32                     p54u_reg_rw(struct p54u *device, int write,
-				    int ep, int port, u32 addr, u32 val);
 
 /* tx callbacks for usb devices */
-int                     tx_submit_ver2(struct sk_buff *skb);
-int                     tx_submit_ver1(struct sk_buff *skb);
+int                     tx_queue_submit(struct p54u_pipe *queue, struct sk_buff *skb);
+
+#endif /* _HAS_ISLUSB_DEV_H */

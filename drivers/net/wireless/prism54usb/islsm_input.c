@@ -90,6 +90,7 @@ input_data_frame(struct sk_buff *skb)
 #else
 	struct ieee80211_rx_stats stats;	/* XXX On stack?! */
 	struct ieee80211_hdr_3addr *hdr3;
+	struct ieee80211_hdr_4addr *hdr4;
 	unsigned short frame_ctl;
 #endif				/* MADWIFI */
 	/* we keep this information and put it in the avc header,
@@ -119,34 +120,38 @@ input_data_frame(struct sk_buff *skb)
 #ifdef MADWIFI
 #if 1
 		struct avs_80211_1_header *avs;
-		struct sk_buff **skb_ref = &skb;
 		/* time scale is at 1MHZ. maybe there's a fractional part */
-		uint32_t clock = le32_to_cpu(data_head->timestamp);
+		u64 clock = le64_to_cpu(data_head->timestamp);
 		uint16_t freq = le16_to_cpu(data_head->freq);
 		uint8_t rssi = data_head->signal_strength;
 		uint8_t rate = data_head->rate;
+		short rxfilter = islsm->soft_rxfilter;
+		int err;
 
-		if (skb_headroom(skb) < sizeof (struct avs_80211_1_header)) {
-			struct sk_buff *newskb = skb_copy_expand(skb,
-								 sizeof
-								 (struct
-								  avs_80211_1_header),
-								 0,
-								 GFP_ATOMIC);
-			if (newskb) {
-				dev_kfree_skb_irq(skb);
-				*skb_ref = newskb;
-			} else {
-				islog(L_SM_INPUT, "dropped skb in monitor mode\n");
-				return;
-			}
-			/* This behavior is not very subtile... */
+		/*
+		 * Drop bad FCS packets according to rxfilter
+		 * parameter. Per-device parameter via sysfs ?
+		 */
+		if (rxfilter && !(magic1 & rxfilter)) {
+			islog(L_SM_INPUT, "dropped skb unfit for rxfilter\n");
+			dev_kfree_skb(skb);
+			FN_EXIT0;
+			return;
+		}
+
+		/* FIXME: ideally, the rx skbs allocated will have this
+		 * headroom built-in and reallocation will be
+		 * unnecessary */
+		err = skb_cow(skb, sizeof(struct avs_80211_1_header));
+		if (err) {
+			islog(L_SM_INPUT, "dropped skb in monitor mode\n");
+			dev_kfree_skb(skb);
+			FN_EXIT0;
+			return;
 		}
 
 		/* make room for the new header and fill it. */
-		avs = (struct avs_80211_1_header *) skb_push(*skb_ref,
-							     sizeof (struct
-								     avs_80211_1_header));
+		avs = (void *) skb_push(skb, sizeof (struct avs_80211_1_header));
 
 		avs->version = cpu_to_be32(P80211CAPTURE_VERSION);
 		avs->length = cpu_to_be32(sizeof (struct avs_80211_1_header));
@@ -164,21 +169,17 @@ input_data_frame(struct sk_buff *skb)
 		avs->preamble = cpu_to_be32(0);	/*unknown */
 		avs->encoding = cpu_to_be32(0);	/*unknown */
 #endif				/* 1 */
-		(*skb_ref)->dev = netdev;
-		(*skb_ref)->protocol = htons(ETH_P_80211_RAW);
-		(*skb_ref)->mac.raw = (*skb_ref)->data;
-		(*skb_ref)->pkt_type = PACKET_OTHERHOST;
-		(*skb_ref)->ip_summed = CHECKSUM_NONE;
+		skb->dev = netdev;
+		skb->protocol = htons(ETH_P_80211_RAW);
+		skb->mac.raw = skb->data;
+		skb->pkt_type = PACKET_OTHERHOST;
+		skb->ip_summed = CHECKSUM_NONE;
 
-		netif_rx(*skb_ref);
+		netif_rx(skb);
 #else
 		islsm_to_stats(&stats, data_head, skb->len);
-		if (!ieee80211_rx(islsm->ieee, skb, &stats)) {
-			/* printk floods XXX */
-			printk(KERN_ERR DRV_NAME ": ieee80211_rx() failed\n");
+		if (!ieee80211_rx(islsm->ieee, skb, &stats))
 			dev_kfree_skb(skb);
-		}
-
 #endif /* MADWIFI */
 		FN_EXIT0;
 		return;
@@ -231,7 +232,7 @@ input_data_frame(struct sk_buff *skb)
 
 	ieee80211_input(ic, skb, ni,
 			data_head->signal_strength,
-			le32_to_cpu(data_head->timestamp));
+			(u32) le64_to_cpu(data_head->timestamp));
 
 	/*
 	 * Reclaim node reference.
@@ -253,11 +254,15 @@ input_data_frame(struct sk_buff *skb)
 		hdr3 = (struct ieee80211_hdr_3addr *) skb->data;
 
 		frame_ctl = le16_to_cpu(hdr3->frame_ctl);
-		if (WLAN_FC_GET_TYPE(frame_ctl) != IEEE80211_FTYPE_DATA) {
-			struct ieee80211_hdr_4addr *hdr4;
+		if (WLAN_FC_GET_TYPE(frame_ctl) == IEEE80211_FTYPE_MGMT) {
 			islsm_to_stats(&stats, data_head, skb->len);
 			hdr4 = (struct ieee80211_hdr_4addr *)skb->data;
 			ieee80211_rx_mgt(islsm->ieee, hdr4, &stats);
+			dev_kfree_skb(skb);
+			goto drop;
+		}
+
+		if (WLAN_FC_GET_TYPE(frame_ctl) != IEEE80211_FTYPE_DATA) {
 			dev_kfree_skb(skb);
 			goto drop;
 		}
@@ -283,6 +288,15 @@ input_data_frame(struct sk_buff *skb)
 		break;
 
 	default:
+		hdr4 = (struct ieee80211_hdr_4addr *) skb->data;
+		frame_ctl = le16_to_cpu(hdr4->frame_ctl);
+		if (WLAN_FC_GET_TYPE(frame_ctl) == IEEE80211_FTYPE_MGMT) {
+			islsm_to_stats(&stats, data_head, skb->len);
+			ieee80211_rx_mgt(islsm->ieee, hdr4, &stats);
+			dev_kfree_skb(skb);
+			goto drop;
+		}
+
 		dev_kfree_skb(skb);
 	}
 
@@ -298,11 +312,11 @@ static void islsm_input_stats(struct sk_buff *skb)
 	struct islsm_control_stats *stats = (void *) skb->data;
 	islog
 	    (L_SM_INPUT,
-	     "stats report : rx_pkt %i, %i, %i, %i, %i, %i, time %i, %i, noise %i\n",
+	     "stats report : rx_pkt %i, %i, %i, %i, %i, %i, time %lli, %i, noise %i\n",
 	     le32_to_cpu(stats->rx_pkt), le32_to_cpu(stats->stat1),
 	     le32_to_cpu(stats->stat2), le32_to_cpu(stats->stat3),
 	     le32_to_cpu(stats->stat4), le32_to_cpu(stats->stat5),
-	     le32_to_cpu(stats->timestamp), le32_to_cpu(stats->stat6),
+	     le64_to_cpu(stats->timestamp), le32_to_cpu(stats->stat6),
 	     le32_to_cpu(stats->noise));
 #endif /* ISL_DEBUG */
 	dev_kfree_skb(skb);
@@ -318,7 +332,7 @@ islsm_to_stats(struct ieee80211_rx_stats *st,
 	unsigned int rate = data_head->rate;
 
 	memset(st, 0, sizeof(struct ieee80211_rx_stats));
-	st->mac_time = le32_to_cpu(data_head->timestamp);
+	st->mac_time = le64_to_cpu(data_head->timestamp);
 	st->rssi = data_head->signal_strength;
 	/* FIXME: use the rate table provided by the firmware */
 	if (rate < 12)
@@ -386,10 +400,11 @@ static void input_eeprom_frame(struct sk_buff *skb)
 		data   = txe->lm87.data;
 	}
 
-	/* the copy buffer must be allocated */
-	BUG_ON(islsm->eeprom == 0);
-	BUG_ON(offset + length > islsm->eeprom_size);
-	memcpy(&islsm->eeprom[offset], data, length);
+	if (offset + length > islsm->eeprom_size)
+		printk(KERN_WARNING DRV_NAME ": eeprom data"
+		       "beyond allocated memory\n");
+	else
+		memcpy(&islsm->eeprom[offset], data, length);
 
 	/* signal we saw this frame */
 	complete(&islsm->dev_init_comp);
@@ -544,16 +559,9 @@ static
     void
 islsm_input_fault(struct sk_buff *skb)
 {
-	char *buffer = skb->data;
-
-	while (!strncmp(buffer, "!MOR", 4)) {
-		printk("%.4s", buffer);
-		skb_pull(skb, 4);
-		buffer = skb->data;
-	}
-#define DESCR_OFFSET 0x43c
-	printk(KERN_CRIT "%.*s\n",
-	       skb->len - DESCR_OFFSET, buffer + DESCR_OFFSET);
+	printk(KERN_CRIT "ROM abort, need to implement reacting on this\n");
+	/* initiate shutdown/restart of the device */
+	return;
 }
 
 void islsm_bootup_input(struct sk_buff *skb)
@@ -561,7 +569,7 @@ void islsm_bootup_input(struct sk_buff *skb)
 	struct net_device *netdev = skb->input_dev;
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	char *buffer = (char *) skb->data;
-	size_t length = skb->len;
+	unsigned length = skb->len;
 
 	/* don't do anything fancy for now */
 	islsm_rxdata_debug(0, buffer, length);

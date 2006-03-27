@@ -76,7 +76,7 @@ static pda_entry_t *
 find_pda_start(eeprom_pda_wrap_t *mgmt_h) {
 	unsigned int pda_offset = le16_to_cpu(mgmt_h->data_length);
 	pda_entry_t *pda_e;
-	islog(L_PDA, "eeprom pda wrapper of %i bytes\n", pda_offset + sizeof(*mgmt_h));
+	islog(L_PDA, "eeprom pda wrapper of %zd bytes\n", pda_offset + sizeof(*mgmt_h));
 	pda_e = (pda_entry_t *) &mgmt_h->data[pda_offset];
 	return pda_e;
 }
@@ -215,8 +215,11 @@ static int pda_process_entry(struct islsm *islsm, pda_entry_t *pda_e) {
 		pda_dump(pda_e);
 		break;
 	case PDR_END:
-		islog(L_PDA, "End of options, CRC is %04x\n", *(uint16_t *)payload);
+	{
+		u16 crc = le16_to_cpu(*(u16 *)payload);
+		islog(L_PDA, "End of options, CRC is %04x\n", crc);
 		break;
+	}
 	default:
 		islog(L_PDA, "unknown option, please report your PDA\n");
 		pda_dump(pda_e);

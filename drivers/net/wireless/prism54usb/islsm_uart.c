@@ -383,6 +383,10 @@ uart_ioctl(struct inode *inode, struct file *filp,
 		}
 	case ISLSM_IOCLOADFW:
 		{
+			struct net_device *netdev = NETDEV_OF_ISLSM(device);
+			const char *fw_name = device->firmware_name;
+			const struct firmware *fw_entry;
+			int err = 0;
 			/* load the firmware via the device-preferred
 			   method. This is one of
 			   - rom loading (3887, possibly others)
@@ -394,9 +398,16 @@ uart_ioctl(struct inode *inode, struct file *filp,
 			   alright */
 			if (!device->isl_load_fw)
 				return -ENOTTY;
-			(void) device->isl_load_fw(device);
+			err = request_firmware(&fw_entry, fw_name, netdev->class_dev.dev);
+			if (err) {
+				printk(KERN_ERR "%s: Request firmware for '%s' failed: %i\n",
+				       DRV_NAME, fw_name, err);
+				return err;
+			}
+			err = device->isl_load_fw(device,fw_entry);
 			uart_prot_reinit(device);
-			return 0;
+			release_firmware(fw_entry);
+			return err;
 		}
 	case ISLSM_IOCSENDPING:
 	{

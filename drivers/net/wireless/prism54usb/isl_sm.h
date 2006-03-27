@@ -41,32 +41,6 @@
 #include "islsm_uart.h"
 #include "islsm_bra.h"
 
-struct tx_queue {
-	uint8_t                 id;	/* one of 06, 07, 08, 09 : are there more ? */
-	/* cleanup once we realize only skb is actually needed */
-	void                   *ptr;	/* pointer to some data structure needed (urb, skb...) */
-
-	/* the usb id of the packet sent. This allows
-	 * tracking of what tx_queue is freed by a
-	 * struct islsm_control_queueemptied packet
-	 */
-	/* stored in "raw" device format */
-	uint32_t                usb_id;
-
-	/* skb transmitted in the queue */
-	struct sk_buff         *skb;
-	/* clear up this mess, netdev should be present in skb */
-	struct net_device      *netdev;
-	/* timer for the queue */
-	struct timer_list       tx_timer;
-};
-
-/* enum islsm_versions { */
-/* 	ISLSM_DEVICE_USB_VER1 = 0, */
-/* 	ISLSM_DEVICE_USB_VER2, */
-/* 	ISLSM_DEVICE_PCI_VER1, */
-/* }; */
-
 enum islsm_state {
 	/* in this state we just received the plug event */
 	ISLSM_PROBE = 0,
@@ -94,13 +68,6 @@ struct islsm {
 	/* islsm instances management */
 	unsigned                minor;
 	unsigned                islsm_state;
-
-	struct list_head        instances_list;
-
-	/* state variables */
-	/* lmac queues array */
-	struct tx_queue         tx_queues[ISLSM_NR_TX_QUEUES];
-	int                     err;
 
 	/*
 	 * Parameters set by the BRA parsing
@@ -134,6 +101,10 @@ struct islsm {
 #define ISLSM_FW_NAME_LEN 33
 	char                    firmware_name[ISLSM_FW_NAME_LEN + 1];
 
+	/* LEDs state */
+	unsigned                led_mode;
+	unsigned                led_setting;
+	
 	/* reserve this much space ahead of the skb for the needs of the
 	   hardware tx queues */
 	size_t                  device_tx_header_space;
@@ -147,6 +118,8 @@ struct islsm {
 	int                     wait_flag;
 
 	struct sm_p             smpar;
+	short                   soft_rxfilter;
+	u8                      filter_rateset[8];
 
 	/*
 	 * Parameters and data set by parsing of the EEPROM contents
@@ -205,7 +178,8 @@ struct islsm {
 
 	/* device operations */
 	int                     (*isl_romboot) (struct islsm *);
-	int                     (*isl_load_fw) (struct islsm *);
+	int                     (*isl_load_fw) (struct islsm *,
+						const struct firmware *);
 
 	/* uart structure and callbacks */
 #ifdef PCIUART
@@ -272,10 +246,8 @@ static inline void *islsm_priv(struct net_device *dev) {
  * Control block used by islsm
  */
 struct islsm_cb {
-	u32 lmac_addr;
+	struct islsm_alloc_cb alloc;
 };
-#define SET_LMAC_ADDR(skb, addr) ( ((struct islsm_cb *)skb->cb)->lmac_addr = addr )
-#define LMAC_ADDR_OF_SKB(skb) ( ((struct islsm_cb *)skb->cb)->lmac_addr )
 
 struct net_device *alloc_islsm(int sizeof_priv);
 void free_islsm(struct net_device *dev);
@@ -317,7 +289,10 @@ int                     islsm_data_tx(struct islsm *islsm, struct sm_tx_p *txp,
 
 int                     islsm_eeprom_readback(struct islsm *islsm);
 
-int                     islsm_activate_leds(struct islsm *islsm);
+int                     islsm_led_perm(struct islsm *islsm,
+				       uint16_t mode, uint16_t perm_setting);
+int                     islsm_led_temp(struct islsm *islsm,
+				       uint16_t temp_setting, unsigned ms);
 
 int                     islsm_ping_device(struct islsm *islsm, unsigned length);
 
@@ -367,5 +342,20 @@ islsm_ref_to_chan(unsigned int ref)
 
 int			islsm_chan_to_freq(unsigned int chan);
 unsigned int		islsm_freq_to_chan(int freq);
+
+/* Helper function for the hardware stacks, to be used to free a
+   TX skb successfully transmitted to the umac */
+static inline void
+islsm_txskb_free(struct sk_buff *skb) {
+	struct net_device *netdev = skb->dev;
+	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
+	uint32_t lmac_addr = LMAC_ADDR_OF_SKB(skb);
+	unsigned flags = LMAC_ALLOC_FLAGS(skb);
+
+	if (flags & ISLSM_ALLOC_FREE_WHEN_SUBMITTED)
+		islsm_free(&islsm->memory, lmac_addr);
+
+	dev_kfree_skb_irq(skb);
+}
 
 #endif				/* _HAVE_ISL_SM_H_ */

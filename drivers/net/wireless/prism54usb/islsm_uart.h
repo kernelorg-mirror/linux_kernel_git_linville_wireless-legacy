@@ -23,7 +23,10 @@
 #ifndef _HAVE_ISL_UART_H_
 #define _HAVE_ISL_UART_H_
 
+#include <linux/fs.h>
+#include <linux/kdev_t.h>
 #include <linux/cdev.h>
+#include <linux/wait.h>
 
 struct islsm;
 

@@ -1,5 +1,5 @@
 /*
-  Copyright 2004, 2005 Jean-Baptiste Note
+  Copyright 2004, 2005, 2006 Jean-Baptiste Note
 
   This file is part of prism54usb.
 
@@ -74,12 +74,9 @@ struct sm_tx_p {
 	/* value filled in the first byte of a tx data packet */
 	/* maybe this one is only the rts/cts rate */
 	uint16_t                req_type;
-	/* those two fields make the flags parameters. I think are the
-	 * number of retries authorized before sending a report about a
-	 * packet not being transmitted */
-//      uint8_t                      retry1;
-//      uint8_t                      retry2;
-	uint16_t                flags;
+	u8                      retry1;
+	u8                      retry2;
+//	uint16_t                flags;
 	uint8_t                 rateset[8];
 	/* value filled in the rateset parameter */
 	uint32_t                magic4;
@@ -99,7 +96,6 @@ struct sm_filter_p {
 	/* these are expected to be timeouts, but no idea really */
 	uint16_t                rxtx_timeout1;
 	uint16_t                rxtx_timeout2;
-	uint8_t                 rxtx_rateset;
 };
 
 /*
@@ -328,9 +324,7 @@ struct islsm_rx_packet_header {
 	uint8_t                 padding2;
 	uint16_t                unknown2;	/* this should not be hard -- noise ? Seems to
 						 * be timestamp in master mode */
-	uint32_t                timestamp;	/* timestamp, in microsec, le */
-	uint32_t                padding;	/* no, this has a meaning. Set for some control
-						 * frames */
+	uint64_t                timestamp;	/* timestamp, in microsec, le */
 } __attribute__ ((packed));
 
 #define SIZE_RX_HEADER sizeof(struct islsm_rx_packet_header)
@@ -348,6 +342,7 @@ struct islsm_tx_control {
 	uint32_t                req_id;
 	/* actually this is 2 16-bit fields */
 	uint16_t                type;
+	/* types of control frames */
 #define ISLSM_TX_CONTROL_TYPE_FILTER_SET        0x0
 #define ISLSM_TX_CONTROL_TYPE_CHANNEL_CHANGE    0x1
 #define ISLSM_TX_CONTROL_TYPE_FREQDONE          0x2
@@ -358,15 +353,31 @@ struct islsm_tx_control {
 #define ISLSM_TX_CONTROL_TYPE_EEPROM_READBACK   0xc
 #define ISLSM_TX_CONTROL_TYPE_LED               0xd
 
-// Data TX flags
+	/* types of data frames -- I still don't know what they mean */
 #define ISLSM_TX_CONTROL_TYPE_DATANOACK	       0x0
 #define ISLSM_TX_CONTROL_TYPE_DATAACK	       0x1
-// This seems to be a flags. When present ?
 #define ISLSM_TX_CONTROL_TYPE_TXVER2           0x8000
-	uint16_t                flags;
+
+/*
+  Firmware has an auto-retry mechanism. Each of these bytes is a retry
+  counter. When a TX fails (for various reasons, and at various
+  points), its tx retry counter is increased and compared to the values
+  below (there are two reasons for TX fails, each yielding an increase
+  in two different counters). When the retry count exceeds the maximum
+  allowed, the packet is dismissed.
+  The retry count is used as an offset into the rate table which follows
+  (field rateset of struct islsm_tx_control_allocdata below). Thus, the
+  retry mechanism allows to lower the rate of the retry, which is
+  supposed to be nice (lower rate = greater chance of successful TX).
+*/
+/*
+  FIXME: this should move this to the structure below. Would cut on data
+  passed to islsm_make_prism_header_skb, and be more logical. Maybe.
+*/
+	u8                      retry1;
+	u8                      retry2;
 #define ISLSM_TX_CONTROL_FLAGS_ACK              0x0707
 #define ISLSM_TX_CONTROL_FLAGS_NOACK	       0x0101
-
 	char                    data[];
 } __attribute__ ((packed));
 
@@ -492,11 +503,10 @@ struct islsm_tx_control_filter {
 	/* Those two fields are still to be understood. There are
 	   certain hints in the firmware though. Somebody should take
 	   on this */
-	/* FIXME : this *seems* to be a maximal packet size. It's set
-	   around the MTU for standard frames, and 0x10 bytes less for
-	   the version1 devices, which have a 0x10 bytes
-	   overhead... what a coincidence... */
-	uint16_t                magic7;
+	/* this is maximal (raw 802.11) rx packet size. Frames longer
+	 * than this are discarded by the firmware, and a counter in the
+	   stats increased accordingly */
+	uint16_t                mru;
 #define ISLSM_TX_CONTROL_FILTER_MAGIC7_VER1 0x0610
 #define ISLSM_TX_CONTROL_FILTER_MAGIC7_VER2 0x0620
 #define ISLSM_TX_CONTROL_FILTER_MAGIC7_PCI  0x0620
@@ -568,16 +578,18 @@ struct islsm_wepkey {
 } __attribute__ ((packed));
 
 struct islsm_tx_control_allocdata {
-/* I'd bet this is the rate */
-#define ISLSM_TX_FRAME_MAGIC1_UNSPEC	0x0
-/* range [0-8] + bitmask 20 / 10 */
+	/* index [0-c] into the ratetable ORd with a 
+	   bitmask 40 / 20 / 10, still to be understood */
 	uint8_t                 rateset[8];
-/* maybe offload type */
+	/* maybe offload type */
 	uint16_t                padding;
 	struct islsm_wepkey     wepkey;
 	uint32_t                frame_type;
-/* frame type that will be emitted at once. Allows concurrent
-   sendings */
+	/* packets are queued in-firmware. This frametype is an
+	 * index into the queue array. In short, the queue it ends up
+	 * in. Additionally, the queue sets a specific TX callback, so
+	 * it does affect the way the packet is sent in an unspecified
+	 * way as-of-yet */
 #define ISLSM_FRAME_DATA		 0x4
 /* frame type that will be emitted at once. difference with above ? */
 #define ISLSM_FRAME_MGMT            	 0x2

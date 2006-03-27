@@ -223,6 +223,8 @@ int islsm_request_firmware(const struct firmware **fw, struct islsm *islsm) {
 	const char *fw_name = islsm->firmware_name;
 	const struct firmware *fw_entry;
 	int err;
+	
+	FN_ENTER;
 
 	err = request_firmware(fw, fw_name, netdev->class_dev.dev);
 	if (err) {

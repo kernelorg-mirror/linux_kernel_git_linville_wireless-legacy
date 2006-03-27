@@ -29,6 +29,7 @@
 #include <linux/errno.h>
 #include <linux/init.h>
 #include <linux/slab.h>
+#include <linux/vmalloc.h>
 #include <linux/module.h>
 #include <linux/smp_lock.h>
 #include <linux/completion.h>
@@ -142,7 +143,10 @@ islsm_transmit(struct sk_buff *skb, struct net_device *netdev)
 		cb = (struct ieee80211_cb *) skb0->cb;
 		ni = cb->ni;
 
-		islsm_tx_start(ic, ni, skb0);
+		err = islsm_tx_start(ic, ni, skb0);
+		/* silently drop management frame, argh */
+		if (err)
+			dev_kfree_skb(skb0);
 	}
 
 	if (!skb) {
@@ -205,7 +209,7 @@ islsm_transmit(struct sk_buff *skb, struct net_device *netdev)
 	if (ni)
 		ieee80211_free_node(ni);
 #endif				/* MADWIFI */
-	if (skb)
+	if (!err && skb)
 		dev_kfree_skb(skb);
 	FN_EXIT1(err);
 	return err;		/* NB: return !0 only in a ``hard error condition'' */
@@ -275,6 +279,9 @@ islsm_beacon_alloc(struct net_device *netdev, struct ieee80211_node *ni)
 		return -ENOMEM;
 
 	err = islsm_data_tx(islsm, &(islsm->smpar.beacon), skb);
+	if (err)
+		dev_kfree_skb(skb);
+
 	return err;
 }
 
@@ -494,7 +501,8 @@ islsm_init(struct net_device *netdev)
 	/* initialize protocol parameters */
 	islsm_params_init(islsm);
 
-	islsm_activate_leds(islsm);
+	(void) islsm_led_perm(islsm, LED_MODE_SET, LED_RED);
+	(void) islsm_led_temp(islsm, LED_GREEN, 25);
 
 	/* submit initial data on data pipe */
 	/* this seems to allow frequency change successfully */
@@ -696,6 +704,8 @@ islsm_tx_start(struct ieee80211com *ic, struct ieee80211_node *ni,
 		break;
 	default:
 		printk(KERN_ERR "%s: bad packet type\n", DRV_NAME);
+		/* We silently drop the skb without returning and error;
+		   therefore we free it */
 		dev_kfree_skb(skb);
 		err = 0;
 		goto exit;
@@ -708,9 +718,8 @@ islsm_tx_start(struct ieee80211com *ic, struct ieee80211_node *ni,
 	err = islsm_data_tx(islsm, txp, skb);
 
       exit:
-	if (err)
-		dev_kfree_skb(skb);
-
+	/* we propagate the error,
+	   therefore do not free the skb */
 	FN_EXIT1(err);
 	return err;
 }
@@ -799,6 +808,7 @@ islsm_media_change(struct net_device *dev)
 }
 
 #else				/* MADWIFI */
+
 static int
 islsm_ioctl(struct net_device *ndev, struct ifreq *rq, int cmd)
 {
@@ -841,7 +851,8 @@ islsm_init(struct net_device *netdev)
 	   once the readback is finished */
 	islsm_params_init(islsm);
 
-	islsm_activate_leds(islsm);
+	(void) islsm_led_perm(islsm, LED_MODE_SET, LED_RED);
+	(void) islsm_led_temp(islsm, LED_GREEN, 25);
 
 	/* submit initial data on data pipe */
 	/* this seems to allow frequency change successfully */
@@ -921,6 +932,75 @@ int islsm_mode_set_filter(struct net_device *netdev, int mode)
 	return 0;
 }
 EXPORT_SYMBOL(islsm_mode_set_filter);
+
+static int
+islsm_tx_start(struct net_device *netdev, struct sk_buff *skb)
+{
+	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
+	struct ieee80211_hdr_3addr *hdr3;
+	unsigned short frame_ctl;
+	struct sm_tx_p *txp;
+	int err;
+
+	hdr3 = (struct ieee80211_hdr_3addr *) skb->data;
+	frame_ctl = le16_to_cpu(hdr3->frame_ctl);
+
+	/* XXX Encryption goes here */
+
+	switch (WLAN_FC_GET_TYPE(frame_ctl)) {
+	case IEEE80211_FTYPE_MGMT:
+	case IEEE80211_FTYPE_CTL:
+		/* default values for mgmt frames */
+		switch (WLAN_FC_GET_STYPE(frame_ctl)) {
+		case IEEE80211_STYPE_PROBE_REQ:
+			/*
+			 * Send frame to probe slot, freeing the previously
+			 * allocated probe slot. The frame is emitted when
+			 * a specific frequency change packet is sent
+			 */
+			txp = &(islsm->smpar.probe);
+			break;
+		case IEEE80211_STYPE_BEACON:
+			/* update the beacon reference ? */
+			txp = &(islsm->smpar.beacon);
+			break;
+		default:
+			txp = &(islsm->smpar.mgmt);
+			break;
+		}
+		break;
+
+	case IEEE80211_FTYPE_DATA:
+		txp = &(islsm->smpar.data);
+		break;
+
+	default:
+		dev_kfree_skb(skb);
+		return 0;
+	}
+
+	err = islsm_data_tx(islsm, txp, skb);
+	/* we propagate the error, therefore do not free the skb */
+	return err;
+}
+
+static int islsm_iee80211_xmit(struct ieee80211_txb *txb,
+    struct net_device *netdev, int pri)
+{
+	int i;
+	struct sk_buff *skb;
+
+	for (i = 0; i < txb->nr_frags; i++) {
+		skb = txb->fragments[i];
+		txb->fragments[i] = NULL; /* Take skb from ieee80211_txb_free */
+		if (islsm_tx_start(netdev, skb) != 0) {
+			dev_kfree_skb(skb);
+			break;
+		}
+	}
+	ieee80211_txb_free(txb);
+	return 0;	/* Always 0 for now. Flow control for ping -f here. */
+}
 
 static int islsm_reset(struct net_device *netdev)
 {
@@ -1032,8 +1112,8 @@ alloc_islsm(int sizeof_priv)
 	ic = &islsm->sc_ic;
 
 	ic->ic_dev = netdev;
-	/* verbosity of the stack : full ! */
-	ic->ic_debug = (u_int32_t) - 1;
+	/* verbosity of the stack -- reduce a little */
+	ic->ic_debug = IEEE80211_MSG_ANY & (~IEEE80211_MSG_DUMPPKTS);
 	ic->ic_devstats = &islsm->statistics;
 
 
@@ -1107,17 +1187,16 @@ alloc_islsm(int sizeof_priv)
 
 	// ieee->tx_headroom = sizeof(struct bcm43xx_txhdr);
 	// ieee->set_security = bcm43xx_ieee80211_set_security;
-	// ieee->hard_start_xmit = bcm43xx_ieee80211_hard_start_xmit;
+	ieee->hard_start_xmit = islsm_iee80211_xmit;
 
 	islsm->softmac->set_channel = islsm_set_chan;
 #endif				/* MADWIFI */
 
-	/* Just a sanity check */
-	islsm_alloc_test(&islsm->memory);
-
 	/* LMAC initialization */
 	init_completion(&islsm->dev_init_comp);
 	islsm->minor = minor++;
+	spin_lock_init(&islsm->memory.slock);
+	INIT_LIST_HEAD(&islsm->memory.indevice_skbs);
 
 	return netdev;
 }
@@ -1157,10 +1236,11 @@ int islsm_chan_to_freq(unsigned int chan)
 }
 
 void free_islsm(struct net_device *dev) {
-#ifdef MADWIFI
 	struct islsm *islsm = ISLSM_OF_NETDEV(dev);
+#ifdef MADWIFI
 	ieee80211_ifdetach(&islsm->sc_ic);
 #endif
+	vfree(islsm->eeprom);
 	free_netdev(dev);
 	return;
 }
