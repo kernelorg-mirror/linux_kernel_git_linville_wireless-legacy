@@ -900,8 +900,17 @@ int islsm_mode_set_filter(struct net_device *netdev, int mode)
 		break;
 
 	case IW_MODE_ADHOC:
+		/* Stolen from INFRA. Without this we only receive beacons. */
 		rc = islsm_set_filter(islsm,
-			ISLSM_TX_CONTROL_FILTER_ADHOC, netdev->broadcast,
+			ISLSM_TX_CONTROL_FILTER_NOTYPE, islsm->ieee->bssid,
+			ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM3, 1,
+			0, ISLSM_TX_CONTROL_FILTER_MAGIC9_FORM1);
+		if (rc != 0)
+			return rc;
+
+		/* INFRA uses NOTYPE, so skip ADHOC. */
+		rc = islsm_set_filter(islsm,
+			ISLSM_TX_CONTROL_FILTER_NOTYPE, islsm->ieee->bssid,
 			ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM2,
 			ISLSM_TX_CONTROL_FILTER_MAGIC3_FORM1,
 			0, 0);
@@ -1023,6 +1032,25 @@ static int islsm_reset(struct net_device *netdev)
 	return 0;
 }
 
+/*
+ * This is called from an eventd, but under spinlock. So, no GFP_KERNEL.
+ */
+static void islsm_set_bssid_filter(struct net_device *netdev, const u8 *bssid)
+{
+	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
+
+	islsm_set_filter(islsm,
+			ISLSM_TX_CONTROL_FILTER_NOTYPE, bssid,
+			ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM3, 1,
+			0, ISLSM_TX_CONTROL_FILTER_MAGIC9_FORM1);
+
+	islsm_set_filter(islsm,
+			ISLSM_TX_CONTROL_FILTER_NOTYPE, bssid,
+			ISLSM_TX_CONTROL_FILTER_MAGIC2_FORM2,
+			ISLSM_TX_CONTROL_FILTER_MAGIC3_FORM1,
+			0, 0);
+}
+
 /* This is called from an eventd on the current softmac... */
 static void islsm_set_chan(struct net_device *netdev, u8 c)
 {
@@ -1031,8 +1059,8 @@ static void islsm_set_chan(struct net_device *netdev, u8 c)
 	/* XXX Semaphore here */
 	islsm_freq_change(islsm,
 			  c, islsm_chan_to_freq(c),
-			  ISLSM_TX_CONTROL_CHANNEL_MAGIC1_SCAN,
-			  ISLSM_TX_CONTROL_CHANNEL_MAGIC2_SCAN);
+			  ISLSM_TX_CONTROL_CHANNEL_MAGIC1_TX,
+			  ISLSM_TX_CONTROL_CHANNEL_MAGIC2_TX);
 	islsm->last_chan = c;
 }
 
@@ -1189,6 +1217,7 @@ alloc_islsm(int sizeof_priv)
 	// ieee->set_security = bcm43xx_ieee80211_set_security;
 	ieee->hard_start_xmit = islsm_iee80211_xmit;
 
+	islsm->softmac->set_bssid_filter = islsm_set_bssid_filter;
 	islsm->softmac->set_channel = islsm_set_chan;
 #endif				/* MADWIFI */
 

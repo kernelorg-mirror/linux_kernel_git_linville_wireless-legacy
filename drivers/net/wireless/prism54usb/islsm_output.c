@@ -96,7 +96,7 @@ islsm_make_prism_header_skb(struct sk_buff *skb, uint16_t type,
 static
     int
 islsm_make_rx_filter_skb(struct sk_buff *skb,
-			 uint16_t filter_type, uint8_t *bssid,
+			 uint16_t filter_type, const uint8_t *bssid,
 			 uint16_t magic2, uint32_t magic3,
 			 uint16_t magic8, uint16_t magic9)
 {
@@ -472,7 +472,7 @@ islsm_config_readback(struct islsm *islsm,
 
 int
 islsm_set_filter(struct islsm *islsm,
-		 uint16_t filter_type, uint8_t *bssid,
+		 uint16_t filter_type, const uint8_t *bssid,
 		 uint16_t magic2, uint32_t magic3,
 		 uint16_t magic8, uint16_t magic9)
 {
