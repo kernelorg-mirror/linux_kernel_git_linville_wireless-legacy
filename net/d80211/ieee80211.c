@@ -1891,7 +1891,9 @@ static struct net_device_stats *ieee80211_get_stats(struct net_device *dev)
 
 static inline int identical_mac_addr_allowed(int type1, int type2)
 {
-	return ((type1 == IEEE80211_IF_TYPE_AP &&
+	return (type1 == IEEE80211_IF_TYPE_MNTR ||
+		type2 == IEEE80211_IF_TYPE_MNTR ||
+		(type1 == IEEE80211_IF_TYPE_AP &&
 		 type2 == IEEE80211_IF_TYPE_WDS) ||
 		(type1 == IEEE80211_IF_TYPE_WDS &&
 		 (type2 == IEEE80211_IF_TYPE_WDS ||
@@ -1925,6 +1927,36 @@ static int ieee80211_master_stop(struct net_device *dev)
 	return 0;
 }
 
+/* Check if running monitor interfaces should go to a "soft monitor" mode
+ * and switch them if necessary. */
+static inline void ieee80211_start_soft_monitor(struct ieee80211_local *local)
+{
+	struct ieee80211_if_init_conf conf;
+
+	if (local->open_count && local->open_count == local->monitors &&
+	    !local->hw->monitor_during_oper && local->hw->remove_interface) {
+		conf.if_id = -1;
+		conf.type = IEEE80211_IF_TYPE_MNTR;
+		conf.mac_addr = NULL;
+		local->hw->remove_interface(local->mdev, &conf);
+	}
+}
+
+/* Check if running monitor interfaces should go to a "hard monitor" mode
+ * and switch them if necessary. */
+static void ieee80211_start_hard_monitor(struct ieee80211_local *local)
+{
+	struct ieee80211_if_init_conf conf;
+
+	if (local->open_count && local->open_count == local->monitors &&
+	    !local->hw->monitor_during_oper && local->hw->add_interface) {
+		conf.if_id = -1;
+		conf.type = IEEE80211_IF_TYPE_MNTR;
+		conf.mac_addr = NULL;
+		local->hw->add_interface(local->mdev, &conf);
+	}
+}
+
 static int ieee80211_open(struct net_device *dev)
 {
 	struct ieee80211_sub_if_data *sdata, *nsdata;
@@ -1948,13 +1980,25 @@ static int ieee80211_open(struct net_device *dev)
 	    memcmp(sdata->u.wds.remote_addr, "\0\0\0\0\0\0", ETH_ALEN) == 0)
 		return -ENOLINK;
 
+	if (sdata->type == IEEE80211_IF_TYPE_MNTR && local->open_count &&
+	    !local->hw->monitor_during_oper) {
+		/* run the interface in a "soft monitor" mode */
+		local->monitors++;
+		local->open_count++;
+		return 0;
+	}
+	ieee80211_start_soft_monitor(local);
+
 	if (local->hw->add_interface) {
 		conf.if_id = dev->ifindex;
 		conf.type = sdata->type;
 		conf.mac_addr = dev->dev_addr;
 		res = local->hw->add_interface(sdata->master, &conf);
-		if (res)
+		if (res) {
+			if (sdata->type == IEEE80211_IF_TYPE_MNTR)
+				ieee80211_start_hard_monitor(local);
 			return res;
+		}
 	} else {
 		if (sdata->type != IEEE80211_IF_TYPE_STA)
 			return -EOPNOTSUPP;
@@ -1980,6 +2024,9 @@ static int ieee80211_open(struct net_device *dev)
 	}
         local->open_count++;
 
+	if (sdata->type == IEEE80211_IF_TYPE_MNTR)
+		local->monitors++;
+
 	netif_start_queue(dev);
 	return 0;
 }
@@ -1992,7 +2039,18 @@ static int ieee80211_stop(struct net_device *dev)
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
+	if (sdata->type == IEEE80211_IF_TYPE_MNTR &&
+	    local->open_count > 1 && !local->hw->monitor_during_oper) {
+		/* remove "soft monitor" interface */
+		local->open_count--;
+		local->monitors--;
+		return 0;
+	}
+
         netif_stop_queue(dev);
+
+	if (sdata->type == IEEE80211_IF_TYPE_MNTR)
+		local->monitors--;
 
 	local->open_count--;
         if (local->open_count == 0) {
@@ -2009,6 +2067,8 @@ static int ieee80211_stop(struct net_device *dev)
 		conf.mac_addr = dev->dev_addr;
 		local->hw->remove_interface(sdata->master, &conf);
 	}
+
+	ieee80211_start_hard_monitor(local);
 
 	return 0;
 }
@@ -2242,7 +2302,8 @@ ieee80211_rx_mgmt(struct net_device *dev, struct sk_buff *skb,
         size_t hlen;
         struct ieee80211_sub_if_data *sdata;
 
-        dev = local->apdev;
+	if (msg_type != ieee80211_msg_monitor)
+		dev = local->apdev;
         skb->dev = dev;
 
         sdata = IEEE80211_DEV_TO_SUB_IF(dev);
