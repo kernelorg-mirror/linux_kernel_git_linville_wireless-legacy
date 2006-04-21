@@ -1782,8 +1782,11 @@ static int ieee80211_ioctl_giwessid(struct net_device *dev,
 	if (sdata->type == IEEE80211_IF_TYPE_STA ||
 	    sdata->type == IEEE80211_IF_TYPE_IBSS) {
 		int res = ieee80211_sta_get_ssid(dev, ssid, &len);
-		if (res == 0)
+		if (res == 0) {
 			data->length = len;
+			data->flags = 1;
+		} else
+			data->flags = 0;
 		return res;
 	}
 
@@ -1792,6 +1795,7 @@ static int ieee80211_ioctl_giwessid(struct net_device *dev,
 		len = IW_ESSID_MAX_SIZE;
 	memcpy(ssid, local->conf.ssid, len);
 	data->length = len;
+	data->flags = 1;
 	return 0;
 }
 
