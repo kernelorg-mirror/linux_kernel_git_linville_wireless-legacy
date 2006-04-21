@@ -175,6 +175,7 @@ void ieee80211_if_reinit(struct net_device *dev)
 
 		kfree(sdata->u.ap.beacon_head);
 		kfree(sdata->u.ap.beacon_tail);
+		kfree(sdata->u.ap.generic_elem);
 
 		if (dev != local->mdev) {
 			struct sk_buff *skb;

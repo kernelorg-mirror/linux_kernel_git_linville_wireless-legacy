@@ -1764,9 +1764,13 @@ int ieee80211_if_config(struct net_device *dev)
 		conf.bssid = sdata->u.sta.bssid;
 		conf.ssid = sdata->u.sta.ssid;
 		conf.ssid_len = sdata->u.sta.ssid_len;
+		conf.generic_elem = sdata->u.sta.extra_ie;
+		conf.generic_elem_len = sdata->u.sta.extra_ie_len;
 	} else if (sdata->type == IEEE80211_IF_TYPE_AP) {
 		conf.ssid = sdata->u.ap.ssid;
 		conf.ssid_len = sdata->u.ap.ssid_len;
+		conf.generic_elem = sdata->u.ap.generic_elem;
+		conf.generic_elem_len = sdata->u.ap.generic_elem_len;
 	}
 	return local->hw->config_interface(local->mdev, dev->ifindex, &conf);
 }
@@ -4341,8 +4345,6 @@ void ieee80211_unregister_hw(struct net_device *dev)
 		kfree(local->supp_rates[i]);
 		kfree(local->basic_rates[i]);
         }
-
-	kfree(local->conf.generic_elem);
 
 	ieee80211_proc_deinit_interface(local);
 

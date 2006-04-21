@@ -249,11 +249,6 @@ struct ieee80211_conf {
 	int short_slot_time:1;		/* use IEEE 802.11g Short Slot Time */
         int ssid_hidden:1;		/* do not broadcast the ssid */
 
-        /* these fields are used by low level drivers for hardware
-         * that generate beacons independently */
-	u8 *generic_elem;
-	size_t generic_elem_len;
-
         u8 power_level;			/* transmit power limit for current
 					 * regulatory domain; in dBm */
         u8 antenna_max;			/* maximum antenna gain */
@@ -347,6 +342,11 @@ struct ieee80211_if_init_conf {
  *	config_interface() callback (so copy the value somewhere if you need
  *	it).
  * @ssid_len: length of the @ssid field.
+ * @generic_elem: used (together with @generic_elem_len) by drivers for
+ *	hardware that generate beacons independently. The pointer is valid
+ *	only during config_interface() callback (so copy the value somewhere
+ *	if you need it).
+ * @generic_elem_len: length of the generic element.
  *
  * This structure is passed to config_interface() callback of
  * &struct ieee80211_hw.
@@ -356,6 +356,8 @@ struct ieee80211_if_conf {
 	u8 *bssid;
 	u8 *ssid;
 	size_t ssid_len;
+	u8 *generic_elem;
+	size_t generic_elem_len;
 };
 
 typedef enum { ALG_NONE, ALG_WEP, ALG_TKIP, ALG_CCMP, ALG_NULL }
