@@ -26,7 +26,7 @@ void ieee80211_if_sdata_init(struct ieee80211_sub_if_data *sdata)
 
 /* Must be called with rtnl lock held. */
 int ieee80211_if_add(struct net_device *dev, const char *name,
-		     struct net_device **new_dev)
+		     int format, struct net_device **new_dev)
 {
 	struct net_device *ndev, *tmp_dev;
 	struct ieee80211_local *local = dev->priv;
@@ -54,6 +54,10 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 				break;
 			dev_put(tmp_dev);
 		} while (i < 10000);
+	} else if (format) {
+		ret = dev_alloc_name(ndev, name);
+		if (ret)
+			goto fail;
 	} else {
 		snprintf(ndev->name, IFNAMSIZ, "%s", name);
 	}
@@ -75,16 +79,18 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 	ieee80211_if_sdata_init(sdata);
 
 	ret = register_netdevice(ndev);
-	if (ret) {
-		kfree(ndev);
-		*new_dev = NULL;
-		return ret;
-	}
+	if (ret)
+		goto fail;
 
 	list_add(&sdata->list, &local->sub_if_list);
 	ieee80211_proc_init_virtual(ndev);
 
 	return 0;
+
+fail:
+	kfree(ndev);
+	*new_dev = NULL;
+	return ret;
 }
 
 void ieee80211_if_set_type(struct net_device *dev, int type)

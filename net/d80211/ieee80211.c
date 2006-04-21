@@ -4165,6 +4165,7 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 {
         struct ieee80211_local *local = dev->priv;
+	struct net_device *sta_dev;
 	int result;
 
 	if (!hw)
@@ -4213,6 +4214,14 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 
         ieee80211_wep_init(local);
 	ieee80211_proc_init_interface(local);
+
+	/* add one default STA interface */
+	rtnl_lock();
+	result = ieee80211_if_add(dev, "wlan%d", 1, &sta_dev);
+	if (result == 0)
+		ieee80211_if_set_type(sta_dev, IEEE80211_IF_TYPE_STA);
+	rtnl_unlock();
+
 	return 0;
 
 fail_rate:

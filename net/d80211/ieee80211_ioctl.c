@@ -931,7 +931,7 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
                 if (left < sizeof(struct hostapd_if_wds))
                         return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, &new_dev);
+		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
 		if (res)
 			return res;
 		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_WDS);
@@ -943,7 +943,7 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 		if (left < sizeof(struct hostapd_if_vlan))
 			return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, &new_dev);
+		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
 		if (res)
 			return res;
 		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_VLAN);
@@ -960,7 +960,7 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
                 if (left < sizeof(struct hostapd_if_bss))
                         return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, &new_dev);
+		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
 		if (res)
 			return res;
 		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_AP);
@@ -975,7 +975,7 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
                 if (left < sizeof(struct hostapd_if_sta))
                         return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, &new_dev);
+		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
 		if (res)
 			return res;
 		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_STA);

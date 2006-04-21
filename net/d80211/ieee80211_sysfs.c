@@ -30,7 +30,7 @@ static ssize_t store_add_iface(struct class_device *dev,
 	if (len > IFNAMSIZ)
 		return -EINVAL;
 	rtnl_lock();
-	res = ieee80211_if_add(local->mdev, buf, &new_dev);
+	res = ieee80211_if_add(local->mdev, buf, 0, &new_dev);
 	if (res == 0)
 		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_STA);
 	rtnl_unlock();
