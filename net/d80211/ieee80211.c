@@ -731,7 +731,7 @@ ieee80211_tx_h_misc(struct ieee80211_txrx_data *tx)
 	u16 dur;
 	struct ieee80211_tx_control *control = tx->u.tx.control;
 
-	if (!MULTICAST_ADDR(hdr->addr1)) {
+	if (!is_multicast_ether_addr(hdr->addr1)) {
 		if (tx->skb->len >= tx->local->rts_threshold &&
 		    tx->local->rts_threshold < IEEE80211_MAX_RTS_THRESHOLD) {
 			control->use_rts_cts = 1;
@@ -766,7 +766,7 @@ ieee80211_tx_h_misc(struct ieee80211_txrx_data *tx)
 	/* Setup duration field for the first fragment of the frame. Duration
 	 * for remaining fragments will be updated when they are being sent
 	 * to low-level driver in ieee80211_tx(). */
-	dur = ieee80211_duration(tx, MULTICAST_ADDR(hdr->addr1),
+	dur = ieee80211_duration(tx, is_multicast_ether_addr(hdr->addr1),
 				 tx->fragmented ? tx->u.tx.extra_frag[0]->len :
 				 0);
 	hdr->duration_id = cpu_to_le16(dur);
@@ -1072,8 +1072,8 @@ static void inline ieee80211_tx_prepare(struct ieee80211_txrx_data *tx,
 	tx->fc = le16_to_cpu(hdr->frame_control);
         control->power_level = local->conf.power_level;
 	tx->u.tx.control = control;
-        tx->u.tx.unicast = !MULTICAST_ADDR(hdr->addr1);
-        control->no_ack = MULTICAST_ADDR(hdr->addr1);
+        tx->u.tx.unicast = !is_multicast_ether_addr(hdr->addr1);
+        control->no_ack = is_multicast_ether_addr(hdr->addr1);
 	tx->fragmented = local->fragmentation_threshold <
 		IEEE80211_MAX_FRAG_THRESHOLD && tx->u.tx.unicast &&
 		skb->len + 4 /* FCS */ > local->fragmentation_threshold &&
@@ -2229,7 +2229,7 @@ ieee80211_rx_h_data(struct ieee80211_txrx_data *rx)
 
 	if (local->bridge_packets && (sdata->type == IEEE80211_IF_TYPE_AP
 	    || sdata->type == IEEE80211_IF_TYPE_VLAN)) {
-		if (MULTICAST_ADDR(skb->data)) {
+		if (is_multicast_ether_addr(skb->data)) {
 			/* send multicast frames both to higher layers in
 			 * local net stack and back to the wireless media */
 			skb2 = skb_copy(skb, GFP_ATOMIC);
@@ -2659,7 +2659,8 @@ ieee80211_rx_h_defragment(struct ieee80211_txrx_data *rx)
 	frag = WLAN_GET_SEQ_FRAG(sc);
 
 	if (likely((!(rx->fc & WLAN_FC_MOREFRAG) && frag == 0) ||
-		   (rx->skb)->len < 24 || MULTICAST_ADDR(hdr->addr1))) {
+		   (rx->skb)->len < 24 ||
+		   is_multicast_ether_addr(hdr->addr1))) {
 		/* not fragmented */
 		goto out;
 	}
@@ -2747,7 +2748,7 @@ ieee80211_rx_h_defragment(struct ieee80211_txrx_data *rx)
  out:
 	if (rx->sta)
 		rx->sta->rx_packets++;
-	if (MULTICAST_ADDR(hdr->addr1))
+	if (is_multicast_ether_addr(hdr->addr1))
 		rx->local->dot11MulticastReceivedFrameCount++;
 #ifdef IEEE80211_LEDS
         else
@@ -2778,7 +2779,7 @@ ieee80211_rx_h_check(struct ieee80211_txrx_data *rx)
 	hdr = (struct ieee80211_hdr *) rx->skb->data;
 
 	/* Drop duplicate 802.11 retransmissions (IEEE 802.11 Chap. 9.2.9) */
-	if (rx->sta && !MULTICAST_ADDR(hdr->addr1)) {
+	if (rx->sta && !is_multicast_ether_addr(hdr->addr1)) {
 		if (unlikely(rx->fc & WLAN_FC_RETRY &&
 			     rx->sta->last_seq_ctrl[rx->u.rx.queue] ==
 			     hdr->seq_ctrl)) {
@@ -2900,7 +2901,7 @@ ieee80211_rx_h_sta_process(struct ieee80211_txrx_data *rx)
 		if (memcmp(bssid, rx->sdata->u.sta.bssid, ETH_ALEN) == 0)
 			sta->last_rx = jiffies;
 	} else
-	if (!MULTICAST_ADDR(hdr->addr1) ||
+	if (!is_multicast_ether_addr(hdr->addr1) ||
 	    rx->sdata->type == IEEE80211_IF_TYPE_STA) {
 		/* Update last_rx only for unicast frames in order to prevent
 		 * the Probe Request frames (the only broadcast frames from a
@@ -3415,7 +3416,7 @@ ieee80211_tx_h_load_stats(struct ieee80211_txrx_data *tx)
 		hdrtime = CHAN_UTIL_HDR_LONG;
 
 	load = hdrtime;
-	if (!MULTICAST_ADDR(hdr->addr1))
+	if (!is_multicast_ether_addr(hdr->addr1))
 		load += hdrtime;
 
 	if (tx->u.tx.control->use_rts_cts)
@@ -3481,7 +3482,7 @@ ieee80211_rx_h_load_stats(struct ieee80211_txrx_data *rx)
 		hdrtime = CHAN_UTIL_HDR_LONG;
 
 	load = hdrtime;
-	if (!MULTICAST_ADDR(hdr->addr1))
+	if (!is_multicast_ether_addr(hdr->addr1))
 		load += hdrtime;
 
 	load += skb->len * rate->rate_inv;
@@ -3792,7 +3793,7 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
         if (status->ack) {
 		if (frag == 0) {
 			local->dot11TransmittedFrameCount++;
-			if (MULTICAST_ADDR(hdr->addr1))
+			if (is_multicast_ether_addr(hdr->addr1))
 				local->dot11MulticastTransmittedFrameCount++;
 			if (status->retry_count > 0)
 				local->dot11RetryCount++;
@@ -3804,8 +3805,8 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 		 * with an individual address in the address 1 field or an MPDU
 		 * with a multicast address in the address 1 field of type Data
 		 * or Management. */
-		if (!MULTICAST_ADDR(hdr->addr1) || type == WLAN_FC_TYPE_DATA ||
-		    type == WLAN_FC_TYPE_MGMT)
+		if (!is_multicast_ether_addr(hdr->addr1) ||
+		    type == WLAN_FC_TYPE_DATA || type == WLAN_FC_TYPE_MGMT)
 			local->dot11TransmittedFragmentCount++;
         } else {
 		if (frag == 0)
