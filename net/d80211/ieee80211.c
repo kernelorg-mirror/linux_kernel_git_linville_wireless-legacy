@@ -4065,7 +4065,7 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 		((char *) local->hw_priv + ((priv_data_len + 3) & ~3));
 
 	ether_setup(mdev);
-	memcpy(mdev->name, "wlan%d", 7);
+	memcpy(mdev->name, "wmaster%d", 10);
 
 	if (strlen(mdev->name) + 2 >= sizeof(mdev->name))
 		goto fail;
