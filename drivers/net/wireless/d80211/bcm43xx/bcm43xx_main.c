@@ -4015,9 +4015,6 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 	if (conf->channel != radio->channel)
 		bcm43xx_radio_selectchannel(bcm, conf->channel, 0);
 
-	if (conf->mode != bcm->iw_mode)
-		bcm43xx_set_iwmode(bcm, conf->mode);
-
 	if (conf->short_slot_time != bcm->short_slot) {
 		assert(phy->type == BCM43xx_PHYTYPE_G);
 		if (conf->short_slot_time)
@@ -4172,8 +4169,13 @@ static void bcm43xx_net_poll_controller(struct net_device *net_dev)
 static int bcm43xx_net_open(struct net_device *net_dev)
 {
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	int res;
 
-	return bcm43xx_init_board(bcm);
+	res = bcm43xx_init_board(bcm);
+	if (!res)
+		return res;
+	bcm43xx_set_iwmode(bcm, bcm->iw_mode);
+	return 0;
 }
 
 static int bcm43xx_net_stop(struct net_device *net_dev)
@@ -4186,6 +4188,39 @@ static int bcm43xx_net_stop(struct net_device *net_dev)
 	}
 
 	return 0;
+}
+
+static int bcm43xx_add_interface(struct net_device *net_dev,
+				 struct ieee80211_if_init_conf *conf)
+{
+	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+
+	if (bcm->interfaces > 0)
+		return -ENOBUFS;
+	if (conf->type == IEEE80211_IF_TYPE_MNTR) {
+		bcm->iw_mode = IW_MODE_MONITOR;
+	} else {
+		if (memcmp(bcm->net_dev->dev_addr, conf->mac_addr, ETH_ALEN) != 0)
+			return -EADDRNOTAVAIL;
+		if (conf->type == IEEE80211_IF_TYPE_STA)
+			bcm->iw_mode = IW_MODE_INFRA;
+		else if (conf->type == IEEE80211_IF_TYPE_IBSS)
+			bcm->iw_mode = IW_MODE_ADHOC;
+		else if (conf->type == IEEE80211_IF_TYPE_AP)
+			bcm->iw_mode = IW_MODE_MASTER;
+		else
+			return -EOPNOTSUPP;
+	}
+	bcm->interfaces++;
+	return 0;
+}
+
+static void bcm43xx_remove_interface(struct net_device *net_dev,
+				     struct ieee80211_if_init_conf *conf)
+{
+	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+
+	bcm->interfaces--;
 }
 
 /* Initialization of struct net_device, just after allocation. */
@@ -4262,6 +4297,8 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 	ieee->tx = bcm43xx_net_hard_start_xmit;
 	ieee->open = bcm43xx_net_open;
 	ieee->stop = bcm43xx_net_stop;
+	ieee->add_interface = bcm43xx_add_interface;
+	ieee->remove_interface = bcm43xx_remove_interface;
 	ieee->reset = bcm43xx_net_reset;
 	ieee->config = bcm43xx_net_config;
 //TODO	ieee->set_key = bcm43xx_net_set_key;

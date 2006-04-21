@@ -717,6 +717,7 @@ struct bcm43xx_private {
 	/* Informational stuff. */
 	char nick[IW_ESSID_MAX_SIZE + 1];
 	u8 bssid[ETH_ALEN];
+	int interfaces;
 
 	/* encryption/decryption */
 	u16 security_offset;
