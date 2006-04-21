@@ -277,9 +277,6 @@ struct ieee80211_conf {
         int antenna_def;
         int antenna_mode;
 
-	u8 bssid_mask[ETH_ALEN];	/* ff:ff:ff:ff:ff:ff = 1 BSSID */
-	int bss_count;
-
 	int atheros_super_ag_compression;
 	int atheros_super_ag_fast_frame;
 	int atheros_super_ag_burst;

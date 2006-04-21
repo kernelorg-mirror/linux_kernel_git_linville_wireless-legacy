@@ -374,7 +374,6 @@ static int ieee80211_proc_debug_read(char *page, char **start, off_t off,
 {
 	char *p = page;
 	struct ieee80211_local *local = (struct ieee80211_local *) data;
-	int i;
 
 	if (off != 0) {
 		*eof = 1;
@@ -438,17 +437,6 @@ static int ieee80211_proc_debug_read(char *page, char **start, off_t off,
 #endif /* CONFIG_D80211_DEBUG_COUNTERS */
 
 	p += sprintf(p, "num_scans=%u\n", local->scan.num_scans);
-
-	p += sprintf(p,
-		     "conf.bss_count=%d\n"
-		     "bss_dev_count=%u\n",
-		     local->conf.bss_count, local->bss_dev_count);
-	for (i = 0; i < local->conf.bss_count; i++) {
-		p += sprintf(p, "bss_dev[%d]=%p (%s)\n",
-			     i, local->bss_devs[i],
-			     (i < local->bss_dev_count && local->bss_devs[i]) ?
-			     local->bss_devs[i]->name : "N/A");
-	}
 
 	return (p - page);
 }

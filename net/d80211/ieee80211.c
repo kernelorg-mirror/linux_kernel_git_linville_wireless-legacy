@@ -1569,17 +1569,14 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int bss_idx,
 	u8 *b_head, *b_tail;
 	int bh_len, bt_len;
 
-	spin_lock_bh(&local->sub_if_lock);
-	if (bss_idx < 0 || bss_idx >= local->bss_dev_count)
-		bdev = NULL;
-	else {
-		bdev = local->bss_devs[bss_idx];
+	bdev = dev_get_by_index(bss_idx);
+	if (bdev) {
 		sdata = IEEE80211_DEV_TO_SUB_IF(bdev);
 		ap = &sdata->u.ap;
+		dev_put(bdev);
 	}
-	spin_unlock_bh(&local->sub_if_lock);
 
-	if (bdev == NULL || ap == NULL || ap->beacon_head == NULL) {
+	if (ap == NULL || ap->beacon_head == NULL) {
 #ifdef CONFIG_D80211_VERBOSE_DEBUG
 		if (net_ratelimit())
 			printk(KERN_DEBUG "no beacon data avail for idx=%d "
@@ -1646,19 +1643,15 @@ ieee80211_get_buffered_bc(struct net_device *dev, int bss_idx,
 	ieee80211_txrx_result res = TXRX_DROP;
 	struct net_device *bdev;
 	struct ieee80211_sub_if_data *sdata;
-	struct ieee80211_if_ap *bss;
+	struct ieee80211_if_ap *bss = NULL;
 
-	spin_lock_bh(&local->sub_if_lock);
-	if (bss_idx < 0 || bss_idx >= local->bss_dev_count) {
-		bdev = NULL;
-		bss = NULL;
-	} else {
-		bdev = local->bss_devs[bss_idx];
+	bdev = dev_get_by_index(bss_idx);
+	if (bdev) {
 		sdata = IEEE80211_DEV_TO_SUB_IF(bdev);
 		bss = &sdata->u.ap;
+		dev_put(bdev);
 	}
-	spin_unlock_bh(&local->sub_if_lock);
-	if (bdev == NULL || bss == NULL || bss->beacon_head == NULL)
+	if (bss == NULL || bss->beacon_head == NULL)
 		return NULL;
 
 	if (bss->dtim_count != 0)
@@ -1911,14 +1904,14 @@ ieee80211_get_wds_dev(struct ieee80211_local *local, u8 *addr)
 static struct net_device * ieee80211_own_bssid(struct ieee80211_local *local,
 					       u8 *addr)
 {
-	int i;
 	struct net_device *dev = NULL;
+	struct ieee80211_sub_if_data *sdata;
 
 	spin_lock_bh(&local->sub_if_lock);
-	for (i = 0; i < local->bss_dev_count; i++) {
-		if ((memcmp(local->bss_devs[i]->dev_addr, addr, ETH_ALEN) == 0)
-		) {
-			dev = local->bss_devs[i];
+	list_for_each_entry(sdata, &local->sub_if_list, list) {
+		if (sdata->type == IEEE80211_IF_TYPE_AP &&
+		    memcmp(addr, sdata->dev->dev_addr, ETH_ALEN) == 0) {
+			dev = sdata->dev;
 			break;
 		}
 	}
@@ -1934,30 +1927,8 @@ static struct net_device * ieee80211_sta_bssid(struct ieee80211_local *local,
 {
 	struct list_head *ptr;
 	int multicast;
-	u8 *own_addr = local->mdev->dev_addr;
 
 	multicast = a1[0] & 0x01;
-
-	/* Try O(1) lookup for a common case of only one AP being used. */
-	if (own_addr[0] == a1[0] && own_addr[1] == a1[1] &&
-	    own_addr[2] == a1[2]) {
-		int index = (((int) a1[3] << 16) | ((int) a1[4] << 8) | a1[5])
-			- (((int) own_addr[3] << 16) |
-			   ((int) own_addr[4] << 8) | own_addr[5]);
-		if (index >= 0 && index < local->conf.bss_count &&
-		    local->sta_devs[index]) {
-			struct net_device *dev = local->sta_devs[index];
-			struct ieee80211_sub_if_data *sdata;
-			sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-			if (memcmp(addr, sdata->u.sta.bssid, ETH_ALEN) == 0) {
-				*sta_multicast = multicast;
-				return dev;
-			}
-		}
-	}
-
-	if (!multicast)
-		return NULL;
 
 	/* Could not find station interface, resort to O(n) lookup. */
 	list_for_each(ptr, &local->sub_if_list) {
@@ -1979,27 +1950,6 @@ static struct net_device * ieee80211_sta_bssid(struct ieee80211_local *local,
 	}
 
 	return NULL;
-}
-
-
-static int ieee80211_own_addr(struct net_device *dev, u8 *addr)
-{
-	struct ieee80211_local *local = dev->priv;
-	u8 *own = dev->dev_addr;
-	int index;
-
-	/* Optimization: assume that BSSID mask does not change for first
-	 * three octets. */
-	if (own[0] != addr[0] || own[1] != addr[1] || own[2] != addr[2])
-		return 0;
-
-	index = (((int) addr[3] << 16) | ((int) addr[4] << 8) | addr[5]) -
-		(((int) own[3] << 16) | ((int) own[4] << 8) | own[5]);
-	if (index >= 0 && index < local->conf.bss_count &&
-	    local->sta_devs[index])
-		return 1;
-
-	return 0;
 }
 
 
@@ -2719,7 +2669,7 @@ ieee80211_rx_h_check(struct ieee80211_txrx_data *rx)
 	 * FIX: Filter out multicast to foreign BSSID. */
 	if (rx->sdata->type == IEEE80211_IF_TYPE_STA &&
 	    !MULTICAST_ADDR(hdr->addr1) &&
-	    !ieee80211_own_addr(rx->dev, hdr->addr1))
+	    memcmp(rx->dev->dev_addr, hdr->addr1, ETH_ALEN) != 0)
 		return TXRX_DROP;
 
 	/* Drop disallowed frame classes based on STA auth/assoc state;
@@ -4023,12 +3973,8 @@ static void ieee80211_if_ap_init(struct ieee80211_sub_if_data *sdata)
 int ieee80211_if_add_ap(struct net_device *dev, const char *name, u8 *bssid,
 			  int locked)
 {
-        struct ieee80211_local *local = dev->priv;
 	struct net_device *ap_dev = NULL;
         struct ieee80211_sub_if_data *sdata = NULL;
-
-	if (local->bss_dev_count >= local->conf.bss_count)
-		return -ENOBUFS;
 
         if (strlen(name) != 0) {
 		ap_dev = dev_get_by_name(name);
@@ -4046,37 +3992,16 @@ int ieee80211_if_add_ap(struct net_device *dev, const char *name, u8 *bssid,
 	sdata = IEEE80211_DEV_TO_SUB_IF(ap_dev);
 	ieee80211_if_ap_init(sdata);
 	ieee80211_proc_init_virtual(ap_dev);
-	spin_lock_bh(&local->sub_if_lock);
-	local->bss_devs[local->bss_dev_count] = ap_dev;
-	local->bss_dev_count++;
-	spin_unlock_bh(&local->sub_if_lock);
 
         return 0;
 }
 
 
-static void ieee80211_addr_inc(u8 *addr)
-{
-	int pos = 5;
-	while (pos >= 0) {
-		addr[pos]++;
-		if (addr[pos] != 0)
-			break;
-		pos--;
-	}
-}
-
-
 int ieee80211_if_add_sta(struct net_device *dev, const char *name, int locked)
 {
-	struct ieee80211_local *local = dev->priv;
 	struct net_device *sta_dev;
 	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_if_sta *ifsta;
-	int i;
-
-	if (local->sta_dev_count >= local->conf.bss_count)
-		return -ENOBUFS;
 
 	if (strlen(name) != 0) {
 		sta_dev = dev_get_by_name(name);
@@ -4094,24 +4019,6 @@ int ieee80211_if_add_sta(struct net_device *dev, const char *name, int locked)
 	ifsta = &sdata->u.sta;
 	sdata->type = IEEE80211_IF_TYPE_STA;
 	ieee80211_proc_init_virtual(sta_dev);
-
-	spin_lock_bh(&local->sub_if_lock);
-	for (i = 0; i < local->conf.bss_count; i++) {
-		if (local->sta_devs[i] == NULL) {
-			local->sta_devs[i] = sta_dev;
-			local->sta_dev_count++;
-			printk(KERN_DEBUG "%s: using STA entry %d\n",
-			       sta_dev->name, i);
-			while (i > 0) {
-				ieee80211_addr_inc(sta_dev->dev_addr);
-				i--;
-			}
-			printk(KERN_DEBUG "%s: MAC address " MACSTR "\n",
-			       sta_dev->name, MAC2STR(sta_dev->dev_addr));
-			break;
-		}
-	}
-	spin_unlock_bh(&local->sub_if_lock);
 
 	init_timer(&ifsta->timer);
 	ifsta->timer.data = (unsigned long) sta_dev;
@@ -4132,7 +4039,7 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 {
         struct sta_info *sta;
 	u8 addr[ETH_ALEN];
-	int i, j;
+	int i;
         struct list_head *ptr, *n;
 
 	memset(addr, 0xff, ETH_ALEN);
@@ -4170,23 +4077,6 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 
 		kfree(sdata->u.ap.beacon_head);
 		kfree(sdata->u.ap.beacon_tail);
-		spin_lock_bh(&local->sub_if_lock);
-		for (j = 0; j < local->bss_dev_count; j++) {
-			if (sdata->dev == local->bss_devs[j]) {
-				if (j + 1 < local->bss_dev_count) {
-					memcpy(&local->bss_devs[j],
-					       &local->bss_devs[j + 1],
-					       (local->bss_dev_count - j - 1) *
-					       sizeof(local->bss_devs[0]));
-					local->bss_devs[local->bss_dev_count -
-							1] = NULL;
-				} else
-					local->bss_devs[j] = NULL;
-				local->bss_dev_count--;
-				break;
-			}
-		}
-		spin_unlock_bh(&local->sub_if_lock);
 
 		if (sdata->dev != local->mdev) {
 			struct sk_buff *skb;
@@ -4222,13 +4112,6 @@ static void ieee80211_if_del(struct ieee80211_local *local,
 		if (sdata->u.sta.probe_resp) {
 			dev_kfree_skb(sdata->u.sta.probe_resp);
 			sdata->u.sta.probe_resp = NULL;
-		}
-		for (i = 0; i < local->conf.bss_count; i++) {
-			if (local->sta_devs[i] == sdata->dev) {
-				local->sta_devs[i] = NULL;
-				local->sta_dev_count--;
-				break;
-			}
 		}
 
 		break;
@@ -4428,17 +4311,6 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 	local->conf.calib_int = 60;
 	local->rate_ctrl_num_up = RATE_CONTROL_NUM_UP;
 	local->rate_ctrl_num_down = RATE_CONTROL_NUM_DOWN;
-	local->conf.bss_count = 1;
-	memset(local->conf.bssid_mask, 0xff, ETH_ALEN);
-	local->bss_devs = kmalloc(sizeof(struct net_device *), GFP_KERNEL);
-	if (local->bss_devs == NULL)
-		goto fail;
-	local->bss_devs[0] = local->wdev;
-	local->bss_dev_count = 1;
-	local->sta_devs = kmalloc(sizeof(struct net_device *), GFP_KERNEL);
-	if (local->sta_devs == NULL)
-		goto fail;
-	local->sta_devs[0] = NULL;
 
         local->scan.in_scan = 0;
 	local->hw_modes = (unsigned int) -1;
@@ -4694,10 +4566,6 @@ void ieee80211_unregister_hw(struct net_device *dev)
 
 void ieee80211_free_hw(struct net_device *dev)
 {
-	struct ieee80211_local *local = dev->priv;
-
-	kfree(local->sta_devs);
-	kfree(local->bss_devs);
 	kfree(dev);
 }
 
