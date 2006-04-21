@@ -399,7 +399,8 @@ static void ieee80211_sta_tx(struct net_device *dev, struct sk_buff *skb,
 
 	pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
 	memset(pkt_data, 0, sizeof(struct ieee80211_tx_packet_data));
-	pkt_data->sdata = sdata;
+	pkt_data->ifindex = sdata->dev->ifindex;
+	pkt_data->mgmt_iface = (sdata->type == IEEE80211_IF_TYPE_MGMT);
 	pkt_data->do_not_encrypt = !encrypt;
 	if (probe_resp)
 		pkt_data->pkt_probe_resp = 1;

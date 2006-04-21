@@ -188,17 +188,6 @@ struct ieee80211_tx_control {
 	struct ieee80211_sub_if_data *sdata; /* internal */
 };
 
-/* Stored in sk_buff->cb */
-struct ieee80211_tx_packet_data {
-        struct ieee80211_sub_if_data *sdata;
-	unsigned long jiffies;
-	unsigned int req_tx_status:1;
-	unsigned int do_not_encrypt:1;
-	unsigned int pkt_probe_resp:1;
-	unsigned int requeue:1;
-	unsigned int queue:4;
-};
-
 #define RX_FLAG_MMIC_ERROR       0x1
 #define RX_FLAG_DECRYPTED        0x2
 #define RX_FLAG_XR_DOUBLE_CHIRP  0x4
