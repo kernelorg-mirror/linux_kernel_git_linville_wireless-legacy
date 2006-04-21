@@ -185,7 +185,8 @@ struct ieee80211_tx_control {
 			     * struct ieee80211_rate). To be used to limit
 			     * packet dropping when probing higher rates, if hw
 			     * supports multiple retry rates. -1 = not used */
-	struct ieee80211_sub_if_data *sdata; /* internal */
+	int type;	/* internal */
+	int ifindex;	/* internal */
 };
 
 #define RX_FLAG_MMIC_ERROR       0x1

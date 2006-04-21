@@ -1242,7 +1242,7 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 	struct ieee80211_tx_control control;
 	struct ieee80211_tx_packet_data *pkt_data;
 	struct net_device *odev = NULL;
-	struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata, *osdata;
 	int ret;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
@@ -1267,8 +1267,10 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 		dev_kfree_skb(skb);
 		return 0;
 	}
+	osdata = IEEE80211_DEV_TO_SUB_IF(odev);
 
-	control.sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	control.ifindex = odev->ifindex;
+	control.type = osdata->type;
 	control.req_tx_status = pkt_data->req_tx_status;
 	control.do_not_encrypt = pkt_data->do_not_encrypt;
 	control.pkt_type =
@@ -1277,7 +1279,7 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 	control.queue = pkt_data->queue;
 
 	ret = ieee80211_tx(odev, skb, &control,
-			   control.sdata->type == IEEE80211_IF_TYPE_MGMT);
+			   control.type == IEEE80211_IF_TYPE_MGMT);
 	dev_put(odev);
 
         return ret;
@@ -3694,8 +3696,8 @@ static void ieee80211_remove_tx_extra(struct ieee80211_local *local,
 	struct ieee80211_tx_packet_data *pkt_data;
 
 	pkt_data = (struct ieee80211_tx_packet_data *)skb->cb;
-	pkt_data->ifindex = control->sdata->dev->ifindex;
-	pkt_data->mgmt_iface = (control->sdata->type == IEEE80211_IF_TYPE_MGMT);
+	pkt_data->ifindex = control->ifindex;
+	pkt_data->mgmt_iface = (control->type == IEEE80211_IF_TYPE_MGMT);
 	pkt_data->req_tx_status = control->req_tx_status;
 	pkt_data->do_not_encrypt = control->do_not_encrypt;
 	pkt_data->pkt_probe_resp = (control->pkt_type == PKT_PROBE_RESP);
