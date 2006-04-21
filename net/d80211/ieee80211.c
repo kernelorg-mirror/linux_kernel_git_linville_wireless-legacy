@@ -1762,6 +1762,11 @@ int ieee80211_if_config(struct net_device *dev)
 	if (sdata->type == IEEE80211_IF_TYPE_STA ||
 	    sdata->type == IEEE80211_IF_TYPE_IBSS) {
 		conf.bssid = sdata->u.sta.bssid;
+		conf.ssid = sdata->u.sta.ssid;
+		conf.ssid_len = sdata->u.sta.ssid_len;
+	} else if (sdata->type == IEEE80211_IF_TYPE_AP) {
+		conf.ssid = sdata->u.ap.ssid;
+		conf.ssid_len = sdata->u.ap.ssid_len;
 	}
 	return local->hw->config_interface(local->mdev, dev->ifindex, &conf);
 }
@@ -4337,7 +4342,6 @@ void ieee80211_unregister_hw(struct net_device *dev)
 		kfree(local->basic_rates[i]);
         }
 
-	kfree(local->conf.ssid);
 	kfree(local->conf.generic_elem);
 
 	ieee80211_proc_deinit_interface(local);

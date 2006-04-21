@@ -1746,7 +1746,6 @@ static int ieee80211_ioctl_siwessid(struct net_device *dev,
 				    struct iw_request_info *info,
 				    struct iw_point *data, char *ssid)
 {
-	struct ieee80211_local *local = dev->priv;
 	struct ieee80211_sub_if_data *sdata;
         size_t len = data->length;
 
@@ -1759,14 +1758,14 @@ static int ieee80211_ioctl_siwessid(struct net_device *dev,
 	    sdata->type == IEEE80211_IF_TYPE_IBSS)
 		return ieee80211_sta_set_ssid(dev, ssid, len);
 
-	kfree(local->conf.ssid);
-	local->conf.ssid = kmalloc(len + 1, GFP_KERNEL);
-	if (local->conf.ssid == NULL)
-		return -ENOMEM;
-	memcpy(local->conf.ssid, ssid, len);
-	local->conf.ssid[len] = '\0';
-	local->conf.ssid_len = len;
-	return ieee80211_hw_config(dev);
+	if (sdata->type == IEEE80211_IF_TYPE_AP) {
+		memcpy(sdata->u.ap.ssid, ssid, len);
+		memset(sdata->u.ap.ssid + len, 0,
+		       IEEE80211_MAX_SSID_LEN - len);
+		sdata->u.ap.ssid_len = len;
+		return ieee80211_if_config(dev);
+	}
+	return -EOPNOTSUPP;
 }
 
 
@@ -1774,7 +1773,6 @@ static int ieee80211_ioctl_giwessid(struct net_device *dev,
 				    struct iw_request_info *info,
 				    struct iw_point *data, char *ssid)
 {
-	struct ieee80211_local *local = dev->priv;
 	size_t len;
 
 	struct ieee80211_sub_if_data *sdata;
@@ -1790,13 +1788,16 @@ static int ieee80211_ioctl_giwessid(struct net_device *dev,
 		return res;
 	}
 
-	len = local->conf.ssid_len;
-	if (len > IW_ESSID_MAX_SIZE)
-		len = IW_ESSID_MAX_SIZE;
-	memcpy(ssid, local->conf.ssid, len);
-	data->length = len;
-	data->flags = 1;
-	return 0;
+	if (sdata->type == IEEE80211_IF_TYPE_AP) {
+		len = sdata->u.ap.ssid_len;
+		if (len > IW_ESSID_MAX_SIZE)
+			len = IW_ESSID_MAX_SIZE;
+		memcpy(ssid, sdata->u.ap.ssid, len);
+		data->length = len;
+		data->flags = 1;
+		return 0;
+	}
+	return -EOPNOTSUPP;
 }
 
 
@@ -1848,12 +1849,20 @@ static int ieee80211_ioctl_siwscan(struct net_device *dev,
 				   struct iw_point *data, char *extra)
 {
 	struct ieee80211_local *local = dev->priv;
+	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	u8 *ssid = NULL;
 	size_t ssid_len = 0;
 
 	if (local->scan_flags & IEEE80211_SCAN_MATCH_SSID) {
-		ssid = local->conf.ssid;
-		ssid_len = local->conf.ssid_len;
+		if (sdata->type == IEEE80211_IF_TYPE_STA ||
+		    sdata->type == IEEE80211_IF_TYPE_IBSS) {
+			ssid = sdata->u.sta.ssid;
+			ssid_len = sdata->u.sta.ssid_len;
+		} else if (sdata == IEEE80211_IF_TYPE_AP) {
+			ssid = sdata->u.ap.ssid;
+			ssid_len = sdata->u.ap.ssid_len;
+		} else
+			return -EINVAL;
 	}
 	return ieee80211_sta_req_scan(dev, ssid, ssid_len);
 }

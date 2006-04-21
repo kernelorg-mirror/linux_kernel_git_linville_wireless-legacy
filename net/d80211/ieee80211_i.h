@@ -192,6 +192,9 @@ struct ieee80211_if_ap {
 	u8 *beacon_head, *beacon_tail;
 	int beacon_head_len, beacon_tail_len;
 
+	u8 ssid[IEEE80211_MAX_SSID_LEN];
+	size_t ssid_len;
+
 	/* TODO: sta_aid could be replaced by 2008-bit large bitfield of
 	 * that could be used in TIM element generation. This would also
 	 * make TIM element generation a bit faster. */
