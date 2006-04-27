@@ -351,6 +351,17 @@ rt2x00_eeprom_read(
 	rt2x00_eeprom_pulse_low(rt2x00pci, &flags);
 }
 
+static void
+rt2x00_eeprom_multiread(
+	const struct rt2x00_pci *rt2x00pci,
+	const u8 word, u16 *data, const u16 length)
+{
+	int			counter;
+
+	for (counter = 0; counter < (length / sizeof(u16)); counter++)
+		rt2x00_eeprom_read(rt2x00pci, word + counter, data++);
+}
+
 /*
  * Configuration handlers.
  */
@@ -1886,9 +1897,8 @@ rt2500pci_init_eeprom(struct rt2x00_pci *rt2x00pci)
 	/*
 	 * 7 - Read BBP data from EEPROM and store in private structure.
 	 */
-	for (counter = 0; counter < EEPROM_BBP_SIZE; counter++)
-		rt2x00_eeprom_read(rt2x00pci, EEPROM_BBP_START + counter,
-			&rt2x00pci->eeprom[counter]);
+	rt2x00_eeprom_multiread(rt2x00pci, EEPROM_BBP_START,
+		&rt2x00pci->eeprom, EEPROM_BBP_SIZE * sizeof(u16));
 
 	return 0;
 }

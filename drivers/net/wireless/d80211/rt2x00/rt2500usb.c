@@ -228,11 +228,21 @@ rf_write:
 static inline void
 rt2x00_eeprom_read(
 	const struct rt2x00_usb *rt2x00usb,
-	const u16 offset, u16 *value, const u16 length)
+	const u16 word, u16 *data)
 {
 	rt2x00_vendor_request(
 		rt2x00usb, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
-		offset, 0x00, value, length);
+		word, 0x00, data, 2);
+}
+
+static void
+rt2x00_eeprom_multiread(
+	const struct rt2x00_usb *rt2x00usb,
+	const u8 word, u16 *data, const u16 length)
+{
+	rt2x00_vendor_request(
+		rt2x00usb, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
+		word, 0x00, data, length);
 }
 
 /*
@@ -1552,7 +1562,7 @@ rt2500usb_init_eeprom(struct rt2x00_usb *rt2x00usb)
 	/*
 	 * 1 - Read EEPROM word for configuration.
 	 */
-	rt2x00_eeprom_read(rt2x00usb, EEPROM_ANTENNA, &eeprom, 2);
+	rt2x00_eeprom_read(rt2x00usb, EEPROM_ANTENNA, &eeprom);
 
 	/*
 	 * 2 - Identify RF chipset.
@@ -1579,7 +1589,7 @@ rt2500usb_init_eeprom(struct rt2x00_usb *rt2x00usb)
 	 * 5 - Read BBP data from EEPROM and store in private structure.
 	 */
 	memset(&rt2x00usb->eeprom, 0x00, sizeof(rt2x00usb->eeprom));
-	rt2x00_eeprom_read(rt2x00usb, EEPROM_BBP_START,
+	rt2x00_eeprom_multiread(rt2x00usb, EEPROM_BBP_START,
 		&rt2x00usb->eeprom[0], EEPROM_BBP_SIZE);
 
 	return 0;
@@ -1595,7 +1605,7 @@ rt2500usb_init_mac(struct rt2x00_usb *rt2x00usb)
 	/*
 	 * Read MAC address from EEPROM.
 	 */
-	rt2x00_eeprom_read(rt2x00usb, EEPROM_MAC_ADDR, &reg[0], 6);
+	rt2x00_eeprom_multiread(rt2x00usb, EEPROM_MAC_ADDR, &reg[0], 6);
 
 	net_dev->dev_addr[0] = rt2x00_get_field16(reg[0], MAC_CSR2_BYTE0);
 	net_dev->dev_addr[1] = rt2x00_get_field16(reg[0], MAC_CSR2_BYTE1);
@@ -1733,7 +1743,7 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 		 */
 	for (counter = 0; counter < EEPROM_TXPOWER_SIZE; counter++) {
 		rt2x00_eeprom_read(rt2x00usb,
-			EEPROM_TXPOWER_START + counter, &eeprom, 2);
+			EEPROM_TXPOWER_START + counter, &eeprom);
 
 		channels[(counter * 2)].power_level =
 			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_1);
