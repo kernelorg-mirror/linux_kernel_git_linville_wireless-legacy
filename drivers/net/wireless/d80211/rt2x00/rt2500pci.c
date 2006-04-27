@@ -753,7 +753,7 @@ rt2500pci_write_tx_desc(
 {
 	struct ieee80211_hdr	*ieee80211hdr =
 		(struct ieee80211_hdr*)skb->data;
-	struct ieee80211_tx_queue_params	*params = NULL;
+	struct data_ring	*ring;
 	u32			length;
 	u32			residual;
 	u16			length_high;
@@ -770,19 +770,14 @@ rt2500pci_write_tx_desc(
 	rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 1);
 	rt2x00_set_field32(&txd->word0, TXD_W0_ACK, !control->no_ack);
 
-	if (control->queue == IEEE80211_TX_QUEUE_DATA0) {
-		params = &rt2x00pci->prio.tx_params;
-		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 0);
-	} else if (control->queue == IEEE80211_TX_QUEUE_DATA1) {
-		params = &rt2x00pci->tx.tx_params;
-		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 0);
-	} else if (IEEE80211_TX_QUEUE_AFTER_BEACON) {
-		params = &rt2x00pci->atim.tx_params;
-		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 0);
-	} else if (IEEE80211_TX_QUEUE_BEACON) {
-		params = &rt2x00pci->beacon.tx_params;
+	ring = rt2x00pci_get_ring(rt2x00pci, control->queue);
+	if (unlikely(!ring))
+		return;
+
+	if (control->queue == IEEE80211_TX_QUEUE_BEACON)
 		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 1);
-	}
+	else
+		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 0);
 
 	/*
 	 * TODO: IFS can be various values, where can we find
@@ -808,9 +803,9 @@ rt2500pci_write_tx_desc(
 
 	rt2x00_set_field32(&txd->word0, TXD_W0_DATABYTE_COUNT, skb->len);
 
-	rt2x00_set_field32(&txd->word2, TXD_W2_AIFS, params->aifs);
-	rt2x00_set_field32(&txd->word2, TXD_W2_CWMIN, params->cw_min);
-	rt2x00_set_field32(&txd->word2, TXD_W2_CWMAX, params->cw_max);
+	rt2x00_set_field32(&txd->word2, TXD_W2_AIFS, ring->tx_params.aifs);
+	rt2x00_set_field32(&txd->word2, TXD_W2_CWMIN, ring->tx_params.cw_min);
+	rt2x00_set_field32(&txd->word2, TXD_W2_CWMAX, ring->tx_params.cw_max);
 
 	/*
 	 * Add 4 bytes for FCS.
@@ -1017,9 +1012,9 @@ rt2500pci_txdone(void *data)
 	 * to start scanning.
 	 */
 	if (rt2x00pci->scan
-	&& rt2x00_ring_empty(&rt2x00pci->tx)
-	&& rt2x00_ring_empty(&rt2x00pci->atim)
-	&& rt2x00_ring_empty(&rt2x00pci->prio)) {
+	&& rt2x00_ring_empty(&rt2x00pci->ring[RING_TX])
+	&& rt2x00_ring_empty(&rt2x00pci->ring[RING_ATIM])
+	&& rt2x00_ring_empty(&rt2x00pci->ring[RING_PRIO])) {
 		rt2x00pci->scan->status = SCANNING_READY;
 		complete(&rt2x00pci->scan->completion);
 	}
@@ -1051,31 +1046,36 @@ rt2500pci_interrupt(int irq, void *dev_instance, struct pt_regs *regs)
 	 * 1 - Beacon timer expired interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TBCN_EXPIRE))
-		queue_work(rt2x00pci->workqueue, &rt2x00pci->beacon.irq_work);
+		queue_work(rt2x00pci->workqueue,
+			&rt2x00pci->ring[RING_BEACON].irq_work);
 
 	/*
 	 * 2 - Rx ring done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_RXDONE))
-		queue_work(rt2x00pci->workqueue, &rt2x00pci->rx.irq_work);
+		queue_work(rt2x00pci->workqueue,
+			&rt2x00pci->ring[RING_RX].irq_work);
 
 	/*
 	 * 3 - Atim ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_ATIMRING))
-		queue_work(rt2x00pci->workqueue, &rt2x00pci->atim.irq_work);
+		queue_work(rt2x00pci->workqueue,
+			&rt2x00pci->ring[RING_ATIM].irq_work);
 
 	/*
 	 * 4 - Priority ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_PRIORING))
-		queue_work(rt2x00pci->workqueue, &rt2x00pci->prio.irq_work);
+		queue_work(rt2x00pci->workqueue,
+			&rt2x00pci->ring[RING_PRIO].irq_work);
 
 	/*
 	 * 5 - Tx ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_TXRING))
-		queue_work(rt2x00pci->workqueue, &rt2x00pci->tx.irq_work);
+		queue_work(rt2x00pci->workqueue,
+			&rt2x00pci->ring[RING_TX].irq_work);
 
 	return IRQ_HANDLED;
 }
@@ -1170,6 +1170,56 @@ rt2500pci_free_ring(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 	ring->entry = NULL;
 }
 
+static int
+rt2500pci_allocate_rings(struct rt2x00_pci *rt2x00pci)
+{
+	rt2x00pci->ring = kzalloc(
+		sizeof(struct data_ring) * RING_NUM, GFP_KERNEL);
+	if (!rt2x00pci->ring) {
+		ERROR("Ring allocation failed.\n");
+		return -ENOMEM;
+	}
+
+	rt2x00pci->atim_available = 1;
+
+	if (rt2500pci_alloc_ring(
+		rt2x00pci, &rt2x00pci->ring[RING_RX], rt2500pci_rxdone,
+		RX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct rxd))
+	|| rt2500pci_alloc_ring(
+		rt2x00pci, &rt2x00pci->ring[RING_TX], rt2500pci_txdone,
+		 TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
+	|| rt2500pci_alloc_ring(
+		rt2x00pci, &rt2x00pci->ring[RING_ATIM], rt2500pci_txdone,
+		ATIM_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
+	|| rt2500pci_alloc_ring(
+		rt2x00pci, &rt2x00pci->ring[RING_PRIO], rt2500pci_txdone,
+		PRIO_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
+	|| rt2500pci_alloc_ring(
+		rt2x00pci, &rt2x00pci->ring[RING_BEACON], rt2500pci_beacondone,
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd))) {
+		ERROR("DMA allocation failed.\n");
+		return -ENOMEM;
+	}
+
+	return 0;
+}
+
+static void
+rt2500pci_free_rings(struct rt2x00_pci *rt2x00pci)
+{
+	if (!rt2x00pci->ring)
+		return;
+
+	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->ring[RING_RX]);
+	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->ring[RING_TX]);
+	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->ring[RING_ATIM]);
+	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->ring[RING_PRIO]);
+	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->ring[RING_BEACON]);
+
+	kfree(rt2x00pci->ring);
+	rt2x00pci->ring = NULL;
+}
+
 static void
 rt2500pci_init_rxdesc(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 {
@@ -1214,89 +1264,63 @@ rt2500pci_init_txdesc(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 }
 
 static int
-rt2500pci_allocate_rings(struct rt2x00_pci *rt2x00pci)
-{
-	if (rt2500pci_alloc_ring(
-		rt2x00pci, &rt2x00pci->rx, rt2500pci_rxdone,
-		RX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct rxd))
-	|| rt2500pci_alloc_ring(
-		rt2x00pci, &rt2x00pci->tx, rt2500pci_txdone,
-		 TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
-	|| rt2500pci_alloc_ring(
-		rt2x00pci, &rt2x00pci->atim, rt2500pci_txdone,
-		ATIM_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd))
-	|| rt2500pci_alloc_ring(
-		rt2x00pci, &rt2x00pci->prio, rt2500pci_txdone,
-		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
-	|| rt2500pci_alloc_ring(
-		rt2x00pci, &rt2x00pci->beacon, rt2500pci_beacondone,
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd))) {
-		ERROR("DMA allocation failed.\n");
-		return -ENOMEM;
-	}
-
-	/*
-	 * Initialize rings.
-	 */
-	rt2500pci_init_rxdesc(rt2x00pci, &rt2x00pci->rx);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->tx);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->atim);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->prio);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->beacon);
-
-	return 0;
-}
-
-static void
-rt2500pci_free_rings(struct rt2x00_pci *rt2x00pci)
-{
-	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->rx);
-	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->tx);
-	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->atim);
-	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->prio);
-	rt2500pci_free_ring(rt2x00pci, &rt2x00pci->beacon);
-}
-
-static int
 rt2500pci_init_rings(struct rt2x00_pci *rt2x00pci)
 {
 	u32		reg;
 
+	/*
+	 * Initialize rings.
+	 */
+	rt2500pci_init_rxdesc(rt2x00pci, &rt2x00pci->ring[RING_RX]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_TX]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_ATIM]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_PRIO]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_BEACON]);
+
+	/*
+	 * Initialize registers.
+	 */
 	reg = 0;
-	rt2x00_set_field32(&reg, TXCSR2_TXD_SIZE, rt2x00pci->tx.desc_size);
-	rt2x00_set_field32(&reg, TXCSR2_NUM_TXD, rt2x00pci->tx.stats.limit);
-	rt2x00_set_field32(&reg, TXCSR2_NUM_ATIM, rt2x00pci->atim.stats.limit);
-	rt2x00_set_field32(&reg, TXCSR2_NUM_PRIO, rt2x00pci->prio.stats.limit);
+	rt2x00_set_field32(&reg, TXCSR2_TXD_SIZE,
+		rt2x00pci->ring[RING_TX].desc_size);
+	rt2x00_set_field32(&reg, TXCSR2_NUM_TXD,
+		rt2x00pci->ring[RING_TX].stats.limit);
+	rt2x00_set_field32(&reg, TXCSR2_NUM_ATIM,
+		rt2x00pci->ring[RING_ATIM].stats.limit);
+	rt2x00_set_field32(&reg, TXCSR2_NUM_PRIO,
+		rt2x00pci->ring[RING_PRIO].stats.limit);
 	rt2x00_register_write(rt2x00pci, TXCSR2, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, TXCSR3_TX_RING_REGISTER,
-		rt2x00pci->tx.data_dma);
+		rt2x00pci->ring[RING_TX].data_dma);
 	rt2x00_register_write(rt2x00pci, TXCSR3, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, TXCSR5_PRIO_RING_REGISTER,
-		rt2x00pci->prio.data_dma);
+		rt2x00pci->ring[RING_PRIO].data_dma);
 	rt2x00_register_write(rt2x00pci, TXCSR5, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, TXCSR4_ATIM_RING_REGISTER,
-		rt2x00pci->atim.data_dma);
+		rt2x00pci->ring[RING_ATIM].data_dma);
 	rt2x00_register_write(rt2x00pci, TXCSR4, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, TXCSR6_BEACON_RING_REGISTER,
-		rt2x00pci->beacon.data_dma);
+		rt2x00pci->ring[RING_BEACON].data_dma);
 	rt2x00_register_write(rt2x00pci, TXCSR6, reg);
 
 	reg = 0;
-	rt2x00_set_field32(&reg, RXCSR1_RXD_SIZE, rt2x00pci->rx.desc_size);
-	rt2x00_set_field32(&reg, RXCSR1_NUM_RXD, rt2x00pci->rx.stats.limit);
+	rt2x00_set_field32(&reg, RXCSR1_RXD_SIZE,
+		rt2x00pci->ring[RING_RX].desc_size);
+	rt2x00_set_field32(&reg, RXCSR1_NUM_RXD,
+		rt2x00pci->ring[RING_RX].stats.limit);
 	rt2x00_register_write(rt2x00pci, RXCSR1, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, RXCSR2_RX_RING_REGISTER,
-		rt2x00pci->rx.data_dma);
+		rt2x00pci->ring[RING_RX].data_dma);
 	rt2x00_register_write(rt2x00pci, RXCSR2, reg);
 
 	return 0;
@@ -1328,7 +1352,7 @@ rt2500pci_init_registers(struct rt2x00_pci *rt2x00pci)
 
 	rt2x00_register_read(rt2x00pci, CSR9, &reg);
 	rt2x00_set_field32(&reg, CSR9_MAX_FRAME_UNIT,
-		(rt2x00pci->tx.data_size / 128));
+		(rt2x00pci->ring[RING_RX].data_size / 128));
 	rt2x00_register_write(rt2x00pci, CSR9, reg);
 
 	rt2x00_register_write(rt2x00pci, CNT3, cpu_to_le32(0x3f080000));
@@ -1504,21 +1528,18 @@ rt2500pci_tx(struct net_device *net_dev,
 	struct txd		*txd;
 	u32			reg;
 
-	rt2x00_register_read(rt2x00pci, TXCSR0, &reg);
-
-	if (control->queue == IEEE80211_TX_QUEUE_DATA0) {
-		ring = &rt2x00pci->prio;
-		rt2x00_set_field32(&reg, TXCSR0_KICK_PRIO, 1);
-	} else if (control->queue == IEEE80211_TX_QUEUE_DATA1) {
-		ring = &rt2x00pci->tx;
-		rt2x00_set_field32(&reg, TXCSR0_KICK_TX, 1);
-	} else if (control->queue == IEEE80211_TX_QUEUE_AFTER_BEACON) {
-		ring = &rt2x00pci->atim;
-		rt2x00_set_field32(&reg, TXCSR0_KICK_ATIM, 1);
-	} else {
-		ERROR("Frame received for invalid queue.");
+	/*
+	 * Determine which ring to put packet on.
+	 */
+	ring = rt2x00pci_get_ring(rt2x00pci, control->queue);
+	if (unlikely(!ring)) {
+		ERROR("Attempt to send packet over invalid queue %d.\n",
+			control->queue);
 		return NET_RX_DROP;
 	}
+
+	if (rt2x00_ring_full(ring))
+		return NET_RX_DROP;
 
 	entry = rt2x00_get_data_entry(ring);
 	txd = entry->desc_addr;
@@ -1531,8 +1552,15 @@ rt2500pci_tx(struct net_device *net_dev,
 	rt2500pci_write_tx_desc(rt2x00pci, txd, skb, control);
 	entry->skb = skb;
 
-	rt2x00_ring_index_inc(&rt2x00pci->tx);
+	rt2x00_ring_index_inc(ring);
 
+	rt2x00_register_read(rt2x00pci, TXCSR0, &reg);
+	if (control->queue == IEEE80211_TX_QUEUE_DATA0)
+		rt2x00_set_field32(&reg, TXCSR0_KICK_PRIO, 1);
+	else if (control->queue == IEEE80211_TX_QUEUE_DATA1)
+		rt2x00_set_field32(&reg, TXCSR0_KICK_TX, 1);
+	else if (control->queue == IEEE80211_TX_QUEUE_AFTER_BEACON)
+		rt2x00_set_field32(&reg, TXCSR0_KICK_ATIM, 1);
 	rt2x00_register_write(rt2x00pci, TXCSR0, reg);
 
 	return 0;
@@ -1564,11 +1592,11 @@ rt2500pci_reset(struct net_device *net_dev)
 	/*
 	 * Clear all rings, and reinitialize.
 	 */
-	rt2500pci_init_rxdesc(rt2x00pci, &rt2x00pci->rx);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->tx);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->atim);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->prio);
-	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->beacon);
+	rt2500pci_init_rxdesc(rt2x00pci, &rt2x00pci->ring[RING_RX]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_TX]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_ATIM]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_PRIO]);
+	rt2500pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_BEACON]);
 
 	/*
 	 * Enable RX again.
@@ -1891,12 +1919,11 @@ rt2500pci_conf_tx(struct net_device *net_dev,
 	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
 	struct data_ring	*ring;
 
-	if (queue == IEEE80211_TX_QUEUE_DATA0)
-		ring = &rt2x00pci->prio;
-	else if (queue == IEEE80211_TX_QUEUE_DATA1)
-		ring = &rt2x00pci->tx;
-	else
-		return -EINVAL;
+	ring = rt2x00pci_get_ring(rt2x00pci, queue);
+	if (unlikely(!ring)) {
+		NOTICE("Ignoring configuration for queue %d.\n", queue);
+		return 0;
+	}
 
 	memcpy(&ring->tx_params, params, sizeof(*params));
 
@@ -1927,9 +1954,11 @@ rt2500pci_get_tx_stats(struct net_device *net_dev,
 	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
 
 	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA0],
-		&rt2x00pci->prio.stats, sizeof(rt2x00pci->prio.stats));
+		&rt2x00pci->ring[RING_PRIO].stats,
+		sizeof(rt2x00pci->ring[RING_PRIO].stats));
 	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA1],
-		&rt2x00pci->tx.stats, sizeof(rt2x00pci->tx.stats));
+		&rt2x00pci->ring[RING_TX].stats,
+		sizeof(rt2x00pci->ring[RING_TX].stats));
 
 	return 0;
 }
@@ -1966,7 +1995,7 @@ rt2500pci_beacon_update(struct net_device *net_dev,
 	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
 	struct data_entry	*entry;
 
-	entry = rt2x00_get_data_entry(&rt2x00pci->beacon);
+	entry = rt2x00_get_data_entry(&rt2x00pci->ring[RING_BEACON]);
 
 	/*
 	 * Just in case the ieee80211 doesn't set this,
@@ -2377,7 +2406,7 @@ rt2500pci_init_hw(struct rt2x00_pci *rt2x00pci)
 	 * we can increase performance since we
 	 * will have support for high priority TX frames.
 	 */
-	hw->queues = 2;
+	hw->queues = RING_NUM_TX;
 
 	/*
 	 * RT2500 only supports 802.11b & 802.11g,

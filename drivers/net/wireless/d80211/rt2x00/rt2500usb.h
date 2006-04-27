@@ -718,10 +718,11 @@ struct rt2x00_usb{
 	 */
 	struct ieee80211_rx_status		rx_params;
 
+	u8					atim_available;
+
 	/*
 	 * Alignment.
 	 */
-	u8					__pad1;
 	u16					__pad2;
 
 	/*
@@ -753,18 +754,61 @@ struct rt2x00_usb{
 	struct scanning			*scan;
 
 	/*
-	 * Data rings.
-	 * tx: IEEE80211_TX_QUEUE_DATA1
-	 * atim: IEEE80211_TX_QUEUE_AFTER_BEACON
-	 * prio: IEEE80211_TX_QUEUE_DATA0
-	 * beacon: IEEE80211_TX_QUEUE_BEACON
+	 * Data rings for both RX and TX.
+	 * The first entries must be the normal TX
+	 * rings, followed by a possible ATIM ring
+	 * (when atim is used atim_available must be set)
+	 * after that the beacon and RX ring follow.
 	 */
-	struct data_ring			rx;
-	struct data_ring			tx;
-	struct data_ring			atim;
-	struct data_ring			prio;
-	struct data_ring			beacon;
+	struct data_ring			*ring;
 } __attribute__ ((packed));
+
+static inline struct data_ring*
+rt2x00usb_get_ring(struct rt2x00_usb *rt2x00usb, const int ring)
+{
+	u8					atim;
+
+	atim = rt2x00usb->atim_available;
+
+	/*
+	 * Check if the rings have been allocated.
+	 */
+	if (!rt2x00usb->ring)
+		return NULL;
+
+	/*
+	 * Check for beacon ring, the beacon ring
+	 * is located behing the normal TX and, when available
+	 * the atim ring.
+	 */
+	if (ring == IEEE80211_TX_QUEUE_BEACON)
+		return &rt2x00usb->ring[rt2x00usb->hw.queues + atim];
+
+	if (ring == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
+		return &rt2x00usb->ring[rt2x00usb->hw.queues];
+
+	/*
+	 * Make sure the requested ring does not exceed
+	 * the maximum number of rings.
+	 */
+	if (ring < rt2x00usb->hw.queues)
+		return &rt2x00usb->ring[ring];
+
+	return NULL;
+}
+
+/*
+ * TX ring index number for rt2x00_usb structure.
+ */
+enum ring_index {
+	RING_PRIO			= 0,
+	RING_TX				= 1,
+	RING_ATIM			= 2,
+	RING_BEACON			= 3,
+	RING_RX				= 4,
+	RING_NUM			= 5,
+	RING_NUM_TX			= 2,
+};
 
 /*
  * IEEE stack callback functions declarations.
