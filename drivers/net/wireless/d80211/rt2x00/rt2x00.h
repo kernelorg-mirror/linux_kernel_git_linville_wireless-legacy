@@ -90,7 +90,6 @@ static int rt2x00_debug_level = 0;
 #define RX_ENTRIES			12
 #define TX_ENTRIES			12
 #define ATIM_ENTRIES			1
-#define PRIO_ENTRIES			6
 #define BEACON_ENTRIES			1
 
 /*

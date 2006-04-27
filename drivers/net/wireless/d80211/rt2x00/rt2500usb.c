@@ -996,7 +996,7 @@ rt2500usb_allocate_rings(struct rt2x00_usb *rt2x00usb)
 		ATIM_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd))
 	|| rt2500usb_alloc_ring(
 		rt2x00usb, &rt2x00usb->prio, &rt2500usb_txdone,
-		PRIO_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
+		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
 	|| rt2500usb_alloc_ring(
 		rt2x00usb, &rt2x00usb->beacon, &rt2500usb_beacondone,
 		BEACON_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd))) {
