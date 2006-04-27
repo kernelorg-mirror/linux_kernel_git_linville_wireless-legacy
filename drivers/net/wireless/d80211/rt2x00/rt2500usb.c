@@ -547,6 +547,46 @@ rt2500usb_link_tuner(struct rt2x00_usb *rt2x00usb, char rssi)
 }
 
 /*
+ * Device state switch.
+ * This will put the device to sleep, or awake it.
+ */
+static int
+rt2500usb_set_state(struct rt2x00_usb *rt2x00usb, enum dev_state state)
+{
+	u16			reg;
+	int			counter;
+	char			put_to_sleep;
+
+	put_to_sleep = (state != STATE_AWAKE);
+
+	rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
+	rt2x00_set_field16_nb(&reg, MAC_CSR17_SET_STATE, 1);
+	rt2x00_set_field16_nb(&reg, MAC_CSR17_BBP_DESIRE_STATE, state);
+	rt2x00_set_field16_nb(&reg, MAC_CSR17_RF_DESIRE_STATE, state);
+	rt2x00_set_field16_nb(&reg, MAC_CSR17_PUT_TO_SLEEP, put_to_sleep);
+	rt2x00_register_write(rt2x00usb, MAC_CSR17, reg);
+
+	/*
+	 * Device is not guarenteed to be in the requested state yet.
+	 * We must wait untill the register indicates that the
+	 * device has entered the correct state.
+	 */
+	for (counter = 0; counter < REGISTER_BUSY_COUNT; counter++) {
+		rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
+		if ((rt2x00_get_field16_nb(
+			reg, MAC_CSR17_BBP_CURR_STATE) == state)
+		&& (rt2x00_get_field16_nb(
+			reg, MAC_CSR17_RF_CURR_STATE) == state))
+			return 0;
+		msleep(10);
+	}
+
+	NOTICE("Device failed to %s.\n" , put_to_sleep ? "suspend" : "resume");
+
+	return -EBUSY;
+}
+
+/*
  * TX descriptor initialization
  */
 static void
@@ -1081,6 +1121,9 @@ static int
 rt2500usb_init_registers(struct rt2x00_usb *rt2x00usb)
 {
 	u16			reg;
+
+	if (rt2500usb_set_state(rt2x00usb, STATE_AWAKE))
+		return -EBUSY;
 
 	rt2x00_vendor_request(rt2x00usb, USB_DEVICE_MODE,
 		USB_VENDOR_REQUEST_OUT, USB_MODE_TEST, 0x00, NULL, 0);
@@ -2221,44 +2264,42 @@ rt2500usb_disconnect(struct usb_interface *usb_intf)
 }
 
 #ifdef CONFIG_PM
-static int rt2500usb_resume(struct usb_interface *usb_intf);
-
 static int
 rt2500usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 {
 	struct net_device	*net_dev = usb_get_intfdata(usb_intf);
 	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	int			counter;
-	u16			reg;
 
 	NOTICE("Going to sleep.\n");
 
-	if (ieee80211_netif_oper(net_dev, NETIF_DETACH))
-		return -EBUSY;
-
-	rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_SET_STATE, 1);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_BBP_DESIRE_STATE, 1);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_RF_DESIRE_STATE, 1);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_PUT_TO_SLEEP, 1);
-	rt2x00_register_write(rt2x00usb, MAC_CSR17, reg);
-
 	/*
-	 * Device is not guarenteed to be asleep yet.
-	 * We must wait untill the register indicates
-	 * device has been correctly put to sleep.
+	 * If radio was enabled, stop radio and
+	 * set the resume flag to the radio will be enabled
+	 * when resuming.
 	 */
-	for (counter = 0; counter < REGISTER_BUSY_COUNT; counter++) {
-		rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
-		if ((rt2x00_get_field16_nb(reg, MAC_CSR17_BBP_CURR_STATE) == 1)
-		&& (rt2x00_get_field16_nb(reg, MAC_CSR17_RF_CURR_STATE) == 1))
-	return 0;
-		NOTICE("Waiting for device to sleep.\n");
-		msleep(10);
+	if (GET_FLAG(rt2x00usb, RADIO_ENABLED)) {
+		if (net_dev->stop(net_dev))
+			return -EBUSY;
+		SET_FLAG(rt2x00usb, RADIO_RESUME);
 	}
 
-	rt2500usb_resume(usb_intf);
-	return -EIO;
+	/*
+	 * Set device mode to sleep for power management.
+	 */
+	if (rt2500usb_set_state(rt2x00usb, STATE_SLEEP))
+		return -EBUSY;
+
+	/*
+	 * Uninitialize hardware.
+	 */
+	rt2500usb_uninitialize(net_dev);
+
+	/*
+	 * Decrease usbdev refcount.
+	 */
+	usb_put_dev(interface_to_usbdev(usb_intf));
+
+	return 0;
 }
 
 static int
@@ -2266,18 +2307,39 @@ rt2500usb_resume(struct usb_interface *usb_intf)
 {
 	struct net_device	*net_dev = usb_get_intfdata(usb_intf);
 	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	u16			reg;
 
 	NOTICE("Waking up.\n");
 
-	rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_SET_STATE, 1);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_BBP_DESIRE_STATE, 3);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_RF_DESIRE_STATE, 3);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_PUT_TO_SLEEP, 0);
-	rt2x00_register_write(rt2x00usb, MAC_CSR17, reg);
+	/*
+	 * Increase usbdev refcount.
+	 */
+	usb_get_dev(interface_to_usbdev(usb_intf));
 
-	return ieee80211_netif_oper(net_dev, NETIF_ATTACH);
+	/*
+	 * Initialize hardware.
+	 */
+	if (rt2500usb_initialize(usb_intf, net_dev)) {
+		ERROR("Failed to initialize device.\n");
+		return -ENOMEM;
+	}
+
+	/*
+	 * Set device mode to awake.
+	 */
+	if (rt2500usb_set_state(rt2x00usb, STATE_AWAKE))
+		return -EBUSY;
+
+	/*
+	 * Only enable radio when it was enabled
+	 * when we suspended.
+	 */
+	if (GET_FLAG(rt2x00usb, RADIO_RESUME)) {
+		if (net_dev->open(net_dev))
+			return -EBUSY;
+		CLEAR_FLAG(rt2x00usb, RADIO_RESUME);
+	}
+
+	return 0;
 }
 #endif /* CONFIG_PM */
 
