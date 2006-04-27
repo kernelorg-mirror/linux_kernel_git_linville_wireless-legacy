@@ -397,7 +397,25 @@ rt2400pci_config_bssid(struct rt2x00_pci *rt2x00pci, u8 *bssid)
 }
 
 static void
-rt2400pci_config_mode(struct rt2x00_pci *rt2x00pci, int mode)
+rt2400pci_config_promisc(struct rt2x00_pci *rt2x00pci, int promisc)
+{
+	u32			reg;
+
+	rt2x00_register_read(rt2x00pci, RXCSR0, &reg);
+
+	if (promisc) {
+		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 0);
+		SET_FLAG(rt2x00pci, INTERFACE_PROMISC);
+	} else {
+		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 1);
+		CLEAR_FLAG(rt2x00pci, INTERFACE_PROMISC);
+	}
+
+	rt2x00_register_write(rt2x00pci, RXCSR0, reg);
+}
+
+static void
+rt2400pci_config_type(struct rt2x00_pci *rt2x00pci, int type)
 {
 	u32			reg;
 
@@ -406,17 +424,14 @@ rt2400pci_config_mode(struct rt2x00_pci *rt2x00pci, int mode)
 	 */
 	rt2x00_register_read(rt2x00pci, RXCSR0, &reg);
 
-	if (mode == IW_MODE_ADHOC
-	|| mode == IW_MODE_INFRA
-	|| mode == IW_MODE_AUTO)
+	if (type == IEEE80211_IF_TYPE_IBSS
+	|| type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 1);
 	else
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 0);
 
-	rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 1);
-
 	rt2x00_set_field32(&reg, RXCSR0_DROP_CRC, 1);
-	if (mode == IW_MODE_MONITOR) {
+	if (type == IEEE80211_IF_TYPE_MNTR) {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_PHYSICAL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_CONTROL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_VERSION_ERROR, 0);
@@ -429,17 +444,28 @@ rt2400pci_config_mode(struct rt2x00_pci *rt2x00pci, int mode)
 	rt2x00_register_write(rt2x00pci, RXCSR0, reg);
 
 	/*
+	 * Enable promisc mode when in monitor mode.
+	 */
+	if (type == IEEE80211_IF_TYPE_MNTR)
+		rt2400pci_config_promisc(rt2x00pci, 1);
+
+	/*
 	 * Enable TSF counter.
 	 */
 	rt2x00_register_read(rt2x00pci, CSR14, &reg);
 	rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
-	if (mode == IW_MODE_ADHOC)
+	if (type == IEEE80211_IF_TYPE_IBSS)
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 2);
-	else if (mode == IW_MODE_INFRA)
+	else if (type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 1);
 	else
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
 	rt2x00_register_write(rt2x00pci, CSR14, reg);
+
+	/*
+	 * Update working mode.
+	 */
+	rt2x00pci->type = type;
 }
 
 static void
@@ -631,6 +657,21 @@ rt2400pci_config_rate(struct rt2x00_pci *rt2x00pci, const int rate)
 	reg[3] = cpu_to_le32(0x000b8403 | value);	/* ARCSR5 */
 
 	rt2x00_register_multiwrite(rt2x00pci, ARCSR2, &reg[0], sizeof(reg));
+}
+
+static void
+rt2400pci_config_mac_address(struct rt2x00_pci *rt2x00pci, void *addr)
+{
+	u32			reg[2] = {0, 0};
+
+	rt2x00_set_field32(&reg[0], CSR3_BYTE0, ((u8*)addr)[0]);
+	rt2x00_set_field32(&reg[0], CSR3_BYTE1, ((u8*)addr)[1]);
+	rt2x00_set_field32(&reg[0], CSR3_BYTE2, ((u8*)addr)[2]);
+	rt2x00_set_field32(&reg[0], CSR3_BYTE3, ((u8*)addr)[3]);
+	rt2x00_set_field32(&reg[1], CSR4_BYTE4, ((u8*)addr)[4]);
+	rt2x00_set_field32(&reg[1], CSR4_BYTE5, ((u8*)addr)[5]);
+
+	rt2x00_register_multiwrite(rt2x00pci, CSR3, &reg[0], sizeof(reg));
 }
 
 /*
@@ -865,16 +906,16 @@ rt2400pci_write_tx_desc(
 static void
 rt2400pci_beacondone(void *data)
 {
-	struct data_ring		*ring = (struct data_ring*)data;
-	struct sk_buff			*skb;
+	struct data_ring	*ring = (struct data_ring*)data;
+	struct rt2x00_pci	*rt2x00pci =
+		ieee80211_dev_hw_data(ring->net_dev);
+	struct sk_buff		*skb;
 	struct ieee80211_tx_control	beacon;
 
 	memset(&beacon, 0x00, sizeof(beacon));
 
-	/*
-	 * TODO: What value should be passed as bss_idx?
-	 */
-	skb = ieee80211_beacon_get(ring->net_dev, 0, &beacon);
+	skb = ieee80211_beacon_get(ring->net_dev,
+		rt2x00pci->interface_id, &beacon);
 	if (!skb)
 		return;
 
@@ -1478,8 +1519,6 @@ rt2400pci_tx(struct net_device *net_dev,
 	struct txd		*txd;
 	u32			reg;
 
-	rt2x00_register_read(rt2x00pci, TXCSR0, &reg);
-
 	/*
 	 * Determine which ring to put packet on.
 	 */
@@ -1585,7 +1624,6 @@ rt2400pci_open(struct net_device *net_dev)
 	 */
 	if (rt2400pci_init_rings(rt2x00pci)
 	|| rt2400pci_init_registers(rt2x00pci)
-	|| rt2400pci_set_mac_address(net_dev, &net_dev->dev_addr)
 	|| rt2400pci_init_bbp(rt2x00pci)) {
 		ERROR("Register initialization failed.\n");
 		goto exit_fail;
@@ -1687,6 +1725,44 @@ rt2400pci_stop(struct net_device *net_dev)
 	return 0;
 }
 
+static int
+rt2400pci_add_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf)
+{
+	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
+
+	/*
+	 * We only support 1 single working mode.
+	 */
+	if (GET_FLAG(rt2x00pci, INTERFACE_INITIALIZED))
+		return -ENOBUFS;
+
+	rt2x00pci->interface_id = conf->if_id;
+
+	rt2400pci_config_mac_address(rt2x00pci, conf->mac_addr);
+
+	SET_FLAG(rt2x00pci, INTERFACE_INITIALIZED);
+
+	return 0;
+}
+
+static void
+rt2400pci_remove_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf)
+{
+	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
+
+	/*
+	 * We only support 1 single working mode.
+	 */
+	if (!GET_FLAG(rt2x00pci, INTERFACE_INITIALIZED))
+		return;
+
+	rt2x00pci->interface_id = 0;
+
+	CLEAR_FLAG(rt2x00pci, INTERFACE_INITIALIZED);
+}
+
 static void
 rt2400pci_config_update(void *data)
 {
@@ -1695,7 +1771,7 @@ rt2400pci_config_update(void *data)
 	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(net_dev);
 
 	rt2400pci_config_bssid(rt2x00pci, conf->client_bssid);
-	rt2400pci_config_mode(rt2x00pci, conf->mode);
+	rt2400pci_config_type(rt2x00pci, conf->mode);
 	rt2400pci_config_channel(rt2x00pci,
 		conf->channel_val, conf->channel, conf->freq);
 	rt2400pci_config_txpower(rt2x00pci, conf->power_level);
@@ -1716,9 +1792,48 @@ rt2400pci_config(struct net_device *net_dev, struct ieee80211_conf *conf)
 	/*
 	 * Queue work.
 	 */
-	queue_work(rt2x00pci->workqueue, &rt2x00pci->config_work);
+	return !queue_work(rt2x00pci->workqueue, &rt2x00pci->config_work);
+}
+
+static int
+rt2400pci_config_interface(struct net_device *net_dev, int if_id,
+	struct ieee80211_if_conf *conf)
+{
+	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
+
+	rt2400pci_config_type(rt2x00pci, conf->type);
+
+	/*
+	 * When configuring monitor mode, we are done now.
+	 */
+	if (rt2x00pci->type == IEEE80211_IF_TYPE_MNTR)
+		return 0;
+
+	rt2400pci_config_bssid(rt2x00pci, conf->bssid);
 
 	return 0;
+ }
+
+static void
+rt2400pci_set_multicast_list(struct net_device *net_dev,
+	unsigned short flags, int mc_count)
+{
+	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
+
+	/*
+	 * Monitor mode works with PROMISC mode forced on,
+	 * so there is nothing to be done here.
+	 */
+	if (rt2x00pci->type == IEEE80211_IF_TYPE_MNTR)
+		return;
+
+	if (GET_FLAG(rt2x00pci, INTERFACE_PROMISC)) {
+		if (!(flags & IFF_PROMISC))
+			rt2400pci_config_promisc(rt2x00pci, 0);
+	} else {
+		if (flags & IFF_PROMISC)
+			rt2400pci_config_promisc(rt2x00pci, 1);
+	}
 }
 
 static void
@@ -1846,24 +1961,6 @@ rt2400pci_get_stats(struct net_device *net_dev,
 		rt2x00_get_field32(reg, CNT0_FCS_ERROR);
 
 	memcpy(stats, &rt2x00pci->low_level_stats, sizeof(*stats));
-
-	return 0;
-}
-
-static int
-rt2400pci_set_mac_address(struct net_device *net_dev, void *addr)
-{
-	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
-	u32			reg[2] = { 0, 0 };
-
-	rt2x00_set_field32(&reg[0], CSR3_BYTE0, *((u8*)addr));
-	rt2x00_set_field32(&reg[0], CSR3_BYTE1, *((u8*)addr + 1));
-	rt2x00_set_field32(&reg[0], CSR3_BYTE2, *((u8*)addr + 2));
-	rt2x00_set_field32(&reg[0], CSR3_BYTE3, *((u8*)addr + 3));
-	rt2x00_set_field32(&reg[1], CSR4_BYTE4, *((u8*)addr + 4));
-	rt2x00_set_field32(&reg[1], CSR4_BYTE5, *((u8*)addr + 5));
-
-	rt2x00_register_multiwrite(rt2x00pci, CSR3, &reg[0], sizeof(reg));
 
 	return 0;
 }
@@ -2197,10 +2294,13 @@ rt2400pci_init_hw(struct rt2x00_pci *rt2x00pci)
 	hw->reset		= rt2400pci_reset;
 	hw->open		= rt2400pci_open;
 	hw->stop		= rt2400pci_stop;
+	hw->add_interface	= rt2400pci_add_interface;
+	hw->remove_interface	= rt2400pci_remove_interface;
 	hw->config		= rt2400pci_config;
+	hw->config_interface	= rt2400pci_config_interface;
+	hw->set_multicast_list	= rt2400pci_set_multicast_list;
 	hw->passive_scan	= rt2400pci_passive_scan;
 	hw->get_stats		= rt2400pci_get_stats;
-	hw->set_mac_address	= rt2400pci_set_mac_address;
 	hw->set_retry_limit	= rt2400pci_set_retry_limit;
 	hw->conf_tx		= rt2400pci_conf_tx;
 	hw->get_tx_stats	= rt2400pci_get_tx_stats;
@@ -2223,6 +2323,7 @@ rt2400pci_init_hw(struct rt2x00_pci *rt2x00pci)
 	hw->no_tkip_wmm_hwaccel = 1;
 	hw->extra_hdr_room = 0;
 	hw->device_strips_mic = 0;
+	hw->monitor_during_oper = 1;
 	hw->fraglist = 0;
 
 	/*

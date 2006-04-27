@@ -1113,13 +1113,20 @@ static int rt2500pci_tx(struct net_device *net_dev,
 static int rt2500pci_reset(struct net_device *net_dev);
 static int rt2500pci_open(struct net_device *net_dev);
 static int rt2500pci_stop(struct net_device *net_dev);
+static int rt2500pci_add_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf);
+static void rt2500pci_remove_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf);
 static int rt2500pci_config(struct net_device *net_dev,
 	struct ieee80211_conf *conf);
+static int rt2500pci_config_interface(struct net_device *net_dev, int if_id,
+	struct ieee80211_if_conf *conf);
+static void rt2500pci_set_multicast_list(struct net_device *net_dev,
+	unsigned short flags, int mc_count);
 static int rt2500pci_passive_scan(struct net_device *net_dev,
 	int state, struct ieee80211_scan_conf *conf);
 static int rt2500pci_get_stats(struct net_device *net_dev,
 	struct ieee80211_low_level_stats *stats);
-static int rt2500pci_set_mac_address(struct net_device *net_dev, void *addr);
 static int rt2500pci_set_retry_limit(struct net_device *net_dev,
 	u32 short_retry, u32 long_retry);
 static int rt2500pci_conf_tx(struct net_device *net_dev,
@@ -1131,5 +1138,9 @@ static void rt2500pci_reset_tsf(struct net_device *net_dev);
 static int rt2500pci_beacon_update(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 static int rt2500pci_tx_last_beacon(struct net_device *net_dev);
+
+static int rt2500pci_initialize(struct pci_dev *pci_dev,
+	struct net_device *net_dev);
+static void rt2500pci_uninitialize(struct net_device *net_dev);
 
 #endif /* RT2500PCI_H */

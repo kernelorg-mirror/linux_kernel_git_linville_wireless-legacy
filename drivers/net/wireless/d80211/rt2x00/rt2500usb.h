@@ -633,18 +633,29 @@ static int rt2500usb_tx(struct net_device *net_dev,
 static int rt2500usb_reset(struct net_device *net_dev);
 static int rt2500usb_open(struct net_device *net_dev);
 static int rt2500usb_stop(struct net_device *net_dev);
+static int rt2500usb_add_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf);
+static void rt2500usb_remove_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf);
 static int rt2500usb_config(struct net_device *net_dev,
 	struct ieee80211_conf *conf);
+static int rt2500usb_config_interface(struct net_device *net_dev, int if_id,
+	struct ieee80211_if_conf *conf);
+static void rt2500usb_set_multicast_list(struct net_device *net_dev,
+	unsigned short flags, int mc_count);
 static int rt2500usb_passive_scan(struct net_device *net_dev,
 	int state, struct ieee80211_scan_conf *conf);
 static int rt2500usb_get_stats(struct net_device *net_dev,
 	struct ieee80211_low_level_stats *stats);
-static int rt2500usb_set_mac_address(struct net_device *net_dev, void *addr);
 static int rt2500usb_conf_tx(struct net_device *net_dev,
 	int queue, const struct ieee80211_tx_queue_params *params);
 static int rt2500usb_get_tx_stats(struct net_device *net_dev,
 	struct ieee80211_tx_queue_stats *stats);
 static int rt2500usb_beacon_update(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
+
+static int rt2500usb_initialize(struct usb_interface *usb_intf,
+	struct net_device *net_dev);
+static void rt2500usb_uninitialize(struct net_device *net_dev);
 
 #endif /* RT2500USB_H */

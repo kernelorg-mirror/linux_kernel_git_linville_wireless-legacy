@@ -249,7 +249,25 @@ rt2500usb_config_bssid(struct rt2x00_usb *rt2x00usb, u8 *bssid)
 }
 
 static void
-rt2500usb_config_mode(struct rt2x00_usb *rt2x00usb, int mode)
+rt2500usb_config_promisc(struct rt2x00_usb *rt2x00usb, int promisc)
+{
+	u16			reg;
+
+	rt2x00_register_read(rt2x00usb, TXRX_CSR2, &reg);
+
+	if (promisc) {
+		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_NOT_TO_ME, 0);
+		SET_FLAG(rt2x00usb, INTERFACE_PROMISC);
+	} else {
+		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_NOT_TO_ME, 1);
+		CLEAR_FLAG(rt2x00usb, INTERFACE_PROMISC);
+	}
+
+	rt2x00_register_write(rt2x00usb, TXRX_CSR2, reg);
+}
+
+static void
+rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
 {
 	u16			reg;
 
@@ -258,17 +276,14 @@ rt2500usb_config_mode(struct rt2x00_usb *rt2x00usb, int mode)
 	 */
 	rt2x00_register_read(rt2x00usb, TXRX_CSR2, &reg);
 
-	if (mode == IW_MODE_ADHOC
-	|| mode == IW_MODE_INFRA
-	|| mode == IW_MODE_AUTO)
+	if (type == IEEE80211_IF_TYPE_IBSS
+	|| type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_TODS, 1);
 	else
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_TODS, 0);
 
-	rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_NOT_TO_ME, 1);
-
 	rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_CRC, 1);
-	if (mode == IW_MODE_MONITOR) {
+	if (type == IEEE80211_IF_TYPE_MNTR) {
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_PHYSICAL, 0);
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_CONTROL, 0);
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_VERSION_ERROR, 0);
@@ -279,6 +294,30 @@ rt2500usb_config_mode(struct rt2x00_usb *rt2x00usb, int mode)
 	}
 
 	rt2x00_register_write(rt2x00usb, TXRX_CSR2, reg);
+
+	/*
+	 * Enable promisc mode when in monitor mode.
+	 */
+	if (type == IEEE80211_IF_TYPE_MNTR)
+		rt2500usb_config_promisc(rt2x00usb, 1);
+
+	/*
+	 * Enable TSF counter
+	 */
+	rt2x00_register_read(rt2x00usb, TXRX_CSR19, &reg);
+	rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_COUNT, 1);
+	if (type == IEEE80211_IF_TYPE_IBSS)
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 2);
+	else if (type == IEEE80211_IF_TYPE_STA)
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 1);
+	else
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 0);
+	rt2x00_register_write(rt2x00usb, TXRX_CSR19, reg);
+
+	/*
+	 * Update working mode.
+	 */
+	rt2x00usb->type = type;
 }
 
 static void
@@ -467,6 +506,22 @@ rt2500usb_config_rate(struct rt2x00_usb *rt2x00usb, const int rate)
 	else
 		reg &= ~0x0004;
 	rt2x00_register_write(rt2x00usb, TXRX_CSR10, reg);
+}
+
+static void
+rt2500usb_config_mac_address(struct net_device *net_dev, void *addr)
+{
+	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	u16			reg[3] = {0, 0, 0};
+
+	rt2x00_set_field16_nb(&reg[0], MAC_CSR2_BYTE0, ((u8*)addr)[0]);
+	rt2x00_set_field16_nb(&reg[0], MAC_CSR2_BYTE1, ((u8*)addr)[1]);
+	rt2x00_set_field16_nb(&reg[1], MAC_CSR3_BYTE2, ((u8*)addr)[2]);
+	rt2x00_set_field16_nb(&reg[1], MAC_CSR3_BYTE3, ((u8*)addr)[3]);
+	rt2x00_set_field16_nb(&reg[2], MAC_CSR4_BYTE4, ((u8*)addr)[4]);
+	rt2x00_set_field16_nb(&reg[2], MAC_CSR4_BYTE5, ((u8*)addr)[5]);
+
+	rt2x00_register_multiwrite(rt2x00usb, MAC_CSR2, &reg[0], sizeof(reg));
 }
 
 /*
@@ -739,16 +794,16 @@ rt2500usb_write_tx_desc(
 static void
 rt2500usb_beacondone(void *data)
 {
-	struct data_ring		*ring = (struct data_ring*)data;
-	struct sk_buff			*skb;
+	struct data_ring	*ring = (struct data_ring*)data;
+	struct rt2x00_usb	*rt2x00usb =
+		ieee80211_dev_hw_data(ring->net_dev);
+	struct sk_buff		*skb;
 	struct ieee80211_tx_control	beacon;
 
 	memset(&beacon, 0x00, sizeof(beacon));
 
-	/*
-	 * TODO: What value should be passed as bss_idx?
-	 */
-	skb = ieee80211_beacon_get(ring->net_dev, 0, &beacon);
+	skb = ieee80211_beacon_get(ring->net_dev,
+		rt2x00usb->interface_id, &beacon);
 	if (!skb)
 		return;
 
@@ -1370,7 +1425,6 @@ rt2500usb_open(struct net_device *net_dev)
 	 */
 	if (rt2500usb_init_rings(rt2x00usb)
 	|| rt2500usb_init_registers(rt2x00usb)
-	|| rt2500usb_set_mac_address(net_dev, &net_dev->dev_addr)
 	|| rt2500usb_init_bbp(rt2x00usb)) {
 		ERROR("Register initialization failed.\n");
 		goto exit_fail;
@@ -1447,6 +1501,44 @@ rt2500usb_stop(struct net_device *net_dev)
 	return 0;
 }
 
+static int
+rt2500usb_add_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf)
+{
+	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+
+	/*
+	 * We only support 1 single working mode.
+	 */
+	if (GET_FLAG(rt2x00usb, INTERFACE_INITIALIZED))
+		return -ENOBUFS;
+
+	rt2x00usb->interface_id = conf->if_id;
+
+	rt2500usb_config_mac_address(rt2x00usb, conf->mac_addr);
+
+	SET_FLAG(rt2x00usb, INTERFACE_INITIALIZED);
+
+	return 0;
+}
+
+static void
+rt2500usb_remove_interface(struct net_device *net_dev,
+	struct ieee80211_if_init_conf *conf)
+{
+	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+
+	/*
+	 * We only support 1 single working mode.
+	 */
+	if (!GET_FLAG(rt2x00usb, INTERFACE_INITIALIZED))
+		return;
+
+	rt2x00usb->interface_id = 0;
+
+	CLEAR_FLAG(rt2x00usb, INTERFACE_INITIALIZED);
+}
+
 static void
 rt2500usb_config_update(void *data)
 {
@@ -1456,7 +1548,7 @@ rt2500usb_config_update(void *data)
 	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(net_dev);
 
 	rt2500usb_config_bssid(rt2x00usb, conf->client_bssid);
-	rt2500usb_config_mode(rt2x00usb, conf->mode);
+	rt2500usb_config_type(rt2x00usb, conf->mode);
 	rt2500usb_config_channel(rt2x00usb,
 		conf->channel_val, conf->channel, conf->freq,
 		conf->power_level);
@@ -1477,9 +1569,48 @@ rt2500usb_config(struct net_device *net_dev, struct ieee80211_conf *conf)
 	/*
 	 * Queue work.
 	 */
-	queue_work(rt2x00usb->workqueue, &rt2x00usb->config_work);
+	return !queue_work(rt2x00usb->workqueue, &rt2x00usb->config_work);
+}
+
+static int
+rt2500usb_config_interface(struct net_device *net_dev, int if_id,
+	struct ieee80211_if_conf *conf)
+{
+	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+
+	rt2500usb_config_type(rt2x00usb, conf->type);
+
+	/*
+	 * When configuring monitor mode, we are done now.
+	 */
+	if (conf->type == IEEE80211_IF_TYPE_MNTR)
+		return 0;
+
+	rt2500usb_config_bssid(rt2x00usb, conf->bssid);
 
 	return 0;
+}
+
+static void
+rt2500usb_set_multicast_list(struct net_device *net_dev,
+	unsigned short flags, int mc_count)
+{
+	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+
+	/*
+	 * Monitor mode works with PROMISC mode forced on,
+	 * so there is nothing to be done here.
+	 */
+	if (rt2x00usb->type == IEEE80211_IF_TYPE_MNTR)
+		return;
+
+	if (GET_FLAG(rt2x00usb, INTERFACE_PROMISC)) {
+		if (!(flags & IFF_PROMISC))
+			rt2500usb_config_promisc(rt2x00usb, 0);
+	} else {
+		if (flags & IFF_PROMISC)
+			rt2500usb_config_promisc(rt2x00usb, 1);
+	}
 }
 
 static void
@@ -1603,24 +1734,6 @@ rt2500usb_get_stats(struct net_device *net_dev,
 		rt2x00_get_field16(reg, STA_CSR0_FCS_ERROR);
 
 	memcpy(stats, &rt2x00usb->low_level_stats, sizeof(*stats));
-
-	return 0;
-}
-
-static int
-rt2500usb_set_mac_address(struct net_device *net_dev, void *addr)
-{
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	u16			reg[3] = { 0, 0, 0 };
-
-	rt2x00_set_field16_nb(&reg[0], MAC_CSR2_BYTE0, *((u8*)addr));
-	rt2x00_set_field16_nb(&reg[0], MAC_CSR2_BYTE1, *((u8*)addr + 1));
-	rt2x00_set_field16_nb(&reg[1], MAC_CSR3_BYTE2, *((u8*)addr + 2));
-	rt2x00_set_field16_nb(&reg[1], MAC_CSR3_BYTE3, *((u8*)addr + 3));
-	rt2x00_set_field16_nb(&reg[2], MAC_CSR4_BYTE4, *((u8*)addr + 4));
-	rt2x00_set_field16_nb(&reg[2], MAC_CSR4_BYTE5, *((u8*)addr + 5));
-
-	rt2x00_register_multiwrite(rt2x00usb, MAC_CSR2, &reg[0], sizeof(reg));
 
 	return 0;
 }
@@ -1781,20 +1894,20 @@ rt2500usb_init_mac(struct rt2x00_usb *rt2x00usb)
 	 */
 	rt2x00_eeprom_multiread(rt2x00usb, EEPROM_MAC_ADDR, &eeprom[0], 6);
 
-	net_dev->dev_addr[0] = rt2x00_get_field16(eeprom[0], MAC_CSR2_BYTE0);
-	net_dev->dev_addr[1] = rt2x00_get_field16(eeprom[0], MAC_CSR2_BYTE1);
-	net_dev->dev_addr[2] = rt2x00_get_field16(eeprom[1], MAC_CSR3_BYTE2);
-	net_dev->dev_addr[3] = rt2x00_get_field16(eeprom[1], MAC_CSR3_BYTE3);
-	net_dev->dev_addr[4] = rt2x00_get_field16(eeprom[2], MAC_CSR4_BYTE4);
-	net_dev->dev_addr[5] = rt2x00_get_field16(eeprom[2], MAC_CSR4_BYTE5);
+	net_dev->dev_addr[0] = rt2x00_get_field16(eeprom[0],
+					EEPROM_MAC_ADDR_BYTE0);
+	net_dev->dev_addr[1] = rt2x00_get_field16(eeprom[0],
+					EEPROM_MAC_ADDR_BYTE1);
+	net_dev->dev_addr[2] = rt2x00_get_field16(eeprom[1],
+					EEPROM_MAC_ADDR_BYTE2);
+	net_dev->dev_addr[3] = rt2x00_get_field16(eeprom[1],
+					EEPROM_MAC_ADDR_BYTE3);
+	net_dev->dev_addr[4] = rt2x00_get_field16(eeprom[2],
+					EEPROM_MAC_ADDR_BYTE4);
+	net_dev->dev_addr[5] = rt2x00_get_field16(eeprom[2],
+					EEPROM_MAC_ADDR_BYTE5);
 
 	net_dev->addr_len = 6;
-
-	/*
-	 * Write MAC address to register.
-	 */
-	rt2x00_register_multiwrite(rt2x00usb, MAC_CSR2,
-		&eeprom[0], sizeof(reg));
 
 	return 0;
 }
@@ -2046,10 +2159,13 @@ rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 	hw->reset		= rt2500usb_reset;
 	hw->open		= rt2500usb_open;
 	hw->stop		= rt2500usb_stop;
+	hw->add_interface	= rt2500usb_add_interface;
+	hw->remove_interface	= rt2500usb_remove_interface;
 	hw->config		= rt2500usb_config;
+	hw->config_interface	= rt2500usb_config_interface;
+	hw->set_multicast_list	= rt2500usb_set_multicast_list;
 	hw->passive_scan	= rt2500usb_passive_scan;
 	hw->get_stats		= rt2500usb_get_stats;
-	hw->set_mac_address	= rt2500usb_set_mac_address;
 	hw->conf_tx		= rt2500usb_conf_tx;
 	hw->get_tx_stats	= rt2500usb_get_tx_stats;
 	hw->beacon_update	= rt2500usb_beacon_update;
@@ -2068,6 +2184,7 @@ rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 	hw->no_tkip_wmm_hwaccel = 1;
 	hw->extra_hdr_room = 0;
 	hw->device_strips_mic = 0;
+	hw->monitor_during_oper = 1;
 	hw->fraglist = 0;
 	hw->channel_change_time = 500;
 
