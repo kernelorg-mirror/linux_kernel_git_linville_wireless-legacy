@@ -485,6 +485,68 @@ rt2500usb_config_rate(struct rt2x00_usb *rt2x00usb, const int rate)
 }
 
 /*
+ * Link tuning
+ */
+static void
+rt2500usb_link_tuner(struct rt2x00_usb *rt2x00usb, char rssi)
+{
+	u16			reg;
+	u8			reg_r17;
+	u8			up_bound;
+	u8			low_bound;
+
+	/*
+	 * Don't perform any tuning during scan.
+	 */
+	if (rt2x00usb->scan)
+		return;
+
+	low_bound = 0x32;
+	if (rssi >= 43)
+		up_bound = 0x40;
+	else
+		up_bound = 0x40 - (43 - rssi);
+	if (up_bound < low_bound)
+		up_bound = low_bound;
+
+	if (rssi > 75) {
+		rt2x00_bbp_write(rt2x00usb, 24, 0x70);
+		rt2x00_bbp_write(rt2x00usb, 25, 0x40);
+		rt2x00_bbp_write(rt2x00usb, 61, 0x6d);
+	} else {
+		rt2x00_bbp_write(rt2x00usb, 24, 0x80);
+		rt2x00_bbp_write(rt2x00usb, 25, 0x50);
+		rt2x00_bbp_write(rt2x00usb, 61, 0x60);
+	}
+
+	rt2x00_bbp_read(rt2x00usb, 17, &reg_r17);
+
+	if (rssi > 80) {
+		if (reg_r17 != 0x60)
+			rt2x00_bbp_write(rt2x00usb, 17, 0x60);
+		return;
+	} else if (rssi >= 62) {
+		if (reg_r17 != 0x48)
+			rt2x00_bbp_write(rt2x00usb, 17, 0x48);
+		return;
+	} else if (rssi >= 46) {
+		if (reg_r17 != 0x41)
+			rt2x00_bbp_write(rt2x00usb, 17, 0x41);
+		return;
+	} else if (reg_r17 > up_bound) {
+		rt2x00_bbp_write(rt2x00usb, 17, up_bound);
+		return;
+	}
+
+	rt2x00_register_read(rt2x00usb, STA_CSR3, &reg);
+
+	if (reg > 512 && reg_r17 < up_bound)
+		rt2x00_bbp_write(rt2x00usb, 17, ++reg_r17);
+	else if (reg < 100 && reg_r17 > low_bound)
+		rt2x00_bbp_write(rt2x00usb, 17, --reg_r17);
+}
+
+/*
  * TX descriptor initialization
  */
 static void
@@ -636,6 +698,14 @@ rt2500usb_rxdone(void *data)
 	struct sk_buff		*skb;
 	struct rxd		*rxd;
 	u16			size;
+	u8			rssi_count;
+	char			total_rssi;
+
+	/*
+	 * Initialize variable for average RSSI calculation.
+	 */
+	rssi_count = 0;
+	total_rssi = 0;
 
 	while (1) {
 		entry = rt2x00_get_data_entry(ring);
@@ -670,13 +740,25 @@ rt2500usb_rxdone(void *data)
 
 			memcpy(skb_put(skb, size), entry->data_addr, size);
 
+			ring->params.rx.ssi =
+				rt2x00_get_field32(rxd->word1, RXD_W1_RSSI);
+
 			__ieee80211_rx(net_dev, skb, &ring->params.rx);
+
+			rssi_count++;
+			total_rssi += ring->params.rx.ssi;
 		}
 
 		usb_submit_urb(entry->urb, GFP_ATOMIC);
 
 		rt2x00_ring_index_inc(ring);
 	}
+
+	/*
+	 * Tune link for optimal performance.
+	 */
+	if (total_rssi && rssi_count)
+		rt2500usb_link_tuner(rt2x00usb, total_rssi / rssi_count);
 }
 
 static void
