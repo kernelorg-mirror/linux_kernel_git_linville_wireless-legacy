@@ -44,6 +44,9 @@
  * and should be switched on using the module parameter.
  */
 #ifdef CONFIG_RT2X00_DEBUG
+/*
+ * Module parameter.
+ */
 static int rt2x00_debug_level = 0;
 #define DEBUG_PRINTK(__message...) \
 	do { if (rt2x00_debug_level) printk(__message); } while (0)

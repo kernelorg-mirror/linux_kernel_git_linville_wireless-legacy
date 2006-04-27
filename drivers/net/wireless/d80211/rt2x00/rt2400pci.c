@@ -1003,7 +1003,7 @@ rt2400pci_txdone(void *data)
 	int			tx_status;
 	int			ack;
 
-	 while (!rt2x00_ring_empty(ring)) {
+	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
 		txd = entry->desc_addr;
 
@@ -1212,7 +1212,7 @@ rt2400pci_free_ring(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 			ring->data_addr, ring->data_dma);
 	ring->data_addr = NULL;
 
-		kfree(ring->entry);
+	kfree(ring->entry);
 	ring->entry = NULL;
 }
 
@@ -1318,6 +1318,9 @@ rt2400pci_init_rings(struct rt2x00_pci *rt2x00pci)
 {
 	u32		reg;
 
+	/*
+	 * Initialize rings.
+	 */
 	rt2400pci_init_rxdesc(rt2x00pci, &rt2x00pci->ring[RING_RX]);
 	rt2400pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_TX]);
 	rt2400pci_init_txdesc(rt2x00pci, &rt2x00pci->ring[RING_ATIM]);
@@ -1847,7 +1850,7 @@ rt2400pci_config_interface(struct net_device *net_dev, int if_id,
 	rt2400pci_config_bssid(rt2x00pci, conf->bssid);
 
 	return 0;
- }
+}
 
 static void
 rt2400pci_set_multicast_list(struct net_device *net_dev,

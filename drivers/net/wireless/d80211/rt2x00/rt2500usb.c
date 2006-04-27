@@ -335,7 +335,7 @@ rt2500usb_config_channel(struct rt2x00_usb *rt2x00usb,
 	|| rt2x00_rf(&rt2x00usb->chip, RF2524)
 	|| rt2x00_rf(&rt2x00usb->chip, RF2525))
 	&& channel == 14)
-			rf4 &= ~0x00000018;
+		rf4 &= ~0x00000018;
 
 	if (rt2x00_rf(&rt2x00usb->chip, RF2525E)) {
 		if (channel & 0x01)
@@ -951,7 +951,7 @@ rt2500usb_txdone(void *data)
 		 * Check if we have received an
 		 * ACK response when ACK was requested and status
 		 * was succesfull.
-		*/
+		 */
 		entry->tx_status.ack = 0;
 		if (ack && (entry->urb->status == TX_SUCCESS))
 			entry->tx_status.ack = 1;
@@ -2071,12 +2071,12 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 
 		for (counter = 0; counter < ARRAY_SIZE(vals); counter++)
 			channels[counter].val = vals[counter];
-		}
+	}
 
 		/*
 	 * Set TX power, each EEPROM TXpower entry
 	 * contains the TXpower value for 2 channels.
-		 */
+	 */
 	for (counter = 0; counter < EEPROM_TXPOWER_SIZE; counter++) {
 		rt2x00_eeprom_read(rt2x00usb,
 			EEPROM_TXPOWER_START + counter, &eeprom);
@@ -2090,7 +2090,7 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_2);
 		if (channels[(counter * 2) + 1].power_level > 0x20)
 			channels[(counter * 2) + 1].power_level = 0x18;
-		}
+	}
 
 	/*
 	 * Set device specific, but channel independent RF values.
@@ -2301,7 +2301,6 @@ rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 	hw->modes[0].mode = MODE_IEEE80211G;
 	hw->modes[0].num_channels = 14;
 	hw->modes[0].num_rates = 12;
-
 
 	/*
 	 * Intitialize 802.11b

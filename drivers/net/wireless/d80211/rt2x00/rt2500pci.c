@@ -487,7 +487,7 @@ rt2500pci_config_channel(struct rt2x00_pci *rt2x00pci,
 
 	if (rt2x00_rf(&rt2x00pci->chip, RF5222)) {
 		if (channel < 14) {
-		rf1 = cpu_to_le32(0x00022020);
+			rf1 = cpu_to_le32(0x00022020);
 			rf4 = cpu_to_le32(0x00000a0b);
 		} else if (channel == 14) {
 			rf1 = cpu_to_le32(0x00022010);
@@ -501,7 +501,7 @@ rt2500pci_config_channel(struct rt2x00_pci *rt2x00pci,
 		} else if (channel < 161) {
 			rf1 = cpu_to_le32(0x00022020);
 			rf4 = cpu_to_le32(0x00000a07);
-	}
+		}
 	}
 
 	INFO("Switching channel. RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, "
@@ -1091,7 +1091,7 @@ rt2500pci_txdone(void *data)
 	int			tx_status;
 	int			ack;
 
-	 while (!rt2x00_ring_empty(ring)) {
+	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
 		txd = entry->desc_addr;
 
@@ -1301,7 +1301,7 @@ rt2500pci_free_ring(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 			ring->data_addr, ring->data_dma);
 	ring->data_addr = NULL;
 
-		kfree(ring->entry);
+	kfree(ring->entry);
 	ring->entry = NULL;
 }
 
@@ -2438,7 +2438,7 @@ rt2500pci_init_hw_channels(struct rt2x00_pci *rt2x00pci,
 		for (counter = 0; counter < ARRAY_SIZE(vals); counter++)
 			channels[counter].val =
 				cpu_to_le32(vals[counter] | rf2_base);
-		}
+	}
 	if (rt2x00_rf(&rt2x00pci->chip, RF5222)) {
 		static u32 vals[] = {
 			0x00018896, 0x0001889a, 0x0001889e, 0x000188a2,
@@ -2453,7 +2453,7 @@ rt2500pci_init_hw_channels(struct rt2x00_pci *rt2x00pci,
 	
 		for (counter = 0; counter < ARRAY_SIZE(vals); counter++)
 			(chan++)->val = cpu_to_le32(vals[counter]);
-		}
+	}
 
 	/*
 	 * Set TX power, each EEPROM TXpower entry
@@ -2472,7 +2472,7 @@ rt2500pci_init_hw_channels(struct rt2x00_pci *rt2x00pci,
 			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_2);
 		if (channels[(counter * 2) + 1].power_level > 0x20)
 			channels[(counter * 2) + 1].power_level = 0x18;
-		}
+	}
 
 	/*
 	 * Set device specific, but channel independent RF values.
