@@ -1480,8 +1480,6 @@ static int
 rt2500usb_stop(struct net_device *net_dev)
 {
 	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	struct data_entry	*entry;
-	int			counter;
 	u16			reg;
 
 	CLEAR_FLAG(rt2x00usb, RADIO_ENABLED);
@@ -1498,11 +1496,6 @@ rt2500usb_stop(struct net_device *net_dev)
 	 */
 	rt2500usb_disable_led(rt2x00usb);
 
-	entry = (struct data_entry*)rt2x00usb->ring[RING_RX].entry;
-	for (counter = 0; counter < rt2x00usb->ring[RING_RX].stats.limit; counter++) {
-		usb_kill_urb(entry[counter].urb);
-	}
-
 	rt2x00_vendor_request(rt2x00usb, USB_RX_CONTROL,
 		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0);
 
@@ -1516,6 +1509,11 @@ rt2500usb_stop(struct net_device *net_dev)
 		rt2x00usb->scan->status = SCANNING_CANCELLED;
 		complete_all(&rt2x00usb->scan->completion);
 	}
+
+	/*
+	 * Flush out all pending work.
+	 */
+	flush_workqueue(rt2x00usb->workqueue);
 
 	/*
 	 * Free DMA rings.
@@ -2296,22 +2294,23 @@ rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 	}
 
 	/*
-	 * Intitialize 802.11b
-	 * Rates: CCK.
-	 * Channels: OFDM.
-	 */
-	hw->modes[0].mode = MODE_IEEE80211B;
-	hw->modes[0].num_channels = 14;
-	hw->modes[0].num_rates = 4;
-
-	/*
 	 * Intitialize 802.11g
 	 * Rates: CCK, OFDM.
 	 * Channels: OFDM.
 	 */
-	hw->modes[1].mode = MODE_IEEE80211G;
+	hw->modes[0].mode = MODE_IEEE80211G;
+	hw->modes[0].num_channels = 14;
+	hw->modes[0].num_rates = 12;
+
+
+	/*
+	 * Intitialize 802.11b
+	 * Rates: CCK.
+	 * Channels: OFDM.
+	 */
+	hw->modes[1].mode = MODE_IEEE80211B;
 	hw->modes[1].num_channels = 14;
-	hw->modes[1].num_rates = 12;
+	hw->modes[1].num_rates = 4;
 	hw->modes[1].channels = hw->modes[0].channels;
 	hw->modes[1].rates = hw->modes[0].rates;
 
@@ -2376,12 +2375,23 @@ rt2500usb_initialize(struct usb_interface *usb_intf,
 
 	if (rt2500usb_init_eeprom(rt2x00usb)
 	|| rt2500usb_init_mac(rt2x00usb)
-	|| rt2500usb_init_hw(rt2x00usb)) {
-		destroy_workqueue(rt2x00usb->workqueue);
-		return -ENODEV;
+	|| rt2500usb_init_hw(rt2x00usb))
+		goto exit;
+
+	/*
+	 * Register hardware.
+	 */
+	if (ieee80211_register_hw(net_dev, &rt2x00usb->hw)) {
+		ERROR("Failed to register device.\n");
+		goto exit;
 	}
 
 	return 0;
+
+exit:
+	rt2500usb_uninitialize(net_dev);
+
+	return -ENODEV;
 }
 
 static void
@@ -2389,16 +2399,30 @@ rt2500usb_uninitialize(struct net_device *net_dev)
 {
 	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
+	/*
+	 * Unregister hardware.
+	 */
+	ieee80211_unregister_hw(net_dev);
+
 	kfree(rt2x00usb->eeprom);
 
+	/*
+	 * Free workqueue.
+	 */
 	if (likely(rt2x00usb->workqueue)) {
-		flush_workqueue(rt2x00usb->workqueue);
 		destroy_workqueue(rt2x00usb->workqueue);
 		rt2x00usb->workqueue = NULL;
 	}
 
-	kfree(rt2x00usb->hw.modes);
-	rt2x00usb->hw.modes = NULL;
+	/*
+	 * Free ieee80211_hw memory.
+	 */
+	if (likely(rt2x00usb->hw.modes)) {
+		kfree(rt2x00usb->hw.modes->channels);
+		kfree(rt2x00usb->hw.modes->rates);
+		kfree(rt2x00usb->hw.modes);
+		rt2x00usb->hw.modes = NULL;
+	}
 }
 
 /*
@@ -2409,7 +2433,6 @@ rt2500usb_probe(struct usb_interface *usb_intf, const struct usb_device_id *id)
 {
 	struct usb_device	*usb_dev = interface_to_usbdev(usb_intf);
 	struct net_device	*net_dev;
-	struct rt2x00_usb	*rt2x00usb;
 	int			status;
 
 	if (unlikely(id->driver_info != RT2570)) {
@@ -2433,18 +2456,8 @@ rt2500usb_probe(struct usb_interface *usb_intf, const struct usb_device_id *id)
 		ERROR("Failed to initialize device.\n");
 		goto exit_free_device;
 	}
-	rt2x00usb = ieee80211_dev_hw_data(net_dev);
-
-	status = ieee80211_register_hw(net_dev, &rt2x00usb->hw);
-	if (status) {
-		ERROR("Failed to register device.\n");
-		goto exit_uninitialize_device;
-	}
 
 	return 0;
-
-exit_uninitialize_device:
-	rt2500usb_uninitialize(net_dev);
 
 exit_free_device:
 	ieee80211_free_hw(net_dev);
@@ -2460,7 +2473,7 @@ rt2500usb_disconnect(struct usb_interface *usb_intf)
 {
 	struct net_device	*net_dev = usb_get_intfdata(usb_intf);
 
-	ieee80211_unregister_hw(net_dev);
+	net_dev->stop(net_dev);
 
 	rt2500usb_uninitialize(net_dev);
 
