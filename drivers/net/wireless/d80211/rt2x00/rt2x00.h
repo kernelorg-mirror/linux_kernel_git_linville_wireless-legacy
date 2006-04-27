@@ -45,10 +45,10 @@
 #ifdef CONFIG_RT2X00_DEBUG
 static int rt2x00_debug_level = 0;
 #define DEBUG_PRINTK(__message...) \
-	do{ if(rt2x00_debug_level) printk(__message); }while(0)
+	do { if (rt2x00_debug_level) printk(__message); } while (0)
 #else /* CONFIG_RT2X00_DEBUG */
 #define DEBUG_PRINTK(__message...) \
-	do{  }while(0)
+	do { } while (0)
 #endif /* CONFIG_RT2X00_DEBUG */
 
 /*
@@ -78,8 +78,8 @@ static int rt2x00_debug_level = 0;
 /*
  * Ring sizes.
  * Ralink PCI devices demand the Frame size to be a multiple of 128 bytes.
- * DATA_FRAME_SIZE is used for TX and RX rings,
- * MGMT_FRAME_SIZE is used for ATIM, PRIO and BEACON rings.
+ * DATA_FRAME_SIZE is used for TX, RX, ATIM and PRIO rings.
+ * MGMT_FRAME_SIZE is used for the BEACON ring.
  */
 #define DATA_FRAME_SIZE			2432
 #define MGMT_FRAME_SIZE			256
@@ -106,6 +106,13 @@ static int rt2x00_debug_level = 0;
  * Macros for determining which is the lowest or highest bit
  * set in a 16 or 32 bit variable.
  */
+#define BIT_SET(__val, __bit)			(__val & (1 << __bit))
+
+#define BIT_OK(__val, __bit, __low, __high) \
+	(__bit < __low ? 1 : \
+	(__bit > __high ? 1 : \
+	BIT_SET(__val, __bit) ? 1 : 0))
+
 #define LOWEST_BIT16(__val) \
 	(BIT_SET(__val, 0) ? 0 : (BIT_SET(__val, 1) ? 1 : \
 	(BIT_SET(__val, 2) ? 2 : (BIT_SET(__val, 3) ? 3 : \
@@ -166,59 +173,8 @@ static int rt2x00_debug_level = 0;
 	(BIT_SET(__val, 1) ? 1 : (BIT_SET(__val, 0) ? 0 : \
 	-EINVAL))))))))))))))))))))))))))))))))
 
-/*
- * Register handlers.
- * We store the position of a register field inside a field structure,
- * This will simplify the process of setting and reading a certain field
- * inside the register while making sure the process remains byte order safe.
- * Before setting the value into the structure we use macros to determine
- * whether all bits in the field are contineous and valid.
- * These additional checks will be optimized away at compile time,
- * but do have a major impact on compile speed, therefor we only make this
- * check when compiling with debug enabled.
- */
-struct rt2x00_field16{
-	u16	bit_offset;
-	u16	bit_mask;
-} __attribute__ ((packed));
-
-struct rt2x00_field32{
-	u32	bit_offset;
-	u32	bit_mask;
-} __attribute__ ((packed));
-
-#define BIT_SET(__val, __bit)			(__val & (1 << __bit))
-
-#define BIT_OK(__val, __bit, __low, __high) \
-	(__bit < __low ? 1 : \
-	(__bit > __high ? 1 : \
-	BIT_SET(__val, __bit) ? 1 : 0))
-
-extern int error_lowest_bit_not_constant;
-extern int error_highest_bit_not_constant;
-extern int error_bitrange_not_constant;
-extern int error_bitrange_bad;
-
-#define BUILD_LOWEST_BIT16(__val) \
- 	(!__builtin_constant_p(__val) ? error_lowest_bit_not_constant : \
-	LOWEST_BIT16(__val))
-
-#define BUILD_LOWEST_BIT32(__val) \
- 	(!__builtin_constant_p(__val) ? error_lowest_bit_not_constant : \
-	LOWEST_BIT32(__val))
-
-#define BUILD_HIGHEST_BIT16(__val) \
- 	(!__builtin_constant_p(__val) ? error_highest_bit_not_constant : \
-	HIGHEST_BIT16(__val))
-
-#define BUILD_HIGHEST_BIT32(__val) \
- 	(!__builtin_constant_p(__val) ? error_highest_bit_not_constant : \
-	HIGHEST_BIT32(__val))
-
 #define BITRANGE_OK16(__val, __low, __high) \
-	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) \
-	|| !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
-	(BIT_OK(__val, 0, __low, __high) \
+	((BIT_OK(__val, 0, __low, __high) \
 	&& BIT_OK(__val, 1, __low, __high) \
 	&& BIT_OK(__val, 2, __low, __high) \
 	&& BIT_OK(__val, 3, __low, __high) \
@@ -234,12 +190,10 @@ extern int error_bitrange_bad;
 	&& BIT_OK(__val, 13, __low, __high) \
 	&& BIT_OK(__val, 14, __low, __high) \
 	&& BIT_OK(__val, 15, __low, __high)) ? \
-	1 : error_bitrange_bad)
+	0 : -EINVAL)
 
 #define BITRANGE_OK32(__val, __low, __high) \
-	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) \
-	|| !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
-	(BIT_OK(__val, 0, __low, __high) \
+	((BIT_OK(__val, 0, __low, __high) \
 	&& BIT_OK(__val, 1, __low, __high) \
 	&& BIT_OK(__val, 2, __low, __high) \
 	&& BIT_OK(__val, 3, __low, __high) \
@@ -271,7 +225,59 @@ extern int error_bitrange_bad;
 	&& BIT_OK(__val, 29, __low, __high) \
 	&& BIT_OK(__val, 30, __low, __high) \
 	&& BIT_OK(__val, 31, __low, __high)) ? \
-	1 : error_bitrange_bad)
+	0 : -EINVAL)
+
+extern int error_lowest_bit_not_constant;
+extern int error_highest_bit_not_constant;
+extern int error_bitrange_not_constant;
+extern int error_bitrange_bad;
+
+#define BUILD_LOWEST_BIT16(__val) \
+ 	(!__builtin_constant_p(__val) ? error_lowest_bit_not_constant : \
+	LOWEST_BIT16(__val))
+
+#define BUILD_LOWEST_BIT32(__val) \
+ 	(!__builtin_constant_p(__val) ? error_lowest_bit_not_constant : \
+	LOWEST_BIT32(__val))
+
+#define BUILD_HIGHEST_BIT16(__val) \
+ 	(!__builtin_constant_p(__val) ? error_highest_bit_not_constant : \
+	HIGHEST_BIT16(__val))
+
+#define BUILD_HIGHEST_BIT32(__val) \
+ 	(!__builtin_constant_p(__val) ? error_highest_bit_not_constant : \
+	HIGHEST_BIT32(__val))
+
+#define BUILD_BITRANGE_OK16(__val, __low, __high) \
+	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) \
+	|| !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
+	BITRANGE_OK16(__val, __low, __high))
+
+#define BUILD_BITRANGE_OK32(__val, __low, __high) \
+	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) \
+	|| !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
+	BITRANGE_OK16(__val, __low, __high))
+
+/*
+ * Register handlers.
+ * We store the position of a register field inside a field structure,
+ * This will simplify the process of setting and reading a certain field
+ * inside the register while making sure the process remains byte order safe.
+ * Before setting the value into the structure we use macros to determine
+ * whether all bits in the field are contineous and valid.
+ * These additional checks will be optimized away at compile time,
+ * but do have a major impact on compile speed, therefor we only make this
+ * check when compiling with debug enabled.
+ */
+struct rt2x00_field16{
+	u16	bit_offset;
+	u16	bit_mask;
+} __attribute__ ((packed));
+
+struct rt2x00_field32{
+	u32	bit_offset;
+	u32	bit_mask;
+} __attribute__ ((packed));
 
 /*
  * Before intitializing the rt2x00_field# structures,
@@ -283,16 +289,16 @@ extern int error_bitrange_bad;
 #ifdef CONFIG_RT2X00_DEBUG
 #define FIELD16(__mask) \
 	( (struct rt2x00_field16) { \
-		(BITRANGE_OK16(__mask, BUILD_LOWEST_BIT16(__mask), \
-			BUILD_HIGHEST_BIT16(__mask))) ?  \
+		(BUILD_BITRANGE_OK16(__mask, BUILD_LOWEST_BIT16(__mask), \
+			BUILD_HIGHEST_BIT16(__mask)) == 0) ? \
 		BUILD_LOWEST_BIT16(__mask) : error_bitrange_bad, \
 		(__mask) \
 	} )
 
 #define FIELD32(__mask) \
 	( (struct rt2x00_field32) { \
-		(BITRANGE_OK32(__mask, BUILD_LOWEST_BIT32(__mask), \
-			BUILD_HIGHEST_BIT32(__mask))) ? \
+		(BUILD_BITRANGE_OK32(__mask, BUILD_LOWEST_BIT32(__mask), \
+			BUILD_HIGHEST_BIT32(__mask)) == 0) ? \
 		BUILD_LOWEST_BIT32(__mask) : error_bitrange_bad, \
 		(__mask) \
 	} )
@@ -378,7 +384,7 @@ struct _rt2x00_chip{
  * Set chipset data.
  */
 static inline void
-set_chip(struct _rt2x00_chip *chipset, const u16 rt, const u16 rf)
+rt2x00_set_chip(struct _rt2x00_chip *chipset, const u16 rt, const u16 rf)
 {
 	INFO("Chipset detected - rt: %04x, rf: %04x.\n", rt, rf);
 
@@ -656,6 +662,5 @@ get_duration_res(const unsigned int size, const u8 rate)
 #define SHORT_PREAMBLE			72
 #define SLOT_TIME			20
 #define SHORT_SLOT_TIME			7
-
 
 #endif /* RT2X00_H */
