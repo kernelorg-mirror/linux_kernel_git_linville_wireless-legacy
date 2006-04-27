@@ -372,8 +372,9 @@ rt2500usb_config_antenna(struct rt2x00_usb *rt2x00usb, int antenna)
 	rt2x00_register_read(rt2x00usb, PHY_CSR5, &csr5_reg);
 	rt2x00_register_read(rt2x00usb, PHY_CSR6, &csr6_reg);
 
-	csr5_reg &= ~0x0003;
-	csr6_reg &= ~0x0003;
+	/*
+	 * Clear current config antenna bits.
+	 */
 	reg_tx &= ~0x03;
 	reg_rx &= ~0x03;
 
@@ -386,40 +387,41 @@ rt2500usb_config_antenna(struct rt2x00_usb *rt2x00usb, int antenna)
 		/* Diversity. */
 		reg_rx |= 0x01;
 		reg_tx |= 0x01;
-		csr5_reg |= 0x0001;
-		csr6_reg |= 0x0001;
+		rt2x00_set_field16_nb(&csr5_reg, PHY_CSR5_CCK, 1);
+		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM, 1);
 	} else if (antenna == 1) {
 		/* RX: Antenna B */
 		reg_rx |= 0x02;
 		/* TX: Antenna A */
 		reg_tx |= 0x00;
-		csr5_reg |= 0x0000;
-		csr6_reg |= 0x0000;
+		rt2x00_set_field16_nb(&csr5_reg, PHY_CSR5_CCK, 0);
+		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM, 0);
 	} else if (antenna == 2) {
 		/* RX: Antenna A */
 		reg_tx |= 0x02;
-		csr5_reg |= 0x0002;
-		csr6_reg |= 0x0002;
 		/* TX: Antenna B */
 		reg_rx |= 0x00;
+		rt2x00_set_field16_nb(&csr5_reg, PHY_CSR5_CCK, 2);
+		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM, 2);
 	}
 
 	/*
-	 * RT2525E needs to flip TX I/Q but not RX I/Q.
+	 * RT2525E and RT5222 need to flip TX I/Q
 	 */
-	if (rt2x00_rf(&rt2x00usb->chip, RF2525E)) {
+	if (rt2x00_rf(&rt2x00usb->chip, RF2525E)
+	|| rt2x00_rf(&rt2x00usb->chip, RF5222)) {
 		reg_tx |= 0x04;
-		reg_rx &= ~0x04;
-		csr5_reg |= 0x0004;
-		csr6_reg |= 0x0004;
-	}
-	/*
-	 * RT5222 needs to flip TX I/Q.
-	 */
-	if (rt2x00_rf(&rt2x00usb->chip, RF5222)) {
-		reg_tx |= 0x04;
-		csr5_reg |= 0x0004;
-		csr6_reg |= 0x0004;
+		rt2x00_set_field16_nb(&csr5_reg, PHY_CSR5_CCK_FLIP, 1);
+		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM_FLIP, 1);
+
+		/*
+		 * RT2525E does not need RX I/Q Flip.
+		 */
+		if (rt2x00_rf(&rt2x00usb->chip, RF2525E))
+			reg_rx &= ~0x04;
+	} else {
+		rt2x00_set_field16_nb(&csr5_reg, PHY_CSR5_CCK_FLIP, 0);
+		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM_FLIP, 0);
 	}
 
 	rt2x00_bbp_write(rt2x00usb, 2, reg_tx);

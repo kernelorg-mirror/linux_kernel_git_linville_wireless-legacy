@@ -485,6 +485,9 @@ rt2400pci_config_antenna(struct rt2x00_pci *rt2x00pci, int antenna)
 	rt2x00_bbp_read(rt2x00pci, 4, &reg_rx);
 	rt2x00_bbp_read(rt2x00pci, 1, &reg_tx);
 
+	/*
+	 * Clear current config antenna bits.
+	 */
 	reg_rx &= ~0x06;
 	reg_tx &= ~0x03;
 
@@ -495,18 +498,18 @@ rt2400pci_config_antenna(struct rt2x00_pci *rt2x00pci, int antenna)
 	 */
 	if (antenna == 0) {
 		/* Diversity. */
-		reg_rx = (reg_rx & 0xf9) | 0x02;
-		reg_tx = (reg_tx & 0xfc) | 0x01;
+		reg_rx |= 0x02;
+		reg_tx |= 0x01;
 	} else if (antenna == 1) {
 		/* RX: Antenna B */
-		reg_rx = (reg_rx & 0xf9) | 0x04;
+		reg_rx |= 0x04;
 		/* TX: Antenna A */
-		reg_tx = (reg_tx & 0xfc) | 0x00;
+		reg_tx |= 0x00;
 	} else if (antenna == 2) {
 		/* RX: Antenna A */
-		reg_rx = (reg_rx & 0xf9) | 0x00;
+		reg_rx |= 0x00;
 		/* TX: Antenna B */
-		reg_tx = (reg_tx & 0xfc) | 0x02;
+		reg_tx |= 0x02;
 	}
 
 	rt2x00_bbp_write(rt2x00pci, 4, reg_rx);
