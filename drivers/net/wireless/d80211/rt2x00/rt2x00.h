@@ -21,7 +21,8 @@
 /*
 	Module: rt2x00
 	Abstract: rt2x00 global information.
-	Supported chipsets: RT2460, RT2560 & RT2570.
+	Supported chipsets: RT2460, RT2560, RT2570,
+	rt2561, rt2561s, rt2661 & rt2573.
  */
 
 #ifndef RT2X00_H

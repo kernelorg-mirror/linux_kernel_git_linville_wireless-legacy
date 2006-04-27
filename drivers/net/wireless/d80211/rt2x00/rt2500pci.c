@@ -53,7 +53,12 @@
 #define CONFIG_RT2X00_DEBUG
 #endif /* CONFIG_RT2500PCI_DEBUG */
 
+#ifdef CONFIG_RT2500PCI_BUTTON
+#define CONFIG_RT2X00_BUTTON
+#endif /* CONFIG_RT2500PCI_BUTTON */
+
 #include "rt2x00.h"
+#include "rt2x00pci.h"
 #include "rt2500pci.h"
 
 /*
@@ -71,9 +76,6 @@
  * The caller to these register access functions, should take precautions
  * for the correct byte ordering of the values.
  */
-#define REGISTER_BUSY_COUNT		10
-#define REGISTER_BUSY_DELAY		100
-
 static inline void
 rt2x00_register_read(
 	const struct rt2x00_pci *rt2x00pci,

@@ -47,6 +47,7 @@
 #endif /* CONFIG_RT2500USB_DEBUG */
 
 #include "rt2x00.h"
+#include "rt2x00usb.h"
 #include "rt2500usb.h"
 
 /*
@@ -64,40 +65,24 @@
  * The caller to these register access functions, should take precautions
  * for the correct byte ordering of the values.
  */
-#define REGISTER_BUSY_COUNT	10
-#define REGISTER_BUSY_DELAY	500
-
 static void
 rt2x00_vendor_request(
 	const struct rt2x00_usb *rt2x00usb,
 	const u8 request,
 	const u8 type,
 	const u16 offset,
-	u16 value,
-	u16 *buffer,
+	u32 value,
+	void *buffer,
 	const u16 buffer_length)
 {
-	struct usb_device	*usb_dev =
-		interface_to_usbdev(rt2x00usb->usb_intf);
-	unsigned int		pipe;
-	int			status;
-	u8			counter;
+	int status = rt2x00usb_vendor_request(
+		rt2x00usb, request, type, offset,
+		value, buffer, buffer_length, REGISTER_TIMEOUT);
 
-	if (type == USB_VENDOR_REQUEST_IN)
-		pipe = usb_rcvctrlpipe(usb_dev, 0);
-	else
-		pipe = usb_sndctrlpipe(usb_dev, 0);
-
-	for (counter = 0x00; counter < REGISTER_BUSY_COUNT; counter++) {
-		status = usb_control_msg(usb_dev, pipe, request,
-			type, value, offset, buffer, buffer_length,
-			REGISTER_BUSY_DELAY);
-		if (status >= 0)
-			return;
-	}
-
-	ERROR("vendor request error. Request 0x%02x failed for "
-		"offset 0x%04x with error %d.\n", request, offset, status);
+	if (status < 0)
+		ERROR("vendor request error. Request 0x%02x failed "
+			"for offset 0x%04x with error %d.\n",
+			request, offset, status);
 }
 
 static inline void
