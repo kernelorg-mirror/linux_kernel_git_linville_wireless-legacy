@@ -384,6 +384,12 @@ rt2500usb_config_channel(struct rt2x00_usb *rt2x00usb,
 	rt2x00_rf_write(rt2x00usb, rf3);
 	if (rf4)
 		rt2x00_rf_write(rt2x00usb, rf4);
+
+	/*
+	 * Update active info for RX.
+	 */
+	rt2x00usb->rx_params.freq = freq;
+	rt2x00usb->rx_params.channel = channel;
 }
 
 static void
@@ -509,9 +515,32 @@ rt2500usb_config_rate(struct rt2x00_usb *rt2x00usb, const int rate)
 }
 
 static void
-rt2500usb_config_mac_address(struct net_device *net_dev, void *addr)
+rt2500usb_config_phymode(struct rt2x00_usb *rt2x00usb, const int phymode)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct ieee80211_rate	*rate;
+
+	if (phymode == MODE_IEEE80211A
+	&& rt2x00_rf(&rt2x00usb->chip, RF5222))
+		rate = &rt2x00usb->hw.modes[2].rates[
+			rt2x00usb->hw.modes[2].num_rates - 1];
+	else if (phymode == MODE_IEEE80211B)
+		rate = &rt2x00usb->hw.modes[1].rates[
+			rt2x00usb->hw.modes[1].num_rates - 1];
+	else
+		rate = &rt2x00usb->hw.modes[0].rates[
+			rt2x00usb->hw.modes[0].num_rates - 1];
+
+	rt2500usb_config_rate(rt2x00usb, rate->val2);
+
+	/*
+	 * Update physical mode for rx ring.
+	 */
+	rt2x00usb->rx_params.phymode = phymode;
+}
+
+static void
+rt2500usb_config_mac_address(struct rt2x00_usb *rt2x00usb, void *addr)
+{
 	u16			reg[3] = {0, 0, 0};
 
 	rt2x00_set_field16_nb(&reg[0], MAC_CSR2_BYTE0, ((u8*)addr)[0]);
@@ -697,11 +726,6 @@ rt2500usb_write_tx_desc(
 	u8			signal;
 	u8			service;
 	u8			rate;
-
-	/*
-	 * Update rate control register.
-	 */
-	rt2500usb_config_rate(rt2x00usb, control->tx_rate);
 
 	rt2x00_set_field32(&txd->word0, TXD_W0_ACK, !control->no_ack);
 
@@ -1546,19 +1570,46 @@ rt2500usb_config_update(void *data)
 	struct net_device	*net_dev =
 		usb_get_intfdata(rt2x00usb->usb_intf);
 	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(net_dev);
+	u16			reg;
 
-	rt2500usb_config_bssid(rt2x00usb, conf->client_bssid);
-	rt2500usb_config_type(rt2x00usb, conf->mode);
+	/*
+	 * Some configuration changes require the RX to be disabled.
+	 */
+	if (GET_FLAG(rt2x00usb, RADIO_ENABLED)) {
+		rt2x00_register_read(rt2x00usb, TXRX_CSR2, &reg);
+		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DISABLE_RX, 1);
+		rt2x00_register_write(rt2x00usb, TXRX_CSR2, reg);
+	}
+
 	rt2500usb_config_channel(rt2x00usb,
 		conf->channel_val, conf->channel, conf->freq,
 		conf->power_level);
 	rt2500usb_config_antenna(rt2x00usb, conf->antenna_sel);
 	rt2500usb_config_duration(rt2x00usb, conf->short_slot_time);
+	rt2500usb_config_phymode(rt2x00usb, conf->phymode);
 
 	/*
-	 * Update active info for RX.
+	 * Reenable RX only if the radio should be on.
 	 */
-	rt2x00usb->rx_params.phymode = conf->phymode;
+	if (conf->radio_enabled) {
+		if (!GET_FLAG(rt2x00usb, RADIO_ENABLED)) {
+			if (rt2500usb_open(net_dev)) {
+				ERROR("Failed to enabled radio.\n");
+				return;
+			}
+		} else {
+			rt2x00_register_read(rt2x00usb, TXRX_CSR2, &reg);
+			rt2x00_set_field16_nb(&reg, TXRX_CSR2_DISABLE_RX, 0);
+			rt2x00_register_write(rt2x00usb, TXRX_CSR2, reg);
+		}
+	} else {
+		if (GET_FLAG(rt2x00usb, RADIO_ENABLED)) {
+			if (rt2500usb_stop(net_dev)) {
+				ERROR("Failed to disable radio.\n");
+				return;
+			}
+		}
+	}
 }
 
 static int
@@ -1640,8 +1691,8 @@ rt2500usb_scan(void *data)
 	 * Switch channel and update active info for RX.
 	 */
 	if (rt2x00usb->scan->state == IEEE80211_SCAN_START) {
-		rt2x00usb->rx_params.phymode =
-			rt2x00usb->scan->conf.scan_phymode;
+		rt2500usb_config_phymode(rt2x00usb,
+			rt2x00usb->scan->conf.scan_phymode);
 	
 		rt2500usb_config_channel(rt2x00usb,
 			rt2x00usb->scan->conf.scan_channel_val,
@@ -1649,8 +1700,8 @@ rt2500usb_scan(void *data)
 			rt2x00usb->scan->conf.scan_freq,
 			rt2x00usb->scan->conf.scan_power_level);
 	} else {
-		rt2x00usb->rx_params.phymode =
-			rt2x00usb->scan->conf.running_phymode;
+		rt2500usb_config_phymode(rt2x00usb,
+			rt2x00usb->scan->conf.running_phymode);
 	
 		rt2500usb_config_channel(rt2x00usb,
 			rt2x00usb->scan->conf.running_channel_val,
@@ -2186,7 +2237,7 @@ rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 	hw->device_strips_mic = 0;
 	hw->monitor_during_oper = 1;
 	hw->fraglist = 0;
-	hw->channel_change_time = 500;
+	hw->channel_change_time = 500000;
 
 	/*
 	 * We have 2 TX queues: TX and PRIO.
