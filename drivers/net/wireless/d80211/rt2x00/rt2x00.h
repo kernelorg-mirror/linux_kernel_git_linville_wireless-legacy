@@ -96,11 +96,34 @@ static int rt2x00_debug_level = 0;
 /*
  * TX result flags.
  */
-#define TX_SUCCESS			0
-#define TX_SUCCESS_RETRY		1
-#define TX_FAIL_RETRY			2
-#define TX_FAIL_INVALID			3
-#define TX_FAIL_OTHER			4
+enum TX_STATUS {
+	TX_SUCCESS			= 0,
+	TX_SUCCESS_RETRY		= 1,
+	TX_FAIL_RETRY			= 2,
+	TX_FAIL_INVALID			= 3,
+	TX_FAIL_OTHER			= 4,
+};
+
+/*
+ * Led mode values.
+ */
+enum led_mode {
+	LED_MODE_DEFAULT		= 0,
+	LED_MODE_TXRX_ACTIVITY 		= 1,
+	LED_MODE_SIGNAL_STRENGTH	= 2,
+	LED_MODE_ASUS			= 3,
+	LED_MODE_ALPHA			= 4,
+};
+
+/*
+ * Device states
+ */
+enum dev_state {
+	STATE_DEEP_SLEEP		= 0,
+	STATE_SLEEP			= 1,
+	STATE_STANDBY			= 2,
+	STATE_AWAKE			= 3,
+};
 
 /*
  * Macros for determining which is the lowest or highest bit

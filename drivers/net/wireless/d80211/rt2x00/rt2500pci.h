@@ -1192,11 +1192,6 @@ struct rt2x00_pci{
 	 * Led status
 	 */
 	u8					led_mode;
-#define LED_MODE_DEFAULT			0
-#define LED_MODE_TXRX_ACTIVITY 			1
-#define LED_MODE_SINGLE				2
-#define LED_MODE_ASUS				3
-#define LED_MODE_ALPHA				4
 
 	/*
 	 * EEPROM BBP data.
