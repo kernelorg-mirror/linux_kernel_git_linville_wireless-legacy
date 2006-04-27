@@ -532,6 +532,59 @@ rt2500usb_link_tuner(struct rt2x00_usb *rt2x00usb, char rssi)
 }
 
 /*
+ * LED functions.
+ */
+static void
+rt2500usb_enable_led(struct rt2x00_usb *rt2x00usb)
+{
+	u16			reg;
+
+	rt2x00_register_read(rt2x00usb, MAC_CSR21, &reg);
+	rt2x00_set_field16_nb(&reg, MAC_CSR21_ON_PERIOD, 30);
+	rt2x00_set_field16_nb(&reg, MAC_CSR21_OFF_PERIOD, 70);
+	rt2x00_register_write(rt2x00usb, MAC_CSR21, reg);
+
+	rt2x00_register_read(rt2x00usb, MAC_CSR20, &reg);
+
+	if (rt2x00usb->led_mode == LED_MODE_TXRX_ACTIVITY) {
+		rt2x00_set_field16_nb(&reg, MAC_CSR20_LINK, 1);
+		rt2x00_set_field16_nb(&reg, MAC_CSR20_ACTIVITY, 0);
+	} else if (rt2x00usb->led_mode == LED_MODE_ASUS) {
+		rt2x00_set_field16_nb(&reg, MAC_CSR20_LINK, 0);
+		rt2x00_set_field16_nb(&reg, MAC_CSR20_ACTIVITY, 1);
+	} else {
+		rt2x00_set_field16_nb(&reg, MAC_CSR20_LINK, 1);
+		rt2x00_set_field16_nb(&reg, MAC_CSR20_ACTIVITY, 1);
+	}
+
+	rt2x00_register_write(rt2x00usb, MAC_CSR20, reg);
+}
+
+static void
+rt2500usb_disable_led(struct rt2x00_usb *rt2x00usb)
+{
+	u16			reg;
+
+	rt2x00_register_read(rt2x00usb, MAC_CSR20, &reg);
+	rt2x00_set_field16_nb(&reg, MAC_CSR20_LINK, 0);
+	rt2x00_set_field16_nb(&reg, MAC_CSR20_ACTIVITY, 0);
+	rt2x00_register_write(rt2x00usb, MAC_CSR20, reg);
+}
+
+static void
+rt2500usb_activity_led(struct rt2x00_usb *rt2x00usb, char activity)
+{
+	u16			reg;
+
+	if (rt2x00usb->led_mode != LED_MODE_TXRX_ACTIVITY)
+		return;
+
+	rt2x00_register_read(rt2x00usb, MAC_CSR20, &reg);
+	rt2x00_set_field16_nb(&reg, MAC_CSR20_ACTIVITY, activity);
+	rt2x00_register_write(rt2x00usb, MAC_CSR20, reg);
+}
+
+/*
  * Device state switch.
  * This will put the device to sleep, or awake it.
  */
@@ -782,6 +835,11 @@ rt2500usb_rxdone(void *data)
 	 */
 	if (total_rssi && rssi_count)
 		rt2500usb_link_tuner(rt2x00usb, total_rssi / rssi_count);
+
+	/*
+	 * Update LED.
+	 */
+	rt2500usb_activity_led(rt2x00usb, 0);
 }
 
 static void
@@ -857,8 +915,13 @@ rt2500usb_interrupt(struct urb *urb, struct pt_regs *regs)
 	if (!GET_FLAG(rt2x00usb, RADIO_ENABLED))
 		return;
 
+	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
+
 	if (urb->status)
 		return;
+
+	if (GET_FLAG(entry, ENTRY_TYPE_RX))
+		rt2500usb_activity_led(rt2x00usb, 1);
 
 	queue_work(rt2x00usb->workqueue, &entry->ring->irq_work);
 }
@@ -1104,7 +1167,6 @@ rt2500usb_init_registers(struct rt2x00_usb *rt2x00usb)
 	rt2x00_register_write(rt2x00usb, TXRX_CSR21, 0xe78f);
 	rt2x00_register_write(rt2x00usb, MAC_CSR9, 0xff1d);
 	rt2x00_register_write(rt2x00usb, MAC_CSR1, 0x0004);
-	rt2x00_register_write(rt2x00usb, MAC_CSR20, 0x0000);
 
 	reg = 0;
 	rt2x00_register_read(rt2x00usb, MAC_CSR0, &reg);
@@ -1321,6 +1383,11 @@ rt2500usb_open(struct net_device *net_dev)
 	rt2x00_set_field16_nb(&reg, TXRX_CSR2_DISABLE_RX, 0);
 	rt2x00_register_write(rt2x00usb, TXRX_CSR2, reg);
 
+	/*
+	 * Enable LED
+	 */
+	rt2500usb_enable_led(rt2x00usb);
+
 	SET_FLAG(rt2x00usb, RADIO_ENABLED);
 
 	return 0;
@@ -1348,15 +1415,15 @@ rt2500usb_stop(struct net_device *net_dev)
 	rt2x00_set_field16_nb(&reg, TXRX_CSR2_DISABLE_RX, 1);
 	rt2x00_register_write(rt2x00usb, TXRX_CSR2, reg);
 
+	/*
+	 * Disable LED
+	 */
+	rt2500usb_disable_led(rt2x00usb);
+
 	entry = (struct data_entry*)rt2x00usb->ring[RING_RX].entry;
 	for (counter = 0; counter < rt2x00usb->ring[RING_RX].stats.limit; counter++) {
 		usb_kill_urb(entry[counter].urb);
 	}
-
-	/*
-	 * Switch off LED.
-	 */
-	rt2x00_register_write(rt2x00usb, MAC_CSR20, 0);
 
 	rt2x00_vendor_request(rt2x00usb, USB_RX_CONTROL,
 		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0);
