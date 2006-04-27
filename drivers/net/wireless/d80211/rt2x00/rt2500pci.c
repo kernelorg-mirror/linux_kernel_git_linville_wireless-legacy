@@ -385,6 +385,9 @@ rt2500pci_config_mode(struct rt2x00_pci *rt2x00pci, int mode)
 {
 	u32			reg;
 
+	/*
+	 * Apply hardware packet filter.
+	 */
 	rt2x00_register_read(rt2x00pci, RXCSR0, &reg);
 
 	if (mode == IW_MODE_ADHOC
@@ -411,6 +414,19 @@ rt2500pci_config_mode(struct rt2x00_pci *rt2x00pci, int mode)
 	rt2x00_set_field32(&reg, RXCSR0_DROP_BCAST, 0);
 
 	rt2x00_register_write(rt2x00pci, RXCSR0, reg);
+
+	/*
+	 * Enable TSF counter.
+	 */
+	rt2x00_register_read(rt2x00pci, CSR14, &reg);
+	rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
+	if (mode == IW_MODE_ADHOC)
+		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 2);
+	else if (mode == IW_MODE_INFRA)
+		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 1);
+	else
+		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
+	rt2x00_register_write(rt2x00pci, CSR14, reg);
 }
 
 static void
@@ -1809,21 +1825,10 @@ static void
 rt2500pci_reset_tsf(struct net_device *net_dev)
 {
 	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
-	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(net_dev);
 	u32			reg = 0;
 
 	rt2x00_register_write(rt2x00pci, CSR16, reg);
 	rt2x00_register_write(rt2x00pci, CSR17, reg);
-
-	rt2x00_register_read(rt2x00pci, CSR14, &reg);
-	rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
-	if (conf->mode == IW_MODE_ADHOC)
-		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 2);
-	else if (conf->mode == IW_MODE_INFRA)
-		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 1);
-	else
-		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
-	rt2x00_register_write(rt2x00pci, CSR14, reg);
 }
 
 static int

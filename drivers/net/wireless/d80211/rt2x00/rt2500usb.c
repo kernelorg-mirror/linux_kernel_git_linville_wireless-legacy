@@ -268,6 +268,9 @@ rt2500usb_config_mode(struct rt2x00_usb *rt2x00usb, int mode)
 {
 	u16			reg;
 
+	/*
+	 * Apply hardware packet filter.
+	 */
 	rt2x00_register_read(rt2x00usb, TXRX_CSR2, &reg);
 
 	if (mode == IW_MODE_ADHOC
@@ -1509,24 +1512,6 @@ rt2500usb_get_tx_stats(struct net_device *net_dev,
 	return 0;
 }
 
-static void
-rt2500usb_reset_tsf(struct net_device *net_dev)
-{
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(net_dev);
-	u16			reg = 0;
-
-	rt2x00_register_read(rt2x00usb, TXRX_CSR19, &reg);
-	rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_COUNT, 1);
-	if (conf->mode == IW_MODE_ADHOC)
-		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 2);
-	else if (conf->mode == IW_MODE_INFRA)
-		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 1);
-	else
-		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 0);
-	rt2x00_register_write(rt2x00usb, TXRX_CSR19, reg);
-}
-
 static int
 rt2500usb_beacon_update(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control)
@@ -1880,7 +1865,6 @@ rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 	hw->set_mac_address	= rt2500usb_set_mac_address;
 	hw->conf_tx		= rt2500usb_conf_tx;
 	hw->get_tx_stats	= rt2500usb_get_tx_stats;
-	hw->reset_tsf		= rt2500usb_reset_tsf;
 	hw->beacon_update	= rt2500usb_beacon_update;
 
 	/*
