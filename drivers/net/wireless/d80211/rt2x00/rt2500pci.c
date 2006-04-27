@@ -38,10 +38,6 @@
 #include <net/iw_handler.h>
 #include <net/d80211.h>
 
-#ifdef CONFIG_RT2500PCI_BUTTON
-#include <acpi/acpi_bus.h>
-#endif /* CONFIG_RT2500PCI_BUTTON */
-
 #include <asm/io.h>
 
 /*
@@ -363,6 +359,24 @@ rt2x00_eeprom_multiread(
 	for (counter = 0; counter < (length / sizeof(u16)); counter++)
 		rt2x00_eeprom_read(rt2x00pci, word + counter, data++);
 }
+
+#ifdef CONFIG_RT2500PCI_BUTTON
+/*
+ * Hardware button poll handler.
+ */
+static void
+rt2500pci_button_poll(unsigned long data)
+{
+	struct rt2x00_pci	*rt2x00pci = (struct rt2x00_pci*)data;
+	u32			reg;
+
+	rt2x00_register_read(rt2x00pci, GPIOCSR, &reg);
+	rt2x00pci_button_status(
+		rt2x00pci, rt2x00_get_field32(reg, GPIOCSR_BIT0));
+}
+#else /* CONFIG_RT2500PCI_BUTTON */
+static void rt2500pci_button_poll(struct rt2x00_pci *rt2x00pci){}
+#endif /* CONFIG_RT2500PCI_BUTTON */
 
 /*
  * Configuration handlers.
@@ -2547,24 +2561,10 @@ rt2500pci_initialize(struct pci_dev *pci_dev, struct net_device *net_dev)
 	|| rt2500pci_init_hw(rt2x00pci))
 		goto exit_destroy_workqueue;
 
-#ifdef CONFIG_RT2500PCI_BUTTON
-	strcpy(acpi_device_class(&rt2x00pci->acpi_dev), DRV_NAME "_button");
-	strcpy(acpi_device_bid(&rt2x00pci->acpi_dev), DRV_NAME);
-	strcpy(acpi_device_name(&rt2x00pci->acpi_dev), DRV_NAME);
-
-	init_timer(&rt2x00pci->poll_timer);
-
-	if (rt2x00_poll_delay
-	&& rt2x00pci->button_status != BUTTON_STATUS_UNAVAILABLE) {
-		rt2x00pci->button_status = rt2500pci_poll(rt2x00pci);
-		rt2x00pci->poll_delay = rt2x00_poll_delay * (HZ / 10);
-		rt2x00pci->poll_timer.function = rt2500pci_poll_expire;
-		rt2x00pci->poll_timer.data = (unsigned long)rt2x00pci;
-		rt2x00pci->poll_timer.expires =
-			jiffies + rt2x00pci->poll_delay;
-		add_timer(&rt2x00pci->poll_timer);
-	};
-#endif /* CONFIG_RT2500PCI_BUTTON */
+	/*
+	 * If required start hardware button polling.
+	 */
+	rt2x00pci_button_start(rt2x00pci, rt2500pci_button_poll);
 
 	return 0;
 
@@ -2583,13 +2583,10 @@ rt2500pci_uninitialize(struct net_device *net_dev)
 {
 	struct rt2x00_pci	*rt2x00pci = ieee80211_dev_hw_data(net_dev);
 
-#ifdef CONFIG_RT2500PCI_BUTTON
 	/*
 	 * Shutdown poll_timer for hardware button.
 	 */
-	rt2x00pci->button_status = BUTTON_STATUS_UNAVAILABLE;
-	del_timer_sync(&rt2x00pci->poll_timer);
-#endif /* CONFIG_RT2500PCI_BUTTON */
+	rt2x00pci_button_stop(rt2x00pci);
 
 	kfree(rt2x00pci->eeprom);
 
@@ -2790,40 +2787,6 @@ rt2500pci_resume(struct pci_dev *pci_dev)
 	return 0;
 }
 #endif /* CONFIG_PM */
-
-#ifdef CONFIG_RT2500PCI_BUTTON
-static int
-rt2500pci_poll(struct rt2x00_pci *rt2x00pci)
-{
-	u32			reg;
-
-	rt2x00_register_read(rt2x00pci, GPIOCSR, &reg);
-	return rt2x00_get_field32(reg, GPIOCSR_BIT0);
-}
-
-static void
-rt2500pci_poll_expire(unsigned long data)
-{
-	struct rt2x00_pci	*rt2x00pci = (struct rt2x00_pci*)data;
-	u16			status;
-
-	status = rt2500pci_poll(rt2x00pci);
-
-	if (rt2x00pci->button_status != BUTTON_STATUS_UNAVAILABLE)
-		return;
-
-	if (status != rt2x00pci->button_status) {
-		rt2x00pci->button_status = status;
-		acpi_bus_generate_event(&rt2x00pci->acpi_dev,
-			ACPI_TYPE_EVENT, rt2x00pci->button_status);
-	}
-
-	rt2x00pci->poll_timer.expires = jiffies + rt2x00pci->poll_delay;
-
-	if (rt2x00pci->button_status != BUTTON_STATUS_UNAVAILABLE)
-		add_timer(&rt2x00pci->poll_timer);
-}
-#endif /* CONFIG_RT2500PCI_BUTTON */
 
 /*
  * RT2500pci module information.

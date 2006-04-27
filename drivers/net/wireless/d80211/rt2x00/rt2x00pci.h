@@ -45,6 +45,37 @@
 #define EEPROM_READ_OPCODE		0x06
 
 /*
+ * HW button structure.
+ */
+#ifdef CONFIG_RT2X00_BUTTON
+#include <acpi/acpi_bus.h>
+
+struct rt2x00_button{
+	/*
+	 * ACPI device for generation of ACPI events.
+	 */
+	struct acpi_device			acpi_dev;
+
+	/*
+	 * Timer for register polling.
+	 */
+	struct timer_list			poll_timer;
+
+	/*
+	 * Timer delay.
+	 */
+	short					poll_delay;
+
+	/*
+	 * Current status of button.
+	 */
+	short					button_status:1;
+	short					active_poll:1;
+	short					__pad:14;
+} __attribute__ ((packed));
+#endif /* CONFIG_RT2X00_BUTTON */
+
+/*
  * data_entry
  * The data ring is a list of data entries.
  * Each entry holds a reference to the descriptor
@@ -92,28 +123,7 @@ struct rt2x00_pci{
 	struct pci_dev				*pci_dev;
 
 #ifdef CONFIG_RT2X00_BUTTON
-	/*
-	 * ACPI device for generation of ACPI events.
-	 */
-	struct acpi_device			acpi_dev;
-
-	/*
-	 * Timer for register polling.
-	 */
-	struct timer_list			poll_timer;
-
-	/*
-	 * Timer delay.
-	 */
-	u16					poll_delay;
-
-	/*
-	 * Current status of button.
-	 */
-	u16					button_status;
-#define BUTTON_STATUS_UNAVAILABLE		2
-#define BUTTON_STATUS_ON			1
-#define BUTTON_STATUS_OFF			0
+	struct rt2x00_button			button;
 #endif /* CONFIG_RT2X00_BUTTON */
 
 	/*
@@ -256,5 +266,86 @@ rt2x00pci_get_ring(struct rt2x00_pci *rt2x00pci, const int ring)
 
 	return NULL;
 }
+
+/*
+ * HW button variables & functions.
+ * The delay between each poll is set by the module parameter.
+ */
+#ifdef CONFIG_RT2X00_BUTTON
+/*
+ * Module parameter.
+ */
+static short rt2x00_poll_delay = 0;
+
+static inline void
+rt2x00pci_button_status(struct rt2x00_pci *rt2x00pci, char status)
+{
+	struct rt2x00_button	*button = &rt2x00pci->button;
+
+	if (!button->active_poll)
+		return;
+
+	if (status != button->button_status) {
+		button->button_status = status;
+		acpi_bus_generate_event(
+			&button->acpi_dev, ACPI_TYPE_EVENT, status);
+	}
+
+	button->poll_timer.expires = jiffies + button->poll_delay;
+
+	if (button->active_poll)
+		add_timer(&button->poll_timer);
+}
+
+static inline void
+rt2x00pci_button_start(struct rt2x00_pci *rt2x00pci,
+	void (*handler)(unsigned long data))
+{
+	struct rt2x00_button	*button = &rt2x00pci->button;
+
+	/*
+	 * Only enable polling when the user has
+	 * set the poll delay module parameter,
+	 * and the device contains a hardware button.
+	 */
+	if(!GET_FLAG(rt2x00pci, HARDWARE_BUTTON) || !rt2x00_poll_delay)
+		return;
+
+	strcpy(acpi_device_class(&button->acpi_dev), DRV_NAME "_button");
+	strcpy(acpi_device_bid(&button->acpi_dev), DRV_NAME);
+	strcpy(acpi_device_name(&button->acpi_dev), DRV_NAME);
+
+	init_timer(&button->poll_timer);
+
+	button->poll_delay = rt2x00_poll_delay * (HZ / 10);
+	button->button_status = 0;
+	button->active_poll = 1;
+
+	button->poll_timer.function = handler;
+	button->poll_timer.data = (unsigned long)rt2x00pci;
+	button->poll_timer.expires = jiffies + button->poll_delay;
+
+	add_timer(&button->poll_timer);
+}
+
+static inline void
+rt2x00pci_button_stop(struct rt2x00_pci *rt2x00pci)
+{
+	/*
+	 * Shutdown poll_timer for hardware button,
+	 * make sure only to disable polling when
+	 * it was enabled in the first place.
+	 */
+	if(!rt2x00pci->button.active_poll)
+		return;
+
+	rt2x00pci->button.active_poll = 0;
+	del_timer_sync(&rt2x00pci->button.poll_timer);
+}
+#else /* CONFIG_RT2X00_BUTTON */
+static inline void rt2x00pci_button_start(struct rt2x00_pci *rt2x00pci,
+	int (*handler)(struct rt2x00_pci *rt2x00pci)){}
+static inline void rt2x00pci_button_stop(struct rt2x00_pci *rt2x00pci){}
+#endif /* CONFIG_RT2X00_BUTTON */
 
 #endif /* RT2X00PCI_H */
