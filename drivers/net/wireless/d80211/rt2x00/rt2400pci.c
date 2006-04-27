@@ -760,10 +760,8 @@ rt2400pci_write_tx_desc(
 static void
 rt2400pci_beacondone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
-	struct rt2x00_pci	*rt2x00pci = (struct rt2x00_pci*)ring->dev;
-	struct net_device	*net_dev = pci_get_drvdata(rt2x00pci->pci_dev);
-	struct sk_buff		*skb;
+	struct data_ring		*ring = (struct data_ring*)data;
+	struct sk_buff			*skb;
 	struct ieee80211_tx_control	beacon;
 
 	memset(&beacon, 0x00, sizeof(beacon));
@@ -771,11 +769,11 @@ rt2400pci_beacondone(void *data)
 	/*
 	 * TODO: What value should be passed as bss_idx?
 	 */
-	skb = ieee80211_beacon_get(net_dev, 0, &beacon);
+	skb = ieee80211_beacon_get(ring->net_dev, 0, &beacon);
 	if (!skb)
 		return;
 
-	rt2400pci_beacon_update(net_dev, skb, &beacon);
+	rt2400pci_beacon_update(ring->net_dev, skb, &beacon);
 
 	dev_kfree_skb_any(skb);
 }
@@ -784,8 +782,8 @@ static void
 rt2400pci_rxdone(void *data)
 {
 	struct data_ring	*ring = (struct data_ring*)data;
-	struct rt2x00_pci	*rt2x00pci = (struct rt2x00_pci*)ring->dev;
-	struct net_device	*net_dev = pci_get_drvdata(rt2x00pci->pci_dev);
+	struct rt2x00_pci	*rt2x00pci =
+		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
 	struct sk_buff		*skb;
 	struct rxd		*rxd;
@@ -817,7 +815,8 @@ rt2400pci_rxdone(void *data)
 			rt2x00pci->rx_params.ssi =
 				rt2x00_get_field32(rxd->word2, RXD_W2_RSSI);
 
-			__ieee80211_rx(net_dev, skb, &rt2x00pci->rx_params);
+			__ieee80211_rx(ring->net_dev,
+				skb, &rt2x00pci->rx_params);
 		}
 
 		rt2x00_set_field32(&rxd->word0, RXD_W0_OWNER_NIC, 1);
@@ -835,8 +834,8 @@ static void
 rt2400pci_txdone(void *data)
 {
 	struct data_ring	*ring = (struct data_ring*)data;
-	struct rt2x00_pci	*rt2x00pci = (struct rt2x00_pci*)ring->dev;
-	struct net_device	*net_dev = pci_get_drvdata(rt2x00pci->pci_dev);
+	struct rt2x00_pci	*rt2x00pci =
+		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
 	struct txd		*txd;
 	int			tx_status;
@@ -881,7 +880,8 @@ rt2400pci_txdone(void *data)
 		entry->tx_status.retry_count = rt2x00_get_field32(
 			txd->word0, TXD_W0_RETRY_COUNT);
 
-		ieee80211_tx_status(net_dev, entry->skb, &entry->tx_status);
+		ieee80211_tx_status(ring->net_dev,
+			entry->skb, &entry->tx_status);
 
 		rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
 		entry->skb = NULL;
@@ -975,7 +975,7 @@ rt2400pci_alloc_ring(
 	/*
 	 *Set device structure.
 	 */
-	ring->dev = rt2x00pci;
+	ring->net_dev = pci_get_drvdata(rt2x00pci->pci_dev);
 
 	/*
 	 * Initialize work structure for deferred work.

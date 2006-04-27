@@ -666,11 +666,8 @@ rt2500usb_write_tx_desc(
 static void
 rt2500usb_beacondone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
-	struct rt2x00_usb	*rt2x00usb = (struct rt2x00_usb*)ring->dev;
-	struct net_device	*net_dev = usb_get_intfdata(
-						rt2x00usb->usb_intf);
-	struct sk_buff		*skb;
+	struct data_ring		*ring = (struct data_ring*)data;
+	struct sk_buff			*skb;
 	struct ieee80211_tx_control	beacon;
 
 	memset(&beacon, 0x00, sizeof(beacon));
@@ -678,11 +675,11 @@ rt2500usb_beacondone(void *data)
 	/*
 	 * TODO: What value should be passed as bss_idx?
 	 */
-	skb = ieee80211_beacon_get(net_dev, 0, &beacon);
+	skb = ieee80211_beacon_get(ring->net_dev, 0, &beacon);
 	if (!skb)
 		return;
 
-	rt2500usb_beacon_update(net_dev, skb, &beacon);
+	rt2500usb_beacon_update(ring->net_dev, skb, &beacon);
 
 	dev_kfree_skb_any(skb);
 }
@@ -691,9 +688,8 @@ static void
 rt2500usb_rxdone(void *data)
 {
 	struct data_ring	*ring = (struct data_ring*)data;
-	struct rt2x00_usb	*rt2x00usb = (struct rt2x00_usb*)ring->dev;
-	struct net_device	*net_dev = usb_get_intfdata(
-						rt2x00usb->usb_intf);
+	struct rt2x00_usb	*rt2x00usb =
+		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
 	struct sk_buff		*skb;
 	struct rxd		*rxd;
@@ -743,7 +739,8 @@ rt2500usb_rxdone(void *data)
 			rt2x00usb->rx_params.ssi =
 				rt2x00_get_field32(rxd->word1, RXD_W1_RSSI);
 
-			__ieee80211_rx(net_dev, skb, &rt2x00usb->rx_params);
+			__ieee80211_rx(ring->net_dev,
+				skb, &rt2x00usb->rx_params);
 
 			rssi_count++;
 			total_rssi += rt2x00usb->rx_params.ssi;
@@ -765,9 +762,8 @@ static void
 rt2500usb_txdone(void *data)
 {
 	struct data_ring	*ring = (struct data_ring*)data;
-	struct rt2x00_usb	*rt2x00usb = (struct rt2x00_usb*)ring->dev;
-	struct net_device	*net_dev = usb_get_intfdata(
-						rt2x00usb->usb_intf);
+	struct rt2x00_usb	*rt2x00usb =
+		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
 	struct txd		*txd;
 	int			ack;
@@ -801,7 +797,8 @@ rt2500usb_txdone(void *data)
 		rt2x00_bbp_read(rt2x00usb, 0,
 			(u8*)&entry->tx_status.ack_signal);
 	
-		ieee80211_tx_status(net_dev, entry->skb, &entry->tx_status);
+		ieee80211_tx_status(ring->net_dev,
+			entry->skb, &entry->tx_status);
 	
 		entry->skb = NULL;
 	
@@ -825,7 +822,8 @@ static void
 rt2500usb_interrupt(struct urb *urb, struct pt_regs *regs)
 {
 	struct data_ring	*ring = (struct data_ring*)urb->context;
-	struct rt2x00_usb	*rt2x00usb = (struct rt2x00_usb*)ring->dev;
+	struct rt2x00_usb	*rt2x00usb =
+		ieee80211_dev_hw_data(ring->net_dev);
 
 	queue_work(rt2x00usb->workqueue, &ring->irq_work);
 }
@@ -849,7 +847,7 @@ rt2500usb_alloc_ring(
 	/*
 	 *Set device structure.
 	 */
-	ring->dev = rt2x00usb;
+	ring->net_dev = usb_get_intfdata(rt2x00usb->usb_intf);
 
 	/*
 	 * Initialize work structure for deferred work.

@@ -436,9 +436,9 @@ rt2x00_rf(const struct _rt2x00_chip *chipset, const u16 chip)
  */
 struct data_ring{
 	/*
-	 * Pointer to device structure.
+	 * net_device where this ring belongs to.
 	 */
-	void					*dev;
+	struct net_device			*net_dev;
 
 	/*
 	 * Work structure for bottom half interrupt handling.
