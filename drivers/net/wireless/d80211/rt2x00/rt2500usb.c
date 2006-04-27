@@ -2192,6 +2192,7 @@ static struct usb_device_id rt2500usb_device_table[] = {
 	{ USB_DEVICE(0x0b05, 0x1707), .driver_info = RT2570},
 	/* Belkin */
 	{ USB_DEVICE(0x050d, 0x7050), .driver_info = RT2570},
+	{ USB_DEVICE(0x050d, 0x7051), .driver_info = RT2570},
 	{ USB_DEVICE(0x050d, 0x705a), .driver_info = RT2570},
 	/* Cisco Systems */
 	{ USB_DEVICE(0x13b1, 0x000d), .driver_info = RT2570},
@@ -2201,7 +2202,6 @@ static struct usb_device_id rt2500usb_device_table[] = {
 	{ USB_DEVICE(0x14b2, 0x3c02), .driver_info = RT2570},
 	/* D-LINK */
 	{ USB_DEVICE(0x2001, 0x3c00), .driver_info = RT2570},
-	{ USB_DEVICE(0x07d1, 0x3c03), .driver_info = RT2570},
 	/* Gigabyte */
 	{ USB_DEVICE(0x1044, 0x8001), .driver_info = RT2570},
 	{ USB_DEVICE(0x1044, 0x8007), .driver_info = RT2570},
@@ -2224,6 +2224,10 @@ static struct usb_device_id rt2500usb_device_table[] = {
 	{ USB_DEVICE(0x0707, 0xee13), .driver_info = RT2570},
 	/* Spairon */
 	{ USB_DEVICE(0x114b, 0x0110), .driver_info = RT2570},
+	/* Trust */
+	{ USB_DEVICE(0x0eb0, 0x9020), .driver_info = RT2570},
+	/* Zinwell */
+	{ USB_DEVICE(0x5a57, 0x0260), .driver_info = RT2570},
 	{0,}
 };
 
