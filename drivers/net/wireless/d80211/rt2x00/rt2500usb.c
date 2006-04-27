@@ -769,20 +769,12 @@ rt2500usb_txdone(void *data)
 	struct net_device	*net_dev = usb_get_intfdata(
 						rt2x00usb->usb_intf);
 	struct data_entry	*entry;
-	struct skb_cb		*cb;
 	struct txd		*txd;
 	int			ack;
 
 	do {
 		entry = rt2x00_get_data_entry_done(ring);
 		txd = entry->desc_addr;
-
-		/*
-		 * Check if this frame was send for the scan routine.
-		 */
-		cb = (struct skb_cb*)&entry->skb->cb;
-		if (rt2x00usb->scan && cb->scan_complete)
-			complete(&rt2x00usb->scan->completion);
 
 		ack = rt2x00_get_field32(txd->word0, TXD_W0_ACK);
 	
@@ -815,6 +807,18 @@ rt2500usb_txdone(void *data)
 	
 		rt2x00_ring_index_done_inc(entry->ring);
 	} while (!rt2x00_ring_empty(ring));
+
+	/*
+	 * Check if we are waiting on an empty queue
+	 * to start scanning.
+	 */
+	if (rt2x00usb->scan
+	&& rt2x00_ring_empty(&rt2x00usb->tx)
+	&& rt2x00_ring_empty(&rt2x00usb->atim)
+	&& rt2x00_ring_empty(&rt2x00usb->prio)) {
+		rt2x00usb->scan->status = SCANNING_READY;
+		complete(&rt2x00usb->scan->completion);
+	}
 }
 
 static void
@@ -1368,6 +1372,14 @@ rt2500usb_stop(struct net_device *net_dev)
 	rt2x00_register_write(rt2x00usb, MAC_CSR14, 0x2121);
 
 	/*
+	 * Cancel scanning.
+	 */
+	if (rt2x00usb->scan) {
+		rt2x00usb->scan->status = SCANNING_CANCELLED;
+		complete_all(&rt2x00usb->scan->completion);
+	}
+
+	/*
 	 * Free DMA rings.
 	 */
 	rt2500usb_free_rings(rt2x00usb);
@@ -1414,36 +1426,23 @@ static void
 rt2500usb_scan(void *data)
 {
 	struct rt2x00_usb	*rt2x00usb = data;
-	struct net_device	*net_dev =
-		usb_get_intfdata(rt2x00usb->usb_intf);
-	struct skb_cb		*cb;
 
 	if (unlikely(!rt2x00usb->scan))
 		return;
 
 	/*
-	 * Check if we have to send a packet before the
-	 * channel switch.
+	 * Before we can start switch the channel for scanning
+	 * we need to wait untill all TX rings are empty to
+	 * guarentee that all frames are send on the correct channel.
 	 */
-	if (rt2x00usb->scan->conf.skb) {
-		cb = (struct skb_cb*)&rt2x00usb->scan->conf.skb->cb;
-		cb->scan_complete = 1;
-
-		if (rt2500usb_tx(net_dev, rt2x00usb->scan->conf.skb,
-			rt2x00usb->scan->conf.tx_control))
-			goto exit;
-
-		/*
-		 * Wait for the frame to be correctly transmitted.
-		 */
+	if (rt2x00usb->scan->status != SCANNING_READY)
 		wait_for_completion(&rt2x00usb->scan->completion);
-	}
 
 	/*
 	 * Check if this scan has been cancelled while
 	 * work was still scheduled.
 	 */
-	if (rt2x00usb->scan->cancelled)
+	if (rt2x00usb->scan->status == SCANNING_CANCELLED)
 		goto exit;
 
 	/*
@@ -1480,9 +1479,24 @@ rt2500usb_passive_scan(struct net_device *net_dev,
 {
 	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
+	if (rt2x00usb->scan)
+		return -EBUSY;
+
+	/*
+	 * Allocate scanning structure to store scanning info.
+	 */
 	rt2x00usb->scan = kmalloc(sizeof(struct scanning), GFP_ATOMIC);
 	if (!rt2x00usb->scan)
-		return 0;
+		return -ENOMEM;
+
+	/*
+	 * Check if we have to send a packet before the
+	 * channel switch.
+	 */
+	if (conf->skb) {
+		if (rt2500usb_tx(net_dev, conf->skb, conf->tx_control))
+			goto exit;
+	}
 
 	/*
 	 * Initialize Scanning structure.
@@ -1493,14 +1507,21 @@ rt2500usb_passive_scan(struct net_device *net_dev,
 
 	rt2x00usb->scan->state = state;
 
-	rt2x00usb->scan->cancelled = 0;
+	rt2x00usb->scan->status = 0;
 
 	/*
 	 * Queue work.
 	 */
-	queue_work(rt2x00usb->workqueue, &rt2x00usb->scan_work);
+	if (!queue_work(rt2x00usb->workqueue, &rt2x00usb->scan_work))
+		goto exit;
 
 	return 0;
+
+exit:
+	kfree(rt2x00usb->scan);
+	rt2x00usb->scan = NULL;
+
+	return -EIO;
 }
 
 static int
@@ -2121,19 +2142,14 @@ rt2500usb_uninitialize(struct net_device *net_dev)
 
 	kfree(rt2x00usb->eeprom);
 
-	if (rt2x00usb->scan) {
-		rt2x00usb->scan->cancelled = 1;
-		complete_all(&rt2x00usb->scan->completion);
-	}
-
 	if (likely(rt2x00usb->workqueue)) {
 		flush_workqueue(rt2x00usb->workqueue);
 		destroy_workqueue(rt2x00usb->workqueue);
 		rt2x00usb->workqueue = NULL;
 	}
 
-		kfree(rt2x00usb->hw.modes);
-		rt2x00usb->hw.modes = NULL;
+	kfree(rt2x00usb->hw.modes);
+	rt2x00usb->hw.modes = NULL;
 }
 
 /*
