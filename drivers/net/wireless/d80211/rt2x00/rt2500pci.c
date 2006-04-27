@@ -987,15 +987,15 @@ rt2500pci_alloc_ring(
 	 * Initialize all ring entries to contain valid
 	 * addresses.
 	 */
+	entry = (struct data_entry*)ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
-		entry = ring->entry + (counter * ring->entry_size);
-		entry->skb = NULL;
-		entry->desc_addr = ring->data_addr
+		entry[counter].skb = NULL;
+		entry[counter].desc_addr = ring->data_addr
 			+ (counter * ring->desc_size);
-		entry->data_addr = ring->data_addr
+		entry[counter].data_addr = ring->data_addr
 			+ (ring->stats.limit * ring->desc_size)
 			+ (counter * ring->data_size);
-		entry->data_dma = ring->data_dma
+		entry[counter].data_dma = ring->data_dma
 			+ (ring->stats.limit * ring->desc_size)
 			+ (counter * ring->data_size);
 	}
@@ -1025,12 +1025,12 @@ rt2500pci_init_rxdesc(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
+	entry = (struct data_entry*)ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
-		entry = ring->entry + (counter * ring->entry_size);
-		rxd = entry->desc_addr;
+		rxd = entry[counter].desc_addr;
 
 		rt2x00_set_field32(&rxd->word1, RXD_W1_BUFFER_ADDRESS,
-			entry->data_dma);
+			entry[counter].data_dma);
 		rt2x00_set_field32(&rxd->word0, RXD_W0_OWNER_NIC, 1);
 	}
 
@@ -1046,12 +1046,12 @@ rt2500pci_init_txdesc(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
+	entry = (struct data_entry*)ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
-		entry = ring->entry + (counter * ring->entry_size);
-		txd = entry->desc_addr;
+		txd = entry[counter].desc_addr;
 
 		rt2x00_set_field32(&txd->word1, TXD_W1_BUFFER_ADDRESS,
-			entry->data_dma);
+			entry[counter].data_dma);
 		rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
 		rt2x00_set_field32(&txd->word0, TXD_W0_OWNER_NIC, 0);
 	}

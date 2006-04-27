@@ -803,22 +803,22 @@ rt2500usb_alloc_ring(
 	 * addresses.
 	 */
 	status = 0;
+	entry = (struct data_entry*)ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
-		entry = ring->entry + (counter * ring->entry_size);
-		entry->ring = ring;
+		entry[counter].ring = ring;
 		if (!status)
-			entry->urb = usb_alloc_urb(0, GFP_KERNEL);
+			entry[counter].urb = usb_alloc_urb(0, GFP_KERNEL);
 		else
-			entry->urb = NULL;
-		if (entry->urb == NULL)
+			entry[counter].urb = NULL;
+		if (entry[counter].urb == NULL)
 			status = -ENOMEM;
-		entry->skb = NULL;
-		entry->desc_addr = ring->data_addr
+		entry[counter].skb = NULL;
+		entry[counter].desc_addr = ring->data_addr
 			+ (counter * ring->desc_size);
-		entry->data_addr = ring->data_addr
+		entry[counter].data_addr = ring->data_addr
 			+ (ring->stats.limit * ring->desc_size)
 			+ (counter * ring->data_size);
-		entry->data_dma = ring->data_dma
+		entry[counter].data_dma = ring->data_dma
 			+ (ring->stats.limit * ring->desc_size)
 			+ (counter * ring->data_size);
 	}
