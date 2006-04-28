@@ -2233,7 +2233,7 @@ rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 	hw->no_tkip_wmm_hwaccel = 1;
 	hw->extra_hdr_room = 0;
 	hw->device_strips_mic = 0;
-	hw->monitor_during_oper = 1;
+	hw->monitor_during_oper = 0;
 	hw->fraglist = 0;
 	hw->channel_change_time = 500000;
 
