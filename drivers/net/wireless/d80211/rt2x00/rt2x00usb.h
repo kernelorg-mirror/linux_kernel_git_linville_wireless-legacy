@@ -85,7 +85,7 @@ struct data_entry{
 	 */
 	void				*data_addr;
 	dma_addr_t			data_dma;
-} __attribute__ ((packed));
+};
 
 /*
  * The location of the descriptor is variating and depends
@@ -215,7 +215,7 @@ struct rt2x00_usb{
 	 * after that the beacon and RX ring follow.
 	 */
 	struct data_ring			*ring;
-} __attribute__ ((packed));
+};
 
 static inline struct data_ring*
 rt2x00usb_get_ring(struct rt2x00_usb *rt2x00usb, const int ring)

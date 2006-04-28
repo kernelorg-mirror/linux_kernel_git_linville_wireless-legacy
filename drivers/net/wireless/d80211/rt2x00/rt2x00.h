@@ -324,12 +324,12 @@ extern int error_bitrange_bad;
 struct rt2x00_field16{
 	u16	bit_offset;
 	u16	bit_mask;
-} __attribute__ ((packed));
+};
 
 struct rt2x00_field32{
 	u32	bit_offset;
 	u32	bit_mask;
-} __attribute__ ((packed));
+};
 
 /*
  * Before intitializing the rt2x00_field# structures,
@@ -430,7 +430,7 @@ rt2x00_get_field16_nb(const u16 reg, const struct rt2x00_field16 field)
 struct _rt2x00_chip{
 	u16				rt;
 	u16				rf;
-} __attribute__ ((packed));
+};
 
 /*
  * Set chipset data.
@@ -511,7 +511,7 @@ struct data_ring{
 	 */
 	u16					data_size;
 	u16					desc_size;
-} __attribute__ ((packed));
+};
 
 /*
  * Handlers to determine the address of the current device specific
@@ -612,7 +612,7 @@ struct scanning{
 	short					status;
 #define SCANNING_READY				0x0001
 #define SCANNING_CANCELLED			0x0002
-} __attribute__ ((packed));
+};
 
 
 /*

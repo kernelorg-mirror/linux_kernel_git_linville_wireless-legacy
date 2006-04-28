@@ -72,7 +72,7 @@ struct rt2x00_button{
 	short					button_status:1;
 	short					active_poll:1;
 	short					__pad:14;
-} __attribute__ ((packed));
+};
 #endif /* CONFIG_RT2X00_BUTTON */
 
 /*
@@ -106,7 +106,7 @@ struct data_entry{
 	 */
 	void				*data_addr;
 	dma_addr_t			data_dma;
-} __attribute__ ((packed));
+};
 
 /*
  * Device specific structure.
@@ -231,7 +231,7 @@ struct rt2x00_pci{
 	 * after that the beacon and RX ring follow.
 	 */
 	struct data_ring			*ring;
-} __attribute__ ((packed));
+};
 
 static inline struct data_ring*
 rt2x00pci_get_ring(struct rt2x00_pci *rt2x00pci, const int ring)
