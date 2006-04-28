@@ -818,7 +818,7 @@ rt2500usb_write_tx_desc(
 static void
 rt2500usb_beacondone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
+	struct data_ring	*ring = data;
 	struct rt2x00_usb	*rt2x00usb =
 		ieee80211_dev_hw_data(ring->net_dev);
 	struct sk_buff		*skb;
@@ -839,7 +839,7 @@ rt2500usb_beacondone(void *data)
 static void
 rt2500usb_rxdone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
+	struct data_ring	*ring = data;
 	struct rt2x00_usb	*rt2x00usb =
 		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
@@ -924,7 +924,7 @@ rt2500usb_rxdone(void *data)
 static void
 rt2500usb_txdone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
+	struct data_ring	*ring = data;
 	struct rt2x00_usb	*rt2x00usb =
 		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
@@ -1069,7 +1069,7 @@ rt2500usb_alloc_ring(
 	 * addresses.
 	 */
 	status = 0;
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
 		entry[counter].ring = ring;
 		if (!status)
@@ -1099,7 +1099,7 @@ rt2500usb_free_ring(struct rt2x00_usb *rt2x00usb, struct data_ring *ring)
 	if (!ring->entry)
 		goto exit;
 
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
 		usb_kill_urb(entry[counter].urb);
 		usb_free_urb(entry[counter].urb);
@@ -1175,7 +1175,7 @@ rt2500usb_init_rxring(struct rt2x00_usb *rt2x00usb, struct data_ring *ring)
 	struct data_entry	*entry;
 	u8			counter;
 
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
 		entry[counter].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
 		entry[counter].urb->transfer_dma = entry[counter].data_dma;
@@ -1198,7 +1198,7 @@ rt2500usb_init_txring(struct rt2x00_usb *rt2x00usb, struct data_ring *ring)
 	struct data_entry	*entry;
 	u8			counter;
 
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
 		entry[counter].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
 		entry[counter].urb->transfer_dma = entry[counter].data_dma;
@@ -1410,7 +1410,7 @@ rt2500usb_reset_ring(struct data_ring *ring)
 	struct data_entry	*entry;
 	int			counter;
 
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++)
 		usb_kill_urb(entry[counter].urb);
 }

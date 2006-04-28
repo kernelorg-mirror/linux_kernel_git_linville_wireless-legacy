@@ -994,7 +994,7 @@ rt2500pci_write_tx_desc(
 static void
 rt2500pci_beacondone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
+	struct data_ring	*ring = data;
 	struct rt2x00_pci	*rt2x00pci =
 		ieee80211_dev_hw_data(ring->net_dev);
 	struct sk_buff		*skb;
@@ -1015,7 +1015,7 @@ rt2500pci_beacondone(void *data)
 static void
 rt2500pci_rxdone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
+	struct data_ring	*ring = data;
 	struct rt2x00_pci	*rt2x00pci =
 		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
@@ -1083,7 +1083,7 @@ rt2500pci_rxdone(void *data)
 static void
 rt2500pci_txdone(void *data)
 {
-	struct data_ring	*ring = (struct data_ring*)data;
+	struct data_ring	*ring = data;
 	struct rt2x00_pci	*rt2x00pci =
 		ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry	*entry;
@@ -1155,7 +1155,7 @@ rt2500pci_txdone(void *data)
 static irqreturn_t
 rt2500pci_interrupt(int irq, void *dev_instance, struct pt_regs *regs)
 {
-	struct rt2x00_pci	*rt2x00pci = (struct rt2x00_pci*)dev_instance;
+	struct rt2x00_pci	*rt2x00pci = dev_instance;
 	u32			reg;
 
 	/*
@@ -1276,7 +1276,7 @@ rt2500pci_alloc_ring(
 	 * Initialize all ring entries to contain valid
 	 * addresses.
 	 */
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
 		entry[counter].skb = NULL;
 		entry[counter].desc_addr = ring->data_addr
@@ -1364,7 +1364,7 @@ rt2500pci_init_rxdesc(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
 		rxd = entry[counter].desc_addr;
 
@@ -1385,7 +1385,7 @@ rt2500pci_init_txdesc(struct rt2x00_pci *rt2x00pci, struct data_ring *ring)
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
-	entry = (struct data_entry*)ring->entry;
+	entry = ring->entry;
 	for (counter = 0; counter < ring->stats.limit; counter++) {
 		txd = entry[counter].desc_addr;
 
