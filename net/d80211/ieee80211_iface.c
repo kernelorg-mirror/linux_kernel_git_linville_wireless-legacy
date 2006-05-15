@@ -31,16 +31,12 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 	struct net_device *ndev, *tmp_dev;
 	struct ieee80211_local *local = dev->priv;
 	struct ieee80211_sub_if_data *sdata = NULL, *sdata_parent;
-	int alloc_size;
 	int ret;
 	int i;
 
 	ASSERT_RTNL();
-	/* ensure 32-bit alignment of our private data and hw private data */
-	alloc_size = sizeof(struct net_device) + 3 +
-		sizeof(struct ieee80211_sub_if_data) + 3;
-
-	ndev = *new_dev = (struct net_device *) kzalloc(alloc_size, GFP_KERNEL);
+	ndev = *new_dev = alloc_netdev(sizeof(struct ieee80211_sub_if_data),
+				       "", ieee80211_if_setup);
 	if (ndev == NULL)
 		return -ENOMEM;
 
@@ -68,7 +64,6 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 	ndev->mem_start = dev->mem_start;
 	ndev->mem_end = dev->mem_end;
 	ndev->flags = dev->flags & IFF_MULTICAST;
-	ieee80211_if_setup(ndev);
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(ndev);
 	sdata->type = IEEE80211_IF_TYPE_AP;
@@ -88,7 +83,7 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 	return 0;
 
 fail:
-	kfree(ndev);
+	free_netdev(ndev);
 	*new_dev = NULL;
 	return ret;
 }
@@ -98,14 +93,13 @@ int ieee80211_if_add_mgmt(struct net_device *dev)
 	struct net_device *ndev;
 	struct ieee80211_local *local = dev->priv;
 	struct ieee80211_sub_if_data *sdata, *nsdata;
-	int alloc_size, ret;
+	int ret;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	ASSERT_RTNL();
-	alloc_size = sizeof(struct net_device) + 3 +
-		sizeof(struct ieee80211_sub_if_data) + 3;
 
-	ndev = (struct net_device *) kzalloc(alloc_size, GFP_KERNEL);
+	ndev = alloc_netdev(sizeof(struct ieee80211_sub_if_data), "",
+			    ieee80211_if_mgmt_setup);
 	if (ndev == NULL)
 		return -ENOMEM;
 	ret = dev_alloc_name(ndev, "wmgmt%d");
@@ -118,7 +112,6 @@ int ieee80211_if_add_mgmt(struct net_device *dev)
 	ndev->irq = dev->irq;
 	ndev->mem_start = dev->mem_start;
 	ndev->mem_end = dev->mem_end;
-	ieee80211_if_mgmt_setup(ndev);
 
 	nsdata = IEEE80211_DEV_TO_SUB_IF(ndev);
 	nsdata->type = IEEE80211_IF_TYPE_MGMT;
@@ -135,7 +128,7 @@ int ieee80211_if_add_mgmt(struct net_device *dev)
 	local->apdev = ndev;
 	return 0;
 fail:
-	kfree(ndev);
+	free_netdev(ndev);
 	return ret;
 }
 
@@ -301,9 +294,8 @@ void __ieee80211_if_del(struct ieee80211_local *local,
 	list_del(&sdata->list);
 	ieee80211_proc_deinit_virtual(dev);
 	unregister_netdevice(dev);
-	/* Default data device and management device are allocated with the
-	 * master device. All other devices are separately allocated and will
-	 * be freed by net_device->destructor (i. e. ieee80211_if_free). */
+	/* Except master interface, the net_device will be freed by
+	 * net_device->destructor (i. e. ieee80211_if_free). */
 }
 
 /* Must be called with rtnl lock held. */
@@ -333,7 +325,7 @@ void ieee80211_if_free(struct net_device *dev)
 	struct ieee80211_local *local = dev->priv;
 
 	BUG_ON(dev == local->mdev || dev == local->apdev);
-	kfree(dev);
+	free_netdev(dev);
 }
 
 /* Must be called with rtnl lock held. */
