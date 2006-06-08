@@ -6,7 +6,6 @@ obj-$(CONFIG_D80211) += 80211.o rate_control.o
 	sta_info.o \
 	wep.o \
 	wpa.o \
-	ieee80211_proc.o \
 	ieee80211_scan.o \
 	ieee80211_sta.o \
 	ieee80211_dev.o \
