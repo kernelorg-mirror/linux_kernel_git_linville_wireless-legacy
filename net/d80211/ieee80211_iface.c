@@ -202,6 +202,7 @@ void ieee80211_if_set_type(struct net_device *dev, int type)
 		printk(KERN_WARNING "%s: %s: Unknown interface type 0x%x",
 		       dev->name, __FUNCTION__, type);
 	}
+	ieee80211_sysfs_change_if_type(dev);
 }
 
 /* Must be called with rtnl lock held. */
