@@ -442,7 +442,7 @@ static int ieee80211_proc_debug_read(char *page, char **start, off_t off,
 }
 
 
-static const char * ieee80211_mode_str_short(int mode)
+const char *ieee80211_mode_str_short(int mode)
 {
 	switch (mode) {
 	case MODE_IEEE80211A:
@@ -459,7 +459,7 @@ static const char * ieee80211_mode_str_short(int mode)
 }
 
 
-static const char * ieee80211_mode_str(int mode)
+const char *ieee80211_mode_str(int mode)
 {
 	switch (mode) {
 	case MODE_IEEE80211A:
