@@ -4462,6 +4462,7 @@ static int __init ieee80211_init(void)
 		if (ret) {
 			printk(KERN_DEBUG "ieee80211_init: failed to "
 			       "initialize WME (err=%d)\n", ret);
+			ieee80211_sysfs_deinit();
 			ieee80211_proc_deinit();
 			return ret;
 		}
