@@ -209,7 +209,7 @@ static void rate_control_simple_tx_status(struct net_device *dev,
 		}
 	}
 
-	sta_info_release(local, sta);
+	sta_info_put(local, sta);
 }
 
 
@@ -260,7 +260,7 @@ rate_control_simple_get_rate(struct net_device *dev, struct sk_buff *skb,
 	extra->nonerp_idx = nonerp_idx;
 	extra->nonerp = &local->curr_rates[extra->nonerp_idx];
 
-	sta_info_release(local, sta);
+	sta_info_put(local, sta);
 
 	return &local->curr_rates[rateidx];
 }

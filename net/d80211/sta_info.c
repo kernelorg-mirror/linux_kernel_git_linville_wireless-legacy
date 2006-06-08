@@ -98,7 +98,7 @@ int sta_info_min_txrate_get(struct ieee80211_local *local)
 }
 
 
-void sta_info_release(struct ieee80211_local *local, struct sta_info *sta)
+void sta_info_put(struct ieee80211_local *local, struct sta_info *sta)
 {
 	struct sk_buff *skb;
 
@@ -145,7 +145,7 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 	atomic_inc(&sta->users); /* sta in hashlist etc, decremented by
 				  * sta_info_free() */
 	atomic_inc(&sta->users); /* sta used by caller, decremented by
-				  * sta_info_release() */
+				  * sta_info_put() */
 	spin_lock_bh(&local->sta_lock);
 	list_add(&sta->list, &local->sta_list);
 	local->num_sta++;
@@ -237,13 +237,13 @@ void sta_info_free(struct ieee80211_local *local, struct sta_info *sta,
 	if (atomic_read(&sta->users) != 1) {
 		/* This is OK, but printed for debugging. The station structure
 		 * will be removed when the other user of the data calls
-		 * sta_info_release(). */
+		 * sta_info_put(). */
 		printk(KERN_DEBUG "%s: STA " MACSTR " users count %d when "
 		       "removing it\n", local->mdev->name, MAC2STR(sta->addr),
 		       atomic_read(&sta->users));
 	}
 
-	sta_info_release(local, sta);
+	sta_info_put(local, sta);
 }
 
 
@@ -302,7 +302,7 @@ static void sta_info_cleanup(unsigned long data)
 		struct sta_info *sta = (struct sta_info *) ptr;
 		atomic_inc(&sta->users);
 		sta_info_cleanup_expire_buffered(local, sta);
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 		ptr = ptr->next;
 	}
 	spin_unlock_bh(&local->sta_lock);

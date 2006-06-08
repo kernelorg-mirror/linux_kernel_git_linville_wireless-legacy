@@ -730,7 +730,7 @@ static void ieee80211_associated(struct net_device *dev,
 							 ifsta->ssid_len);
 			}
 		}
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 	}
 	if (disassoc) {
 		union iwreq_data wrqu;
@@ -1200,7 +1200,7 @@ static void ieee80211_rx_mgmt_assoc_resp(struct net_device *dev,
 	}
 
 
-	sta_info_release(local, sta);
+	sta_info_put(local, sta);
 
 	ieee80211_associated(dev, ifsta);
 }
@@ -1443,7 +1443,7 @@ static void ieee80211_rx_bss_info(struct net_device *dev,
 			       dev->name, MAC2STR(sta->addr), prev_rates,
 			       supp_rates, sta->supp_rates);
 		}
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 	}
 
 	if (elems.ssid == NULL)
@@ -2834,7 +2834,7 @@ struct sta_info * ieee80211_ibss_add_sta(struct net_device *dev,
 
 	rate_control_rate_init(local, sta);
 
-	return sta; /* caller will call sta_info_release() */
+	return sta; /* caller will call sta_info_put() */
 }
 
 

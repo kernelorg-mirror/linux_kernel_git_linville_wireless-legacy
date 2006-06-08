@@ -294,7 +294,7 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 		}
 	}
 
-	sta_info_release(local, sta);
+	sta_info_put(local, sta);
 
 	return 0;
 }
@@ -308,7 +308,7 @@ static int ieee80211_ioctl_remove_sta(struct net_device *dev,
 
 	sta = sta_info_get(local, param->sta_addr);
 	if (sta) {
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 		sta_info_free(local, sta, 1);
 	}
 
@@ -393,7 +393,7 @@ static int ieee80211_ioctl_get_info_sta(struct net_device *dev,
 	param->u.get_info_sta.last_rssi = sta->last_rssi;
 	param->u.get_info_sta.last_ack_rssi = sta->last_ack_rssi[2];
 
-	sta_info_release(local, sta);
+	sta_info_put(local, sta);
 
 	return 0;
 }
@@ -421,7 +421,7 @@ static int ieee80211_ioctl_set_flags_sta(struct net_device *dev,
 			printk(KERN_DEBUG "%s: failed to set low-level driver "
 			       "PAE state (unauthorized) for " MACSTR "\n",
 			       dev->name, MAC2STR(sta->addr));
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 	}
 
 	return sta ? 0 : -ENOENT;
@@ -563,7 +563,7 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 				if (sta->flags & WLAN_STA_WME) {
 					try_hwaccel = 0;
 				}
-				sta_info_release(local, sta);
+				sta_info_put(local, sta);
 				sta = NULL;
 			}
 		}
@@ -643,7 +643,7 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 
  done:
 	if (sta)
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 
 	return ret;
 }
@@ -813,7 +813,7 @@ static int ieee80211_ioctl_get_encryption(struct net_device *dev,
 	}
 
 	if (sta)
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 
 	return ret;
 }
@@ -842,7 +842,7 @@ static int ieee80211_ioctl_wpa_trigger(struct net_device *dev,
 
 	sta->wpa_trigger = param->u.wpa_trigger.trigger;
 
-	sta_info_release(local, sta);
+	sta_info_put(local, sta);
 	return 0;
 }
 #endif /* CONFIG_HOSTAPD_WPA_TESTING */
@@ -1136,7 +1136,7 @@ static int ieee80211_ioctl_set_sta_vlan(struct net_device *dev,
 			sta->vlan_id = param->u.set_sta_vlan.vlan_id;
                         dev_put(new_vlan_dev);
                 }
-		sta_info_release(local, sta);
+		sta_info_put(local, sta);
 	}
 
 	return sta ? 0 : -ENOENT;
