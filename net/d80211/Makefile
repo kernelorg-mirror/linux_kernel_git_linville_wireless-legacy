@@ -12,6 +12,7 @@ obj-$(CONFIG_D80211) += 80211.o rate_control.o
 	ieee80211_dev.o \
 	ieee80211_iface.o \
 	ieee80211_sysfs.o \
+	ieee80211_sysfs_sta.o \
 	michael.o \
 	tkip.o \
 	aes_ccm.o \
