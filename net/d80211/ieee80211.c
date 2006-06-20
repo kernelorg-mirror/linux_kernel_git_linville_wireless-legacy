@@ -1760,6 +1760,7 @@ ieee80211_get_buffered_bc(struct net_device *dev, int if_id,
 			break;
 	}
 	dev_put(tx.dev);
+	skb = tx.skb; /* handlers are allowed to change skb */
 
 	if (res == TXRX_DROP) {
 		I802_DEBUG_INC(local->tx_handlers_drop);
