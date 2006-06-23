@@ -186,7 +186,7 @@ static void pio_tx_write_fragment(struct bcm43xx_pioqueue *queue,
 	assert(skb_shinfo(skb)->nr_frags == 0);
 	bcm43xx_generate_txhdr(queue->bcm,
 			       &txhdr, skb->data, skb->len,
-			       1,//FIXME
+			       packet->txstat.control.first_fragment,
 			       generate_cookie(queue, packet),
 			       &packet->txstat.control);
 
