@@ -52,6 +52,7 @@
 #define WLAN_SPARC			8
 #define WLAN_SH				9
 #define WLAN_x86_64			10
+#define WLAN_ITANIUM			11
 /* WLAN_CPU_CORE */
 #define WLAN_I386CORE			1
 #define WLAN_PPCCORE			2
@@ -81,6 +82,7 @@
 #define WLAN_ALPHAARCH			7
 #define WLAN_MIPSARCH			9
 #define WLAN_HPPAARCH			10
+#define WLAN_ITANIUMARCH		11
 /* WLAN_HOSTIF (generally set on the command line, not detected) */
 #define WLAN_PCMCIA			1
 #define WLAN_ISA			2
@@ -158,6 +160,9 @@
  #ifndef __LITTLE_ENDIAN__
   #define __LITTLE_ENDIAN__
  #endif
+#elif defined(__ia64__)
+ #define WLAN_CPU_FAMILY	WLAN_ITANIUM
+ #define WLAN_SYSARCH		WLAN_ITANIUMARCH
 #else
  #error "No CPU identified!"
 #endif
