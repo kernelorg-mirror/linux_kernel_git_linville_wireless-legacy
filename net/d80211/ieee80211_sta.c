@@ -2503,7 +2503,9 @@ static void ieee80211_sta_scan_timer(unsigned long ptr)
 			break;
 		}
 
-		local->scan_timer.expires = jiffies + IEEE80211_PROBE_DELAY;
+		local->scan_timer.expires =
+			jiffies + IEEE80211_PROBE_DELAY +
+			usecs_to_jiffies(local->hw->channel_change_time);
 		local->scan_state = SCAN_SEND_PROBE;
 		break;
 	case SCAN_SEND_PROBE:
