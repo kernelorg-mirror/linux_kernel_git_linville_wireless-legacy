@@ -1338,7 +1338,7 @@ static void ieee80211_tx_pending(unsigned long data)
 	struct ieee80211_txrx_data tx;
 	int i, ret, reschedule = 0;
 
-	spin_lock_bh(&dev->xmit_lock);
+	netif_tx_lock_bh(dev);
 	dev->xmit_lock_owner = smp_processor_id();
 	for (i = 0; i < local->hw->queues; i++) {
 		if (__ieee80211_queue_stopped(local, i))
@@ -1365,7 +1365,7 @@ static void ieee80211_tx_pending(unsigned long data)
 		}
 	}
 	dev->xmit_lock_owner = -1;
-	spin_unlock_bh(&dev->xmit_lock);
+	netif_tx_unlock_bh(dev);
 	if (reschedule)
 		netif_schedule(dev);
 }
