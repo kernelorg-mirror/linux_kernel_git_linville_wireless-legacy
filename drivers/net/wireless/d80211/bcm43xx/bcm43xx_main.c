@@ -4722,6 +4722,7 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 		goto err_free_netdev;
 
 	pci_set_drvdata(pdev, net_dev);
+	SET_NETDEV_DEV(net_dev, &pdev->dev);
 
 	err = bcm43xx_attach_board(bcm);
 	if (err)
