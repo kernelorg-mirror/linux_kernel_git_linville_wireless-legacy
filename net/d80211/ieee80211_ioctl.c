@@ -110,7 +110,7 @@ static int ieee80211_ioctl_set_beacon(struct net_device *dev,
 		}
 	}
 
-	return 0;
+	return ieee80211_if_config_beacon(dev);
 }
 
 
