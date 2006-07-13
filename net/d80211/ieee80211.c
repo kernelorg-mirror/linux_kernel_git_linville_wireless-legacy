@@ -4475,10 +4475,15 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 		goto fail_rate_attrs;
 	}
 
+	result = ieee80211_wep_init(local);
+
+	if (result < 0) {
+		printk(KERN_DEBUG "%s: Failed to initialize wep\n", dev->name);
+		goto fail_rate_attrs;
+	}
+
 	/* TODO: add rtnl locking around device creation and qdisc install */
 	ieee80211_install_qdisc(dev);
-
-        ieee80211_wep_init(local);
 
 	/* add one default STA interface */
 	rtnl_lock();
@@ -4592,6 +4597,7 @@ void ieee80211_free_hw(struct net_device *dev)
 	struct ieee80211_local *local = dev->ieee80211_ptr;
 
 	ieee80211_if_free(dev);
+	ieee80211_wep_free(local);
 	ieee80211_dev_free(local);
 }
 
