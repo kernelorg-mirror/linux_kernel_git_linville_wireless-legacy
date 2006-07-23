@@ -439,11 +439,16 @@ struct adm8211_desc {
 #define ADM8211_SRAM_B_SIZE      0x01c0
 #define ADM8211_SRAM_SIZE ADM8211_SRAM(SIZE)
 
-struct adm8211_ring_info {
+struct adm8211_rx_ring_info {
+	struct sk_buff *skb;
+	dma_addr_t mapping;
+};
+
+struct adm8211_tx_ring_info {
 	struct sk_buff *skb;
 	dma_addr_t mapping;
 	struct ieee80211_tx_status tx_status;
-	int unicast;
+	struct ieee80211_hdr hdr;
 };
 
 struct adm8211_eeprom {
@@ -521,8 +526,8 @@ struct adm8211_priv {
 	struct adm8211_desc *tx_ring;
 	dma_addr_t rx_ring_dma;
 	dma_addr_t tx_ring_dma;
-	struct adm8211_ring_info *rx_buffers;
-	struct adm8211_ring_info *tx_buffers;
+	struct adm8211_rx_ring_info *rx_buffers;
+	struct adm8211_tx_ring_info *tx_buffers;
 	unsigned rx_ring_size, tx_ring_size;
 	unsigned cur_tx, dirty_tx, cur_rx;
 
