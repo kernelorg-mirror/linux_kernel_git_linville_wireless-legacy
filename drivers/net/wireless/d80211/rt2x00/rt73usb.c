@@ -3119,6 +3119,8 @@ static struct usb_device_id rt73usb_device_table[] = {
 	{ USB_DEVICE(0x07d1, 0x3c04) },
 	/* Gigabyte */
 	{ USB_DEVICE(0x1044, 0x8008) },
+	/* Linksys */
+	{ USB_DEVICE(0x13b1, 0x0020) },
 	/* MSI */
 	{ USB_DEVICE(0x0db0, 0x6877) },
 	{ USB_DEVICE(0x0db0, 0xa874) },
@@ -3127,6 +3129,8 @@ static struct usb_device_id rt73usb_device_table[] = {
 	{ USB_DEVICE(0x148f, 0x2671) },
 	/* Qcom */
 	{ USB_DEVICE(0x18e8, 0x6196) },
+	/* Sitecom */
+	{ USB_DEVICE(0x0df6, 0x9712) },
 	{ 0, }
 };
 
