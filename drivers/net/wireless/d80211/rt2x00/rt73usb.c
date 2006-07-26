@@ -386,8 +386,9 @@ static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
 	u32 rf3 = rt2x00dev->rf3;
 	u32 rf4 = 0;
 
-	txpower = (txpower < 0) ? 0 : txpower;
-	txpower = (txpower > 31) ? 31 : txpower;
+	if (txpower == 0xff)
+		txpower = rt2x00dev->tx_power;
+	txpower = TXPOWER_TO_DEV(txpower);
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225)) {
 		if (channel <= 14)
@@ -505,6 +506,28 @@ static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
 	 */
 	rt2x00dev->rx_params.freq = freq;
 	rt2x00dev->rx_params.channel = channel;
+}
+
+static void rt73usb_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
+{
+	txpower = TXPOWER_TO_DEV(txpower);
+
+	rt2x00_set_field32(&rt2x00dev->rf3, RF3_TXPOWER, txpower);
+
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
+
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 | cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
+
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
 }
 
 static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
@@ -971,7 +994,8 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	rt2x00_set_field32(&txd->word1, TXD_W1_CWMIN, ring->tx_params.cw_min);
 	rt2x00_set_field32(&txd->word1, TXD_W1_CWMAX, ring->tx_params.cw_max);
 
-	rt2x00_set_field32(&txd->word5, TXD_W5_TX_POWER, control->power_level);
+	rt2x00_set_field32(&txd->word5, TXD_W5_TX_POWER,
+		TXPOWER_TO_DEV(control->power_level));
 
 	/*
 	 * Add 4 bytes for FCS.
@@ -1966,6 +1990,7 @@ static void rt73usb_config_update(void *data)
 	rt73usb_config_channel(rt2x00dev,
 		conf->channel_val, conf->channel, conf->freq,
 		conf->power_level);
+	rt73usb_config_txpower(rt2x00dev, conf->power_level);
 	rt73usb_config_antenna(rt2x00dev, conf->antenna_sel, conf->phymode);
 	rt73usb_config_duration(rt2x00dev, conf->short_slot_time);
 	rt73usb_config_phymode(rt2x00dev, conf->phymode);
@@ -2566,15 +2591,11 @@ static void rt73usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		rt2x00_eeprom_read(rt2x00dev,
 			EEPROM_TXPOWER_G_START + i, &eeprom);
 
-		channels[(i * 2)].power_level =
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_1);
-		if (channels[(i * 2)].power_level > 0x20)
-			channels[(i * 2)].power_level = 0x18;
+		channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
+			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_1));
 
-		channels[(i * 2) + 1].power_level =
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_2);
-		if (channels[(i * 2) + 1].power_level > 0x20)
-			channels[(i * 2) + 1].power_level = 0x18;
+		channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
+			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_2));
 	}
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
@@ -2583,15 +2604,13 @@ static void rt73usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 			rt2x00_eeprom_read(rt2x00dev,
 				EEPROM_TXPOWER_A_START + i, &eeprom);
 
-			channels[(i * 2)].power_level =
-				rt2x00_get_field16(eeprom, EEPROM_TXPOWER_A_1);
-			if (channels[(i * 2)].power_level > 0x20)
-				channels[(i * 2)].power_level = 0x18;
+			channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
+				rt2x00_get_field16(eeprom,
+					EEPROM_TXPOWER_A_1));
 
-			channels[(i * 2) + 1].power_level =
-				rt2x00_get_field16(eeprom, EEPROM_TXPOWER_A_2);
-			if (channels[(i * 2) + 1].power_level > 0x20)
-				channels[(i * 2) + 1].power_level = 0x18;
+			channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
+				rt2x00_get_field16(eeprom,
+					EEPROM_TXPOWER_A_2));
 		}
 	}
 
