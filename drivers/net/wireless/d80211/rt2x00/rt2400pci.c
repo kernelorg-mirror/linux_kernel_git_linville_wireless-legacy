@@ -482,6 +482,8 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	    GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
 		return;
 
+	rt2x00_register_write(rt2x00dev, CSR14, 0);
+
 	/*
 	 * Apply hardware packet filter.
 	 */
@@ -513,16 +515,40 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2400pci_config_promisc(rt2x00dev, 1);
 
 	/*
+	 * Enable beacon config
+	 */
+	rt2x00_register_read(rt2x00dev, BCNCSR1, &reg);
+	rt2x00_set_field32(&reg, BCNCSR1_PRELOAD,
+		PREAMBLE + get_duration(IEEE80211_HEADER, 2));
+	rt2x00_register_write(rt2x00dev, BCNCSR1, reg);
+
+	/*
 	 * Enable synchronisation.
 	 */
+	rt2x00_register_read(rt2x00dev, CSR12, &reg);
+	rt2x00_set_field32(&reg, CSR12_BEACON_INTERVAL, 100 * 16);
+	rt2x00_set_field32(&reg, CSR12_CFP_MAX_DURATION, 100 * 16);
+	rt2x00_register_write(rt2x00dev, CSR12, reg);
+
 	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
-	if (type == IEEE80211_IF_TYPE_IBSS)
+	if (type != IEEE80211_IF_TYPE_MNTR) {
+		rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
+		rt2x00_set_field32(&reg, CSR14_TBCN, 1);
+	}
+
+	if (type == IEEE80211_IF_TYPE_IBSS) {
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 2);
-	else if (type == IEEE80211_IF_TYPE_STA)
+		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
+	} else if (type == IEEE80211_IF_TYPE_STA) {
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 1);
-	else
+		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 0);
+	} else if (type == IEEE80211_IF_TYPE_AP) {
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
+		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
+	} else if (type == IEEE80211_IF_TYPE_MNTR) {
+		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
+		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 0);
+	}
 	rt2x00_register_write(rt2x00dev, CSR14, reg);
 
 	/*
@@ -726,7 +752,7 @@ static void rt2400pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 
 	reg[0] = DEVICE_GET_RATE_FIELD(rate, RATEMASK);
 
-	rt2x00_register_write(rt2x00dev, ARCSR1, reg[0]);
+	rt2x00_register_write(rt2x00dev, ARCSR1, cpu_to_le32(reg[0]));
 
 	rt2x00_register_read(rt2x00dev, TXCSR1, &reg[0]);
 	value = SIFS + PLCP
@@ -830,8 +856,8 @@ static void rt2400pci_enable_led(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00_register_read(rt2x00dev, LEDCSR, &reg);
 
-	rt2x00_set_field32(&reg, LEDCSR_ON_PERIOD, 30);
-	rt2x00_set_field32(&reg, LEDCSR_OFF_PERIOD, 70);
+	rt2x00_set_field32(&reg, LEDCSR_ON_PERIOD, 70);
+	rt2x00_set_field32(&reg, LEDCSR_OFF_PERIOD, 30);
 
 	if (rt2x00dev->led_mode == LED_MODE_TXRX_ACTIVITY) {
 		rt2x00_set_field32(&reg, LEDCSR_LINK, 1);

@@ -332,6 +332,8 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	    GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
 		return;
 
+	rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
+
 	/*
 	 * Apply hardware packet filter.
 	 */
@@ -363,16 +365,54 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2500usb_config_promisc(rt2x00dev, 1);
 
 	/*
+	 * Enable beacon config
+	 */
+	rt2x00_register_read(rt2x00dev, TXRX_CSR20, &reg);
+	rt2x00_set_field16_nb(&reg, TXRX_CSR20_OFFSET,
+		(PREAMBLE + get_duration(IEEE80211_HEADER, 2)) >> 6);
+	if (type == IEEE80211_IF_TYPE_STA)
+		rt2x00_set_field16_nb(&reg, TXRX_CSR20_BCN_EXPECT_WINDOW, 0);
+	else
+		rt2x00_set_field16_nb(&reg, TXRX_CSR20_BCN_EXPECT_WINDOW, 2);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR20, reg);
+
+	/*
 	 * Enable synchronisation.
 	 */
+	rt2x00_register_read(rt2x00dev, TXRX_CSR18, &reg);
+	rt2x00_set_field16_nb(&reg, TXRX_CSR18_OFFSET, 0);
+	rt2x00_set_field16_nb(&reg, TXRX_CSR18_INTERVAL, 100 << 2);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR18, reg);
+
 	rt2x00_register_read(rt2x00dev, TXRX_CSR19, &reg);
-	rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_COUNT, 1);
-	if (type == IEEE80211_IF_TYPE_IBSS)
+	if (type != IEEE80211_IF_TYPE_MNTR) {
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_COUNT, 1);
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TBCN, 1);
+	}
+
+	if (type == IEEE80211_IF_TYPE_IBSS) {
 		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 2);
-	else if (type == IEEE80211_IF_TYPE_STA)
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_BEACON_GEN, 1);
+	} else if (type == IEEE80211_IF_TYPE_STA) {
 		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 1);
-	else
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_BEACON_GEN, 0);
+	} else if (type == IEEE80211_IF_TYPE_AP) {
 		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 0);
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_BEACON_GEN, 1);
+	} else if (type == IEEE80211_IF_TYPE_MNTR) {
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_SYNC, 0);
+		rt2x00_set_field16_nb(&reg, TXRX_CSR19_BEACON_GEN, 0);
+	}
+
+	/*
+	 * Beacon generation will fail initially.
+	 * To prevent this we need to register the TXRX_CSR19
+	 * register several times.
+	 */
+	rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
 
 	/*
@@ -450,7 +490,14 @@ static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
 	 * For RT2525E we should first set the channel to half band higher.
 	 */
 	if (rt2x00_rf(&rt2x00dev->chip, RF2525E)) {
-		rt2x00_rf_write(rt2x00dev, rf2 + 0x00000010);
+		static const u32 vals[] = {
+			0x000008aa, 0x000008ae, 0x000008ae, 0x000008b2,
+			0x000008b2, 0x000008b6, 0x000008b6, 0x000008ba,
+			0x000008ba, 0x000008be, 0x000008b7, 0x00000902,
+			0x00000902, 0x00000906
+		};
+
+		rt2x00_rf_write(rt2x00dev, vals[channel - 1]);
 		if (rf4)
 			rt2x00_rf_write(rt2x00dev, rf4);
 	}
@@ -540,9 +587,9 @@ static void rt2500usb_config_antenna(struct rt2x00_dev *rt2x00dev, int antenna)
 		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM, 0);
 	} else if (antenna == 2) {
 		/* RX: Antenna A */
-		reg_tx |= 0x02;
-		/* TX: Antenna B */
 		reg_rx |= 0x00;
+		/* TX: Antenna B */
+		reg_tx |= 0x02;
 		rt2x00_set_field16_nb(&csr5_reg, PHY_CSR5_CCK, 2);
 		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM, 2);
 	}
@@ -737,8 +784,8 @@ static void rt2500usb_enable_led(struct rt2x00_dev *rt2x00dev)
 	u16 reg;
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR21, &reg);
-	rt2x00_set_field16_nb(&reg, MAC_CSR21_ON_PERIOD, 30);
-	rt2x00_set_field16_nb(&reg, MAC_CSR21_OFF_PERIOD, 70);
+	rt2x00_set_field16_nb(&reg, MAC_CSR21_ON_PERIOD, 70);
+	rt2x00_set_field16_nb(&reg, MAC_CSR21_OFF_PERIOD, 30);
 	rt2x00_register_write(rt2x00dev, MAC_CSR21, reg);
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR20, &reg);
