@@ -2053,30 +2053,11 @@ static int rt73usb_tx(struct net_device *net_dev,
 	return NETDEV_TX_OK;
 }
 
-static inline void rt73usb_reset_ring(struct data_ring *ring)
-{
-	unsigned int i;
-
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].urb);
-}
-
 static int rt73usb_reset(struct net_device *net_dev)
 {
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
-
-	rt73usb_reset_ring(&rt2x00dev->ring[RING_RX]);
-	rt73usb_reset_ring(&rt2x00dev->ring[RING_AC_BK]);
-	rt73usb_reset_ring(&rt2x00dev->ring[RING_AC_BE]);
-	rt73usb_reset_ring(&rt2x00dev->ring[RING_AC_VI]);
-	rt73usb_reset_ring(&rt2x00dev->ring[RING_AC_VO]);
-	rt73usb_reset_ring(&rt2x00dev->ring[RING_PRIO]);
-	rt73usb_reset_ring(&rt2x00dev->ring[RING_BEACON]);
-
-	/*
-	 * Reinitialize rings.
-	 */
-	return rt73usb_init_rings(rt2x00dev);
+	rt73usb_disable_radio(rt2x00dev);
+	return rt73usb_enable_radio(rt2x00dev);
 }
 
 static int rt73usb_add_interface(struct net_device *net_dev,

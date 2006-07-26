@@ -1738,28 +1738,12 @@ static int rt2500usb_tx(struct net_device *net_dev,
 	return NETDEV_TX_OK;
 }
 
-static inline void rt2500usb_reset_ring(struct data_ring *ring)
-{
-	unsigned int i;
-
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].urb);
-}
-
 static int rt2500usb_reset(struct net_device *net_dev)
 {
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
 
-	rt2500usb_reset_ring(&rt2x00dev->ring[RING_RX]);
-	rt2500usb_reset_ring(&rt2x00dev->ring[RING_TX]);
-	rt2500usb_reset_ring(&rt2x00dev->ring[RING_ATIM]);
-	rt2500usb_reset_ring(&rt2x00dev->ring[RING_PRIO]);
-	rt2500usb_reset_ring(&rt2x00dev->ring[RING_BEACON]);
-
-	/*
-	 * Reinitialize rings.
-	 */
-	return rt2500usb_init_rings(rt2x00dev);
+	rt2500usb_disable_radio(rt2x00dev);
+	return rt2500usb_enable_radio(rt2x00dev);
 }
 
 static int rt2500usb_add_interface(struct net_device *net_dev,
