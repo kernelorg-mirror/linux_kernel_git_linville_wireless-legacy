@@ -2686,6 +2686,7 @@ static int rt2500usb_probe(struct usb_interface *usb_intf,
 	}
 
 	SET_ETHTOOL_OPS(net_dev, &rt2500usb_ethtool_ops);
+	SET_NETDEV_DEV(net_dev, &usb_intf->dev);
 
 	usb_set_intfdata(usb_intf, net_dev);
 

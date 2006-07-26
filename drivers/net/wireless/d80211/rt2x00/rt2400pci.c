@@ -2795,6 +2795,7 @@ static int rt2400pci_probe(struct pci_dev *pci_dev,
 	}
 
 	SET_ETHTOOL_OPS(net_dev, &rt2400pci_ethtool_ops);
+	SET_NETDEV_DEV(net_dev, &pci_dev->dev);
 
 	pci_set_drvdata(pci_dev, net_dev);
 
