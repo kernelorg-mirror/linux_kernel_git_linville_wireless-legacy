@@ -895,6 +895,7 @@ static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
 	u32 reg;
 	unsigned int i;
 	char put_to_sleep;
+	char current_state;
 
 	put_to_sleep = (state != STATE_AWAKE);
 
@@ -920,13 +921,15 @@ static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
 	 */
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_register_read(rt2x00dev, MAC_CSR12, &reg);
-		if (rt2x00_get_field32(
-			reg, MAC_CSR12_CURRENT_STATE) == !put_to_sleep)
+		current_state = rt2x00_get_field32(reg,
+			MAC_CSR12_BBP_CURRENT_STATE);
+		if (current_state == !put_to_sleep)
 			return 0;
 		msleep(10);
 	}
 
-	NOTICE("Device failed to %s.\n" , put_to_sleep ? "suspend" : "resume");
+	NOTICE("Device failed to enter state %d, "
+		"current device state %d.\n", !put_to_sleep, current_state);
 
 	return -EBUSY;
 }

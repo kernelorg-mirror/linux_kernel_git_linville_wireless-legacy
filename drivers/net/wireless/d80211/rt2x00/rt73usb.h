@@ -218,11 +218,13 @@ struct hw_pairwise_ta_entry {
  * MAC_CSR12: Manual power control / status register (merge CSR20 & PWRCSR1).
  * CURRENT_STATE: 0:sleep, 1:awake.
  * FORCE_WAKEUP: This has higher priority than PUT_TO_SLEEP.
+ * BBP_CURRENT_STATE: 0: BBP sleep, 1: BBP awake.
  */
 #define MAC_CSR12			0x3030
 #define MAC_CSR12_CURRENT_STATE		FIELD32(0x00000001)
 #define MAC_CSR12_PUT_TO_SLEEP		FIELD32(0x00000002)
 #define MAC_CSR12_FORCE_WAKEUP		FIELD32(0x00000004)
+#define MAC_CSR12_BBP_CURRENT_STATE	FIELD32(0x00000008)
 
 /*
  * MAC_CSR13: GPIO.

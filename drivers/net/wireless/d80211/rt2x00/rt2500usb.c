@@ -731,6 +731,7 @@ static int rt2500usb_set_state(struct rt2x00_dev *rt2x00dev,
 	enum dev_state state)
 {
 	u16 reg;
+	u16 reg2;
 	unsigned int i;
 	char put_to_sleep;
 	char bbp_state;
@@ -739,10 +740,11 @@ static int rt2500usb_set_state(struct rt2x00_dev *rt2x00dev,
 	put_to_sleep = (state != STATE_AWAKE);
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR17, &reg);
-	rt2x00_set_field16_nb(&reg, MAC_CSR17_SET_STATE, 1);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_BBP_DESIRE_STATE, state);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_RF_DESIRE_STATE, state);
 	rt2x00_set_field16_nb(&reg, MAC_CSR17_PUT_TO_SLEEP, put_to_sleep);
+	rt2x00_register_write(rt2x00dev, MAC_CSR17, reg);
+	rt2x00_set_field16_nb(&reg, MAC_CSR17_SET_STATE, 1);
 	rt2x00_register_write(rt2x00dev, MAC_CSR17, reg);
 
 	/*
@@ -751,16 +753,20 @@ static int rt2500usb_set_state(struct rt2x00_dev *rt2x00dev,
 	 * device has entered the correct state.
 	 */
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
-		rt2x00_register_read(rt2x00dev, MAC_CSR17, &reg);
-		bbp_state = rt2x00_get_field16_nb(
-			reg, MAC_CSR17_BBP_CURR_STATE);
-		rf_state = rt2x00_get_field16_nb(reg, MAC_CSR17_RF_CURR_STATE);
+		rt2x00_register_read(rt2x00dev, MAC_CSR17, &reg2);
+		bbp_state = rt2x00_get_field16_nb(reg2,
+			MAC_CSR17_BBP_CURR_STATE);
+		rf_state = rt2x00_get_field16_nb(reg2,
+			MAC_CSR17_RF_CURR_STATE);
 		if (bbp_state == state && rf_state == state)
 			return 0;
+		rt2x00_register_write(rt2x00dev, MAC_CSR17, reg);
 		msleep(10);
 	}
 
-	NOTICE("Device failed to %s.\n" , put_to_sleep ? "suspend" : "resume");
+	NOTICE("Device failed to enter state %d, "
+		"current device state: bbp %d and rf %d.\n",
+		state, bbp_state, rf_state);
 
 	return -EBUSY;
 }

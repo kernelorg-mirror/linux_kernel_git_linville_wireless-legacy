@@ -1169,19 +1169,33 @@ static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
 	u32 reg;
 	unsigned int i;
 	char put_to_sleep;
+	char current_state;
 
 	put_to_sleep = (state != STATE_AWAKE);
-
-	if (!put_to_sleep)
-		rt2x00_mcu_request(rt2x00dev, MCU_WAKEUP, 0xff, 0x00, 0x00);
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR12, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR12_FORCE_WAKEUP, !put_to_sleep);
 	rt2x00_set_field32(&reg, MAC_CSR12_PUT_TO_SLEEP, put_to_sleep);
 	rt2x00_register_write(rt2x00dev, MAC_CSR12, reg);
 
-	if (put_to_sleep)
+	if (put_to_sleep) {
+		rt2x00_register_write(rt2x00dev,
+			SOFT_RESET_CSR, cpu_to_le32(0x00000005));
+		rt2x00_register_write(rt2x00dev,
+			IO_CNTL_CSR, cpu_to_le32(0x0000001c));
+		rt2x00_register_write(rt2x00dev,
+			PCI_USEC_CSR, cpu_to_le32(0x00000060));
+
 		rt2x00_mcu_request(rt2x00dev, MCU_SLEEP, 0xff, 0x00, 0x00);
+	} else {
+		rt2x00_register_write(rt2x00dev,
+			SOFT_RESET_CSR, cpu_to_le32(0x00000007));
+		rt2x00_register_write(rt2x00dev,
+			IO_CNTL_CSR, cpu_to_le32(0x00000018));
+		rt2x00_register_write(rt2x00dev,
+			PCI_USEC_CSR, cpu_to_le32(0x00000020));
+		rt2x00_mcu_request(rt2x00dev, MCU_WAKEUP, 0xff, 0x00, 0x00);
+	}
 
 	/*
 	 * Device is not guarenteed to be in the requested state yet.
@@ -1190,13 +1204,15 @@ static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
 	 */
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_register_read(rt2x00dev, MAC_CSR12, &reg);
-		if (rt2x00_get_field32(
-			reg, MAC_CSR12_CURRENT_STATE) == !put_to_sleep)
+		current_state = rt2x00_get_field32(reg,
+			MAC_CSR12_BBP_CURRENT_STATE);
+		if (current_state == !put_to_sleep)
 			return 0;
 		msleep(10);
 	}
 
-	NOTICE("Device failed to %s.\n" , put_to_sleep ? "suspend" : "resume");
+	NOTICE("Device failed to enter state %d, "
+		"current device state %d.\n", !put_to_sleep, current_state);
 
 	return -EBUSY;
 }
