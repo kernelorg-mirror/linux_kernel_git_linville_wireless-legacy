@@ -1473,72 +1473,119 @@ static void rt61pci_rxdone(void *data)
 	rt61pci_activity_led(rt2x00dev, total_rssi);
 }
 
-static void rt61pci_txdone(void *data)
+static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 {
-	struct data_ring *ring = data;
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
-	struct data_entry *entry;
+	struct rt2x00_dev *rt2x00dev =
+		ieee80211_dev_hw_data(entry->ring->net_dev);
 	struct txd *txd;
 	int tx_status;
 	int ack;
-	int reg;
 	int ring_full;
+
+	txd = rt2x00pci_desc_addr(entry);
+
+	if (rt2x00_get_field32(txd->word0, TXD_W0_OWNER_NIC) ||
+	    !rt2x00_get_field32(txd->word0, TXD_W0_VALID))
+		return;
+
+	ack = rt2x00_get_field32(txd->word0, TXD_W0_ACK);
+
+	/*
+	 * TODO: How can te below field be set correctly?
+	 */
+	entry->tx_status.tx_filtered = 0;
+
+	entry->tx_status.queue_length = entry->ring->stats.limit;
+
+	/*
+	 * The TXD_W0_RESULT field will only be set when
+	 * we had requested an ACK. So we have received an
+	 * ACK response when ACK was requested and status
+	 * was succesfull.
+	 */
+	tx_status = rt2x00_get_field32(sta_csr4, STA_CSR4_TX_RESULT);
+	entry->tx_status.ack = 0;
+	if (ack && (tx_status == TX_SUCCESS ||
+	    tx_status == TX_SUCCESS_RETRY))
+		entry->tx_status.ack = 1;
+	else if (ack && tx_status == TX_FAIL_RETRY) {
+		rt2x00dev->low_level_stats.dot11ACKFailureCount++;
+		entry->tx_status.excessive_retries++;
+	}
+
+	rt2x00_bbp_read(rt2x00dev, 32,
+		(u8*)&entry->tx_status.ack_signal);
+
+	entry->tx_status.retry_count = rt2x00_get_field32(
+		sta_csr4, STA_CSR4_RETRY_COUNT);
+
+	if (!GET_FLAG(entry, ENTRY_RTS_FRAME))
+		ieee80211_tx_status(entry->ring->net_dev,
+			entry->skb, &entry->tx_status);
+
+	rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
+	entry->skb = NULL;
 
 	/*
 	 * Store the current status of the ring.
 	 */
-	ring_full = rt2x00_ring_full(ring);
+	ring_full = rt2x00_ring_full(entry->ring);
 
-	while (!rt2x00_ring_empty(ring)) {
-		entry = rt2x00_get_data_entry_done(ring);
-		txd = rt2x00pci_desc_addr(entry);
+	rt2x00_ring_index_done_inc(entry->ring);
 
+	/*
+	 * If the data ring was full before the txdone handler
+	 * we must make sure the packet queue in the d80211 stack
+	 * is reenabled when the txdone handler has finished.
+	 */
+	if (ring_full && !rt2x00_ring_full(entry->ring))
+		ieee80211_wake_queue(entry->ring->net_dev,
+			entry->tx_status.control.queue);
+}
+
+static void rt61pci_txdone(void *data)
+{
+	struct data_ring *ring = data;
+	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
+	int index;
+	int reg;
+
+	/*
+	 * Keep looping while STA_CSR4 contains value data.
+	 * at each read the value will be reset to a new value,
+	 * which we should check since it contains the ring
+	 * and index number of the entry which has been
+	 * completely transmitted.
+	 */
+	while (1) {
+		/*
+		 * Stop looping when the entry is invalid.
+		 */
 		rt2x00_register_read(rt2x00dev, STA_CSR4, &reg);
-
-		if (rt2x00_get_field32(txd->word0, TXD_W0_OWNER_NIC) ||
-		    !rt2x00_get_field32(txd->word0, TXD_W0_VALID) ||
-		    !rt2x00_get_field32(reg, STA_CSR4_VALID))
+		if (!rt2x00_get_field32(reg, STA_CSR4_VALID))
 			break;
 
-		ack = rt2x00_get_field32(txd->word0, TXD_W0_ACK);
+		/*
+		 * Skip this entry when it contains an invalid
+		 * ring identication number.
+		 */
+		ring = rt2x00_get_ring(rt2x00dev,
+			rt2x00_get_field32(reg, STA_CSR4_PID_TYPE));
+		if (unlikely(!ring))
+			continue;
 
 		/*
-		 * TODO: How can te below field be set correctly?
+		 * Skip this entry when it contains an invalid
+		 * index number.
 		 */
-		entry->tx_status.tx_filtered = 0;
-
-		entry->tx_status.queue_length = ring->stats.limit;
+		index = rt2x00_get_field32(reg, STA_CSR4_PID_SUBTYPE);
+		if (unlikely(index >= ring->stats.limit))
+			continue;
 
 		/*
-		 * The TXD_W0_RESULT field will only be set when
-		 * we had requested an ACK. So we have received an
-		 * ACK response when ACK was requested and status
-		 * was succesfull.
+		 * Packet received correctly, we can now process it.
 		 */
-		tx_status = rt2x00_get_field32(reg, STA_CSR4_TX_RESULT);
-		entry->tx_status.ack = 0;
-		if (ack && (tx_status == TX_SUCCESS ||
-		    tx_status == TX_SUCCESS_RETRY))
-			entry->tx_status.ack = 1;
-		else if (ack && tx_status == TX_FAIL_RETRY) {
-			rt2x00dev->low_level_stats.dot11ACKFailureCount++;
-			entry->tx_status.excessive_retries++;
-		}
-
-		rt2x00_bbp_read(rt2x00dev, 32,
-			(u8*)&entry->tx_status.ack_signal);
-
-		entry->tx_status.retry_count = rt2x00_get_field32(
-			reg, STA_CSR4_RETRY_COUNT);
-
-		if (!GET_FLAG(entry, ENTRY_RTS_FRAME))
-			ieee80211_tx_status(ring->net_dev,
-				entry->skb, &entry->tx_status);
-
-		rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
-		entry->skb = NULL;
-
-		rt2x00_ring_index_done_inc(ring);
+		rt61pci_txdone_entry(&ring->entry[index], reg);
 	}
 
 	/*
@@ -1554,16 +1601,6 @@ static void rt61pci_txdone(void *data)
 		rt2x00dev->scan->status = SCANNING_READY;
 		complete(&rt2x00dev->scan->completion);
 	}
-
-	/*
-	 * If the data ring was full before the txdone handler
-	 * we must make sure the packet queue in the d80211 stack
-	 * is reenabled when the txdone handler has finished.
-	 */
-	entry = ring->entry;
-	if (ring_full && !rt2x00_ring_full(ring))
-		ieee80211_wake_queue(ring->net_dev,
-			entry->tx_status.control.queue);
 }
 
 static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance,
@@ -1966,6 +2003,8 @@ static void rt61pci_init_txdesc(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&txd->word1, TXD_W1_BUFFER_COUNT, 1);
 		rt2x00_set_field32(&txd->word6, TXD_W6_BUFFER_PHYSICAL_ADDRESS,
 			ring->entry[i].data_dma);
+		rt2x00_set_field32(&txd->word5, TXD_W5_PID_TYPE, ring->type);
+		rt2x00_set_field32(&txd->word5, TXD_W5_PID_SUBTYPE, i);
 	}
 
 	rt2x00_ring_index_clear(ring);
