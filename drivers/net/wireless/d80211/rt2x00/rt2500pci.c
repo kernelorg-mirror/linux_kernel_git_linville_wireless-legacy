@@ -2271,7 +2271,8 @@ static int rt2500pci_passive_scan(struct net_device *net_dev,
 	/*
 	 * Queue work.
 	 */
-	if (!queue_work(rt2x00dev->workqueue, &rt2x00dev->scan_work))
+	INIT_WORK(&rt2x00dev->scan->work, rt2500pci_scan, rt2x00dev);
+	if (!queue_work(rt2x00dev->workqueue, &rt2x00dev->scan->work))
 		goto exit;
 
 	return 0;
@@ -2865,7 +2866,6 @@ static int rt2500pci_initialize(struct pci_dev *pci_dev,
 	/*
 	 * Intialize scanning attributes.
 	 */
-	INIT_WORK(&rt2x00dev->scan_work, rt2500pci_scan, rt2x00dev);
 	rt2x00dev->scan = NULL;
 
 	if (rt2500pci_init_eeprom(rt2x00dev) ||

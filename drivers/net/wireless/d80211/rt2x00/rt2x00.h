@@ -676,6 +676,11 @@ struct scanning {
 	short status;
 #define SCANNING_READY		0x0001
 #define SCANNING_CANCELLED	0x0002
+
+	/*
+	 * Work structure for scheduling the scanning work.
+	 */
+	struct work_struct work;
 };
 
 /*
