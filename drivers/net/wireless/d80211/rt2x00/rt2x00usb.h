@@ -150,15 +150,9 @@ struct rt2x00_usb {
 	struct workqueue_struct *workqueue;
 
 	/*
-	 * Interface identication required for requesting beacons
-	 * from dscape stack.
+	 * Interface we are connected with.
 	 */
-	int interface_id;
-
-	/*
-	 * Current working mode.
-	 */
-	int type;
+	struct interface interface;
 
 	/*
 	 * Frequency offset (for rt73usb).

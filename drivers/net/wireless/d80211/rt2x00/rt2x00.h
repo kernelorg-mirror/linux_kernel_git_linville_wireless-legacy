@@ -570,6 +570,90 @@ static inline int rt2x00_ring_full(struct data_ring *ring)
 }
 
 /*
+ * Interface structure
+ * Configuration details about the current interface.
+ */
+struct interface {
+	/*
+	 * Interface identification. The value is assigned
+	 * to us by the 80211 stack, and is used to request
+	 * new beacons.
+	 */
+	int id;
+
+	/*
+	 * Current working type (IEEE80211_IF_TYPE_*).
+	 * This excludes the type IEEE80211_IF_TYPE_MNTR
+	 * since that is counted seperately in the monitor_count
+	 * field.
+	 */
+	int type;
+
+	/*
+	 * BBSID of the AP to associate with.
+	 */
+	u8 bssid[ETH_ALEN];
+
+	/*
+	 * Store the promisc mode for the current interface.
+	 * monitor mode always forces promisc mode to be enabled,
+	 * so we need to store the promisc mode seperately.
+	 */
+	short promisc;
+
+	/*
+	 * Monitor mode count, the number of interfaces
+	 * in monitor mode that that have been added.
+	 */
+	short monitor_count;
+
+	/*
+	 * Sequence number for software controled sequence counters.
+	 */
+	u16 sequence;
+
+	/*
+	 * Work structure in case interface configuration
+	 * requires scheduling.
+	 */
+	struct work_struct work;
+};
+
+static inline void rt2x00_add_interface(struct interface *intf,
+	struct ieee80211_if_init_conf *conf)
+{
+	/*
+	 * We support muliple monitor mode interfaces.
+	 * All we need to do is increase the monitor_count.
+	 */
+	if (conf->type == IEEE80211_IF_TYPE_MNTR) {
+		intf->monitor_count++;
+	} else {
+		intf->id = conf->if_id;
+		intf->promisc = 0;
+		intf->sequence = 0;
+	}
+}
+
+static inline void rt2x00_remove_interface(struct interface *intf,
+	struct ieee80211_if_init_conf *conf)
+{
+	/*
+	 * We support muliple monitor mode interfaces.
+	 * All we need to do is decrease the monitor_count.
+	 */
+	if (conf->type == IEEE80211_IF_TYPE_MNTR) {
+		intf->monitor_count--;
+	} else if (intf->type == conf->type) {
+		intf->id = 0;
+		intf->type = -EINVAL;
+		memset(&intf->bssid, 0x00, ETH_ALEN);
+		intf->promisc = 0;
+		intf->sequence = 0;
+	}
+}
+
+/*
  * Scanning structure.
  * Swithing channel during scanning will be put
  * in a workqueue so we will be able to sleep

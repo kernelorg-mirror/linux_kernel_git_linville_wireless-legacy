@@ -261,7 +261,7 @@ static void rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_TODS, 0);
 
 	rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_CRC, 1);
-	if (type == IEEE80211_IF_TYPE_MNTR) {
+	if (rt2x00usb->interface.monitor_count) {
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_PHYSICAL, 0);
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_CONTROL, 0);
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_VERSION_ERROR, 0);
@@ -276,7 +276,7 @@ static void rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
 	/*
 	 * Enable promisc mode when in monitor mode.
 	 */
-	if (type == IEEE80211_IF_TYPE_MNTR)
+	if (rt2x00usb->interface.monitor_count)
 		rt2500usb_config_promisc(rt2x00usb, 1);
 
 	/*
@@ -295,7 +295,7 @@ static void rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
 	/*
 	 * Update working mode.
 	 */
-	rt2x00usb->type = type;
+	rt2x00usb->interface.type = type;
 }
 
 static void rt2500usb_config_channel(struct rt2x00_usb *rt2x00usb,
@@ -796,7 +796,7 @@ static void rt2500usb_beacondone(void *data)
 	memset(&beacon, 0x00, sizeof(beacon));
 
 	skb = ieee80211_beacon_get(ring->net_dev,
-		rt2x00usb->interface_id, &beacon);
+		rt2x00usb->interface.id, &beacon);
 	if (!skb)
 		return;
 
@@ -1510,16 +1510,36 @@ static int rt2500usb_add_interface(struct net_device *net_dev,
 	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	/*
-	 * We only support 1 single working mode.
+	 * We only support 1 non-monitor interface.
 	 */
-	if (GET_FLAG(rt2x00usb, INTERFACE_INITIALIZED))
+	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
+	    GET_FLAG(rt2x00usb, INTERFACE_INITIALIZED))
 		return -ENOBUFS;
 
-	rt2x00usb->interface_id = conf->if_id;
+	SET_FLAG(rt2x00usb, INTERFACE_INITIALIZED);
 
+	rt2x00_add_interface(&rt2x00usb->interface, conf);
+
+	/*
+	 * Enable configuration.
+	 */
+	rt2500usb_config_type(rt2x00usb, conf->type);
 	rt2500usb_config_mac_address(rt2x00usb, conf->mac_addr);
 
-	SET_FLAG(rt2x00usb, INTERFACE_INITIALIZED);
+	/*
+	 * In case of master mode, set the BSSID to our MAC.
+	 */
+	if (conf->type == IEEE80211_IF_TYPE_AP) {
+		memcpy(&rt2x00usb->interface.bssid, conf->mac_addr, ETH_ALEN);
+		rt2500usb_config_bssid(rt2x00usb, conf->mac_addr);
+	}
+
+	/*
+	 * Enable radio when this is the first
+	 * interface that is brought up.
+	 */
+	if (!GET_FLAG(rt2x00usb, DEVICE_ENABLED_RADIO))
+		return rt2500usb_enable_radio(rt2x00usb);
 
 	return 0;
 }
@@ -1530,14 +1550,22 @@ static void rt2500usb_remove_interface(struct net_device *net_dev,
 	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	/*
-	 * We only support 1 single working mode.
+	 * We only support 1 non-monitor interface.
 	 */
-	if (!GET_FLAG(rt2x00usb, INTERFACE_INITIALIZED))
+	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
+	    !GET_FLAG(rt2x00usb, INTERFACE_INITIALIZED))
 		return;
 
-	rt2x00usb->interface_id = 0;
+	rt2x00_remove_interface(&rt2x00usb->interface, conf);
 
 	CLEAR_FLAG(rt2x00usb, INTERFACE_INITIALIZED);
+
+	/*
+	 * Disable radio if this was the last interface
+	 * that was working with this device.
+	 */
+	if (!rt2x00usb->interface.monitor_count)
+		rt2500usb_disable_radio(rt2x00usb);
 }
 
 static void rt2500usb_config_update(void *data)
@@ -1598,20 +1626,35 @@ static int rt2500usb_config(struct net_device *net_dev,
 	return !queue_work(rt2x00usb->workqueue, &rt2x00usb->config_work);
 }
 
+static void rt2500usb_interface_update(void *data)
+{
+	struct rt2x00_usb *rt2x00usb = data;
+
+	rt2500usb_config_bssid(rt2x00usb, &rt2x00usb->interface.bssid[0]);
+	rt2500usb_config_promisc(rt2x00usb, (rt2x00usb->interface.promisc ||
+		rt2x00usb->interface.monitor_count));
+}
+
 static int rt2500usb_config_interface(struct net_device *net_dev, int if_id,
 	struct ieee80211_if_conf *conf)
 {
 	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
-	rt2500usb_config_type(rt2x00usb, conf->type);
-
 	/*
 	 * When configuring monitor mode, we are done now.
+	 * but if we are configuring another mode it must be
+	 * equal to the interface that has been added.
 	 */
 	if (conf->type == IEEE80211_IF_TYPE_MNTR)
 		return 0;
+	else if (conf->type != rt2x00usb->interface.type)
+		return -EINVAL;
 
-	rt2500usb_config_bssid(rt2x00usb, conf->bssid);
+	if (conf->bssid) {
+		memcpy(&rt2x00usb->interface.bssid, conf->bssid, ETH_ALEN);
+		return !queue_work(rt2x00usb->workqueue,
+				&rt2x00usb->interface.work);
+	}
 
 	return 0;
 }
@@ -1620,21 +1663,27 @@ static void rt2500usb_set_multicast_list(struct net_device *net_dev,
 	unsigned short flags, int mc_count)
 {
 	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	int update = 0;
+
+	if (GET_FLAG(rt2x00usb, INTERFACE_PROMISC)) {
+		if (!(flags & IFF_PROMISC)) {
+			rt2x00usb->interface.promisc = 0;
+			update = 1;
+		}
+	} else {
+		if (flags & IFF_PROMISC) {
+			rt2x00usb->interface.promisc = 1;
+			update = 1;
+		}
+	}
 
 	/*
 	 * Monitor mode works with PROMISC mode forced on,
 	 * so there is nothing to be done here.
 	 */
-	if (rt2x00usb->type == IEEE80211_IF_TYPE_MNTR)
-		return;
-
-	if (GET_FLAG(rt2x00usb, INTERFACE_PROMISC)) {
-		if (!(flags & IFF_PROMISC))
-			rt2500usb_config_promisc(rt2x00usb, 0);
-	} else {
-		if (flags & IFF_PROMISC)
-			rt2500usb_config_promisc(rt2x00usb, 1);
-	}
+	if (update && !rt2x00usb->interface.monitor_count)
+		queue_work(rt2x00usb->workqueue,
+			&rt2x00usb->interface.work);
 }
 
 static void rt2500usb_scan(void *data)
@@ -2326,6 +2375,13 @@ static int rt2500usb_initialize(struct usb_interface *usb_intf,
 	 * Initialize cofniguration work.
 	 */
 	INIT_WORK(&rt2x00usb->config_work, rt2500usb_config_update, rt2x00usb);
+	INIT_WORK(&rt2x00usb->interface.work,
+		rt2500usb_interface_update, rt2x00usb);
+
+	/*
+	 * Reset current working type.
+	 */
+	rt2x00usb->interface.type = -EINVAL;
 
 	/*
 	 * Intialize scanning attributes.

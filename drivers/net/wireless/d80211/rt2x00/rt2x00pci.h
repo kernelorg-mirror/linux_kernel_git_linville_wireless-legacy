@@ -155,15 +155,9 @@ struct rt2x00_pci {
 	struct workqueue_struct *workqueue;
 
 	/*
-	 * Interface identication required for requesting beacons
-	 * from dscape stack.
+	 * Interface we are connected with.
 	 */
-	int interface_id;
-
-	/*
-	 * Current working mode.
-	 */
-	int type;
+	struct interface interface;
 
 	/*
 	 * EEPROM bus width.

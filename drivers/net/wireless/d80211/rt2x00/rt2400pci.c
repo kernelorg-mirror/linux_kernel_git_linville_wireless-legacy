@@ -411,7 +411,7 @@ static void rt2400pci_config_type(struct rt2x00_pci *rt2x00pci, int type)
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 0);
 
 	rt2x00_set_field32(&reg, RXCSR0_DROP_CRC, 1);
-	if (type == IEEE80211_IF_TYPE_MNTR) {
+	if (rt2x00pci->interface.monitor_count) {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_PHYSICAL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_CONTROL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_VERSION_ERROR, 0);
@@ -426,7 +426,7 @@ static void rt2400pci_config_type(struct rt2x00_pci *rt2x00pci, int type)
 	/*
 	 * Enable promisc mode when in monitor mode.
 	 */
-	if (type == IEEE80211_IF_TYPE_MNTR)
+	if (rt2x00pci->interface.monitor_count)
 		rt2400pci_config_promisc(rt2x00pci, 1);
 
 	/*
@@ -445,7 +445,7 @@ static void rt2400pci_config_type(struct rt2x00_pci *rt2x00pci, int type)
 	/*
 	 * Update working mode.
 	 */
-	rt2x00pci->type = type;
+	rt2x00pci->interface.type = type;
 }
 
 static void rt2400pci_config_channel(struct rt2x00_pci *rt2x00pci,
@@ -897,7 +897,7 @@ static void rt2400pci_beacondone(void *data)
 	memset(&beacon, 0x00, sizeof(beacon));
 
 	skb = ieee80211_beacon_get(ring->net_dev,
-		rt2x00pci->interface_id, &beacon);
+		rt2x00pci->interface.id, &beacon);
 	if (!skb)
 		return;
 
@@ -1725,16 +1725,36 @@ static int rt2400pci_add_interface(struct net_device *net_dev,
 	struct rt2x00_pci *rt2x00pci = ieee80211_dev_hw_data(net_dev);
 
 	/*
-	 * We only support 1 single working mode.
+	 * We only support 1 non-monitor interface.
 	 */
-	if (GET_FLAG(rt2x00pci, INTERFACE_INITIALIZED))
+	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
+	    GET_FLAG(rt2x00pci, INTERFACE_INITIALIZED))
 		return -ENOBUFS;
 
-	rt2x00pci->interface_id = conf->if_id;
+	SET_FLAG(rt2x00pci, INTERFACE_INITIALIZED);
 
+	rt2x00_add_interface(&rt2x00pci->interface, conf);
+
+	/*
+	 * Enable configuration.
+	 */
+	rt2400pci_config_type(rt2x00pci, conf->type);
 	rt2400pci_config_mac_address(rt2x00pci, conf->mac_addr);
 
-	SET_FLAG(rt2x00pci, INTERFACE_INITIALIZED);
+	/*
+	 * In case of master mode, set the BSSID to our MAC.
+	 */
+	if (conf->type == IEEE80211_IF_TYPE_AP) {
+		memcpy(&rt2x00pci->interface.bssid, conf->mac_addr, ETH_ALEN);
+		rt2400pci_config_bssid(rt2x00pci, conf->mac_addr);
+	}
+
+	/*
+	 * Enable radio when this is the first
+	 * interface that is brought up.
+	 */
+	if (!GET_FLAG(rt2x00pci, DEVICE_ENABLED_RADIO))
+		return rt2400pci_enable_radio(rt2x00pci);
 
 	return 0;
 }
@@ -1745,14 +1765,22 @@ static void rt2400pci_remove_interface(struct net_device *net_dev,
 	struct rt2x00_pci *rt2x00pci = ieee80211_dev_hw_data(net_dev);
 
 	/*
-	 * We only support 1 single working mode.
+	 * We only support 1 non-monitor interface.
 	 */
-	if (!GET_FLAG(rt2x00pci, INTERFACE_INITIALIZED))
+	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
+	    !GET_FLAG(rt2x00pci, INTERFACE_INITIALIZED))
 		return;
 
-	rt2x00pci->interface_id = 0;
+	rt2x00_remove_interface(&rt2x00pci->interface, conf);
 
 	CLEAR_FLAG(rt2x00pci, INTERFACE_INITIALIZED);
+
+	/*
+	 * Disable radio if this was the last interface
+	 * that was working with this device.
+	 */
+	if (!rt2x00pci->interface.monitor_count)
+		rt2400pci_disable_radio(rt2x00pci);
 }
 
 static void rt2400pci_config_update(void *data)
@@ -1818,15 +1846,20 @@ static int rt2400pci_config_interface(struct net_device *net_dev, int if_id,
 {
 	struct rt2x00_pci *rt2x00pci = ieee80211_dev_hw_data(net_dev);
 
-	rt2400pci_config_type(rt2x00pci, conf->type);
-
 	/*
 	 * When configuring monitor mode, we are done now.
+	 * but if we are configuring another mode it must be
+	 * equal to the interface that has been added.
 	 */
-	if (rt2x00pci->type == IEEE80211_IF_TYPE_MNTR)
+	if (conf->type == IEEE80211_IF_TYPE_MNTR)
 		return 0;
+	else if (conf->type != rt2x00pci->interface.type)
+		return -EINVAL;
 
-	rt2400pci_config_bssid(rt2x00pci, conf->bssid);
+	if (conf->bssid) {
+		memcpy(&rt2x00pci->interface.bssid, conf->bssid, ETH_ALEN);
+		rt2400pci_config_bssid(rt2x00pci, conf->bssid);
+	}
 
 	return 0;
 }
@@ -1835,21 +1868,27 @@ static void rt2400pci_set_multicast_list(struct net_device *net_dev,
 	unsigned short flags, int mc_count)
 {
 	struct rt2x00_pci *rt2x00pci = ieee80211_dev_hw_data(net_dev);
+	int update = 0;
+
+	if (GET_FLAG(rt2x00pci, INTERFACE_PROMISC)) {
+		if (!(flags & IFF_PROMISC)) {
+			rt2x00pci->interface.promisc = 0;
+			update = 1;
+		}
+	} else {
+		if (flags & IFF_PROMISC) {
+			rt2x00pci->interface.promisc = 1;
+			update = 1;
+		}
+	}
 
 	/*
 	 * Monitor mode works with PROMISC mode forced on,
 	 * so there is nothing to be done here.
 	 */
-	if (rt2x00pci->type == IEEE80211_IF_TYPE_MNTR)
-		return;
-
-	if (GET_FLAG(rt2x00pci, INTERFACE_PROMISC)) {
-		if (!(flags & IFF_PROMISC))
-			rt2400pci_config_promisc(rt2x00pci, 0);
-	} else {
-		if (flags & IFF_PROMISC)
-			rt2400pci_config_promisc(rt2x00pci, 1);
-	}
+	if (update && !rt2x00pci->interface.monitor_count)
+		rt2400pci_config_promisc(rt2x00pci,
+			rt2x00pci->interface.promisc);
 }
 
 static void rt2400pci_scan(void *data)
@@ -2417,6 +2456,11 @@ static int rt2400pci_initialize(struct pci_dev *pci_dev,
 	 * Initialize cofniguration work.
 	 */
 	INIT_WORK(&rt2x00pci->config_work, rt2400pci_config_update, rt2x00pci);
+
+	/*
+	 * Reset current working type.
+	 */
+	rt2x00pci->interface.type = -EINVAL;
 
 	/*
 	 * Intialize scanning attributes.
