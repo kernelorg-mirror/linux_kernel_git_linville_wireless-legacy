@@ -44,6 +44,14 @@
 #define RF2529				0x0004
 
 /*
+ * Register layout information.
+ */
+#define CSR_REG_BASE			0x3000
+#define CSR_REG_SIZE			0x04b0
+#define EEPROM_BASE			0x0000
+#define EEPROM_SIZE			0x00ff
+
+/*
  * PCI registers.
  */
 
