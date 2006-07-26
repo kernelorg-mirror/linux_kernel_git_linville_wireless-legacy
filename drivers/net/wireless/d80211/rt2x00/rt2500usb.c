@@ -2545,11 +2545,6 @@ static int rt2500usb_probe(struct usb_interface *usb_intf,
 	struct net_device *net_dev;
 	int status;
 
-	if (unlikely(id->driver_info != RT2570)) {
-		ERROR("Detected device not supported.\n");
-		return -ENODEV;
-	}
-
 	usb_dev = usb_get_dev(usb_dev);
 
 	net_dev = ieee80211_alloc_hw(sizeof(struct rt2x00_dev), NULL);
@@ -2682,46 +2677,46 @@ static char version[] =
 
 static struct usb_device_id rt2500usb_device_table[] = {
 	/* ASUS */
-	{ USB_DEVICE(0x0b05, 0x1706), .driver_info = RT2570},
-	{ USB_DEVICE(0x0b05, 0x1707), .driver_info = RT2570},
+	{ USB_DEVICE(0x0b05, 0x1706) },
+	{ USB_DEVICE(0x0b05, 0x1707) },
 	/* Belkin */
-	{ USB_DEVICE(0x050d, 0x7050), .driver_info = RT2570},
-	{ USB_DEVICE(0x050d, 0x7051), .driver_info = RT2570},
-	{ USB_DEVICE(0x050d, 0x705a), .driver_info = RT2570},
+	{ USB_DEVICE(0x050d, 0x7050) },
+	{ USB_DEVICE(0x050d, 0x7051) },
+	{ USB_DEVICE(0x050d, 0x705a) },
 	/* Cisco Systems */
-	{ USB_DEVICE(0x13b1, 0x000d), .driver_info = RT2570},
-	{ USB_DEVICE(0x13b1, 0x0011), .driver_info = RT2570},
-	{ USB_DEVICE(0x13b1, 0x001a), .driver_info = RT2570},
+	{ USB_DEVICE(0x13b1, 0x000d) },
+	{ USB_DEVICE(0x13b1, 0x0011) },
+	{ USB_DEVICE(0x13b1, 0x001a) },
 	/* Conceptronic */
-	{ USB_DEVICE(0x14b2, 0x3c02), .driver_info = RT2570},
+	{ USB_DEVICE(0x14b2, 0x3c02) },
 	/* D-LINK */
-	{ USB_DEVICE(0x2001, 0x3c00), .driver_info = RT2570},
+	{ USB_DEVICE(0x2001, 0x3c00) },
 	/* Gigabyte */
-	{ USB_DEVICE(0x1044, 0x8001), .driver_info = RT2570},
-	{ USB_DEVICE(0x1044, 0x8007), .driver_info = RT2570},
+	{ USB_DEVICE(0x1044, 0x8001) },
+	{ USB_DEVICE(0x1044, 0x8007) },
 	/* Hercules */
-	{ USB_DEVICE(0x06f8, 0xe000), .driver_info = RT2570},
+	{ USB_DEVICE(0x06f8, 0xe000) },
 	/* Melco */
-	{ USB_DEVICE(0x0411, 0x0066), .driver_info = RT2570},
-	{ USB_DEVICE(0x0411, 0x0067), .driver_info = RT2570},
-	{ USB_DEVICE(0x0411, 0x008b), .driver_info = RT2570},
+	{ USB_DEVICE(0x0411, 0x0066) },
+	{ USB_DEVICE(0x0411, 0x0067) },
+	{ USB_DEVICE(0x0411, 0x008b) },
 	/* MSI */
-	{ USB_DEVICE(0x0db0, 0x6861), .driver_info = RT2570},
-	{ USB_DEVICE(0x0db0, 0x6865), .driver_info = RT2570},
-	{ USB_DEVICE(0x0db0, 0x6869), .driver_info = RT2570},
+	{ USB_DEVICE(0x0db0, 0x6861) },
+	{ USB_DEVICE(0x0db0, 0x6865) },
+	{ USB_DEVICE(0x0db0, 0x6869) },
 	/* Ralink */
-	{ USB_DEVICE(0x148f, 0x1706), .driver_info = RT2570},
-	{ USB_DEVICE(0x148f, 0x2570), .driver_info = RT2570},
-	{ USB_DEVICE(0x148f, 0x2573), .driver_info = RT2570},
-	{ USB_DEVICE(0x148f, 0x9020), .driver_info = RT2570},
+	{ USB_DEVICE(0x148f, 0x1706) },
+	{ USB_DEVICE(0x148f, 0x2570) },
+	{ USB_DEVICE(0x148f, 0x2573) },
+	{ USB_DEVICE(0x148f, 0x9020) },
 	/* SMC */
-	{ USB_DEVICE(0x0707, 0xee13), .driver_info = RT2570},
+	{ USB_DEVICE(0x0707, 0xee13) },
 	/* Spairon */
-	{ USB_DEVICE(0x114b, 0x0110), .driver_info = RT2570},
+	{ USB_DEVICE(0x114b, 0x0110) },
 	/* Trust */
-	{ USB_DEVICE(0x0eb0, 0x9020), .driver_info = RT2570},
+	{ USB_DEVICE(0x0eb0, 0x9020) },
 	/* Zinwell */
-	{ USB_DEVICE(0x5a57, 0x0260), .driver_info = RT2570},
+	{ USB_DEVICE(0x5a57, 0x0260) },
 	{0,}
 };
 

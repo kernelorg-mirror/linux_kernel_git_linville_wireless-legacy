@@ -2972,11 +2972,6 @@ static int rt73usb_probe(struct usb_interface *usb_intf,
 	struct net_device *net_dev;
 	int status;
 
-	if (unlikely(id->driver_info != RT73)) {
-		ERROR("Detected device not supported.\n");
-		return -ENODEV;
-	}
-
 	usb_dev = usb_get_dev(usb_dev);
 
 	net_dev = ieee80211_alloc_hw(sizeof(struct rt2x00_dev), NULL);
@@ -3108,23 +3103,23 @@ static char version[] =
 
 static struct usb_device_id rt73usb_device_table[] = {
 	/* Belkin */
-	{ USB_DEVICE(0x050d, 0x7050), .driver_info = RT73},
-	{ USB_DEVICE(0x050d, 0x705a), .driver_info = RT73},
+	{ USB_DEVICE(0x050d, 0x7050) },
+	{ USB_DEVICE(0x050d, 0x705a) },
 	/* Conceptronic */
-	{ USB_DEVICE(0x14b2, 0x3c22), .driver_info = RT73},
+	{ USB_DEVICE(0x14b2, 0x3c22) },
 	/* D-Link */
-	{ USB_DEVICE(0x07d1, 0x3c03), .driver_info = RT73},
-	{ USB_DEVICE(0x07d1, 0x3c04), .driver_info = RT73},
+	{ USB_DEVICE(0x07d1, 0x3c03) },
+	{ USB_DEVICE(0x07d1, 0x3c04) },
 	/* Gigabyte */
-	{ USB_DEVICE(0x1044, 0x8008), .driver_info = RT73},
+	{ USB_DEVICE(0x1044, 0x8008) },
 	/* MSI */
-	{ USB_DEVICE(0x0db0, 0x6877), .driver_info = RT73},
-	{ USB_DEVICE(0x0db0, 0xa874), .driver_info = RT73},
+	{ USB_DEVICE(0x0db0, 0x6877) },
+	{ USB_DEVICE(0x0db0, 0xa874) },
 	/* Ralink */
-	{ USB_DEVICE(0x148f, 0x2573), .driver_info = RT73},
-	{ USB_DEVICE(0x148f, 0x2671), .driver_info = RT73},
+	{ USB_DEVICE(0x148f, 0x2573) },
+	{ USB_DEVICE(0x148f, 0x2671) },
 	/* Qcom */
-	{ USB_DEVICE(0x18e8, 0x6196), .driver_info = RT73},
+	{ USB_DEVICE(0x18e8, 0x6196) },
 	{ 0, }
 };
 

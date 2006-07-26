@@ -30,7 +30,6 @@
 /*
  * RT chip defines.
  */
-#define RT61				0x0300
 #define RT2561				0x0301
 #define RT2561s				0x0302
 #define RT2661				0x0401

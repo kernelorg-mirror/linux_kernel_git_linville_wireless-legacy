@@ -2936,11 +2936,6 @@ static int rt2x00pci_probe(struct pci_dev *pci_dev,
 	struct net_device *net_dev;
 	int status;
 
-	if (unlikely(id->driver_data != RT2560)) {
-		ERROR("Detected device not supported.\n");
-		return -ENODEV;
-	}
-
 	if (pci_enable_device(pci_dev)) {
 		ERROR("Enable device failed.\n");
 		return -EIO;
@@ -3105,7 +3100,7 @@ static char version[] =
 	DRV_NAME " - " DRV_VERSION " (" DRV_RELDATE ") by " DRV_PROJECT;
 
 static struct pci_device_id rt2500pci_device_table[] = {
-	{ PCI_DEVICE(0x1814, 0x0201), .driver_data = RT2560},
+	{ PCI_DEVICE(0x1814, 0x0201) },
 	{ 0, }
 };
 

@@ -3517,11 +3517,6 @@ static int rt61pci_probe(struct pci_dev *pci_dev,
 	struct net_device *net_dev;
 	int status;
 
-	if (unlikely(id->driver_data != RT61)) {
-		ERROR("Detected device not supported.\n");
-		return -ENODEV;
-	}
-
 	if (pci_enable_device(pci_dev)) {
 		ERROR("Enable device failed.\n");
 		return -EIO;
@@ -3687,11 +3682,11 @@ static char version[] =
 
 static struct pci_device_id rt61pci_device_table[] = {
 	/* RT2561s */
-	{ PCI_DEVICE(0x1814, 0x0301), .driver_data = RT61},
+	{ PCI_DEVICE(0x1814, 0x0301) },
 	/* RT2561 v2 */
-	{ PCI_DEVICE(0x1814, 0x0302), .driver_data = RT61},
+	{ PCI_DEVICE(0x1814, 0x0302) },
 	/* RT2661 */
-	{ PCI_DEVICE(0x1814, 0x0401), .driver_data = RT61},
+	{ PCI_DEVICE(0x1814, 0x0401) },
 	{ 0, }
 };
 
