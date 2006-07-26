@@ -475,6 +475,14 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	u32 reg;
 
 	/*
+	 * Only continue when there is something to be done.
+	 */
+	if (type == rt2x00dev->interface.type ||
+	    (rt2x00dev->interface.monitor_count ^
+	    GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+		return;
+
+	/*
 	 * Apply hardware packet filter.
 	 */
 	rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
@@ -523,7 +531,13 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Update working mode.
 	 */
-	rt2x00dev->interface.type = type;
+	if (type != IEEE80211_IF_TYPE_MNTR)
+		rt2x00dev->interface.type = type;
+
+	if (rt2x00dev->interface.monitor_count)
+		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+	else
+		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
 }
 
 static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
@@ -532,6 +546,12 @@ static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	u32 rf1 = rt2x00dev->rf1;
 	u32 rf3 = rt2x00dev->rf3;
 	u32 rf4 = rt2x00dev->rf4;
+
+	/*
+	 * Only continue when there is something to be done.
+	 */
+	if (channel == rt2x00dev->rx_params.channel)
+		return;
 
 	if (txpower == 0xff)
 		txpower = rt2x00dev->tx_power;
@@ -559,13 +579,13 @@ static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
 		}
 	}
 
-	INFO("Switching channel. RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, "
-		"RF4: 0x%08x.\n", rf1, rf2, rf3, rf4);
-
 	/*
 	 * Set TXpower.
 	 */
 	rt2x00_set_field32(&rf3, RF3_TXPOWER, txpower);
+
+	INFO("Switching channel. RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, "
+		"RF4: 0x%08x.\n", rf1, rf2, rf3, rf4);
 
 	/*
 	 * For RT2525 we should first set the channel to half band higher.
@@ -611,6 +631,16 @@ static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	rt2x00dev->rx_params.channel = channel;
 
 	/*
+	 * Update rf fields
+	 */
+	rt2x00dev->rf1 = rf1;
+	rt2x00dev->rf2 = rf2;
+	rt2x00dev->rf3 = rf3;
+	rt2x00dev->rf4 = rf4;
+
+	rt2x00dev->tx_power = txpower;
+
+	/*
 	 * Clear false CRC during channel switch.
 	 */
 	rt2x00_register_read(rt2x00dev, CNT0, &rf1);
@@ -620,8 +650,16 @@ static void rt2500pci_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 {
 	txpower = TXPOWER_TO_DEV(txpower);
 
+	/*
+	 * Only continue when there is something to be done.
+	 */
+	if (txpower == rt2x00dev->tx_power)
+		return;
+
 	rt2x00_set_field32(&rt2x00dev->rf3, RF3_TXPOWER, txpower);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3);
+
+	rt2x00dev->tx_power = txpower;
 }
 
 static void rt2500pci_config_antenna(struct rt2x00_dev *rt2x00dev, int antenna)
@@ -629,6 +667,12 @@ static void rt2500pci_config_antenna(struct rt2x00_dev *rt2x00dev, int antenna)
 	u32 reg;
 	u8 reg_rx;
 	u8 reg_tx;
+
+	/*
+	 * Only continue when there is something to be done.
+	 */
+	if (rt2x00dev->rx_params.antenna == antenna)
+		return;
 
 	rt2x00_register_read(rt2x00dev, BBPCSR1, &reg);
 	rt2x00_bbp_read(rt2x00dev, 14, &reg_rx);
@@ -767,6 +811,12 @@ static void rt2500pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	const int phymode)
 {
 	struct ieee80211_rate *rate;
+
+	/*
+	 * Only continue when there is something to be done.
+	 */
+	if (rt2x00dev->rx_params.phymode == phymode)
+		return;
 
 	if (phymode == MODE_IEEE80211A &&
 	    rt2x00_rf(&rt2x00dev->chip, RF5222))
@@ -1896,6 +1946,9 @@ static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance,
 	if (!reg)
 		return IRQ_NONE;
 
+	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+		return IRQ_HANDLED;
+
 	/*
 	 * Handle interrupts, walk through all bits
 	 * and run the tasks, the bits are checked in order of
@@ -2117,12 +2170,17 @@ static void rt2500pci_config_update(void *data)
 	u32 reg;
 
 	/*
-	 * Some configuration changes require the RX to be disabled.
+	 * Check if we need to disable the radio,
+	 * if this is not the case, at least the RX must be disabled.
 	 */
 	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
-		rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
-		rt2x00_set_field32(&reg, RXCSR0_DISABLE_RX, 1);
-		rt2x00_register_write(rt2x00dev, RXCSR0, reg);
+		if (!conf->radio_enabled)
+			rt2500pci_disable_radio(rt2x00dev);
+		else {
+			rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
+			rt2x00_set_field32(&reg, RXCSR0_DISABLE_RX, 1);
+			rt2x00_register_write(rt2x00dev, RXCSR0, reg);
+		}
 	}
 
 	rt2500pci_config_channel(rt2x00dev,
@@ -2136,24 +2194,13 @@ static void rt2500pci_config_update(void *data)
 	/*
 	 * Reenable RX only if the radio should be on.
 	 */
-	if (conf->radio_enabled) {
-		if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
-			if (rt2500pci_open(net_dev)) {
-				ERROR("Failed to enabled radio.\n");
-				return;
-			}
-		} else {
-			rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
-			rt2x00_set_field32(&reg, RXCSR0_DISABLE_RX, 0);
-			rt2x00_register_write(rt2x00dev, RXCSR0, reg);
-		}
-	} else {
-		if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
-			if (rt2500pci_stop(net_dev)) {
-				ERROR("Failed to disable radio.\n");
-				return;
-			}
-		}
+	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
+		rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
+		rt2x00_set_field32(&reg, RXCSR0_DISABLE_RX, 0);
+		rt2x00_register_write(rt2x00dev, RXCSR0, reg);
+	} else if (conf->radio_enabled) {
+		if (rt2500pci_enable_radio(rt2x00dev))
+			return;
 	}
 }
 
@@ -2273,8 +2320,18 @@ static int rt2500pci_passive_scan(struct net_device *net_dev,
 {
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
 
+	/*
+	 * Check if we are not busy with the previous
+	 * passive scan request.
+	 */
 	if (rt2x00dev->scan)
 		return -EBUSY;
+
+	/*
+	 * Check if the radio is enabled.
+	 */
+	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+		return -EIO;
 
 	/*
 	 * Allocate scanning structure to store scanning info.
@@ -2583,6 +2640,9 @@ static int rt2500pci_init_mac(struct rt2x00_dev *rt2x00dev)
 	struct net_device *net_dev = pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
 	u32 reg[2] = { 0, 0 };
 
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_MAC))
+		return 0;
+
 	rt2x00_register_multiread(rt2x00dev, CSR3, &reg[0], sizeof(reg));
 
 	net_dev->dev_addr[0] = rt2x00_get_field32(reg[0], CSR3_BYTE0);
@@ -2594,6 +2654,10 @@ static int rt2500pci_init_mac(struct rt2x00_dev *rt2x00dev)
 
 	net_dev->addr_len = 6;
 
+	if (!is_valid_ether_addr(&net_dev->dev_addr[0]))
+		return -EINVAL;
+
+	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_MAC);
 	return 0;
 }
 
