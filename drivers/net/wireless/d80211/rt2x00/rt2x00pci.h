@@ -84,6 +84,12 @@ struct rt2x00_button {
  */
 struct data_entry {
 	/*
+	 * Status flag.
+	 */
+	unsigned int flags;
+#define ENTRY_RTS_FRAME		0x00000001
+
+	/*
 	 * sk_buff for the packet which is being transmitted
 	 * in this entry (Only used with TX related rings).
 	 */

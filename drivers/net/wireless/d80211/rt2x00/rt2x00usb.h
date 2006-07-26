@@ -56,6 +56,7 @@ struct data_entry {
 	unsigned int flags;
 #define ENTRY_OWNER_NIC		0x00000001
 #define ENTRY_TYPE_RX		0x00000002
+#define ENTRY_RTS_FRAME		0x00000004
 
 	/*
 	 * Ring we belong to.

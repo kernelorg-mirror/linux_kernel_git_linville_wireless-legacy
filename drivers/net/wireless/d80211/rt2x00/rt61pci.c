@@ -1202,6 +1202,36 @@ static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
 }
 
 /*
+ * RTS frame creation.
+ */
+static struct sk_buff* rt61pci_create_rts(struct rt2x00_dev *rt2x00dev,
+	struct ieee80211_hdr *hdr, unsigned short duration)
+{
+	struct ieee80211_hdr *ieee80211hdr;
+	struct sk_buff *skb;
+	u16 temp;
+
+	skb = dev_alloc_skb(IEEE80211_HEADER);
+	if (!skb)
+		return NULL;
+
+	/*
+	 * Copy the entire header over to RTS frame.
+	 */
+	memcpy(skb_put(skb, IEEE80211_HEADER), hdr, IEEE80211_HEADER);
+	ieee80211hdr = (struct ieee80211_hdr*)skb->data;
+
+	temp = (WLAN_FC_TYPE_CTRL  << 2) | (WLAN_FC_STYPE_RTS << 4);
+	ieee80211hdr->frame_control = cpu_to_le16(temp);
+
+	ieee80211hdr->duration_id += cpu_to_le16(duration);
+
+	ieee80211hdr->seq_ctrl = 0;
+
+	return skb;
+}
+
+/*
  * TX descriptor initialization
  */
 static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
@@ -1217,6 +1247,19 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	u16 signal;
 	u16 service;
 	u8 rate;
+	u16 frame_control;
+	u8 bitrate;
+	int tx_rate;
+
+	/*
+	 * Check which rate should be used for this frame.
+	 */
+	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
+	if (WLAN_FC_GET_STYPE(frame_control) == WLAN_FC_STYPE_RTS &&
+	    control->rts_cts_rate)
+		tx_rate = control->rts_cts_rate;
+	else
+		tx_rate = control->tx_rate;
 
 	rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 1);
 	rt2x00_set_field32(&txd->word0, TXD_W0_ACK, !control->no_ack);
@@ -1231,17 +1274,21 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 0);
 
 	/*
-	 * TODO: IFS can be various values, where can we find
-	 * which one we want to use?
+	 * Set IFS to IFS_SIFS when the this is not the first fragment,
+	 * or this fragment came after RTS/CTS.
 	 */
-	rt2x00_set_field32(&txd->word0, TXD_W0_IFS, 0);
+	if ((WLAN_GET_SEQ_FRAG(le16_to_cpu(ieee80211hdr->seq_ctrl)) > 0) ||
+	    control->use_rts_cts)
+		rt2x00_set_field32(&txd->word0, TXD_W0_IFS, IFS_SIFS);
+	else
+		rt2x00_set_field32(&txd->word0, TXD_W0_IFS, IFS_BACKOFF);
 
 	/*
 	 * TODO: How can we determine if we want long retry or short retry?
 	 */
 	rt2x00_set_field32(&txd->word0, TXD_W0_RETRY_MODE, 0);
 
-	if (ieee80211hdr->frame_control & WLAN_FC_MOREFRAG)
+	if (frame_control & WLAN_FC_MOREFRAG)
 		rt2x00_set_field32(&txd->word0, TXD_W0_MORE_FRAG, 1);
 	else
 		rt2x00_set_field32(&txd->word0, TXD_W0_MORE_FRAG, 0);
@@ -1277,7 +1324,7 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * this can be done by checking if bit 4 or higher
 	 * is set in the ratemask.
 	 */
-	if (DEVICE_GET_RATE_FIELD(control->tx_rate, RATEMASK) & 0x0ff0) {
+	if (DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) & 0x0ff0) {
 		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 1);
 
 		/*
@@ -1288,7 +1335,7 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		length_low = (length & 0x3f);
 
 	} else {
-		rate = DEVICE_GET_RATE_FIELD(control->tx_rate, RATE);
+		rate = DEVICE_GET_RATE_FIELD(tx_rate, RATE);
 
 		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 0);
 
@@ -1302,8 +1349,8 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		length_low = length & 0xff;
 	}
 
-	signal = 0x8500 | DEVICE_GET_RATE_FIELD(control->tx_rate, PLCP);
-	if (DEVICE_GET_RATE_FIELD(control->tx_rate, PREAMBLE))
+	signal = 0x8500 | DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
+	if (DEVICE_GET_RATE_FIELD(tx_rate, PREAMBLE))
 		signal |= 0x0008;
 
 	service = 0x04;
@@ -1470,8 +1517,9 @@ static void rt61pci_txdone(void *data)
 		entry->tx_status.retry_count = rt2x00_get_field32(
 			reg, STA_CSR4_RETRY_COUNT);
 
-		ieee80211_tx_status(ring->net_dev,
-			entry->skb, &entry->tx_status);
+		if (!GET_FLAG(entry, ENTRY_RTS_FRAME))
+			ieee80211_tx_status(ring->net_dev,
+				entry->skb, &entry->tx_status);
 
 		rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
 		entry->skb = NULL;
@@ -2158,10 +2206,14 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 	struct ieee80211_tx_control *control)
 {
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
 	struct data_ring *ring;
 	struct data_entry *entry;
 	struct txd *txd;
+	struct sk_buff *skb_rts;
+	u16 frame_control;
 	u32 reg;
+	int res;
 
 	/*
 	 * Determine which ring to put packet on.
@@ -2180,6 +2232,27 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 		return NETDEV_TX_BUSY;
 	}
 
+	/*
+	 * If RTS is required. and this frame is not RTS,
+	 * create and queue that frame first.
+	 */
+	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
+	if (control->use_rts_cts &&
+	    WLAN_FC_GET_STYPE(frame_control) != WLAN_FC_STYPE_RTS) {
+		skb_rts = rt61pci_create_rts(rt2x00dev,
+				ieee80211hdr, control->rts_cts_duration);
+		if (!skb_rts) {
+			WARNING("Failed to create RTS frame.\n");
+			return NETDEV_TX_BUSY;
+		}
+
+		res = rt61pci_tx(net_dev, skb_rts, control);
+		if (res) {
+			WARNING("Failed to send RTS frame.\n");
+			return res;
+		}
+	}
+
 	entry = rt2x00_get_data_entry(ring);
 	txd = entry->desc_addr;
 
@@ -2194,6 +2267,8 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 
 	memcpy(entry->data_addr, skb->data, skb->len);
 	rt61pci_write_tx_desc(rt2x00dev, txd, skb, control);
+	if (WLAN_FC_GET_STYPE(frame_control) == WLAN_FC_STYPE_RTS)
+		SET_FLAG(entry, ENTRY_RTS_FRAME);
 	entry->skb = skb;
 
 	rt2x00_ring_index_inc(ring);
