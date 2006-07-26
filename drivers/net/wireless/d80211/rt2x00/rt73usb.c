@@ -2475,6 +2475,8 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 * 7 - Read external LNA informations.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &eeprom);
+	if (eeprom == 0xffff)
+		eeprom = 0;
 	if (rt2x00_get_field16(eeprom, EEPROM_NIC_EXTERNAL_LNA))
 		SET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA);
 
@@ -2482,58 +2484,36 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 * 8 - Store led settings, for correct led behaviour.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_LED, &eeprom);
+
+	/*
+	 * If the eeprom value is invalid,
+	 * switch to default led mode, and clear all bits.
+	 */
 	if (eeprom == 0xffff) {
 		rt2x00dev->led_mode = LED_MODE_DEFAULT;
-
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_LED_MODE, LED_MODE_DEFAULT);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_0, 0);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_1, 0);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_2, 0);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_3, 0);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_4, 0);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_ACT, 0);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_READY_BG, 0);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_READY_A, 0);
-	} else {
+		eeprom = 0x0000;
+	} else
 		rt2x00dev->led_mode = rt2x00_get_field16(eeprom,
 			EEPROM_LED_LED_MODE);
 
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_LED_MODE, rt2x00dev->led_mode);
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_0, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_GPIO_0));
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_1, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_GPIO_1));
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_2, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_GPIO_2));
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_3, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_GPIO_3));
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_GPIO_4, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_GPIO_4));
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_ACT, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_ACT));
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_READY_BG, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_RDY_G));
-		rt2x00_set_field16(&rt2x00dev->led_reg,
-			MCU_LEDCS_POLARITY_READY_A, rt2x00_get_field16(eeprom,
-			EEPROM_LED_POLARITY_RDY_A));
-	}
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_LED_MODE,
+		rt2x00dev->led_mode);
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_0,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_0));
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_1,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_1));
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_2,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_2));
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_3,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_3));
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_4,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_4));
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_ACT,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_ACT));
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_READY_BG,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_RDY_G));
+	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_READY_A,
+		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_RDY_A));
 
 	/*
 	 * 9 - Read BBP data from EEPROM and store in private structure.
