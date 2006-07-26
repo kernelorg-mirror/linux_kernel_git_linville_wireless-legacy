@@ -1038,7 +1038,10 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&txd->word1,
 			TXD_W1_HOST_Q_ID, control->queue);
 
-	rt2x00_set_field32(&txd->word1, TXD_W1_HW_SEQUENCE, 0);
+	if (rt2x00_require_sequence(ieee80211hdr))
+		rt2x00_set_field32(&txd->word1, TXD_W1_HW_SEQUENCE, 1);
+	else
+		rt2x00_set_field32(&txd->word1, TXD_W1_HW_SEQUENCE, 0);
 
 	rt2x00_set_field32(&txd->word1, TXD_W1_AIFSN, ring->tx_params.aifs);
 	rt2x00_set_field32(&txd->word1, TXD_W1_CWMIN, ring->tx_params.cw_min);
@@ -1681,6 +1684,10 @@ static int rt73usb_init_registers(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_read(rt2x00dev, MAC_CSR9, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR9_CW_SELECT, 0);
 	rt2x00_register_write(rt2x00dev, MAC_CSR9, reg);
+
+	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
+	rt2x00_set_field32(&reg, TXRX_CSR0_AUTO_TX_SEQ, 1);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
 
 	/*
 	 * We must clear the error counters.

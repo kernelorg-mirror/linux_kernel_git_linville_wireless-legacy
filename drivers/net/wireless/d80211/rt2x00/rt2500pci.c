@@ -1817,6 +1817,11 @@ static int rt2500pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 		return NETDEV_TX_BUSY;
 	}
 
+	/*
+	 * Set the software sequence number.
+	 */
+	rt2x00_set_sequence(skb, &rt2x00dev->interface.sequence);
+
 	memcpy(entry->data_addr, skb->data, skb->len);
 	rt2500pci_write_tx_desc(rt2x00dev, txd, skb, control);
 	if (WLAN_FC_GET_STYPE(frame_control) == WLAN_FC_STYPE_RTS)
@@ -2400,6 +2405,11 @@ static int rt2500pci_beacon_update(struct net_device *net_dev,
 	 * initialization.
 	 */
 	control->queue = IEEE80211_TX_QUEUE_BEACON;
+
+	/*
+	 * Set the software sequence number.
+	 */
+	rt2x00_set_sequence(skb, &rt2x00dev->interface.sequence);
 
 	memcpy(entry->data_addr, skb->data, skb->len);
 	rt2500pci_write_tx_desc(rt2x00dev, entry->desc_addr, skb, control);

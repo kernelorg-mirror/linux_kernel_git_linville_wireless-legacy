@@ -911,6 +911,50 @@ static inline void device_rate_entry(struct ieee80211_rate *entry,
 }
 
 /*
+ * Sequence number handlers.
+ */
+static inline int rt2x00_require_sequence(struct ieee80211_hdr *ieee80211hdr)
+{
+	/*
+	 * Check if the packet has a header
+	 * that contains a seq_ctrl field.
+	 */
+	if (ieee80211_get_hdrlen(
+		le16_to_cpu(ieee80211hdr->frame_control)) >= IEEE80211_HEADER)
+		return 1;
+	return 0;
+}
+
+static inline void rt2x00_set_sequence(struct sk_buff *skb, u16 *seq)
+{
+	struct ieee80211_hdr *ieee80211hdr =
+		(struct ieee80211_hdr*)skb->data;
+
+	/*
+	 * Only attach the sequence number, when
+	 * the buffer requires it.
+	 */
+	if (!rt2x00_require_sequence(ieee80211hdr))
+		return;
+
+	/*
+	 * Set the sequence number for this frame,
+	 * but do not change the fragment number.
+	 */
+	ieee80211hdr->seq_ctrl |= cpu_to_le16((*seq << 4) & 0xfff0);
+
+	/*
+	 * Since the dscape stack sends all packets and
+	 * fragments individually, we need to check if there
+	 * will be new fragments following.
+	 * If this is the last or only fragment, the sequence
+	 * counter should be increased.
+	 */
+	if (!ieee80211_get_morefrag(ieee80211hdr))
+		*seq = (*seq + 1) & 0x0fff;
+}
+
+/*
  * Duration calculations
  * The rate variable passed is: 100kbs.
  * To convert from bytes to bits we multiply size with 8,
