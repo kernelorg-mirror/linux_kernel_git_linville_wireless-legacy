@@ -769,7 +769,6 @@ struct rt2x00_dev {
 #define CONFIG_EXTERNAL_LNA_BG		0x00008000
 #define CONFIG_DOUBLE_ANTENNA		0x00010000
 #define CONFIG_DISABLE_BBP_TUNING	0x00020000
-#define RADIO_RESUME			0x00040000
 
 	/*
 	 * Chipset identification.

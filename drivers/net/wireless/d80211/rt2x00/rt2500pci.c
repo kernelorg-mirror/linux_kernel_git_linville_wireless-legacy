@@ -3156,15 +3156,9 @@ static int rt2500pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	NOTICE("Going to sleep.\n");
 
 	/*
-	 * If radio was enabled, stop radio and
-	 * set the resume flag to the radio will be enabled
-	 * when resuming.
+	 * Disable the radio.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
-		if (net_dev->stop(net_dev))
-			return -EBUSY;
-		SET_FLAG(rt2x00dev, RADIO_RESUME);
-	}
+	rt2500pci_disable_radio(rt2x00dev);
 
 	/*
 	 * Set device mode to sleep for power management.
@@ -3173,9 +3167,14 @@ static int rt2500pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 		return -EBUSY;
 
 	/*
-	 * Uninitialize hardware.
+	 * Uninitialize device.
 	 */
 	rt2500pci_uninitialize(rt2x00dev);
+
+	/*
+	 * Uninitialize hardware.
+	 */
+	rt2500pci_free_dev(net_dev);
 
 	/*
 	 * Disable PCI.
@@ -3205,28 +3204,15 @@ static int rt2500pci_resume(struct pci_dev *pci_dev)
 	/*
 	 * Initialize hardware.
 	 */
-	if (rt2500pci_initialize(rt2x00dev)) {
-		ERROR("Failed to initialize device.\n");
+	if (rt2500pci_alloc_dev(pci_dev, net_dev)) {
+		ERROR("Failed to allocate device.\n");
 		return -ENOMEM;
 	}
 
 	/*
-	 * Set device mode to awake.
+	 * Set device mode to awake for power management.
 	 */
-	if (rt2500pci_set_state(rt2x00dev, STATE_AWAKE))
-		return -EBUSY;
-
-	/*
-	 * Only enable radio when it was enabled
-	 * when we suspended.
-	 */
-	if (GET_FLAG(rt2x00dev, RADIO_RESUME)) {
-		if (net_dev->open(net_dev))
-			return -EBUSY;
-		CLEAR_FLAG(rt2x00dev, RADIO_RESUME);
-	}
-
-	return 0;
+	return rt2500pci_set_state(rt2x00dev, STATE_AWAKE);
 }
 #endif /* CONFIG_PM */
 
