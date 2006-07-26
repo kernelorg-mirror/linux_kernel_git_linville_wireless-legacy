@@ -2169,17 +2169,16 @@ static void rt61pci_beacondone(void *data)
 {
 	struct data_ring *ring = data;
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
+	struct data_entry *entry = rt2x00_get_data_entry(
+		&rt2x00dev->ring[RING_BEACON]);
 	struct sk_buff *skb;
-	struct ieee80211_tx_control beacon;
-
-	memset(&beacon, 0x00, sizeof(beacon));
 
 	skb = ieee80211_beacon_get(ring->net_dev,
-		rt2x00dev->interface.id, &beacon);
+		rt2x00dev->interface.id, &entry->tx_status.control);
 	if (!skb)
 		return;
 
-	rt61pci_beacon_update(ring->net_dev, skb, &beacon);
+	rt61pci_beacon_update(ring->net_dev, skb, &entry->tx_status.control);
 
 	dev_kfree_skb_any(skb);
 }
@@ -2527,6 +2526,7 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 
 	memcpy(rt2x00pci_data_addr(entry), skb->data, skb->len);
 	rt61pci_write_tx_desc(rt2x00dev, txd, skb, control);
+	memcpy(&entry->tx_status.control, control, sizeof(*control));
 	if (WLAN_FC_GET_STYPE(frame_control) == WLAN_FC_STYPE_RTS)
 		SET_FLAG(entry, ENTRY_RTS_FRAME);
 	entry->skb = skb;
