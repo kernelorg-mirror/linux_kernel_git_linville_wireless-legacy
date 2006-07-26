@@ -953,7 +953,7 @@ static void rt61pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 	u32 value;
 	u32 preamble;
 
-	preamble = DEVICE_RATE_FIELD(rate, PREAMBLE)
+	preamble = DEVICE_GET_RATE_FIELD(rate, PREAMBLE)
 		? SHORT_PREAMBLE : PREAMBLE;
 
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
@@ -1249,7 +1249,7 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * this can be done by checking if bit 4 or higher
 	 * is set in the ratemask.
 	 */
-	if (DEVICE_RATE_FIELD(control->tx_rate, RATEMASK) & 0x0ff0) {
+	if (DEVICE_GET_RATE_FIELD(control->tx_rate, RATEMASK) & 0x0ff0) {
 		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 1);
 
 		/*
@@ -1260,7 +1260,7 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		length_low = (length & 0x3f);
 
 	} else {
-		rate = DEVICE_RATE_FIELD(control->tx_rate, RATE);
+		rate = DEVICE_GET_RATE_FIELD(control->tx_rate, RATE);
 
 		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 0);
 
@@ -1274,8 +1274,8 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		length_low = length & 0xff;
 	}
 
-	signal = 0x8500 | DEVICE_RATE_FIELD(control->tx_rate, PLCP);
-	if (DEVICE_RATE_FIELD(control->tx_rate, PREAMBLE))
+	signal = 0x8500 | DEVICE_GET_RATE_FIELD(control->tx_rate, PLCP);
+	if (DEVICE_GET_RATE_FIELD(control->tx_rate, PREAMBLE))
 		signal |= 0x0008;
 
 	service = 0x04;
@@ -3117,89 +3117,18 @@ static void rt61pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Rates initialization.
 	 */
-	rates[0].rate = 10;
-	rates[0].val = DEVICE_RATE_1MB;
-	rates[0].flags = IEEE80211_RATE_CCK;
-	rates[0].val2 = DEVICE_RATE_1MB;
-	rates[0].min_rssi_ack = 0;
-	rates[0].min_rssi_ack_delta = 0;
-
-	rates[1].rate = 20;
-	rates[1].val = DEVICE_RATE_2MB;
-	rates[1].flags = IEEE80211_RATE_CCK_2;
-	rates[1].val2 = DEVICE_RATE_2MB_PREAMBLE;
-	rates[1].min_rssi_ack = 0;
-	rates[1].min_rssi_ack_delta = 0;
-
-	rates[2].rate = 55;
-	rates[2].val = DEVICE_RATE_55MB;
-	rates[2].flags = IEEE80211_RATE_CCK_2;
-	rates[2].val2 = DEVICE_RATE_55MB_PREAMBLE;
-	rates[2].min_rssi_ack = 0;
-	rates[2].min_rssi_ack_delta = 0;
-
-	rates[3].rate = 110;
-	rates[3].val = DEVICE_RATE_11MB;
-	rates[3].flags = IEEE80211_RATE_CCK_2;
-	rates[3].val2 = DEVICE_RATE_11MB_PREAMBLE;
-	rates[3].min_rssi_ack = 0;
-	rates[3].min_rssi_ack_delta = 0;
-
-	rates[4].rate = 60;
-	rates[4].val = DEVICE_RATE_6MB;
-	rates[4].flags = IEEE80211_RATE_OFDM;
-	rates[4].val2 = DEVICE_RATE_6MB;
-	rates[4].min_rssi_ack = 0;
-	rates[4].min_rssi_ack_delta = 0;
-
-	rates[5].rate = 90;
-	rates[5].val = DEVICE_RATE_9MB;
-	rates[5].flags = IEEE80211_RATE_OFDM;
-	rates[5].val2 = DEVICE_RATE_9MB;
-	rates[5].min_rssi_ack = 0;
-	rates[5].min_rssi_ack_delta = 0;
-
-	rates[6].rate = 120;
-	rates[6].val = DEVICE_RATE_12MB;
-	rates[6].flags = IEEE80211_RATE_OFDM;
-	rates[6].val2 = DEVICE_RATE_12MB;
-	rates[6].min_rssi_ack = 0;
-	rates[6].min_rssi_ack_delta = 0;
-
-	rates[7].rate = 180;
-	rates[7].val = DEVICE_RATE_18MB;
-	rates[7].flags = IEEE80211_RATE_OFDM;
-	rates[7].val2 = DEVICE_RATE_18MB;
-	rates[7].min_rssi_ack = 0;
-	rates[7].min_rssi_ack_delta = 0;
-
-	rates[8].rate = 240;
-	rates[8].val = DEVICE_RATE_24MB;
-	rates[8].flags = IEEE80211_RATE_OFDM;
-	rates[8].val2 = DEVICE_RATE_24MB;
-	rates[8].min_rssi_ack = 0;
-	rates[8].min_rssi_ack_delta = 0;
-
-	rates[9].rate = 360;
-	rates[9].val = DEVICE_RATE_36MB;
-	rates[9].flags = IEEE80211_RATE_OFDM;
-	rates[9].val2 = DEVICE_RATE_36MB;
-	rates[9].min_rssi_ack = 0;
-	rates[9].min_rssi_ack_delta = 0;
-
-	rates[10].rate = 480;
-	rates[10].val = DEVICE_RATE_48MB;
-	rates[10].flags = IEEE80211_RATE_OFDM;
-	rates[10].val2 = DEVICE_RATE_48MB;
-	rates[10].min_rssi_ack = 0;
-	rates[10].min_rssi_ack_delta = 0;
-
-	rates[11].rate = 540;
-	rates[11].val = DEVICE_RATE_54MB;
-	rates[11].flags = IEEE80211_RATE_OFDM;
-	rates[11].val2 = DEVICE_RATE_54MB;
-	rates[11].min_rssi_ack = 0;
-	rates[11].min_rssi_ack_delta = 0;
+	device_rate_entry(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
+	device_rate_entry(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
+	device_rate_entry(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
+	device_rate_entry(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
+	device_rate_entry(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
+	device_rate_entry(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
+	device_rate_entry(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
+	device_rate_entry(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
+	device_rate_entry(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
+	device_rate_entry(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
+	device_rate_entry(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
+	device_rate_entry(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
 }
 
 static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
