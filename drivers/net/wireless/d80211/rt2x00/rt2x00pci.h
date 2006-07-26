@@ -76,45 +76,6 @@ struct rt2x00_button {
 #endif /* CONFIG_RT2X00_BUTTON */
 
 /*
- * data_entry
- * The data ring is a list of data entries.
- * Each entry holds a reference to the descriptor
- * and the data buffer. For TX rings the reference to the
- * sk_buff of the packet being transmitted is also stored here.
- */
-struct data_entry {
-	/*
-	 * Status flag.
-	 */
-	unsigned int flags;
-#define ENTRY_RTS_FRAME		0x00000001
-
-	/*
-	 * sk_buff for the packet which is being transmitted
-	 * in this entry (Only used with TX related rings).
-	 */
-	struct sk_buff *skb;
-
-	/*
-	 * Store a ieee80211_tx_status structure in each
-	 * ring entry, this will optimize the txdone
-	 * handler.
-	 */
-	struct ieee80211_tx_status tx_status;
-
-	/*
-	 * Descriptor address for this entry.
-	 */
-	void *desc_addr;
-
-	/*
-	 * Data address for this entry.
-	 */
-	void *data_addr;
-	dma_addr_t data_dma;
-};
-
-/*
  * HW button variables & functions.
  * The delay between each poll is set by the module parameter.
  */

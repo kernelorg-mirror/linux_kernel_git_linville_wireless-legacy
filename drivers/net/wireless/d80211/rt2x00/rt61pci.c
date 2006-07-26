@@ -1424,7 +1424,7 @@ static void rt61pci_rxdone(void *data)
 
 	while (1) {
 		entry = rt2x00_get_data_entry(ring);
-		rxd = entry->desc_addr;
+		rxd = rt2x00pci_desc_addr(entry);
 
 		if (rt2x00_get_field32(rxd->word0, RXD_W0_OWNER_NIC))
 			break;
@@ -1442,7 +1442,8 @@ static void rt61pci_rxdone(void *data)
 
 			skb_reserve(skb, NET_IP_ALIGN);
 
-			memcpy(skb_put(skb, size), entry->data_addr, size);
+			memcpy(skb_put(skb, size), rt2x00pci_data_addr(entry),
+				size);
 
 			rt2x00dev->rx_params.ssi =
 				rt2x00_get_field32(rxd->word1, RXD_W1_RSSI);
@@ -1490,7 +1491,7 @@ static void rt61pci_txdone(void *data)
 
 	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
-		txd = entry->desc_addr;
+		txd = rt2x00pci_desc_addr(entry);
 
 		rt2x00_register_read(rt2x00dev, STA_CSR4, &reg);
 
@@ -1796,10 +1797,10 @@ static int rt61pci_init_firmware(struct rt2x00_dev *rt2x00dev)
  * DMA ring functions.
  */
 static int rt61pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, void (*handler)(void *),
+	unsigned short type, void (*handler)(void *),
 	const u16 max_entries, const u16 data_size, const u16 desc_size)
 {
-	struct data_entry *entry;
+	struct data_ring *ring = &rt2x00dev->ring[type];
 	unsigned int i;
 
 	/*
@@ -1821,15 +1822,15 @@ static int rt61pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_ring_index_clear(ring);
 
+	ring->type = type;
 	ring->stats.limit = max_entries;
-	ring->entry_size = sizeof(struct data_entry);
 	ring->data_size = data_size;
 	ring->desc_size = desc_size;
 
 	/*
 	 * Allocate all ring entries.
 	 */
-	ring->entry = kmalloc(ring->stats.limit * ring->entry_size,
+	ring->entry = kmalloc(ring->stats.limit * sizeof(struct data_entry),
 		GFP_KERNEL);
 	if (!ring->entry)
 		return -ENOMEM;
@@ -1848,15 +1849,14 @@ static int rt61pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
 	 * Initialize all ring entries to contain valid
 	 * addresses.
 	 */
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++) {
-		entry[i].skb = NULL;
-		entry[i].desc_addr = ring->data_addr
+		ring->entry[i].skb = NULL;
+		ring->entry[i].priv = ring->data_addr
 			+ (i * ring->desc_size);
-		entry[i].data_addr = ring->data_addr
+		ring->entry[i].data_addr = ring->data_addr
 			+ (ring->stats.limit * ring->desc_size)
 			+ (i * ring->data_size);
-		entry[i].data_dma = ring->data_dma
+		ring->entry[i].data_dma = ring->data_dma
 			+ (ring->stats.limit * ring->desc_size)
 			+ (i * ring->data_size);
 	}
@@ -1887,25 +1887,25 @@ static int rt61pci_allocate_rings(struct rt2x00_dev *rt2x00dev)
 	}
 
 	if (rt61pci_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_RX], rt61pci_rxdone,
+		rt2x00dev, RING_RX, rt61pci_rxdone,
 		RX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct rxd)) ||
 	    rt61pci_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_BK], rt61pci_txdone,
+		rt2x00dev, RING_AC_BK, rt61pci_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt61pci_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_BE], rt61pci_txdone,
+		rt2x00dev, RING_AC_BE, rt61pci_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt61pci_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_VI], rt61pci_txdone,
+		rt2x00dev, RING_AC_VI, rt61pci_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt61pci_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_VO], rt61pci_txdone,
+		rt2x00dev, RING_AC_VO, rt61pci_txdone,
 		 TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt61pci_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_PRIO], rt61pci_txdone,
+		rt2x00dev, RING_PRIO, rt61pci_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt61pci_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_BEACON], rt61pci_beacondone,
+		rt2x00dev, RING_BEACON, rt61pci_beacondone,
 		BEACON_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd)) ) {
 		ERROR("DMA allocation failed.\n");
 		return -ENOMEM;
@@ -1934,19 +1934,17 @@ static void rt61pci_free_rings(struct rt2x00_dev *rt2x00dev)
 static void rt61pci_init_rxdesc(struct rt2x00_dev *rt2x00dev,
 	struct data_ring *ring)
 {
-	struct data_entry *entry;
 	struct rxd *rxd;
 	unsigned int i;
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++) {
-		rxd = entry[i].desc_addr;
+		rxd = rt2x00pci_desc_addr(&ring->entry[i]);
 
 		rt2x00_set_field32(&rxd->word0, RXD_W0_OWNER_NIC, 1);
 		rt2x00_set_field32(&rxd->word5, RXD_W5_BUFFER_PHYSICAL_ADDRESS,
-			entry[i].data_dma);
+			ring->entry[i].data_dma);
 	}
 
 	rt2x00_ring_index_clear(ring);
@@ -1955,21 +1953,19 @@ static void rt61pci_init_rxdesc(struct rt2x00_dev *rt2x00dev,
 static void rt61pci_init_txdesc(struct rt2x00_dev *rt2x00dev,
 	struct data_ring *ring)
 {
-	struct data_entry *entry;
 	struct txd *txd;
 	unsigned int i;
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++) {
-		txd = entry[i].desc_addr;
+		txd = rt2x00pci_desc_addr(&ring->entry[i]);
 
 		rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
 		rt2x00_set_field32(&txd->word0, TXD_W0_OWNER_NIC, 0);
 		rt2x00_set_field32(&txd->word1, TXD_W1_BUFFER_COUNT, 1);
 		rt2x00_set_field32(&txd->word6, TXD_W6_BUFFER_PHYSICAL_ADDRESS,
-			entry[i].data_dma);
+			ring->entry[i].data_dma);
 	}
 
 	rt2x00_ring_index_clear(ring);
@@ -2271,7 +2267,7 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 	}
 
 	entry = rt2x00_get_data_entry(ring);
-	txd = entry->desc_addr;
+	txd = rt2x00pci_desc_addr(entry);
 
 	if (rt2x00_get_field32(txd->word0, TXD_W0_OWNER_NIC) ||
 	    rt2x00_get_field32(txd->word0, TXD_W0_VALID)) {
@@ -2282,7 +2278,7 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 		return NETDEV_TX_BUSY;
 	}
 
-	memcpy(entry->data_addr, skb->data, skb->len);
+	memcpy(rt2x00pci_data_addr(entry), skb->data, skb->len);
 	rt61pci_write_tx_desc(rt2x00dev, txd, skb, control);
 	if (WLAN_FC_GET_STYPE(frame_control) == WLAN_FC_STYPE_RTS)
 		SET_FLAG(entry, ENTRY_RTS_FRAME);
@@ -2898,8 +2894,9 @@ static int rt61pci_beacon_update(struct net_device *net_dev,
 	 */
 	control->queue = IEEE80211_TX_QUEUE_BEACON;
 
-	memcpy(entry->data_addr, skb->data, skb->len);
-	rt61pci_write_tx_desc(rt2x00dev, entry->desc_addr, skb, control);
+	memcpy(rt2x00pci_data_addr(entry), skb->data, skb->len);
+	rt61pci_write_tx_desc(rt2x00dev, rt2x00pci_desc_addr(entry),
+		skb, control);
 
 	return 0;
 }

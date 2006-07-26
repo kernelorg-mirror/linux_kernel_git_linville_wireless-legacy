@@ -445,6 +445,51 @@ static inline char rt2x00_rf(const struct rt2x00_chip *chipset, const u16 chip)
 }
 
 /*
+ * data_entry
+ * The data ring is a list of data entries.
+ * Each entry holds a reference to the descriptor
+ * and the data buffer. For TX rings the reference to the
+ * sk_buff of the packet being transmitted is also stored here.
+ */
+struct data_entry{
+	/*
+	 * Status flags
+	 */
+	unsigned int flags;
+#define ENTRY_OWNER_NIC	0x00000001
+#define ENTRY_RTS_FRAME	0x00000002
+
+	/*
+	 * Ring we belong to.
+	 */
+	struct data_ring *ring;
+
+	/*
+	 * sk_buff for the packet which is being transmitted
+	 * in this entry (Only used with TX related rings).
+	 */
+	struct sk_buff *skb;
+
+	/*
+	 * Store a ieee80211_tx_status structure in each
+	 * ring entry, this will optimize the txdone
+	 * handler.
+	 */
+	struct ieee80211_tx_status tx_status;
+
+	/*
+	 * private pointer specific to driver.
+	 */
+	void *priv;
+
+	/*
+	 * Data address for this entry.
+	 */
+	void *data_addr;
+	dma_addr_t data_dma;
+};
+
+/*
  * data_ring
  * Data rings are used by the device to send and receive packets.
  * The data_addr is the base address of the data memory.
@@ -465,7 +510,7 @@ struct data_ring {
 	/*
 	 * Base address for the device specific data entries.
 	 */
-	void *entry;
+	struct data_entry *entry;
 
 	/*
 	 * TX queue statistic info.
@@ -490,9 +535,9 @@ struct data_ring {
 	u8 index_done;
 
 	/*
-	 * Size of device specific data entry structure.
+	 * Ring type.
 	 */
-	u16 entry_size;
+	u16 type;
 
 	/*
 	 * Size of packet and descriptor in bytes.
@@ -505,14 +550,16 @@ struct data_ring {
  * Handlers to determine the address of the current device specific
  * data entry, where either index or index_done points to.
  */
-static inline void* rt2x00_get_data_entry(struct data_ring *ring)
+static inline struct data_entry* rt2x00_get_data_entry(
+	struct data_ring *ring)
 {
-	return ring->entry + (ring->index * ring->entry_size);
+	return &ring->entry[ring->index];
 }
 
-static inline void* rt2x00_get_data_entry_done(struct data_ring *ring)
+static inline struct data_entry* rt2x00_get_data_entry_done(
+	struct data_ring *ring)
 {
-	return ring->entry + (ring->index_done * ring->entry_size);
+	return &ring->entry[ring->index_done];
 }
 
 /*
@@ -899,7 +946,7 @@ static inline struct data_ring* rt2x00_get_ring(
 /*
  * Initialize a ieee80211_entry by filling in all fields and correctly
  * construct the device specific val and val2 fields.
-  */
+ */
 static inline void device_rate_entry(struct ieee80211_rate *entry,
 	int rate, int mask, int plcp, int flags)
 {

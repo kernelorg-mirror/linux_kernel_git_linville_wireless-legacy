@@ -1128,6 +1128,7 @@ static void rt73usb_rxdone(void *data)
 	struct data_entry *entry;
 	struct sk_buff *skb;
 	struct rxd *rxd;
+	struct urb *urb;
 	u16 size;
 	u8 rssi_count;
 	char total_rssi;
@@ -1141,6 +1142,7 @@ static void rt73usb_rxdone(void *data)
 	while (1) {
 		entry = rt2x00_get_data_entry(ring);
 		rxd = rt2x00usb_rxdesc_addr(entry);
+		urb = rt2x00usb_urb(entry);
 
 		if (GET_FLAG(entry, ENTRY_OWNER_NIC))
 			break;
@@ -1148,9 +1150,9 @@ static void rt73usb_rxdone(void *data)
 		/*
 		 * There has been a problem. Ignore packet.
 		 */
-		if (entry->urb->status) {
+		if (urb->status) {
 			SET_FLAG(entry, ENTRY_OWNER_NIC);
-			usb_submit_urb(entry->urb, GFP_ATOMIC);
+			usb_submit_urb(urb, GFP_ATOMIC);
 			rt2x00_ring_index_inc(ring);
 			continue;
 		}
@@ -1187,7 +1189,7 @@ static void rt73usb_rxdone(void *data)
 		}
 
 		SET_FLAG(entry, ENTRY_OWNER_NIC);
-		usb_submit_urb(entry->urb, GFP_ATOMIC);
+		usb_submit_urb(urb, GFP_ATOMIC);
 
 		rt2x00_ring_index_inc(ring);
 	}
@@ -1212,6 +1214,7 @@ static void rt73usb_txdone(void *data)
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry *entry;
 	struct txd *txd;
+	struct urb *urb;
 	int ack;
 	int ring_full;
 
@@ -1222,7 +1225,8 @@ static void rt73usb_txdone(void *data)
 
 	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
-		txd = rt2x00usb_txdesc_addr(entry);;
+		txd = rt2x00usb_txdesc_addr(entry);
+		urb = rt2x00usb_urb(entry);
 
 		if (GET_FLAG(entry, ENTRY_OWNER_NIC))
 			break;
@@ -1242,7 +1246,7 @@ static void rt73usb_txdone(void *data)
 		 * was succesfull.
 		 */
 		entry->tx_status.ack = 0;
-		if (ack && (entry->urb->status == TX_SUCCESS))
+		if (ack && (urb->status == TX_SUCCESS))
 			entry->tx_status.ack = 1;
 		else {
 			rt2x00dev->low_level_stats.dot11ACKFailureCount++;
@@ -1413,10 +1417,10 @@ static int rt73usb_init_firmware(struct rt2x00_dev *rt2x00dev)
  * DMA ring functions.
  */
 static int rt73usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, void (*handler)(void *),
+	unsigned short type, void (*handler)(void *),
 	const u16 max_entries, const u16 data_size, const u16 desc_size)
 {
-	struct data_entry *entry;
+	struct data_ring *ring = &rt2x00dev->ring[type];
 	unsigned int i;
 	int status;
 
@@ -1439,15 +1443,15 @@ static int rt73usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_ring_index_clear(ring);
 
+	ring->type = type;
 	ring->stats.limit = max_entries;
-	ring->entry_size = sizeof(struct data_entry);
 	ring->data_size = data_size;
 	ring->desc_size = desc_size;
 
 	/*
 	 * Allocate all ring entries.
 	 */
-	ring->entry = kmalloc(ring->stats.limit * ring->entry_size,
+	ring->entry = kmalloc(ring->stats.limit * sizeof(struct data_entry),
 		GFP_KERNEL);
 	if (!ring->entry)
 		return -ENOMEM;
@@ -1468,20 +1472,19 @@ static int rt73usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
 	 * addresses.
 	 */
 	status = 0;
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++) {
-		entry[i].ring = ring;
+		ring->entry[i].ring = ring;
 		if (!status)
-			entry[i].urb = usb_alloc_urb(0, GFP_KERNEL);
+			ring->entry[i].priv = usb_alloc_urb(0, GFP_KERNEL);
 		else
-			entry[i].urb = NULL;
-		if (!entry[i].urb)
+			ring->entry[i].priv = NULL;
+		if (!ring->entry[i].priv)
 			status = -ENOMEM;
-		entry[i].skb = NULL;
-		entry[i].data_addr = ring->data_addr
+		ring->entry[i].skb = NULL;
+		ring->entry[i].data_addr = ring->data_addr
 			+ (i * ring->desc_size)
 			+ (i * ring->data_size);
-		entry[i].data_dma = ring->data_dma
+		ring->entry[i].data_dma = ring->data_dma
 			+ (i * ring->desc_size)
 			+ (i * ring->data_size);
 	}
@@ -1492,16 +1495,16 @@ static int rt73usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
 static void rt73usb_free_ring(struct rt2x00_dev *rt2x00dev,
 	struct data_ring *ring)
 {
-	struct	data_entry *entry;
+	struct urb *urb;
 	unsigned int i;
 
 	if (!ring->entry)
 		goto exit;
 
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++) {
-		usb_kill_urb(entry[i].urb);
-		usb_free_urb(entry[i].urb);
+		urb = rt2x00usb_urb(&ring->entry[i]);
+		usb_kill_urb(urb);
+		usb_free_urb(urb);
 	}
 
 	kfree(ring->entry);
@@ -1526,25 +1529,25 @@ static int rt73usb_allocate_rings(struct rt2x00_dev *rt2x00dev)
 	}
 
 	if (rt73usb_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_RX], rt73usb_rxdone,
+		rt2x00dev, RING_RX, rt73usb_rxdone,
 		RX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct rxd)) ||
 	    rt73usb_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_BK], rt73usb_txdone,
+		rt2x00dev, RING_AC_BK, rt73usb_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt73usb_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_BE], rt73usb_txdone,
+		rt2x00dev, RING_AC_BE, rt73usb_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt73usb_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_VI], rt73usb_txdone,
+		rt2x00dev, RING_AC_VI, rt73usb_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt73usb_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_AC_VO], rt73usb_txdone,
+		rt2x00dev, RING_AC_VO, rt73usb_txdone,
 		 TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt73usb_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_PRIO], rt73usb_txdone,
+		rt2x00dev, RING_PRIO, rt73usb_txdone,
 		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
 	    rt73usb_alloc_ring(
-		rt2x00dev, &rt2x00dev->ring[RING_BEACON], rt73usb_beacondone,
+		rt2x00dev, RING_BEACON, rt73usb_beacondone,
 		BEACON_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd)) ) {
 		ERROR("DMA allocation failed.\n");
 		return -ENOMEM;
@@ -1575,37 +1578,37 @@ static void rt73usb_init_rxring(struct rt2x00_dev *rt2x00dev,
 {
 	struct usb_device *usb_dev =
 		interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
-	struct data_entry *entry;
+	struct urb *urb;
 	unsigned int i;
 
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++) {
-		entry[i].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
-		entry[i].urb->transfer_dma = entry[i].data_dma;
+		urb = rt2x00usb_urb(&ring->entry[i]);
+		urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
+		urb->transfer_dma = ring->entry[i].data_dma;
 		usb_fill_bulk_urb(
-			entry[i].urb,
+			urb,
 			usb_dev,
 			usb_rcvbulkpipe(usb_dev, 1),
-			entry[i].data_addr,
+			ring->entry[i].data_addr,
 			ring->entry_size + ring->desc_size,
 			rt73usb_interrupt,
-			&entry[i]);
-		SET_FLAG(&entry[i], ENTRY_OWNER_NIC | ENTRY_TYPE_RX);
-		usb_submit_urb(entry[i].urb, GFP_ATOMIC);
+			&ring->entry[i]);
+		SET_FLAG(&ring->entry[i], ENTRY_OWNER_NIC);
+		usb_submit_urb(urb, GFP_ATOMIC);
 	}
 }
 
 static void rt73usb_init_txring(struct rt2x00_dev *rt2x00dev,
 	struct data_ring *ring)
 {
-	struct data_entry *entry;
+	struct urb *urb;
 	unsigned int i;
 
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++) {
-		entry[i].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
-		entry[i].urb->transfer_dma = entry[i].data_dma;
-		CLEAR_FLAGS(&entry[i]);
+		urb = rt2x00usb_urb(&ring->entry[i]);
+		urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
+		urb->transfer_dma = ring->entry[i].data_dma;
+		CLEAR_FLAGS(&ring->entry[i]);
 	}
 }
 
@@ -1847,14 +1850,14 @@ static int rt73usb_tx(struct net_device *net_dev,
 
 	SET_FLAG(entry, ENTRY_OWNER_NIC);
 	usb_fill_bulk_urb(
-		entry->urb,
+		rt2x00usb_urb(entry),
 		usb_dev,
 		usb_sndbulkpipe(usb_dev, 1),
 		entry->data_addr,
 		skb->len + ring->desc_size,
 		rt73usb_interrupt,
 		entry);
-	usb_submit_urb(entry->urb, GFP_ATOMIC);
+	usb_submit_urb(rt2x00usb_urb(entry), GFP_ATOMIC);
 
 	rt2x00_ring_index_inc(ring);
 
@@ -1866,12 +1869,10 @@ static int rt73usb_tx(struct net_device *net_dev,
 
 static inline void rt73usb_reset_ring(struct data_ring *ring)
 {
-	struct data_entry *entry;
 	unsigned int i;
 
-	entry = ring->entry;
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(entry[i].urb);
+		usb_kill_urb(ring->entry[i].urb);
 }
 
 static int rt73usb_reset(struct net_device *net_dev)
@@ -2408,14 +2409,14 @@ static int rt73usb_beacon_update(struct net_device *net_dev,
 
 	SET_FLAG(entry, ENTRY_OWNER_NIC);
 	usb_fill_bulk_urb(
-		entry->urb,
+		rt2x00usb_urb(entry),
 		usb_dev,
 		usb_sndbulkpipe(usb_dev, 1),
 		entry->data_addr,
 		skb->len + rt2x00dev->ring[RING_BEACON].desc_size,
 		rt73usb_interrupt,
 		entry);
-	usb_submit_urb(entry->urb, GFP_ATOMIC);
+	usb_submit_urb(rt2x00usb_urb(entry), GFP_ATOMIC);
 
 	return 0;
 }

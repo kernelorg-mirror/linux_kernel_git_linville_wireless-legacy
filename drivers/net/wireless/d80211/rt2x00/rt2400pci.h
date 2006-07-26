@@ -845,6 +845,20 @@ enum ring_index {
 };
 
 /*
+ * Small handlers to determine the descriptor and
+ * data address within each entry.
+ */
+static inline void* rt2x00pci_data_addr(struct data_entry *entry)
+{
+	return entry->data_addr;
+}
+
+static inline void* rt2x00pci_desc_addr(struct data_entry *entry)
+{
+	return entry->priv;
+}
+
+/*
  * Macro's for converting txpower from EEPROM to dscape value
  * and from dscape value to register value.
  * NOTE: Logics in rt2400pci for txpower are reversed
