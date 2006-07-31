@@ -690,8 +690,6 @@ static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
 static int rt2500usb_tx(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 static int rt2500usb_reset(struct net_device *net_dev);
-static int rt2500usb_open(struct net_device *net_dev);
-static int rt2500usb_stop(struct net_device *net_dev);
 static int rt2500usb_add_interface(struct net_device *net_dev,
 	struct ieee80211_if_init_conf *conf);
 static void rt2500usb_remove_interface(struct net_device *net_dev,
@@ -713,8 +711,18 @@ static int rt2500usb_get_tx_stats(struct net_device *net_dev,
 static int rt2500usb_beacon_update(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 
-static int rt2500usb_initialize(struct usb_interface *usb_intf,
-	struct net_device *net_dev);
-static void rt2500usb_uninitialize(struct net_device *net_dev);
+/*
+ * Radio control functions.
+ */
+static int rt2500usb_enable_radio(struct rt2x00_dev *rt2x00dev);
+static void rt2500usb_disable_radio(struct rt2x00_dev *rt2x00dev);
+
+/*
+ * Interrupt functions.
+ */
+static void rt2500usb_beacondone(void *data);
+static void rt2500usb_rxdone(void *data);
+static void rt2500usb_txdone(void *data);
+static void rt2500usb_interrupt(struct urb *urb, struct pt_regs *regs);
 
 #endif /* RT2500USB_H */

@@ -1371,8 +1371,6 @@ static inline void* rt2x00pci_desc_addr(struct data_entry *entry)
 static int rt61pci_tx(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 static int rt61pci_reset(struct net_device *net_dev);
-static int rt61pci_open(struct net_device *net_dev);
-static int rt61pci_stop(struct net_device *net_dev);
 static int rt61pci_add_interface(struct net_device *net_dev,
 	struct ieee80211_if_init_conf *conf);
 static void rt61pci_remove_interface(struct net_device *net_dev,
@@ -1398,8 +1396,19 @@ static void rt61pci_reset_tsf(struct net_device *net_dev);
 static int rt61pci_beacon_update(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 
-static int rt61pci_initialize(struct pci_dev *pci_dev,
-	struct net_device *net_dev);
-static void rt61pci_uninitialize(struct net_device *net_dev);
+/*
+ * Radio control functions.
+ */
+static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev);
+static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev);
+
+/*
+ * Interrupt functions.
+ */
+static void rt61pci_beacondone(void *data);
+static void rt61pci_rxdone(void *data);
+static void rt61pci_txdone(void *data);
+static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance,
+	struct pt_regs *regs);
 
 #endif /* RT61PCI_H */

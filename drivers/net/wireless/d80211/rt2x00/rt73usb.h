@@ -950,8 +950,6 @@ static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
 static int rt73usb_tx(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 static int rt73usb_reset(struct net_device *net_dev);
-static int rt73usb_open(struct net_device *net_dev);
-static int rt73usb_stop(struct net_device *net_dev);
 static int rt73usb_add_interface(struct net_device *net_dev,
 	struct ieee80211_if_init_conf *conf);
 static void rt73usb_remove_interface(struct net_device *net_dev,
@@ -977,8 +975,18 @@ static void rt73usb_reset_tsf(struct net_device *net_dev);
 static int rt73usb_beacon_update(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 
-static int rt73usb_initialize(struct usb_interface *usb_intf,
-	struct net_device *net_dev);
-static void rt73usb_uninitialize(struct net_device *net_dev);
+/*
+ * Radio control functions.
+ */
+static int rt73usb_enable_radio(struct rt2x00_dev *rt2x00dev);
+static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev);
+
+/*
+ * Interrupt functions.
+ */
+static void rt73usb_beacondone(void *data);
+static void rt73usb_rxdone(void *data);
+static void rt73usb_txdone(void *data);
+static void rt73usb_interrupt(struct urb *urb, struct pt_regs *regs);
 
 #endif /* RT73USB_H */
