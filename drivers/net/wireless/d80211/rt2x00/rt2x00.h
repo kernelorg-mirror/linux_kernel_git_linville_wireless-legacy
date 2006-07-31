@@ -107,24 +107,6 @@ static int rt2x00_debug_level = 0;
 #define CLEAR_FLAGS(__dev)		( (__dev)->flags = 0 )
 
 /*
- * Device flags
- */
-#define INTERFACE_INITIALIZED		0x00000001
-#define INTERFACE_PROMISC		0x00000002
-#define FIRMWARE_FAILED			0x00000004
-#define FIRMWARE_LOADED			0x00000008
-#define RADIO_ENABLED			0x00000010
-#define RADIO_RESUME			0x00000020
-#define ATIM_AVAILABLE			0x00000040
-#define FRAME_TYPE			0x00000080
-#define EXTERNAL_LNA			0x00000100
-#define EXTERNAL_LNA_A			0x00000200
-#define EXTERNAL_LNA_BG			0x00000400
-#define RF_SEQUENCE			0x00000800
-#define DOUBLE_ANTENNA			0x00001000
-#define HARDWARE_BUTTON			0x00002000
-
-/*
  * TX result flags.
  */
 enum TX_STATUS {
@@ -686,6 +668,189 @@ struct scanning {
 #define SCANNING_CANCELLED	0x0002
 };
 
+/*
+ * rt2x00 device structure.
+ */
+struct rt2x00_dev {
+	/*
+	 * Device structure.
+	 * The structure stored in here depends on the
+	 * system bus (PCI or USB).
+	 * When accessing this variable, the rt2x00{pci,usb}_dev
+	 * macro's should be used for correct typecasting.
+	 */
+	void *dev;
+#define rt2x00dev_pci(__dev)	( (struct pci_dev*)(__dev)->dev )
+#define rt2x00dev_usb(__dev)	( (struct usb_interface*)(__dev)->dev )
+
+	/*
+	 * Device flags.
+	 * In these flags the current status and some
+	 * of the device capabilities are stored.
+	 */
+	unsigned int flags;
+#define DEVICE_ENABLED_RADIO		0x00000001
+#define DEVICE_INITIALIZED		0x00000002
+#define DEVICE_INITIALIZED_HW		0x00000004
+#define DEVICE_INITIALIZED_MAC		0x00000008
+#define FIRMWARE_LOADED			0x00000010
+#define FIRMWARE_FAILED			0x00000020
+#define INTERFACE_INITIALIZED		0x00000040
+#define INTERFACE_ENABLED_MONITOR	0x00000080
+#define INTERFACE_ENABLED_PROMISC	0x00000100
+#define DEVICE_SUPPORT_ATIM		0x00000200
+#define DEVICE_SUPPORT_HW_BUTTON	0x00000400
+#define CONFIG_FRAME_TYPE		0x00000800
+#define CONFIG_RF_SEQUENCE		0x00001000
+#define CONFIG_EXTERNAL_LNA		0x00002000
+#define CONFIG_EXTERNAL_LNA_A		0x00004000
+#define CONFIG_EXTERNAL_LNA_BG		0x00008000
+#define CONFIG_DOUBLE_ANTENNA		0x00010000
+#define CONFIG_DISABLE_BBP_TUNING	0x00020000
+#define RADIO_RESUME			0x00040000
+
+	/*
+	 * Chipset identification.
+	 */
+	struct rt2x00_chip chip;
+
+	/*
+	 * Base address of device registers (PCI devices only).
+	 */
+	void __iomem *csr_addr;
+
+	/*
+	 * IEEE80211 Configuration block.
+	 */
+	struct ieee80211_hw hw;
+
+	/*
+	 * If enabled, the structure for the
+	 * hardware button control.
+	 */
+#ifdef CONFIG_RT2X00_BUTTON
+	struct rfkill rfkill;
+#endif /* CONFIG_RT2X00_BUTTON */
+
+	/*
+	 * Queue for deferred work.
+	 */
+	struct workqueue_struct *workqueue;
+
+	/*
+	 * Interface configuration.
+	 */
+	struct interface interface;
+
+	/*
+	 * EEPROM BBP data.
+	 */
+	u16 *eeprom;
+
+	/*
+	 * Active RF register values.
+	 * These are stored here for easier working
+	 * with the rf registers.
+	 */
+	u32 rf1;
+	u32 rf2;
+	u32 rf3;
+	u32 rf4;
+
+	/*
+	 * Current TX power value.
+	 */
+	u16 tx_power;
+
+	/*
+	 * LED register (for rt61pci & rt73usb).
+	 */
+	u16 led_reg;
+
+	/*
+	 * Led mode (LED_MODE_*)
+	 */
+	u8 led_mode;
+
+	/*
+	 * EEPROM bus width (PCI devices only).
+	 */
+	u8 eeprom_width;
+
+	/*
+	 * False CCA counter. (for rt2400pci).
+	 */
+	u8 false_cca;
+
+	/*
+	 * Frequency offset (for rt61pci & rt73usb).
+	 */
+	u8 freq_offset;
+
+	/*
+	 * Low level statistics which will have
+	 * to be kept up to date while device is running.
+	 */
+	struct ieee80211_low_level_stats low_level_stats;
+
+	/*
+	 * RX configuration information.
+	 */
+	struct ieee80211_rx_status rx_params;
+
+	/*
+	 * work structure for configuration changes.
+	 */
+	struct work_struct config_work;
+
+	/*
+	 * Scanning structure.
+	 */
+	struct scanning *scan;
+
+	/*
+	 * Data rings for both RX and TX.
+	 * The first entries must be the normal TX
+	 * rings, followed by a possible ATIM ring
+	 * (when atim is used atim_available must be set)
+	 * after that the beacon and RX ring follow.
+	 */
+	struct data_ring *ring;
+};
+
+static inline struct data_ring* rt2x00_get_ring(
+	struct rt2x00_dev *rt2x00dev, const int ring)
+{
+	int atim;
+
+	atim = GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+
+	/*
+	 * Check if the rings have been allocated.
+	 */
+	if (!rt2x00dev->ring)
+		return NULL;
+
+	/*
+	 * Check for beacon ring, the beacon ring
+	 * is located behing the normal TX and, when available
+	 * the atim ring.
+	 */
+	if (ring == IEEE80211_TX_QUEUE_BEACON)
+		return &rt2x00dev->ring[rt2x00dev->hw.queues + atim];
+
+	if (ring == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
+		return &rt2x00dev->ring[rt2x00dev->hw.queues];
+
+	/*
+	 * Make sure the requested ring does not exceed
+	 * the maximum number of rings.
+	 */
+	if (ring < rt2x00dev->hw.queues)
+		return &rt2x00dev->ring[ring];
+
+	return NULL;
+}
 
 /*
  * Device specific rate value.

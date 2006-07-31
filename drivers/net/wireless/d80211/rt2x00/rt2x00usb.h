@@ -114,134 +114,6 @@ static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
 }
 
 /*
- * Device specific structure.
- */
-struct rt2x00_usb {
-	/*
-	 * Device flags.
-	 */
-	unsigned int flags;
-
-	/*
-	 * usb device structure.
-	 */
-	struct usb_interface *usb_intf;
-
-	/*
-	 * IEEE80211 Configuration block.
-	 */
-	struct ieee80211_hw hw;
-
-	/*
-	 * Chipset identification.
-	 */
-	struct rt2x00_chip chip;
-
-	/*
-	 * RF values for channel switching.
-	 */
-	u32 rf1;
-	u32 rf3;
-	u32 rf4;
-
-	/*
-	 * Queue for deferred interrupt work.
-	 */
-	struct workqueue_struct *workqueue;
-
-	/*
-	 * Interface we are connected with.
-	 */
-	struct interface interface;
-
-	/*
-	 * Frequency offset (for rt73usb).
-	 */
-	u8 freq_offset;
-
-	/*
-	 * Led status
-	 */
-	u8 led_mode;
-
-	/*
-	 * LED register (for rt73usb).
-	 */
-	u16 led_reg;
-
-	/*
-	 * EEPROM BBP data.
-	 */
-	u16 *eeprom;
-
-	/*
-	 * Low level statistics which will have
-	 * to be kept up to date while device is running.
-	 */
-	struct ieee80211_low_level_stats low_level_stats;
-
-	/*
-	 * RX configuration information.
-	 */
-	struct ieee80211_rx_status rx_params;
-
-	/*
-	 * work structure for configuration changes.
-	 */
-	struct work_struct config_work;
-
-	/*
-	 * Scanning structure and workqueue
-	 * required for scheduling scanning requests.
-	 */
-	struct work_struct scan_work;
-	struct scanning *scan;
-
-	/*
-	 * Data rings for both RX and TX.
-	 * The first entries must be the normal TX
-	 * rings, followed by a possible ATIM ring
-	 * (when atim is used atim_available must be set)
-	 * after that the beacon and RX ring follow.
-	 */
-	struct data_ring *ring;
-};
-
-static inline struct data_ring* rt2x00usb_get_ring(
-	struct rt2x00_usb *rt2x00usb, const int ring)
-{
-	u8 atim;
-
-	atim = GET_FLAG(rt2x00usb, ATIM_AVAILABLE);
-
-	/*
-	 * Check if the rings have been allocated.
-	 */
-	if (!rt2x00usb->ring)
-		return NULL;
-
-	/*
-	 * Check for beacon ring, the beacon ring
-	 * is located behing the normal TX and, when available
-	 * the atim ring.
-	 */
-	if (ring == IEEE80211_TX_QUEUE_BEACON)
-		return &rt2x00usb->ring[rt2x00usb->hw.queues + atim];
-
-	if (ring == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
-		return &rt2x00usb->ring[rt2x00usb->hw.queues];
-
-	/*
-	 * Make sure the requested ring does not exceed
-	 * the maximum number of rings.
-	 */
-	if (ring < rt2x00usb->hw.queues)
-		return &rt2x00usb->ring[ring];
-
-	return NULL;
-}
-
-/*
  * USB request types.
  */
 #define USB_VENDOR_REQUEST	( USB_TYPE_VENDOR | USB_RECIP_DEVICE )
@@ -276,11 +148,12 @@ static inline struct data_ring* rt2x00usb_get_ring(
  * Vendor request command for sending
  * vendor specific instructions to the device.
  */
-static inline int rt2x00usb_vendor_request(const struct rt2x00_usb *rt2x00usb,
+static inline int rt2x00usb_vendor_request(const struct rt2x00_dev *rt2x00dev,
 	const u8 request, const u8 type, const u16 offset,
 	u32 value, void *buffer, const u16 buffer_length, const u16 timeout)
 {
-	struct usb_device *usb_dev = interface_to_usbdev(rt2x00usb->usb_intf);
+	struct usb_device *usb_dev = interface_to_usbdev(
+		rt2x00dev_usb(rt2x00dev));
 	int status;
 	u8 counter;
 
