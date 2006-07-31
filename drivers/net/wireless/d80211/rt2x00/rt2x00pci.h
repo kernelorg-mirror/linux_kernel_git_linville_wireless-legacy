@@ -33,16 +33,16 @@
  * only REGISTER_BUSY_COUNT attempts with a delay
  * of REGISTER_BUSY_DELAY us should be taken.
  */
-#define REGISTER_BUSY_COUNT		5
-#define REGISTER_BUSY_DELAY		100
+#define REGISTER_BUSY_COUNT	5
+#define REGISTER_BUSY_DELAY	100
 
 /*
  * EEPROM operation defines.
  */
-#define EEPROM_WIDTH_93C46		6
-#define EEPROM_WIDTH_93C66		8
-#define EEPROM_WRITE_OPCODE		0x05
-#define EEPROM_READ_OPCODE		0x06
+#define EEPROM_WIDTH_93C46	6
+#define EEPROM_WIDTH_93C66	8
+#define EEPROM_WRITE_OPCODE	0x05
+#define EEPROM_READ_OPCODE	0x06
 
 /*
  * HW button structure.
@@ -50,28 +50,28 @@
 #ifdef CONFIG_RT2X00_BUTTON
 #include <acpi/acpi_bus.h>
 
-struct rt2x00_button{
+struct rt2x00_button {
 	/*
 	 * ACPI device for generation of ACPI events.
 	 */
-	struct acpi_device			acpi_dev;
+	struct acpi_device acpi_dev;
 
 	/*
 	 * Timer for register polling.
 	 */
-	struct timer_list			poll_timer;
+	struct timer_list poll_timer;
 
 	/*
 	 * Timer delay.
 	 */
-	short					poll_delay;
+	short poll_delay;
 
 	/*
 	 * Current status of button.
 	 */
-	short					button_status:1;
-	short					active_poll:1;
-	short					__pad:14;
+	short button_status:1;
+	short active_poll:1;
+	short __pad:14;
 };
 #endif /* CONFIG_RT2X00_BUTTON */
 
@@ -82,146 +82,146 @@ struct rt2x00_button{
  * and the data buffer. For TX rings the reference to the
  * sk_buff of the packet being transmitted is also stored here.
  */
-struct data_entry{
+struct data_entry {
 	/*
 	 * sk_buff for the packet which is being transmitted
 	 * in this entry (Only used with TX related rings).
 	 */
-	struct sk_buff			*skb;
+	struct sk_buff *skb;
 
 	/*
 	 * Store a ieee80211_tx_status structure in each
 	 * ring entry, this will optimize the txdone
 	 * handler.
 	 */
-	struct ieee80211_tx_status	tx_status;
+	struct ieee80211_tx_status tx_status;
 
 	/*
 	 * Descriptor address for this entry.
 	 */
-	void				*desc_addr;
+	void *desc_addr;
 
 	/*
 	 * Data address for this entry.
 	 */
-	void				*data_addr;
-	dma_addr_t			data_dma;
+	void *data_addr;
+	dma_addr_t data_dma;
 };
 
 /*
  * Device specific structure.
  */
-struct rt2x00_pci{
+struct rt2x00_pci {
 	/*
 	 * Device flags.
 	 */
-	unsigned int				flags;
+	unsigned int flags;
 
 	/*
 	 * PCI device structure.
 	 */
-	struct pci_dev				*pci_dev;
+	struct pci_dev *pci_dev;
 
 #ifdef CONFIG_RT2X00_BUTTON
-	struct rt2x00_button			button;
+	struct rt2x00_button button;
 #endif /* CONFIG_RT2X00_BUTTON */
 
 	/*
 	 * IEEE80211 Configuration block.
 	 */
-	struct ieee80211_hw			hw;
+	struct ieee80211_hw hw;
 
 	/*
 	 * Chipset identification.
 	 */
-	struct _rt2x00_chip			chip;
+	struct rt2x00_chip chip;
 
 	/*
 	 * RF values for channel switching.
 	 */
-	u32					rf1;
-	u32					rf3;
-	u32					rf4;
+	u32 rf1;
+	u32 rf3;
+	u32 rf4;
 
 	/*
 	 * csr_addr
 	 * Base address of device registers.
 	 */
-	void __iomem				*csr_addr;
+	void __iomem *csr_addr;
 
 	/*
 	 * Queue for deferred interrupt work.
 	 */
-	struct workqueue_struct		*workqueue;
+	struct workqueue_struct *workqueue;
 
 	/*
 	 * Interface identication required for requesting beacons
 	 * from dscape stack.
 	 */
-	int					interface_id;
+	int interface_id;
 
 	/*
 	 * Current working mode.
 	 */
-	int					type;
+	int type;
 
 	/*
 	 * EEPROM bus width.
 	 */
-	u8					eeprom_width;
+	u8 eeprom_width;
 
 	/*
 	 * Led status
 	 */
-	u8					led_mode;
+	u8 led_mode;
 
 	/*
 	 * False CCA counter. (for rt2400pci).
 	 */
-	u8					false_cca;
+	u8 false_cca;
 
 	/*
 	 * Frequency offset (for rt61pci).
 	 */
-	u8					freq_offset;
+	u8 freq_offset;
 
 	/*
 	 * LED register (for rt61pci).
 	 */
-	u16					led_reg;
+	u16 led_reg;
 
 	/*
 	 * Alignment
 	 */
-	u16					__pad;
+	u16 __pad;
 
 	/*
 	 * EEPROM BBP data.
 	 */
-	u16					*eeprom;
+	u16 *eeprom;
 
 	/*
 	 * Low level statistics which will have
 	 * to be kept up to date while device is running.
 	 */
-	struct ieee80211_low_level_stats	low_level_stats;
+	struct ieee80211_low_level_stats low_level_stats;
 
 	/*
 	 * RX configuration information.
 	 */
-	struct ieee80211_rx_status		rx_params;
+	struct ieee80211_rx_status rx_params;
 
 	/*
 	 * work structure for configuration changes.
 	 */
-	struct work_struct			config_work;
+	struct work_struct  config_work;
 
 	/*
 	 * Scanning structure and workqueue
 	 * required for scheduling scanning requests.
 	 */
-	struct work_struct			scan_work;
-	struct scanning			*scan;
+	struct work_struct scan_work;
+	struct scanning *scan;
 
 	/*
 	 * Data rings for both RX and TX.
@@ -230,13 +230,13 @@ struct rt2x00_pci{
 	 * (when atim is used atim_available must be set)
 	 * after that the beacon and RX ring follow.
 	 */
-	struct data_ring			*ring;
+	struct data_ring *ring;
 };
 
-static inline struct data_ring*
-rt2x00pci_get_ring(struct rt2x00_pci *rt2x00pci, const int ring)
+static inline struct data_ring* rt2x00pci_get_ring(
+	struct rt2x00_pci *rt2x00pci, const int ring)
 {
-	u8					atim;
+	u8 atim;
 
 	atim = GET_FLAG(rt2x00pci, ATIM_AVAILABLE);
 
@@ -277,10 +277,10 @@ rt2x00pci_get_ring(struct rt2x00_pci *rt2x00pci, const int ring)
  */
 static short rt2x00_poll_delay = 0;
 
-static inline void
-rt2x00pci_button_status(struct rt2x00_pci *rt2x00pci, char status)
+static inline void rt2x00pci_button_status(struct rt2x00_pci *rt2x00pci,
+	char status)
 {
-	struct rt2x00_button	*button = &rt2x00pci->button;
+	struct rt2x00_button *button = &rt2x00pci->button;
 
 	if (!button->active_poll)
 		return;
@@ -297,11 +297,10 @@ rt2x00pci_button_status(struct rt2x00_pci *rt2x00pci, char status)
 		add_timer(&button->poll_timer);
 }
 
-static inline void
-rt2x00pci_button_start(struct rt2x00_pci *rt2x00pci,
+static inline void rt2x00pci_button_start(struct rt2x00_pci *rt2x00pci,
 	void (*handler)(unsigned long data))
 {
-	struct rt2x00_button	*button = &rt2x00pci->button;
+	struct rt2x00_button *button = &rt2x00pci->button;
 
 	/*
 	 * Only enable polling when the user has
@@ -328,8 +327,7 @@ rt2x00pci_button_start(struct rt2x00_pci *rt2x00pci,
 	add_timer(&button->poll_timer);
 }
 
-static inline void
-rt2x00pci_button_stop(struct rt2x00_pci *rt2x00pci)
+static inline void rt2x00pci_button_stop(struct rt2x00_pci *rt2x00pci)
 {
 	/*
 	 * Shutdown poll_timer for hardware button,

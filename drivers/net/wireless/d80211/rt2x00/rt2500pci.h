@@ -438,7 +438,7 @@
 #define TXCSR8_CCK_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXCSR8_CCK_LENGTH_HIGH		FIELD32(0xff000000)
 
-/* 
+/*
  * TXCSR9: OFDM TX BBP registers
  * OFDM_SIGNAL: BBP rate field address for OFDM.
  * OFDM_SERVICE: BBP service field address for OFDM.
@@ -545,7 +545,7 @@
  * READ_MULTIPLE: Enable memory read multiple.
  * WRITE_INVALID: Enable memory write & invalid.
  */
-#define PCICSR				0x008c		/* PCI control register. */
+#define PCICSR				0x008c
 #define PCICSR_BIG_ENDIAN		FIELD32(0x00000001)
 #define PCICSR_RX_TRESHOLD		FIELD32(0x00000006)
 #define PCICSR_TX_TRESHOLD		FIELD32(0x00000018)
@@ -878,21 +878,21 @@
  * DBGSEL0: MAC special debug mode selection register 0.
  * DBGSEL1: MAC special debug mode selection register 1.
  */
-#define DBGSEL0				0x016c		/* MAC special debug mode selection register 0. */
-#define DBGSEL1				0x0170		/* MAC special debug mode selection register 1. */
+#define DBGSEL0				0x016c
+#define DBGSEL1				0x0170
 
 /*
  * BISTCSR: BBP BIST register.
  */
-#define BISTCSR				0x0174		/* BBP BIST register. */
+#define BISTCSR				0x0174
 
 /*
  * Multicast filter registers.
  * MCAST0: Multicast filter register 0.
  * MCAST1: Multicast filter register 1.
  */
-#define MCAST0				0x0178		/* multicast filter register 0. */
-#define MCAST1				0x017c		/* multicast filter register 1. */
+#define MCAST0				0x0178
+#define MCAST1				0x017c
 
 /*
  * UART registers.
@@ -986,8 +986,8 @@
 /*
  * TX descriptor format for TX, PRIO, ATIM and Beacon Ring.
  */
-struct txd{
-	__le32				word0;
+struct txd {
+	__le32 word0;
 #define TXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define TXD_W0_VALID			FIELD32(0x00000002)
 #define TXD_W0_RESULT			FIELD32(0x0000001c)
@@ -1002,40 +1002,40 @@ struct txd{
 #define TXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 #define TXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
-	__le32				word1;
+	__le32 word1;
 #define TXD_W1_BUFFER_ADDRESS		FIELD32(0xffffffff)
 
-	__le32				word2;
+	__le32 word2;
 #define TXD_W2_IV_OFFSET		FIELD32(0x0000003f)
 #define TXD_W2_AIFS			FIELD32(0x000000c0)
 #define TXD_W2_CWMIN			FIELD32(0x00000f00)
 #define TXD_W2_CWMAX			FIELD32(0x0000f000)
 
-	__le32				word3;
+	__le32 word3;
 #define TXD_W3_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W3_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W3_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W3_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32				word4;
+	__le32 word4;
 #define TXD_W4_IV			FIELD32(0xffffffff)
 
-	__le32				word5;
+	__le32 word5;
 #define TXD_W5_EIV			FIELD32(0xffffffff)
 
-	__le32				word6;
+	__le32 word6;
 #define TXD_W6_KEY			FIELD32(0xffffffff)
 
-	__le32				word7;
+	__le32 word7;
 #define TXD_W7_KEY			FIELD32(0xffffffff)
 
-	__le32				word8;
+	__le32 word8;
 #define TXD_W8_KEY			FIELD32(0xffffffff)
 
-	__le32				word9;
+	__le32 word9;
 #define TXD_W9_KEY			FIELD32(0xffffffff)
 
-	__le32				word10;
+	__le32 word10;
 #define TXD_W10_RTS			FIELD32(0x00000001)
 #define TXD_W10_TX_RATE			FIELD32(0x000000fe)
 } __attribute__ ((packed));
@@ -1043,8 +1043,8 @@ struct txd{
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd{
-	__le32				word0;
+struct rxd {
+	__le32 word0;
 #define RXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000002)
 #define RXD_W0_MULTICAST		FIELD32(0x00000004)
@@ -1059,36 +1059,36 @@ struct rxd{
 #define RXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 #define RXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
-	__le32				word1;
+	__le32 word1;
 #define RXD_W1_BUFFER_ADDRESS		FIELD32(0xffffffff)
 
-	__le32				word2;
+	__le32 word2;
 #define RXD_W2_BBR0			FIELD32(0x000000ff)
 #define RXD_W2_RSSI			FIELD32(0x0000ff00)
 #define RXD_W2_TA			FIELD32(0xffff0000)
 
-	__le32				word3;
+	__le32 word3;
 #define RXD_W3_TA			FIELD32(0xffffffff)
 
-	__le32				word4;
+	__le32 word4;
 #define RXD_W4_IV			FIELD32(0xffffffff)
 
-	__le32				word5;
+	__le32 word5;
 #define RXD_W5_EIV			FIELD32(0xffffffff)
 
-	__le32				word6;
+	__le32 word6;
 #define RXD_W6_KEY			FIELD32(0xffffffff)
 
-	__le32				word7;
+	__le32 word7;
 #define RXD_W7_KEY			FIELD32(0xffffffff)
 
-	__le32				word8;
+	__le32 word8;
 #define RXD_W8_KEY			FIELD32(0xffffffff)
 
-	__le32				word9;
+	__le32 word9;
 #define RXD_W9_KEY			FIELD32(0xffffffff)
 
-	__le32				word10;
+	__le32 word10;
 #define RXD_W10_DROP			FIELD32(0x00000001)
 } __attribute__ ((packed));
 
@@ -1096,13 +1096,13 @@ struct rxd{
  * TX ring index number for rt2x00_pci structure.
  */
 enum ring_index {
-	RING_PRIO			= 0,
-	RING_TX				= 1,
-	RING_ATIM			= 2,
-	RING_BEACON			= 3,
-	RING_RX				= 4,
-	RING_NUM			= 5,
-	RING_NUM_TX			= 2,
+	RING_PRIO = 0,
+	RING_TX = 1,
+	RING_ATIM = 2,
+	RING_BEACON = 3,
+	RING_RX = 4,
+	RING_NUM = 5,
+	RING_NUM_TX = 2,
 };
 
 /*

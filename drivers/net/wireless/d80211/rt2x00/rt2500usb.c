@@ -40,7 +40,7 @@
 /*
  * Set enviroment defines for rt2x00.h
  */
-#define DRV_NAME			"rt2500usb"
+#define DRV_NAME "rt2500usb"
 
 #ifdef CONFIG_RT2500USB_DEBUG
 #define CONFIG_RT2X00_DEBUG
@@ -65,15 +65,9 @@
  * The caller to these register access functions, should take precautions
  * for the correct byte ordering of the values.
  */
-static void
-rt2x00_vendor_request(
-	const struct rt2x00_usb *rt2x00usb,
-	const u8 request,
-	const u8 type,
-	const u16 offset,
-	u32 value,
-	void *buffer,
-	const u16 buffer_length)
+static void rt2x00_vendor_request(const struct rt2x00_usb *rt2x00usb,
+	const u8 request, const u8 type, const u16 offset,
+	u32 value, void *buffer, const u16 buffer_length)
 {
 	int status = rt2x00usb_vendor_request(
 		rt2x00usb, request, type, offset,
@@ -85,8 +79,7 @@ rt2x00_vendor_request(
 			request, offset, status);
 }
 
-static inline void
-rt2x00_register_read(
+static inline void rt2x00_register_read(
 	const struct rt2x00_usb *rt2x00usb,
 	const u16 offset, u16 *value)
 {
@@ -95,8 +88,7 @@ rt2x00_register_read(
 		offset, 0x00, value, 2);
 }
 
-static inline void
-rt2x00_register_multiread(
+static inline void rt2x00_register_multiread(
 	const struct rt2x00_usb *rt2x00usb,
 	const u16 offset, u16 *value, const u16 length)
 {
@@ -105,8 +97,7 @@ rt2x00_register_multiread(
 		offset, 0x00, value, length);
 }
 
-static inline void
-rt2x00_register_write(
+static inline void rt2x00_register_write(
 	const struct rt2x00_usb *rt2x00usb,
 	const u16 offset, u16 value)
 {
@@ -115,8 +106,7 @@ rt2x00_register_write(
 		offset, value, NULL, 0);
 }
 
-static inline void
-rt2x00_register_multiwrite(
+static inline void rt2x00_register_multiwrite(
 	const struct rt2x00_usb *rt2x00usb,
 	const u16 offset, u16 *value, const u16 length)
 {
@@ -125,15 +115,13 @@ rt2x00_register_multiwrite(
 		offset, 0x00, value, length);
 }
 
-static void 
-rt2x00_bbp_write(
-	const struct rt2x00_usb *rt2x00usb,
+static void rt2x00_bbp_write(const struct rt2x00_usb *rt2x00usb,
 	const u8 reg_id, const u8 value)
 {
-	u16		reg;
-	u8		counter;
+	u16 reg;
+	unsigned int i;
 
-	for (counter = 0; counter < REGISTER_BUSY_COUNT; counter++) {
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_register_read(rt2x00usb, PHY_CSR8, &reg);
 		if (!rt2x00_get_field16_nb(reg, PHY_CSR8_BBP_BUSY))
 			goto bbp_write;
@@ -152,13 +140,11 @@ bbp_write:
 	rt2x00_register_write(rt2x00usb, PHY_CSR7, reg);
 }
 
-static void
-rt2x00_bbp_read(
-	const struct rt2x00_usb *rt2x00usb,
+static void rt2x00_bbp_read(const struct rt2x00_usb *rt2x00usb,
 	const u8 reg_id, u8 *value)
 {
-	u16		reg;
-	u8		counter;
+	u16 reg;
+	unsigned int i;
 
 	/*
 	 * First request the register we wish to read from.
@@ -168,7 +154,7 @@ rt2x00_bbp_read(
 
 	rt2x00_register_write(rt2x00usb, PHY_CSR7, reg);
 
-	for (counter = 0; counter < REGISTER_BUSY_COUNT; counter++) {
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_register_read(rt2x00usb, PHY_CSR8, &reg);
 		if (!rt2x00_get_field16_nb(reg, PHY_CSR8_BBP_BUSY)) {
 			rt2x00_register_read(rt2x00usb, PHY_CSR7, &reg);
@@ -182,13 +168,12 @@ rt2x00_bbp_read(
 	*value = 0xff;
 }
 
-static void
-rt2x00_rf_write(const struct rt2x00_usb *rt2x00usb, const u32 value)
+static void rt2x00_rf_write(const struct rt2x00_usb *rt2x00usb, const u32 value)
 {
-	u16		reg;
-	u8		counter;
+	u16 reg;
+	unsigned int i;
 
-	for (counter = 0; counter < REGISTER_BUSY_COUNT; counter++) {
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_register_read(rt2x00usb, PHY_CSR10, &reg);
 		if (!rt2x00_get_field16_nb(reg, PHY_CSR10_RF_BUSY))
 			goto rf_write;
@@ -210,9 +195,7 @@ rf_write:
 	rt2x00_register_write(rt2x00usb, PHY_CSR10, reg);
 }
 
-static inline void
-rt2x00_eeprom_read(
-	const struct rt2x00_usb *rt2x00usb,
+static inline void rt2x00_eeprom_read(const struct rt2x00_usb *rt2x00usb,
 	const u16 word, u16 *data)
 {
 	rt2x00_vendor_request(
@@ -220,9 +203,7 @@ rt2x00_eeprom_read(
 		word, 0x00, data, 2);
 }
 
-static void
-rt2x00_eeprom_multiread(
-	const struct rt2x00_usb *rt2x00usb,
+static void rt2x00_eeprom_multiread(const struct rt2x00_usb *rt2x00usb,
 	const u8 word, u16 *data, const u16 length)
 {
 	rt2x00_vendor_request(
@@ -233,10 +214,9 @@ rt2x00_eeprom_multiread(
 /*
  * Configuration handlers.
  */
-static void
-rt2500usb_config_bssid(struct rt2x00_usb *rt2x00usb, u8 *bssid)
+static void rt2500usb_config_bssid(struct rt2x00_usb *rt2x00usb, u8 *bssid)
 {
-	u16			reg[3] = { 0, 0, 0 };
+	u16 reg[3] = { 0, 0, 0 };
 
 	rt2x00_set_field16_nb(&reg[0], MAC_CSR5_BYTE0, *(bssid));
 	rt2x00_set_field16_nb(&reg[0], MAC_CSR5_BYTE1, *(bssid + 1));
@@ -248,10 +228,9 @@ rt2500usb_config_bssid(struct rt2x00_usb *rt2x00usb, u8 *bssid)
 	rt2x00_register_multiwrite(rt2x00usb, MAC_CSR5, &reg[0], sizeof(reg));
 }
 
-static void
-rt2500usb_config_promisc(struct rt2x00_usb *rt2x00usb, int promisc)
+static void rt2500usb_config_promisc(struct rt2x00_usb *rt2x00usb, int promisc)
 {
-	u16			reg;
+	u16 reg;
 
 	rt2x00_register_read(rt2x00usb, TXRX_CSR2, &reg);
 
@@ -266,18 +245,17 @@ rt2500usb_config_promisc(struct rt2x00_usb *rt2x00usb, int promisc)
 	rt2x00_register_write(rt2x00usb, TXRX_CSR2, reg);
 }
 
-static void
-rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
+static void rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
 {
-	u16			reg;
+	u16 reg;
 
 	/*
 	 * Apply hardware packet filter.
 	 */
 	rt2x00_register_read(rt2x00usb, TXRX_CSR2, &reg);
 
-	if (type == IEEE80211_IF_TYPE_IBSS
-	|| type == IEEE80211_IF_TYPE_STA)
+	if (type == IEEE80211_IF_TYPE_IBSS ||
+	    type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_TODS, 1);
 	else
 		rt2x00_set_field16_nb(&reg, TXRX_CSR2_DROP_TODS, 0);
@@ -302,7 +280,7 @@ rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
 		rt2500usb_config_promisc(rt2x00usb, 1);
 
 	/*
-	 * Enable TSF counter
+	 * Enable synchronisation.
 	 */
 	rt2x00_register_read(rt2x00usb, TXRX_CSR19, &reg);
 	rt2x00_set_field16_nb(&reg, TXRX_CSR19_TSF_COUNT, 1);
@@ -320,21 +298,20 @@ rt2500usb_config_type(struct rt2x00_usb *rt2x00usb, int type)
 	rt2x00usb->type = type;
 }
 
-static void
-rt2500usb_config_channel(struct rt2x00_usb *rt2x00usb,
+static void rt2500usb_config_channel(struct rt2x00_usb *rt2x00usb,
 	int rf2, int channel, int freq, int txpower)
 {
-	u32			rf1 = rt2x00usb->rf1;
-	u32			rf3 = rt2x00usb->rf3;
-	u32			rf4 = rt2x00usb->rf4;
+	u32 rf1 = rt2x00usb->rf1;
+	u32 rf3 = rt2x00usb->rf3;
+	u32 rf4 = rt2x00usb->rf4;
 
 	txpower = (txpower < 19) ? 19 : txpower;
 	txpower = (txpower > 31) ? 31 : txpower;
 
-	if ((rt2x00_rf(&rt2x00usb->chip, RF2523)
-	|| rt2x00_rf(&rt2x00usb->chip, RF2524)
-	|| rt2x00_rf(&rt2x00usb->chip, RF2525))
-	&& channel == 14)
+	if ((rt2x00_rf(&rt2x00usb->chip, RF2523) ||
+	     rt2x00_rf(&rt2x00usb->chip, RF2524) ||
+	     rt2x00_rf(&rt2x00usb->chip, RF2525)) &&
+	     channel == 14)
 		rf4 &= ~0x00000018;
 
 	if (rt2x00_rf(&rt2x00usb->chip, RF2525E)) {
@@ -392,13 +369,12 @@ rt2500usb_config_channel(struct rt2x00_usb *rt2x00usb,
 	rt2x00usb->rx_params.channel = channel;
 }
 
-static void
-rt2500usb_config_antenna(struct rt2x00_usb *rt2x00usb, int antenna)
+static void rt2500usb_config_antenna(struct rt2x00_usb *rt2x00usb, int antenna)
 {
-	u8			reg_rx;
-	u8			reg_tx;
-	u16			csr5_reg;
-	u16			csr6_reg;
+	u8 reg_rx;
+	u8 reg_tx;
+	u16 csr5_reg;
+	u16 csr6_reg;
 
 	rt2x00_bbp_read(rt2x00usb, 2, &reg_tx);
 	rt2x00_bbp_read(rt2x00usb, 14, &reg_rx);
@@ -441,8 +417,8 @@ rt2500usb_config_antenna(struct rt2x00_usb *rt2x00usb, int antenna)
 	/*
 	 * RT2525E and RT5222 need to flip TX I/Q
 	 */
-	if (rt2x00_rf(&rt2x00usb->chip, RF2525E)
-	|| rt2x00_rf(&rt2x00usb->chip, RF5222)) {
+	if (rt2x00_rf(&rt2x00usb->chip, RF2525E) ||
+	    rt2x00_rf(&rt2x00usb->chip, RF5222)) {
 		reg_tx |= 0x04;
 		rt2x00_set_field16_nb(&csr5_reg, PHY_CSR5_CCK_FLIP, 1);
 		rt2x00_set_field16_nb(&csr6_reg, PHY_CSR6_OFDM_FLIP, 1);
@@ -468,10 +444,10 @@ rt2500usb_config_antenna(struct rt2x00_usb *rt2x00usb, int antenna)
 	rt2x00usb->rx_params.antenna = antenna;
 }
 
-static void
-rt2500usb_config_duration(struct rt2x00_usb *rt2x00usb, int short_slot_time)
+static void rt2500usb_config_duration(struct rt2x00_usb *rt2x00usb,
+	int short_slot_time)
 {
-	u16			reg;
+	u16 reg;
 
 	short_slot_time = short_slot_time ? SHORT_SLOT_TIME : SLOT_TIME;
 
@@ -482,14 +458,13 @@ rt2500usb_config_duration(struct rt2x00_usb *rt2x00usb, int short_slot_time)
 	rt2x00_register_write(rt2x00usb, TXRX_CSR1, reg);
 }
 
-static void
-rt2500usb_config_rate(struct rt2x00_usb *rt2x00usb, const int rate)
+static void rt2500usb_config_rate(struct rt2x00_usb *rt2x00usb, const int rate)
 {
-	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(
+	struct ieee80211_conf *conf = ieee80211_get_hw_conf(
 		usb_get_intfdata(rt2x00usb->usb_intf));
-	u16			reg;
-	u16			value;
-	u16			preamble;
+	u16 reg;
+	u16 value;
+	u16 preamble;
 
 	preamble = DEVICE_RATE_FIELD(rate, PREAMBLE)
 		? SHORT_PREAMBLE : PREAMBLE;
@@ -514,13 +489,13 @@ rt2500usb_config_rate(struct rt2x00_usb *rt2x00usb, const int rate)
 	rt2x00_register_write(rt2x00usb, TXRX_CSR10, reg);
 }
 
-static void
-rt2500usb_config_phymode(struct rt2x00_usb *rt2x00usb, const int phymode)
+static void rt2500usb_config_phymode(struct rt2x00_usb *rt2x00usb,
+	const int phymode)
 {
-	struct ieee80211_rate	*rate;
+	struct ieee80211_rate *rate;
 
-	if (phymode == MODE_IEEE80211A
-	&& rt2x00_rf(&rt2x00usb->chip, RF5222))
+	if (phymode == MODE_IEEE80211A &&
+	    rt2x00_rf(&rt2x00usb->chip, RF5222))
 		rate = &rt2x00usb->hw.modes[2].rates[
 			rt2x00usb->hw.modes[2].num_rates - 1];
 	else if (phymode == MODE_IEEE80211B)
@@ -538,10 +513,10 @@ rt2500usb_config_phymode(struct rt2x00_usb *rt2x00usb, const int phymode)
 	rt2x00usb->rx_params.phymode = phymode;
 }
 
-static void
-rt2500usb_config_mac_address(struct rt2x00_usb *rt2x00usb, void *addr)
+static void rt2500usb_config_mac_address(struct rt2x00_usb *rt2x00usb,
+	void *addr)
 {
-	u16			reg[3] = {0, 0, 0};
+	u16 reg[3] = { 0, 0, 0 };
 
 	rt2x00_set_field16_nb(&reg[0], MAC_CSR2_BYTE0, ((u8*)addr)[0]);
 	rt2x00_set_field16_nb(&reg[0], MAC_CSR2_BYTE1, ((u8*)addr)[1]);
@@ -556,13 +531,12 @@ rt2500usb_config_mac_address(struct rt2x00_usb *rt2x00usb, void *addr)
 /*
  * Link tuning
  */
-static void
-rt2500usb_link_tuner(struct rt2x00_usb *rt2x00usb, char rssi)
+static void rt2500usb_link_tuner(struct rt2x00_usb *rt2x00usb, char rssi)
 {
-	u16			reg;
-	u8			reg_r17;
-	u8			up_bound;
-	u8			low_bound;
+	u16  reg;
+	u8 reg_r17;
+	u8 up_bound;
+	u8 low_bound;
 
 	/*
 	 * Don't perform any tuning during scan.
@@ -618,10 +592,9 @@ rt2500usb_link_tuner(struct rt2x00_usb *rt2x00usb, char rssi)
 /*
  * LED functions.
  */
-static void
-rt2500usb_enable_led(struct rt2x00_usb *rt2x00usb)
+static void rt2500usb_enable_led(struct rt2x00_usb *rt2x00usb)
 {
-	u16			reg;
+	u16 reg;
 
 	rt2x00_register_read(rt2x00usb, MAC_CSR21, &reg);
 	rt2x00_set_field16_nb(&reg, MAC_CSR21_ON_PERIOD, 30);
@@ -644,10 +617,9 @@ rt2500usb_enable_led(struct rt2x00_usb *rt2x00usb)
 	rt2x00_register_write(rt2x00usb, MAC_CSR20, reg);
 }
 
-static void
-rt2500usb_disable_led(struct rt2x00_usb *rt2x00usb)
+static void rt2500usb_disable_led(struct rt2x00_usb *rt2x00usb)
 {
-	u16			reg;
+	u16 reg;
 
 	rt2x00_register_read(rt2x00usb, MAC_CSR20, &reg);
 	rt2x00_set_field16_nb(&reg, MAC_CSR20_LINK, 0);
@@ -655,10 +627,9 @@ rt2500usb_disable_led(struct rt2x00_usb *rt2x00usb)
 	rt2x00_register_write(rt2x00usb, MAC_CSR20, reg);
 }
 
-static void
-rt2500usb_activity_led(struct rt2x00_usb *rt2x00usb, char activity)
+static void rt2500usb_activity_led(struct rt2x00_usb *rt2x00usb, char activity)
 {
-	u16			reg;
+	u16 reg;
 
 	if (rt2x00usb->led_mode != LED_MODE_TXRX_ACTIVITY)
 		return;
@@ -672,12 +643,14 @@ rt2500usb_activity_led(struct rt2x00_usb *rt2x00usb, char activity)
  * Device state switch.
  * This will put the device to sleep, or awake it.
  */
-static int
-rt2500usb_set_state(struct rt2x00_usb *rt2x00usb, enum dev_state state)
+static int rt2500usb_set_state(struct rt2x00_usb *rt2x00usb,
+	enum dev_state state)
 {
-	u16			reg;
-	int			counter;
-	char			put_to_sleep;
+	u16 reg;
+	unsigned int i;
+	char put_to_sleep;
+	char bbp_state;
+	char rf_state;
 
 	put_to_sleep = (state != STATE_AWAKE);
 
@@ -693,12 +666,12 @@ rt2500usb_set_state(struct rt2x00_usb *rt2x00usb, enum dev_state state)
 	 * We must wait untill the register indicates that the
 	 * device has entered the correct state.
 	 */
-	for (counter = 0; counter < REGISTER_BUSY_COUNT; counter++) {
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_register_read(rt2x00usb, MAC_CSR17, &reg);
-		if ((rt2x00_get_field16_nb(
-			reg, MAC_CSR17_BBP_CURR_STATE) == state)
-		&& (rt2x00_get_field16_nb(
-			reg, MAC_CSR17_RF_CURR_STATE) == state))
+		bbp_state = rt2x00_get_field16_nb(
+			reg, MAC_CSR17_BBP_CURR_STATE);
+		rf_state = rt2x00_get_field16_nb(reg, MAC_CSR17_RF_CURR_STATE);
+		if (bbp_state == state && rf_state == state)
 			return 0;
 		msleep(10);
 	}
@@ -711,21 +684,19 @@ rt2500usb_set_state(struct rt2x00_usb *rt2x00usb, enum dev_state state)
 /*
  * TX descriptor initialization
  */
-static void
-rt2500usb_write_tx_desc(
-	struct rt2x00_usb *rt2x00usb, struct txd *txd,
-	struct sk_buff *skb, struct ieee80211_tx_control *control)
+static void rt2500usb_write_tx_desc(struct rt2x00_usb *rt2x00usb,
+	struct txd *txd, struct sk_buff *skb,
+	struct ieee80211_tx_control *control)
 {
-	struct ieee80211_hdr	*ieee80211hdr =
-		(struct ieee80211_hdr*)skb->data;
-	struct data_ring	*ring;
-	u32			length;
-	u32			residual;
-	u8			length_high;
-	u8			length_low;
-	u8			signal;
-	u8			service;
-	u8			rate;
+	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
+	struct data_ring *ring;
+	u32 length;
+	u32 residual;
+	u8 length_high;
+	u8 length_low;
+	u8 signal;
+	u8 service;
+	u8 rate;
 
 	rt2x00_set_field32(&txd->word0, TXD_W0_ACK, !control->no_ack);
 
@@ -815,14 +786,12 @@ rt2500usb_write_tx_desc(
 /*
  * Interrupt functions.
  */
-static void
-rt2500usb_beacondone(void *data)
+static void rt2500usb_beacondone(void *data)
 {
-	struct data_ring	*ring = data;
-	struct rt2x00_usb	*rt2x00usb =
-		ieee80211_dev_hw_data(ring->net_dev);
-	struct sk_buff		*skb;
-	struct ieee80211_tx_control	beacon;
+	struct data_ring *ring = data;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(ring->net_dev);
+	struct sk_buff *skb;
+	struct ieee80211_tx_control beacon;
 
 	memset(&beacon, 0x00, sizeof(beacon));
 
@@ -836,18 +805,16 @@ rt2500usb_beacondone(void *data)
 	dev_kfree_skb_any(skb);
 }
 
-static void
-rt2500usb_rxdone(void *data)
+static void rt2500usb_rxdone(void *data)
 {
-	struct data_ring	*ring = data;
-	struct rt2x00_usb	*rt2x00usb =
-		ieee80211_dev_hw_data(ring->net_dev);
-	struct data_entry	*entry;
-	struct sk_buff		*skb;
-	struct rxd		*rxd;
-	u16			size;
-	u8			rssi_count;
-	char			total_rssi;
+	struct data_ring *ring = data;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(ring->net_dev);
+	struct data_entry *entry;
+	struct sk_buff *skb;
+	struct rxd *rxd;
+	u16 size;
+	u8 rssi_count;
+	char total_rssi;
 
 	/*
 	 * Initialize variable for average RSSI calculation.
@@ -882,8 +849,8 @@ rt2500usb_rxdone(void *data)
 		 * TODO: Don't we need to keep statistics
 		 * updated about events like CRC and physical errors?
 		 */
-		if (!rt2x00_get_field32(rxd->word0, RXD_W0_CRC)
-		&& !rt2x00_get_field32(rxd->word0, RXD_W0_PHYSICAL_ERROR)) {
+		if (!rt2x00_get_field32(rxd->word0, RXD_W0_CRC) &&
+		    !rt2x00_get_field32(rxd->word0, RXD_W0_PHYSICAL_ERROR)) {
 			skb = dev_alloc_skb(size + NET_IP_ALIGN);
 			if (!skb)
 				break;
@@ -921,16 +888,14 @@ rt2500usb_rxdone(void *data)
 	rt2500usb_activity_led(rt2x00usb, 0);
 }
 
-static void
-rt2500usb_txdone(void *data)
+static void rt2500usb_txdone(void *data)
 {
-	struct data_ring	*ring = data;
-	struct rt2x00_usb	*rt2x00usb =
-		ieee80211_dev_hw_data(ring->net_dev);
-	struct data_entry	*entry;
-	struct txd		*txd;
-	int			ack;
-	int			ring_full;
+	struct data_ring *ring = data;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(ring->net_dev);
+	struct data_entry *entry;
+	struct txd *txd;
+	int ack;
+	int ring_full;
 
 	/*
 	 * Store the current status of the ring.
@@ -945,14 +910,14 @@ rt2500usb_txdone(void *data)
 			break;
 
 		ack = rt2x00_get_field32(txd->word0, TXD_W0_ACK);
-	
+
 		/*
 		 * TODO: How can te below field be set correctly?
 		 */
 		entry->tx_status.tx_filtered = 0;
-	
+
 		entry->tx_status.queue_length = entry->ring->stats.limit;
-	
+
 		/*
 		 * Check if we have received an
 		 * ACK response when ACK was requested and status
@@ -965,15 +930,15 @@ rt2500usb_txdone(void *data)
 			rt2x00usb->low_level_stats.dot11ACKFailureCount++;
 			entry->tx_status.excessive_retries++;
 		}
-	
+
 		rt2x00_bbp_read(rt2x00usb, 0,
 			(u8*)&entry->tx_status.ack_signal);
 	
 		ieee80211_tx_status(ring->net_dev,
 			entry->skb, &entry->tx_status);
-	
+
 		entry->skb = NULL;
-	
+
 		rt2x00_ring_index_done_inc(entry->ring);
 	}
 
@@ -981,10 +946,10 @@ rt2500usb_txdone(void *data)
 	 * Check if we are waiting on an empty queue
 	 * to start scanning.
 	 */
-	if (rt2x00usb->scan
-	&& rt2x00_ring_empty(&rt2x00usb->ring[RING_TX])
-	&& rt2x00_ring_empty(&rt2x00usb->ring[RING_ATIM])
-	&& rt2x00_ring_empty(&rt2x00usb->ring[RING_PRIO])) {
+	if (rt2x00usb->scan &&
+	    rt2x00_ring_empty(&rt2x00usb->ring[RING_TX]) &&
+	    rt2x00_ring_empty(&rt2x00usb->ring[RING_ATIM]) &&
+	    rt2x00_ring_empty(&rt2x00usb->ring[RING_PRIO])) {
 		rt2x00usb->scan->status = SCANNING_READY;
 		complete(&rt2x00usb->scan->completion);
 	}
@@ -1000,12 +965,11 @@ rt2500usb_txdone(void *data)
 			entry->tx_status.control.queue);
 }
 
-static void
-rt2500usb_interrupt(struct urb *urb, struct pt_regs *regs)
+static void rt2500usb_interrupt(struct urb *urb, struct pt_regs *regs)
 {
-	struct data_entry	*entry = (struct data_entry*)urb->context;
-	struct rt2x00_usb	*rt2x00usb =
-		ieee80211_dev_hw_data(entry->ring->net_dev);
+	struct data_entry *entry = (struct data_entry*)urb->context;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(
+		entry->ring->net_dev);
 
 	if (!GET_FLAG(rt2x00usb, RADIO_ENABLED))
 		return;
@@ -1024,18 +988,13 @@ rt2500usb_interrupt(struct urb *urb, struct pt_regs *regs)
 /*
  * DMA ring functions.
  */
-static int
-rt2500usb_alloc_ring(
-	struct rt2x00_usb *rt2x00usb,
-	struct data_ring *ring,
-	void (*handler)(void *),
-	const u16 max_entries,
-	const u16 data_size,
-	const u16 desc_size)
+static int rt2500usb_alloc_ring(struct rt2x00_usb *rt2x00usb,
+	struct data_ring *ring, void (*handler)(void *),
+	const u16 max_entries, const u16 data_size, const u16 desc_size)
 {
-	struct data_entry	*entry;
-	u8			counter;
-	int			status;
+	struct data_entry *entry;
+	unsigned int i;
+	int status;
 
 	/*
 	 *Set device structure.
@@ -1086,39 +1045,39 @@ rt2500usb_alloc_ring(
 	 */
 	status = 0;
 	entry = ring->entry;
-	for (counter = 0; counter < ring->stats.limit; counter++) {
-		entry[counter].ring = ring;
+	for (i = 0; i < ring->stats.limit; i++) {
+		entry[i].ring = ring;
 		if (!status)
-			entry[counter].urb = usb_alloc_urb(0, GFP_KERNEL);
+			entry[i].urb = usb_alloc_urb(0, GFP_KERNEL);
 		else
-			entry[counter].urb = NULL;
-		if (!entry[counter].urb)
+			entry[i].urb = NULL;
+		if (!entry[i].urb)
 			status = -ENOMEM;
-		entry[counter].skb = NULL;
-		entry[counter].data_addr = ring->data_addr
-			+ (counter * ring->desc_size)
-			+ (counter * ring->data_size);
-		entry[counter].data_dma = ring->data_dma
-			+ (counter * ring->desc_size)
-			+ (counter * ring->data_size);
+		entry[i].skb = NULL;
+		entry[i].data_addr = ring->data_addr
+			+ (i * ring->desc_size)
+			+ (i * ring->data_size);
+		entry[i].data_dma = ring->data_dma
+			+ (i * ring->desc_size)
+			+ (i * ring->data_size);
 	}
 
 	return status;
 }
 
-static void
-rt2500usb_free_ring(struct rt2x00_usb *rt2x00usb, struct data_ring *ring)
+static void rt2500usb_free_ring(struct rt2x00_usb *rt2x00usb,
+	struct data_ring *ring)
 {
-	struct	data_entry	*entry;
-	u8			counter;
+	struct data_entry *entry;
+	unsigned int i;
 
 	if (!ring->entry)
 		goto exit;
 
 	entry = ring->entry;
-	for (counter = 0; counter < ring->stats.limit; counter++) {
-		usb_kill_urb(entry[counter].urb);
-		usb_free_urb(entry[counter].urb);
+	for (i = 0; i < ring->stats.limit; i++) {
+		usb_kill_urb(entry[i].urb);
+		usb_free_urb(entry[i].urb);
 	}
 
 	kfree(ring->entry);
@@ -1133,8 +1092,7 @@ exit:
 	ring->data_addr = NULL;
 }
 
-static int
-rt2500usb_allocate_rings(struct rt2x00_usb *rt2x00usb)
+static int rt2500usb_allocate_rings(struct rt2x00_usb *rt2x00usb)
 {
 	rt2x00usb->ring = kzalloc(
 		sizeof(struct data_ring) * RING_NUM, GFP_KERNEL);
@@ -1147,17 +1105,17 @@ rt2500usb_allocate_rings(struct rt2x00_usb *rt2x00usb)
 
 	if (rt2500usb_alloc_ring(
 		rt2x00usb, &rt2x00usb->ring[RING_RX], &rt2500usb_rxdone,
-		RX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct rxd))
-	|| rt2500usb_alloc_ring(
+		RX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct rxd)) ||
+	    rt2500usb_alloc_ring(
 		rt2x00usb, &rt2x00usb->ring[RING_TX], &rt2500usb_txdone,
-		 TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
-	|| rt2500usb_alloc_ring(
+		 TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
+	    rt2500usb_alloc_ring(
 		rt2x00usb, &rt2x00usb->ring[RING_ATIM], &rt2500usb_txdone,
-		ATIM_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
-	|| rt2500usb_alloc_ring(
+		ATIM_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
+	    rt2500usb_alloc_ring(
 		rt2x00usb, &rt2x00usb->ring[RING_PRIO], &rt2500usb_txdone,
-		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd))
-	|| rt2500usb_alloc_ring(
+		TX_ENTRIES, DATA_FRAME_SIZE, sizeof(struct txd)) ||
+	    rt2500usb_alloc_ring(
 		rt2x00usb, &rt2x00usb->ring[RING_BEACON], &rt2500usb_beacondone,
 		BEACON_ENTRIES, MGMT_FRAME_SIZE, sizeof(struct txd))) {
 		ERROR("DMA allocation failed.\n");
@@ -1167,8 +1125,7 @@ rt2500usb_allocate_rings(struct rt2x00_usb *rt2x00usb)
 	return 0;
 }
 
-static void
-rt2500usb_free_rings(struct rt2x00_usb *rt2x00usb)
+static void rt2500usb_free_rings(struct rt2x00_usb *rt2x00usb)
 {
 	if (!rt2x00usb->ring)
 		return;
@@ -1183,47 +1140,45 @@ rt2500usb_free_rings(struct rt2x00_usb *rt2x00usb)
 	rt2x00usb->ring = NULL;
 }
 
-static void
-rt2500usb_init_rxring(struct rt2x00_usb *rt2x00usb, struct data_ring *ring)
+static void rt2500usb_init_rxring(struct rt2x00_usb *rt2x00usb,
+	struct data_ring *ring)
 {
-	struct usb_device	*usb_dev =
-		interface_to_usbdev(rt2x00usb->usb_intf);
-	struct data_entry	*entry;
-	u8			counter;
+	struct usb_device *usb_dev = interface_to_usbdev(rt2x00usb->usb_intf);
+	struct data_entry *entry;
+	unsigned int i;
 
 	entry = ring->entry;
-	for (counter = 0; counter < ring->stats.limit; counter++) {
-		entry[counter].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
-		entry[counter].urb->transfer_dma = entry[counter].data_dma;
+	for (i = 0; i < ring->stats.limit; i++) {
+		entry[i].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
+		entry[i].urb->transfer_dma = entry[i].data_dma;
 		usb_fill_bulk_urb(
-			entry[counter].urb,
+			entry[i].urb,
 			usb_dev,
 			usb_rcvbulkpipe(usb_dev, 1),
-			entry[counter].data_addr,
+			entry[i].data_addr,
 			ring->entry_size + ring->desc_size,
 			rt2500usb_interrupt,
-			&entry[counter]);
-		SET_FLAG(&entry[counter], ENTRY_OWNER_NIC | ENTRY_TYPE_RX);
-		usb_submit_urb(entry[counter].urb, GFP_ATOMIC);
+			&entry[i]);
+		SET_FLAG(&entry[i], ENTRY_OWNER_NIC | ENTRY_TYPE_RX);
+		usb_submit_urb(entry[i].urb, GFP_ATOMIC);
 	}
 }
 
-static void
-rt2500usb_init_txring(struct rt2x00_usb *rt2x00usb, struct data_ring *ring)
+static void rt2500usb_init_txring(struct rt2x00_usb *rt2x00usb,
+	struct data_ring *ring)
 {
-	struct data_entry	*entry;
-	u8			counter;
+	struct data_entry *entry;
+	unsigned int i;
 
 	entry = ring->entry;
-	for (counter = 0; counter < ring->stats.limit; counter++) {
-		entry[counter].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
-		entry[counter].urb->transfer_dma = entry[counter].data_dma;
-		CLEAR_FLAGS(&entry[counter]);
+	for (i = 0; i < ring->stats.limit; i++) {
+		entry[i].urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
+		entry[i].urb->transfer_dma = entry[i].data_dma;
+		CLEAR_FLAGS(&entry[i]);
 	}
 }
 
-static int
-rt2500usb_init_rings(struct rt2x00_usb *rt2x00usb)
+static int rt2500usb_init_rings(struct rt2x00_usb *rt2x00usb)
 {
 	rt2500usb_init_rxring(rt2x00usb, &rt2x00usb->ring[RING_RX]);
 	rt2500usb_init_txring(rt2x00usb, &rt2x00usb->ring[RING_TX]);
@@ -1237,10 +1192,9 @@ rt2500usb_init_rings(struct rt2x00_usb *rt2x00usb)
 /*
  * Register initialization functions.
  */
-static int
-rt2500usb_init_registers(struct rt2x00_usb *rt2x00usb)
+static int rt2500usb_init_registers(struct rt2x00_usb *rt2x00usb)
 {
-	u16			reg;
+	u16 reg;
 
 	if (rt2500usb_set_state(rt2x00usb, STATE_AWAKE))
 		return -EBUSY;
@@ -1302,14 +1256,13 @@ rt2500usb_init_registers(struct rt2x00_usb *rt2x00usb)
 	return 0;
 }
 
-static int
-rt2500usb_init_bbp(struct rt2x00_usb *rt2x00usb)
+static int rt2500usb_init_bbp(struct rt2x00_usb *rt2x00usb)
 {
-	u8			value;
-	u8			reg_id;
-	u8			counter;
+	u8 value;
+	u8 reg_id;
+	unsigned int i;
 
-	for (counter = 0; counter < REGISTER_BUSY_COUNT; counter++) {
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_bbp_read(rt2x00usb, 0, &value);
 		if ((value != 0xff) && (value != 0x00))
 			goto continue_csr_init;
@@ -1354,13 +1307,13 @@ continue_csr_init:
 	rt2x00_bbp_write(rt2x00usb, 75, 0xff);
 
 	DEBUG("Start initialization from EEPROM...\n");
-	for (counter = 0; counter < EEPROM_BBP_SIZE; counter++) {
-		if (rt2x00usb->eeprom[counter] != 0xffff
-		&& rt2x00usb->eeprom[counter] != 0x0000) {
+	for (i = 0; i < EEPROM_BBP_SIZE; i++) {
+		if (rt2x00usb->eeprom[i] != 0xffff &&
+		    rt2x00usb->eeprom[i] != 0x0000) {
 			reg_id = rt2x00_get_field16(
-				rt2x00usb->eeprom[counter], EEPROM_BBP_REG_ID);
+				rt2x00usb->eeprom[i], EEPROM_BBP_REG_ID);
 			value = rt2x00_get_field16(
-				rt2x00usb->eeprom[counter], EEPROM_BBP_VALUE);
+				rt2x00usb->eeprom[i], EEPROM_BBP_VALUE);
 			DEBUG("BBP: 0x%02x, value: 0x%02x.\n", reg_id, value);
 			rt2x00_bbp_write(rt2x00usb, reg_id, value);
 		}
@@ -1373,16 +1326,14 @@ continue_csr_init:
 /*
  * IEEE80211 stack callback functions.
  */
-static int
-rt2500usb_tx(struct net_device *net_dev,
+static int rt2500usb_tx(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	struct usb_device	*usb_dev =
-		interface_to_usbdev(rt2x00usb->usb_intf);
-	struct data_ring	*ring;
-	struct data_entry	*entry;
-	struct txd		*txd;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct usb_device *usb_dev = interface_to_usbdev(rt2x00usb->usb_intf);
+	struct data_ring *ring;
+	struct data_entry *entry;
+	struct txd *txd;
 
 	/*
 	 * Determine which ring to put packet on.
@@ -1435,21 +1386,19 @@ rt2500usb_tx(struct net_device *net_dev,
 	return NETDEV_TX_OK;
 }
 
-static inline void
-rt2500usb_reset_ring(struct data_ring *ring)
+static inline void rt2500usb_reset_ring(struct data_ring *ring)
 {
-	struct data_entry	*entry;
-	int			counter;
+	struct data_entry *entry;
+	unsigned int i;
 
 	entry = ring->entry;
-	for (counter = 0; counter < ring->stats.limit; counter++)
-		usb_kill_urb(entry[counter].urb);
+	for (i = 0; i < ring->stats.limit; i++)
+		usb_kill_urb(entry[i].urb);
 }
 
-static int
-rt2500usb_reset(struct net_device *net_dev)
+static int rt2500usb_reset(struct net_device *net_dev)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	rt2500usb_reset_ring(&rt2x00usb->ring[RING_RX]);
 	rt2500usb_reset_ring(&rt2x00usb->ring[RING_TX]);
@@ -1463,11 +1412,10 @@ rt2500usb_reset(struct net_device *net_dev)
 	return rt2500usb_init_rings(rt2x00usb);
 }
 
-static int
-rt2500usb_open(struct net_device *net_dev)
+static int rt2500usb_open(struct net_device *net_dev)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	u16			reg;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	u16 reg;
 
 	/*
 	 * Allocate all data rings.
@@ -1478,9 +1426,9 @@ rt2500usb_open(struct net_device *net_dev)
 	/*
 	 * Initialize all registers.
 	 */
-	if (rt2500usb_init_rings(rt2x00usb)
-	|| rt2500usb_init_registers(rt2x00usb)
-	|| rt2500usb_init_bbp(rt2x00usb)) {
+	if (rt2500usb_init_rings(rt2x00usb) ||
+	    rt2500usb_init_registers(rt2x00usb) ||
+	    rt2500usb_init_bbp(rt2x00usb)) {
 		ERROR("Register initialization failed.\n");
 		goto exit_fail;
 	}
@@ -1512,8 +1460,8 @@ exit_fail:
 static int
 rt2500usb_stop(struct net_device *net_dev)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	u16			reg;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	u16 reg;
 
 	CLEAR_FLAG(rt2x00usb, RADIO_ENABLED);
 
@@ -1556,11 +1504,10 @@ rt2500usb_stop(struct net_device *net_dev)
 	return 0;
 }
 
-static int
-rt2500usb_add_interface(struct net_device *net_dev,
+static int rt2500usb_add_interface(struct net_device *net_dev,
 	struct ieee80211_if_init_conf *conf)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	/*
 	 * We only support 1 single working mode.
@@ -1577,11 +1524,10 @@ rt2500usb_add_interface(struct net_device *net_dev,
 	return 0;
 }
 
-static void
-rt2500usb_remove_interface(struct net_device *net_dev,
+static void rt2500usb_remove_interface(struct net_device *net_dev,
 	struct ieee80211_if_init_conf *conf)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	/*
 	 * We only support 1 single working mode.
@@ -1594,14 +1540,12 @@ rt2500usb_remove_interface(struct net_device *net_dev,
 	CLEAR_FLAG(rt2x00usb, INTERFACE_INITIALIZED);
 }
 
-static void
-rt2500usb_config_update(void *data)
+static void rt2500usb_config_update(void *data)
 {
-	struct rt2x00_usb	*rt2x00usb = data;
-	struct net_device	*net_dev =
-		usb_get_intfdata(rt2x00usb->usb_intf);
-	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(net_dev);
-	u16			reg;
+	struct rt2x00_usb *rt2x00usb = data;
+	struct net_device *net_dev = usb_get_intfdata(rt2x00usb->usb_intf);
+	struct ieee80211_conf *conf = ieee80211_get_hw_conf(net_dev);
+	u16 reg;
 
 	/*
 	 * Some configuration changes require the RX to be disabled.
@@ -1643,10 +1587,10 @@ rt2500usb_config_update(void *data)
 	}
 }
 
-static int
-rt2500usb_config(struct net_device *net_dev, struct ieee80211_conf *conf)
+static int rt2500usb_config(struct net_device *net_dev,
+	struct ieee80211_conf *conf)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	/*
 	 * Queue work.
@@ -1654,11 +1598,10 @@ rt2500usb_config(struct net_device *net_dev, struct ieee80211_conf *conf)
 	return !queue_work(rt2x00usb->workqueue, &rt2x00usb->config_work);
 }
 
-static int
-rt2500usb_config_interface(struct net_device *net_dev, int if_id,
+static int rt2500usb_config_interface(struct net_device *net_dev, int if_id,
 	struct ieee80211_if_conf *conf)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	rt2500usb_config_type(rt2x00usb, conf->type);
 
@@ -1673,11 +1616,10 @@ rt2500usb_config_interface(struct net_device *net_dev, int if_id,
 	return 0;
 }
 
-static void
-rt2500usb_set_multicast_list(struct net_device *net_dev,
+static void rt2500usb_set_multicast_list(struct net_device *net_dev,
 	unsigned short flags, int mc_count)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	/*
 	 * Monitor mode works with PROMISC mode forced on,
@@ -1695,10 +1637,9 @@ rt2500usb_set_multicast_list(struct net_device *net_dev,
 	}
 }
 
-static void
-rt2500usb_scan(void *data)
+static void rt2500usb_scan(void *data)
 {
-	struct rt2x00_usb	*rt2x00usb = data;
+	struct rt2x00_usb *rt2x00usb = data;
 
 	if (unlikely(!rt2x00usb->scan))
 		return;
@@ -1746,11 +1687,10 @@ exit:
 	rt2x00usb->scan = NULL;
 }
 
-static int
-rt2500usb_passive_scan(struct net_device *net_dev,
+static int rt2500usb_passive_scan(struct net_device *net_dev,
 	int state, struct ieee80211_scan_conf *conf)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	if (rt2x00usb->scan)
 		return -EBUSY;
@@ -1797,12 +1737,11 @@ exit:
 	return -EIO;
 }
 
-static int
-rt2500usb_get_stats(struct net_device *net_dev,
+static int rt2500usb_get_stats(struct net_device *net_dev,
 	struct ieee80211_low_level_stats *stats)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	u16			reg;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	u16 reg;
 
 	/*
 	 * Update FCS error count from register.
@@ -1820,12 +1759,11 @@ rt2500usb_get_stats(struct net_device *net_dev,
 	return 0;
 }
 
-static int
-rt2500usb_conf_tx(struct net_device *net_dev,
+static int rt2500usb_conf_tx(struct net_device *net_dev,
 	int queue, const struct ieee80211_tx_queue_params *params)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	struct data_ring	*ring;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct data_ring *ring;
 
 	ring = rt2x00usb_get_ring(rt2x00usb, queue);
 	if (unlikely(!ring)) {
@@ -1855,11 +1793,10 @@ rt2500usb_conf_tx(struct net_device *net_dev,
 	return 0;
 }
 
-static int
-rt2500usb_get_tx_stats(struct net_device *net_dev,
+static int rt2500usb_get_tx_stats(struct net_device *net_dev,
 	struct ieee80211_tx_queue_stats *stats)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA0],
 		&rt2x00usb->ring[RING_PRIO].stats,
@@ -1871,14 +1808,12 @@ rt2500usb_get_tx_stats(struct net_device *net_dev,
 	return 0;
 }
 
-static int
-rt2500usb_beacon_update(struct net_device *net_dev,
+static int rt2500usb_beacon_update(struct net_device *net_dev,
 	struct sk_buff *skb, struct ieee80211_tx_control *control)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
-	struct usb_device	*usb_dev =
-		interface_to_usbdev(rt2x00usb->usb_intf);
-	struct data_entry	*entry;
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct usb_device *usb_dev = interface_to_usbdev(rt2x00usb->usb_intf);
+	struct data_entry *entry;
 
 	entry = rt2x00_get_data_entry(&rt2x00usb->ring[RING_BEACON]);
 
@@ -1910,12 +1845,11 @@ rt2500usb_beacon_update(struct net_device *net_dev,
 /*
  * Device initialization functions.
  */
-static int
-rt2500usb_init_eeprom(struct rt2x00_usb *rt2x00usb)
+static int rt2500usb_init_eeprom(struct rt2x00_usb *rt2x00usb)
 {
-	struct ieee80211_conf	*conf = ieee80211_get_hw_conf(
-			usb_get_intfdata(rt2x00usb->usb_intf));
-	u16			eeprom;
+	struct ieee80211_conf *conf = ieee80211_get_hw_conf(
+		usb_get_intfdata(rt2x00usb->usb_intf));
+	u16 eeprom;
 
 	/*
 	 * 1 - Read EEPROM word for configuration.
@@ -1928,12 +1862,12 @@ rt2500usb_init_eeprom(struct rt2x00_usb *rt2x00usb)
 	rt2x00_set_chip(&rt2x00usb->chip, RT2570,
 		rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE));
 
-	if (!rt2x00_rf(&rt2x00usb->chip, RF2522)
-	&& !rt2x00_rf(&rt2x00usb->chip, RF2523)
-	&& !rt2x00_rf(&rt2x00usb->chip, RF2524)
-	&& !rt2x00_rf(&rt2x00usb->chip, RF2525)
-	&& !rt2x00_rf(&rt2x00usb->chip, RF2525E)
-	&& !rt2x00_rf(&rt2x00usb->chip, RF5222))
+	if (!rt2x00_rf(&rt2x00usb->chip, RF2522) &&
+	    !rt2x00_rf(&rt2x00usb->chip, RF2523) &&
+	    !rt2x00_rf(&rt2x00usb->chip, RF2524) &&
+	    !rt2x00_rf(&rt2x00usb->chip, RF2525) &&
+	    !rt2x00_rf(&rt2x00usb->chip, RF2525E) &&
+	    !rt2x00_rf(&rt2x00usb->chip, RF5222))
 		return -ENODEV;
 
 	/*
@@ -1964,12 +1898,10 @@ rt2500usb_init_eeprom(struct rt2x00_usb *rt2x00usb)
 	return 0;
 }
 
-static int
-rt2500usb_init_mac(struct rt2x00_usb *rt2x00usb)
+static int rt2500usb_init_mac(struct rt2x00_usb *rt2x00usb)
 {
-	struct net_device	*net_dev = usb_get_intfdata(
-						rt2x00usb->usb_intf);
-	u16			eeprom[3] = {0, 0, 0};
+	struct net_device *net_dev = usb_get_intfdata(rt2x00usb->usb_intf);
+	u16 eeprom[3] = { 0, 0, 0 };
 
 	/*
 	 * Read MAC address from EEPROM.
@@ -1994,13 +1926,12 @@ rt2500usb_init_mac(struct rt2x00_usb *rt2x00usb)
 	return 0;
 }
 
-static void
-rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
+static void rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 	struct ieee80211_channel *channels)
 {
-	int				counter;
-	u32				rf2_base;
-	u16				eeprom;
+	unsigned int i;
+	u32 rf2_base;
+	u16 eeprom;
 	static const struct {
 		unsigned int chip;
 		u32 val[3];
@@ -2017,12 +1948,12 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 	 * Channel initialization.
 	 * First we set the basic variables.
 	 */
-	for (counter = 0; counter < 13; counter++) {
-		channels[counter].chan = counter + 1;
-		channels[counter].freq = 2407 + ((counter + 1) * 5);
-		channels[counter].flag = IEEE80211_CHAN_W_IBSS
+	for (i = 0; i < 13; i++) {
+		channels[i].chan = i + 1;
+		channels[i].freq = 2407 + ((i + 1) * 5);
+		channels[i].flag = IEEE80211_CHAN_W_IBSS
 			| IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-		channels[counter].antenna_max = 0xff;
+		channels[i].antenna_max = 0xff;
 	}
 
 	channels[13].chan = 14;
@@ -2032,20 +1963,20 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 	channels[13].antenna_max = 0xff;
 
 	if (rt2x00_rf(&rt2x00usb->chip, RF5222)) {
-		for (counter = 14; counter < 37; counter++) {
-			if (counter < 22)
-				channels[counter].chan = 36;
-			else if (counter < 33)
-				channels[counter].chan = 100;
+		for (i = 14; i < 37; i++) {
+			if (i < 22)
+				channels[i].chan = 36;
+			else if (i < 33)
+				channels[i].chan = 100;
 			else
-				channels[counter].chan = 149;
-			channels[counter].chan += ((counter - 14) * 4);
-			channels[counter].freq = ((counter - 13) + 1000) * 5;
-			channels[counter].flag = IEEE80211_CHAN_W_IBSS
+				channels[i].chan = 149;
+			channels[i].chan += ((i - 14) * 4);
+			channels[i].freq = ((i - 13) + 1000) * 5;
+			channels[i].flag = IEEE80211_CHAN_W_IBSS
 				| IEEE80211_CHAN_W_ACTIVE_SCAN
 				| IEEE80211_CHAN_W_SCAN;
-			channels[counter].power_level = 0x18;
-			channels[counter].antenna_max = 0xff;
+			channels[i].power_level = 0x18;
+			channels[i].antenna_max = 0xff;
 		}
 	}
 
@@ -2064,11 +1995,11 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 			0x000c20ca, 0x000c20fa
 		};
 
-		for (counter = 0; counter < ARRAY_SIZE(vals); counter++)
-			channels[counter].val = vals[counter];
-	} else if (rt2x00_rf(&rt2x00usb->chip, RF2523)
-	|| rt2x00_rf(&rt2x00usb->chip, RF2524)
-	|| rt2x00_rf(&rt2x00usb->chip, RF2525)) {
+		for (i = 0; i < ARRAY_SIZE(vals); i++)
+			channels[i].val = vals[i];
+	} else if (rt2x00_rf(&rt2x00usb->chip, RF2523) ||
+		   rt2x00_rf(&rt2x00usb->chip, RF2524) ||
+		   rt2x00_rf(&rt2x00usb->chip, RF2525)) {
 		static const u32 vals[] = {
 			0x00000c9e, 0x00000ca2, 0x00000ca6, 0x00000caa,
 			0x00000cae, 0x00000cb2, 0x00000cb6, 0x00000cba,
@@ -2076,8 +2007,8 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 			0x00000d0e, 0x00000d1a
 		};
 
-		for (counter = 0; counter < ARRAY_SIZE(vals); counter++)
-			channels[counter].val = vals[counter] | rf2_base;
+		for (i = 0; i < ARRAY_SIZE(vals); i++)
+			channels[i].val = vals[i] | rf2_base;
 	} else if (rt2x00_rf(&rt2x00usb->chip, RF2525E)) {
 		static const u32 vals[] = {
 			0x0000089a, 0x0000089e, 0x0000089e, 0x000008a2,
@@ -2086,8 +2017,8 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 			0x000008b2, 0x000008b6
 		};
 
-		for (counter = 0; counter < ARRAY_SIZE(vals); counter++)
-			channels[counter].val = vals[counter];
+		for (i = 0; i < ARRAY_SIZE(vals); i++)
+			channels[i].val = vals[i];
 	} else if (rt2x00_rf(&rt2x00usb->chip, RF5222)) {
 		static const u32 vals[] = {
 			0x00001136, 0x0000113a, 0x0000113e, 0x00001182,
@@ -2102,43 +2033,42 @@ rt2500usb_init_hw_channels(struct rt2x00_usb *rt2x00usb,
 			0x000090be
 		};
 
-		for (counter = 0; counter < ARRAY_SIZE(vals); counter++)
-			channels[counter].val = vals[counter];
+		for (i = 0; i < ARRAY_SIZE(vals); i++)
+			channels[i].val = vals[i];
 	}
 
 	/*
 	 * Set TX power, each EEPROM TXpower entry
 	 * contains the TXpower value for 2 channels.
 	 */
-	for (counter = 0; counter < EEPROM_TXPOWER_SIZE; counter++) {
+	for (i = 0; i < EEPROM_TXPOWER_SIZE; i++) {
 		rt2x00_eeprom_read(rt2x00usb,
-			EEPROM_TXPOWER_START + counter, &eeprom);
+			EEPROM_TXPOWER_START + i, &eeprom);
 
-		channels[(counter * 2)].power_level =
+		channels[(i * 2)].power_level =
 			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_1);
-		if (channels[(counter * 2)].power_level > 0x20)
-			channels[(counter * 2)].power_level = 0x18;
+		if (channels[(i * 2)].power_level > 0x20)
+			channels[(i * 2)].power_level = 0x18;
 
-		channels[(counter * 2) + 1].power_level =
+		channels[(i * 2) + 1].power_level =
 			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_2);
-		if (channels[(counter * 2) + 1].power_level > 0x20)
-			channels[(counter * 2) + 1].power_level = 0x18;
+		if (channels[(i * 2) + 1].power_level > 0x20)
+			channels[(i * 2) + 1].power_level = 0x18;
 	}
 
 	/*
 	 * Set device specific, but channel independent RF values.
 	 */
-	for (counter = 0; counter < ARRAY_SIZE(rf); counter++) {
-		if (rt2x00_rf(&rt2x00usb->chip, rf[counter].chip)) {
-			rt2x00usb->rf1 = rf[counter].val[0];
-			rt2x00usb->rf3 = rf[counter].val[1];
-			rt2x00usb->rf4 = rf[counter].val[2];
+	for (i = 0; i < ARRAY_SIZE(rf); i++) {
+		if (rt2x00_rf(&rt2x00usb->chip, rf[i].chip)) {
+			rt2x00usb->rf1 = rf[i].val[0];
+			rt2x00usb->rf3 = rf[i].val[1];
+			rt2x00usb->rf4 = rf[i].val[2];
 		}
 	}
 }
 
-static void
-rt2500usb_init_hw_rates(struct rt2x00_usb *rt2x00usb,
+static void rt2500usb_init_hw_rates(struct rt2x00_usb *rt2x00usb,
 	struct ieee80211_rate *rates)
 {
 	/*
@@ -2229,10 +2159,9 @@ rt2500usb_init_hw_rates(struct rt2x00_usb *rt2x00usb,
 	rates[11].min_rssi_ack_delta = 0;
 }
 
-static int
-rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
+static int rt2500usb_init_hw(struct rt2x00_usb *rt2x00usb)
 {
-	struct ieee80211_hw	*hw = &rt2x00usb->hw;
+	struct ieee80211_hw *hw = &rt2x00usb->hw;
 
 	/*
 	 * IEEE80211 Function callbacks.
@@ -2382,11 +2311,10 @@ exit:
 	return -ENOMEM;
 }
 
-static int
-rt2500usb_initialize(struct usb_interface *usb_intf,
+static int rt2500usb_initialize(struct usb_interface *usb_intf,
 	struct net_device *net_dev)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	rt2x00usb->usb_intf = usb_intf;
 
@@ -2405,9 +2333,9 @@ rt2500usb_initialize(struct usb_interface *usb_intf,
 	INIT_WORK(&rt2x00usb->scan_work, rt2500usb_scan, rt2x00usb);
 	rt2x00usb->scan = NULL;
 
-	if (rt2500usb_init_eeprom(rt2x00usb)
-	|| rt2500usb_init_mac(rt2x00usb)
-	|| rt2500usb_init_hw(rt2x00usb))
+	if (rt2500usb_init_eeprom(rt2x00usb) ||
+	    rt2500usb_init_mac(rt2x00usb) ||
+	    rt2500usb_init_hw(rt2x00usb))
 		goto exit;
 
 	/*
@@ -2426,10 +2354,9 @@ exit:
 	return -ENODEV;
 }
 
-static void
-rt2500usb_uninitialize(struct net_device *net_dev)
+static void rt2500usb_uninitialize(struct net_device *net_dev)
 {
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	/*
 	 * Unregister hardware.
@@ -2460,12 +2387,12 @@ rt2500usb_uninitialize(struct net_device *net_dev)
 /*
  * USB driver handlers.
  */
-static int
-rt2500usb_probe(struct usb_interface *usb_intf, const struct usb_device_id *id)
+static int rt2500usb_probe(struct usb_interface *usb_intf,
+	const struct usb_device_id *id)
 {
-	struct usb_device	*usb_dev = interface_to_usbdev(usb_intf);
-	struct net_device	*net_dev;
-	int			status;
+	struct usb_device *usb_dev = interface_to_usbdev(usb_intf);
+	struct net_device *net_dev;
+	int status;
 
 	if (unlikely(id->driver_info != RT2570)) {
 		ERROR("Detected device not supported.\n");
@@ -2500,10 +2427,9 @@ exit_put_device:
 	return status;
 }
 
-static void
-rt2500usb_disconnect(struct usb_interface *usb_intf)
+static void rt2500usb_disconnect(struct usb_interface *usb_intf)
 {
-	struct net_device	*net_dev = usb_get_intfdata(usb_intf);
+	struct net_device *net_dev = usb_get_intfdata(usb_intf);
 
 	net_dev->stop(net_dev);
 
@@ -2517,11 +2443,11 @@ rt2500usb_disconnect(struct usb_interface *usb_intf)
 }
 
 #ifdef CONFIG_PM
-static int
-rt2500usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
+static int rt2500usb_suspend(struct usb_interface *usb_intf,
+	pm_message_t state)
 {
-	struct net_device	*net_dev = usb_get_intfdata(usb_intf);
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct net_device *net_dev = usb_get_intfdata(usb_intf);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	NOTICE("Going to sleep.\n");
 
@@ -2555,11 +2481,10 @@ rt2500usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	return 0;
 }
 
-static int
-rt2500usb_resume(struct usb_interface *usb_intf)
+static int rt2500usb_resume(struct usb_interface *usb_intf)
 {
-	struct net_device	*net_dev = usb_get_intfdata(usb_intf);
-	struct rt2x00_usb	*rt2x00usb = ieee80211_dev_hw_data(net_dev);
+	struct net_device *net_dev = usb_get_intfdata(usb_intf);
+	struct rt2x00_usb *rt2x00usb = ieee80211_dev_hw_data(net_dev);
 
 	NOTICE("Waking up.\n");
 

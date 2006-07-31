@@ -76,14 +76,14 @@
 #define PAIRWISE_TA_TABLE_BASE		0x1a00
 
 struct hw_key_entry {
-	u8	key[16];
-	u8	tx_mic[8];
-	u8	rx_mic[8];
+	u8 key[16];
+	u8 tx_mic[8];
+	u8 rx_mic[8];
 } __attribute__ ((packed));
 
 struct hw_pairwise_ta_entry {
-	u8	address[6];
-	u8	reserved[2];
+	u8 address[6];
+	u8 reserved[2];
 } __attribute__ ((packed));
 
 /*
@@ -738,7 +738,7 @@ struct hw_pairwise_ta_entry {
 /*
  * TX descriptor format for TX, PRIO and Beacon Ring.
  */
-struct txd{
+struct txd {
 /*
  * WORD0
  * BURST: Next frame belongs to same "burst" event.
@@ -752,7 +752,7 @@ struct txd{
  * 12~15 to shared KEY table 3 (BSS3).
  * BURST2: For backward compatibility, set to same value as BURST.
  */
-	__le32				word0;
+	__le32 word0;
 #define TXD_W0_BURST			FIELD32(0x00000001)
 #define TXD_W0_VALID			FIELD32(0x00000002)
 #define TXD_W0_MORE_FRAG		FIELD32(0x00000004)
@@ -774,7 +774,7 @@ struct txd{
  * HW_SEQUENCE: MAC overwrites the frame sequence number.
  * BUFFER_COUNT: Number of buffers in this TXD.
  */
-	__le32				word1;
+	__le32 word1;
 #define TXD_W1_HOST_Q_ID		FIELD32(0x0000000f)
 #define TXD_W1_AIFSN			FIELD32(0x000000f0)
 #define TXD_W1_CWMIN			FIELD32(0x00000f00)
@@ -783,16 +783,16 @@ struct txd{
 #define TXD_W1_HW_SEQUENCE		FIELD32(0x10000000)
 #define TXD_W1_BUFFER_COUNT		FIELD32(0xe0000000)
 
-	__le32				word2;
+	__le32 word2;
 #define TXD_W2_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W2_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W2_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W2_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32				word3;
+	__le32 word3;
 #define TXD_W3_IV			FIELD32(0xffffffff)
 
-	__le32				word4;
+	__le32 word4;
 #define TXD_W4_EIV			FIELD32(0xffffffff)
 
 /*
@@ -802,7 +802,7 @@ struct txd{
  * WAITING_DMA_DONE_INT: TXD been filled with data
  * and waiting for TxDoneISR housekeeping.
  */
-	__le32				word5;
+	__le32 word5;
 #define TXD_W5_FRAME_OFFSET		FIELD32(0x000000ff)
 #define TXD_W5_PACKET_ID		FIELD32(0x0000ff00)
 #define TXD_W5_TX_POWER			FIELD32(0x00ff0000)
@@ -812,13 +812,13 @@ struct txd{
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd{
+struct rxd {
 /*
  * WORD0
  * CIPHER_ERROR: 1:ICV error, 2:MIC error, 3:invalid key.
  * KEY_INDEX: Decryption key actually used.
  */
-	__le32				word0;
+	__le32 word0;
 #define RXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define RXD_W0_DROP			FIELD32(0x00000002)
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000004)
@@ -837,7 +837,7 @@ struct rxd{
  * PLCP_SIGNAL: RX raw data rate reported by BBP.
  * PLCP_RSSI: RSSI reported by BBP.
  */
-	__le32				word1;
+	__le32 word1;
 #define RXD_W1_SIGNAL			FIELD32(0x000000ff)
 #define RXD_W1_RSSI			FIELD32(0x0000ff00)
 #define RXD_W1_FRAME_OFFSET		FIELD32(0x7f000000)
@@ -846,17 +846,17 @@ struct rxd{
  * WORD2
  * IV: Received IV of originally encrypted.
  */
-	__le32				word2;
+	__le32 word2;
 #define RXD_W2_IV			FIELD32(0xffffffff)
 
 /*
  * WORD3
  * EIV: Received EIV of originally encrypted.
  */
-	__le32				word3;
+	__le32 word3;
 #define RXD_W3_EIV			FIELD32(0xffffffff)
 
-	__le32				word4;
+	__le32 word4;
 #define RXD_W4_RESERVED			FIELD32(0xffffffff)
 
 /*
@@ -865,7 +865,7 @@ struct rxd{
  * The following fields are for DMA block and HOST usage only.
  * Can't be touched by ASIC MAC block.
  */
-	__le32				word5;
+	__le32 word5;
 #define RXD_W5_RESERVED			FIELD32(0xffffffff)
 } __attribute__ ((packed));
 
@@ -873,15 +873,15 @@ struct rxd{
  * TX ring index number for rt2x00_usb structure.
  */
 enum ring_index {
-	RING_AC_BK			= 0,
-	RING_AC_BE			= 1,
-	RING_AC_VI			= 2,
-	RING_AC_VO			= 3,
-	RING_PRIO			= 4,
-	RING_BEACON			= 5,
-	RING_RX				= 6,
-	RING_NUM			= 7,
-	RING_NUM_TX			= 5,
+	RING_AC_BK = 0,
+	RING_AC_BE = 1,
+	RING_AC_VI = 2,
+	RING_AC_VO = 3,
+	RING_PRIO = 4,
+	RING_BEACON = 5,
+	RING_RX = 6,
+	RING_NUM = 7,
+	RING_NUM_TX = 5,
 };
 
 /*

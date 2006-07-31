@@ -32,11 +32,11 @@
  * Module information.
  */
 #ifndef DRV_NAME
-#define DRV_NAME			"rt2x00"
+#define DRV_NAME	"rt2x00"
 #endif /* DRV_NAME */
-#define DRV_VERSION			"CVS"
-#define DRV_RELDATE			"N/A"
-#define DRV_PROJECT			"http://rt2x00.serialmonkey.com"
+#define DRV_VERSION	"CVS"
+#define DRV_RELDATE	"N/A"
+#define DRV_PROJECT	"http://rt2x00.serialmonkey.com"
 
 /*
  * Debug definitions.
@@ -48,11 +48,13 @@
  * Module parameter.
  */
 static int rt2x00_debug_level = 0;
+
 #define DEBUG_PRINTK(__message...) \
 	do { if (rt2x00_debug_level) printk(__message); } while (0)
 #else /* CONFIG_RT2X00_DEBUG */
 #define DEBUG_PRINTK(__message...) \
 	do { } while (0)
+
 #endif /* CONFIG_RT2X00_DEBUG */
 
 /*
@@ -85,16 +87,16 @@ static int rt2x00_debug_level = 0;
  * DATA_FRAME_SIZE is used for TX, RX, ATIM and PRIO rings.
  * MGMT_FRAME_SIZE is used for the BEACON ring.
  */
-#define DATA_FRAME_SIZE			2432
-#define MGMT_FRAME_SIZE			256
+#define DATA_FRAME_SIZE	2432
+#define MGMT_FRAME_SIZE	256
 
 /*
  * Number of entries in a packet ring.
  */
-#define RX_ENTRIES			12
-#define TX_ENTRIES			12
-#define ATIM_ENTRIES			1
-#define BEACON_ENTRIES			1
+#define RX_ENTRIES	12
+#define TX_ENTRIES	12
+#define ATIM_ENTRIES	1
+#define BEACON_ENTRIES	1
 
 /*
  * Flag handlers
@@ -107,58 +109,58 @@ static int rt2x00_debug_level = 0;
 /*
  * Device flags
  */
-#define INTERFACE_INITIALIZED			0x00000001
-#define INTERFACE_PROMISC			0x00000002
-#define FIRMWARE_FAILED				0x00000004
-#define FIRMWARE_LOADED				0x00000008
-#define RADIO_ENABLED				0x00000010
-#define RADIO_RESUME				0x00000020
-#define ATIM_AVAILABLE				0x00000040
-#define FRAME_TYPE				0x00000080
-#define EXTERNAL_LNA				0x00000100
-#define EXTERNAL_LNA_A				0x00000200
-#define EXTERNAL_LNA_BG				0x00000400
-#define RF_SEQUENCE				0x00000800
-#define DOUBLE_ANTENNA				0x00001000
-#define HARDWARE_BUTTON				0x00002000
+#define INTERFACE_INITIALIZED		0x00000001
+#define INTERFACE_PROMISC		0x00000002
+#define FIRMWARE_FAILED			0x00000004
+#define FIRMWARE_LOADED			0x00000008
+#define RADIO_ENABLED			0x00000010
+#define RADIO_RESUME			0x00000020
+#define ATIM_AVAILABLE			0x00000040
+#define FRAME_TYPE			0x00000080
+#define EXTERNAL_LNA			0x00000100
+#define EXTERNAL_LNA_A			0x00000200
+#define EXTERNAL_LNA_BG			0x00000400
+#define RF_SEQUENCE			0x00000800
+#define DOUBLE_ANTENNA			0x00001000
+#define HARDWARE_BUTTON			0x00002000
 
 /*
  * TX result flags.
  */
 enum TX_STATUS {
-	TX_SUCCESS			= 0,
-	TX_SUCCESS_RETRY		= 1,
-	TX_FAIL_RETRY			= 2,
-	TX_FAIL_INVALID			= 3,
-	TX_FAIL_OTHER			= 4,
+	TX_SUCCESS = 0,
+	TX_SUCCESS_RETRY = 1,
+	TX_FAIL_RETRY = 2,
+	TX_FAIL_INVALID = 3,
+	TX_FAIL_OTHER = 4,
 };
 
 /*
  * Led mode values.
  */
 enum led_mode {
-	LED_MODE_DEFAULT		= 0,
-	LED_MODE_TXRX_ACTIVITY 		= 1,
-	LED_MODE_SIGNAL_STRENGTH	= 2,
-	LED_MODE_ASUS			= 3,
-	LED_MODE_ALPHA			= 4,
+	LED_MODE_DEFAULT = 0,
+	LED_MODE_TXRX_ACTIVITY = 1,
+	LED_MODE_SIGNAL_STRENGTH = 2,
+	LED_MODE_ASUS = 3,
+	LED_MODE_ALPHA = 4,
 };
 
 /*
  * Device states
  */
 enum dev_state {
-	STATE_DEEP_SLEEP		= 0,
-	STATE_SLEEP			= 1,
-	STATE_STANDBY			= 2,
-	STATE_AWAKE			= 3,
+	STATE_DEEP_SLEEP = 0,
+	STATE_SLEEP = 1,
+	STATE_STANDBY = 2,
+	STATE_AWAKE = 3,
 };
 
 /*
  * Macros for determining which is the lowest or highest bit
  * set in a 16 or 32 bit variable.
  */
-#define BIT_SET(__val, __bit)			(__val & (1 << __bit))
+#define BIT_SET(__val, __bit)	(__val & (1 << __bit))
 
 #define BIT_OK(__val, __bit, __low, __high) \
 	(__bit < __low ? 1 : \
@@ -226,57 +228,57 @@ enum dev_state {
 	-EINVAL))))))))))))))))))))))))))))))))
 
 #define BITRANGE_OK16(__val, __low, __high) \
-	((BIT_OK(__val, 0, __low, __high) \
-	&& BIT_OK(__val, 1, __low, __high) \
-	&& BIT_OK(__val, 2, __low, __high) \
-	&& BIT_OK(__val, 3, __low, __high) \
-	&& BIT_OK(__val, 4, __low, __high) \
-	&& BIT_OK(__val, 5, __low, __high) \
-	&& BIT_OK(__val, 6, __low, __high) \
-	&& BIT_OK(__val, 7, __low, __high) \
-	&& BIT_OK(__val, 8, __low, __high) \
-	&& BIT_OK(__val, 9, __low, __high) \
-	&& BIT_OK(__val, 10, __low, __high) \
-	&& BIT_OK(__val, 11, __low, __high) \
-	&& BIT_OK(__val, 12, __low, __high) \
-	&& BIT_OK(__val, 13, __low, __high) \
-	&& BIT_OK(__val, 14, __low, __high) \
-	&& BIT_OK(__val, 15, __low, __high)) ? \
+	((BIT_OK(__val, 0, __low, __high) && \
+	  BIT_OK(__val, 1, __low, __high) && \
+	  BIT_OK(__val, 2, __low, __high) && \
+	  BIT_OK(__val, 3, __low, __high) && \
+	  BIT_OK(__val, 4, __low, __high) && \
+	  BIT_OK(__val, 5, __low, __high) && \
+	  BIT_OK(__val, 6, __low, __high) && \
+	  BIT_OK(__val, 7, __low, __high) && \
+	  BIT_OK(__val, 8, __low, __high) && \
+	  BIT_OK(__val, 9, __low, __high) && \
+	  BIT_OK(__val, 10, __low, __high) && \
+	  BIT_OK(__val, 11, __low, __high) && \
+	  BIT_OK(__val, 12, __low, __high) && \
+	  BIT_OK(__val, 13, __low, __high) && \
+	  BIT_OK(__val, 14, __low, __high) && \
+	  BIT_OK(__val, 15, __low, __high)) ? \
 	0 : -EINVAL)
 
 #define BITRANGE_OK32(__val, __low, __high) \
-	((BIT_OK(__val, 0, __low, __high) \
-	&& BIT_OK(__val, 1, __low, __high) \
-	&& BIT_OK(__val, 2, __low, __high) \
-	&& BIT_OK(__val, 3, __low, __high) \
-	&& BIT_OK(__val, 4, __low, __high) \
-	&& BIT_OK(__val, 5, __low, __high) \
-	&& BIT_OK(__val, 6, __low, __high) \
-	&& BIT_OK(__val, 7, __low, __high) \
-	&& BIT_OK(__val, 8, __low, __high) \
-	&& BIT_OK(__val, 9, __low, __high) \
-	&& BIT_OK(__val, 10, __low, __high) \
-	&& BIT_OK(__val, 11, __low, __high) \
-	&& BIT_OK(__val, 12, __low, __high) \
-	&& BIT_OK(__val, 13, __low, __high) \
-	&& BIT_OK(__val, 14, __low, __high) \
-	&& BIT_OK(__val, 15, __low, __high) \
-	&& BIT_OK(__val, 16, __low, __high) \
-	&& BIT_OK(__val, 17, __low, __high) \
-	&& BIT_OK(__val, 18, __low, __high) \
-	&& BIT_OK(__val, 19, __low, __high) \
-	&& BIT_OK(__val, 20, __low, __high) \
-	&& BIT_OK(__val, 21, __low, __high) \
-	&& BIT_OK(__val, 22, __low, __high) \
-	&& BIT_OK(__val, 23, __low, __high) \
-	&& BIT_OK(__val, 24, __low, __high) \
-	&& BIT_OK(__val, 25, __low, __high) \
-	&& BIT_OK(__val, 26, __low, __high) \
-	&& BIT_OK(__val, 27, __low, __high) \
-	&& BIT_OK(__val, 28, __low, __high) \
-	&& BIT_OK(__val, 29, __low, __high) \
-	&& BIT_OK(__val, 30, __low, __high) \
-	&& BIT_OK(__val, 31, __low, __high)) ? \
+	((BIT_OK(__val, 0, __low, __high) && \
+	  BIT_OK(__val, 1, __low, __high) && \
+	  BIT_OK(__val, 2, __low, __high) && \
+	  BIT_OK(__val, 3, __low, __high) && \
+	  BIT_OK(__val, 4, __low, __high) && \
+	  BIT_OK(__val, 5, __low, __high) && \
+	  BIT_OK(__val, 6, __low, __high) && \
+	  BIT_OK(__val, 7, __low, __high) && \
+	  BIT_OK(__val, 8, __low, __high) && \
+	  BIT_OK(__val, 9, __low, __high) && \
+	  BIT_OK(__val, 10, __low, __high) && \
+	  BIT_OK(__val, 11, __low, __high) && \
+	  BIT_OK(__val, 12, __low, __high) && \
+	  BIT_OK(__val, 13, __low, __high) && \
+	  BIT_OK(__val, 14, __low, __high) && \
+	  BIT_OK(__val, 15, __low, __high) && \
+	  BIT_OK(__val, 16, __low, __high) && \
+	  BIT_OK(__val, 17, __low, __high) && \
+	  BIT_OK(__val, 18, __low, __high) && \
+	  BIT_OK(__val, 19, __low, __high) && \
+	  BIT_OK(__val, 20, __low, __high) && \
+	  BIT_OK(__val, 21, __low, __high) && \
+	  BIT_OK(__val, 22, __low, __high) && \
+	  BIT_OK(__val, 23, __low, __high) && \
+	  BIT_OK(__val, 24, __low, __high) && \
+	  BIT_OK(__val, 25, __low, __high) && \
+	  BIT_OK(__val, 26, __low, __high) && \
+	  BIT_OK(__val, 27, __low, __high) && \
+	  BIT_OK(__val, 28, __low, __high) && \
+	  BIT_OK(__val, 29, __low, __high) && \
+	  BIT_OK(__val, 30, __low, __high) && \
+	  BIT_OK(__val, 31, __low, __high)) ? \
 	0 : -EINVAL)
 
 extern int error_lowest_bit_not_constant;
@@ -301,13 +303,13 @@ extern int error_bitrange_bad;
 	HIGHEST_BIT32(__val))
 
 #define BUILD_BITRANGE_OK16(__val, __low, __high) \
-	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) \
-	|| !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
+	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) || \
+	  !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
 	BITRANGE_OK16(__val, __low, __high))
 
 #define BUILD_BITRANGE_OK32(__val, __low, __high) \
-	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) \
-	|| !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
+	((!__builtin_constant_p(__val) || !__builtin_constant_p(__low) || \
+	  !__builtin_constant_p(__high)) ? error_bitrange_not_constant : \
 	BITRANGE_OK16(__val, __low, __high))
 
 /*
@@ -321,14 +323,14 @@ extern int error_bitrange_bad;
  * but do have a major impact on compile speed, therefor we only make this
  * check when compiling with debug enabled.
  */
-struct rt2x00_field16{
-	u16	bit_offset;
-	u16	bit_mask;
+struct rt2x00_field16 {
+	u16 bit_offset;
+	u16 bit_mask;
 };
 
-struct rt2x00_field32{
-	u32	bit_offset;
-	u32	bit_mask;
+struct rt2x00_field32 {
+	u32 bit_offset;
+	u32 bit_mask;
 };
 
 /*
@@ -366,58 +368,54 @@ struct rt2x00_field32{
 	} )
 #endif /* CONFIG_RT2X00_DEBUG */
 
-static inline void
-rt2x00_set_field32(u32 *reg,
+static inline void rt2x00_set_field32(u32 *reg,
 	const struct rt2x00_field32 field, const u32 value)
 {
 	*reg &= cpu_to_le32(~(field.bit_mask));
 	*reg |= cpu_to_le32((value << field.bit_offset) & field.bit_mask);
 }
 
-static inline void
-rt2x00_set_field32_nb(u32 *reg,
+static inline void rt2x00_set_field32_nb(u32 *reg,
 	const struct rt2x00_field32 field, const u32 value)
 {
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
-static inline u32
-rt2x00_get_field32(const u32 reg, const struct rt2x00_field32 field)
+static inline u32 rt2x00_get_field32(const u32 reg,
+	const struct rt2x00_field32 field)
 {
 	return (le32_to_cpu(reg) & field.bit_mask) >> field.bit_offset;
 }
 
-static inline u32
-rt2x00_get_field32_nb(const u32 reg, const struct rt2x00_field32 field)
+static inline u32 rt2x00_get_field32_nb(const u32 reg,
+	const struct rt2x00_field32 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
 }
 
-static inline void
-rt2x00_set_field16(u16 *reg,
+static inline void rt2x00_set_field16(u16 *reg,
 	const struct rt2x00_field16 field, const u16 value)
 {
 	*reg &= cpu_to_le16(~(field.bit_mask));
 	*reg |= cpu_to_le16((value << field.bit_offset) & field.bit_mask);
 }
 
-static inline void
-rt2x00_set_field16_nb(u16 *reg,
+static inline void rt2x00_set_field16_nb(u16 *reg,
 	const struct rt2x00_field16 field, const u16 value)
 {
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
-static inline u16
-rt2x00_get_field16(const u16 reg, const struct rt2x00_field16 field)
+static inline u16 rt2x00_get_field16(const u16 reg,
+	const struct rt2x00_field16 field)
 {
 	return (le16_to_cpu(reg) & field.bit_mask) >> field.bit_offset;
 }
 
-static inline u16
-rt2x00_get_field16_nb(const u16 reg, const struct rt2x00_field16 field)
+static inline u16 rt2x00_get_field16_nb(const u16 reg,
+	const struct rt2x00_field16 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
 }
@@ -427,16 +425,16 @@ rt2x00_get_field16_nb(const u16 reg, const struct rt2x00_field16 field)
  * The chipset on the device is composed of a RT and RF chip.
  * The chipset combination is important for determining device capabilities.
  */
-struct _rt2x00_chip{
-	u16				rt;
-	u16				rf;
+struct rt2x00_chip {
+	u16 rt;
+	u16 rf;
 };
 
 /*
  * Set chipset data.
  */
-static inline void
-rt2x00_set_chip(struct _rt2x00_chip *chipset, const u16 rt, const u16 rf)
+static inline void rt2x00_set_chip(struct rt2x00_chip *chipset,
+	const u16 rt, const u16 rf)
 {
 	INFO("Chipset detected - rt: %04x, rf: %04x.\n", rt, rf);
 
@@ -444,14 +442,12 @@ rt2x00_set_chip(struct _rt2x00_chip *chipset, const u16 rt, const u16 rf)
 	chipset->rf = rf;
 }
 
-static inline char
-rt2x00_rt(const struct _rt2x00_chip *chipset, const u16 chip)
+static inline char rt2x00_rt(const struct rt2x00_chip *chipset, const u16 chip)
 {
 	return (chipset->rt == chip);
 }
 
-static inline char
-rt2x00_rf(const struct _rt2x00_chip *chipset, const u16 chip)
+static inline char rt2x00_rf(const struct rt2x00_chip *chipset, const u16 chip)
 {
 	return (chipset->rf == chip);
 }
@@ -463,68 +459,66 @@ rt2x00_rf(const struct _rt2x00_chip *chipset, const u16 chip)
  * To determine at which point in the ring we are,
  * have to use the rt2x00_ring_index_*() functions.
  */
-struct data_ring{
+struct data_ring {
 	/*
 	 * net_device where this ring belongs to.
 	 */
-	struct net_device			*net_dev;
+	struct net_device *net_dev;
 
 	/*
 	 * Work structure for bottom half interrupt handling.
 	 */
-	struct work_struct			irq_work;
+	struct work_struct irq_work;
 
 	/*
 	 * Base address for the device specific data entries.
 	 */
-	void					*entry;
+	void *entry;
 
 	/*
 	 * TX queue statistic info.
 	 */
-	struct ieee80211_tx_queue_stats_data	stats;
+	struct ieee80211_tx_queue_stats_data stats;
 
 	/*
 	 * TX Queue parameters.
 	 */
-	struct ieee80211_tx_queue_params	tx_params;
+	struct ieee80211_tx_queue_params tx_params;
 
 	/*
 	 * Base address for data ring.
 	 */
-	dma_addr_t				data_dma;
-	void					*data_addr;
+	dma_addr_t data_dma;
+	void *data_addr;
 
 	/*
 	 * Index variables.
 	 */
-	u8					index;
-	u8					index_done;
+	u8 index;
+	u8 index_done;
 
 	/*
 	 * Size of device specific data entry structure.
 	 */
-	u16					entry_size;
+	u16 entry_size;
 
 	/*
 	 * Size of packet and descriptor in bytes.
 	 */
-	u16					data_size;
-	u16					desc_size;
+	u16 data_size;
+	u16 desc_size;
 };
 
 /*
  * Handlers to determine the address of the current device specific
  * data entry, where either index or index_done points to.
  */
-static inline void*
-rt2x00_get_data_entry(struct data_ring *ring)
+static inline void* rt2x00_get_data_entry(struct data_ring *ring)
 {
 	return ring->entry + (ring->index * ring->entry_size);
 }
 
-static inline void*
-rt2x00_get_data_entry_done(struct data_ring *ring)
+static inline void* rt2x00_get_data_entry_done(struct data_ring *ring)
 {
 	return ring->entry + (ring->index_done * ring->entry_size);
 }
@@ -532,8 +526,7 @@ rt2x00_get_data_entry_done(struct data_ring *ring)
 /*
  * Total ring memory
  */
-static inline int
-rt2x00_get_ring_size(struct data_ring *ring)
+static inline int rt2x00_get_ring_size(struct data_ring *ring)
 {
 	return ring->stats.limit * (ring->desc_size + ring->data_size);
 }
@@ -541,8 +534,7 @@ rt2x00_get_ring_size(struct data_ring *ring)
 /*
  * Ring index manipulation functions.
  */
-static inline void
-rt2x00_ring_index_inc(struct data_ring *ring)
+static inline void rt2x00_ring_index_inc(struct data_ring *ring)
 {
 	ring->index++;
 	if (ring->index >= ring->stats.limit)
@@ -550,8 +542,7 @@ rt2x00_ring_index_inc(struct data_ring *ring)
 	ring->stats.len++;
 }
 
-static inline void
-rt2x00_ring_index_done_inc(struct data_ring *ring)
+static inline void rt2x00_ring_index_done_inc(struct data_ring *ring)
 {
 	ring->index_done++;
 	if (ring->index_done >= ring->stats.limit)
@@ -560,8 +551,7 @@ rt2x00_ring_index_done_inc(struct data_ring *ring)
 	ring->stats.count++;
 }
 
-static inline void
-rt2x00_ring_index_clear(struct data_ring *ring)
+static inline void rt2x00_ring_index_clear(struct data_ring *ring)
 {
 	ring->index = 0;
 	ring->index_done = 0;
@@ -569,14 +559,12 @@ rt2x00_ring_index_clear(struct data_ring *ring)
 	ring->stats.count = 0;
 }
 
-static inline u8
-rt2x00_ring_empty(struct data_ring *ring)
+static inline int rt2x00_ring_empty(struct data_ring *ring)
 {
 	return ring->stats.len == 0;
 }
 
-static inline u8
-rt2x00_ring_full(struct data_ring *ring)
+static inline int rt2x00_ring_full(struct data_ring *ring)
 {
 	return ring->stats.len == ring->stats.limit;
 }
@@ -590,28 +578,28 @@ rt2x00_ring_full(struct data_ring *ring)
  * in case a frame must be send before a
  * channel switch.
  */
-struct scanning{
+struct scanning {
 	/*
 	 * Completion structure if an packet needs to be send.
 	 */
-	struct completion			completion;
+	struct completion completion;
 
 	/*
 	 * Scanning parameters.
 	 */
-	struct ieee80211_scan_conf		conf;
+	struct ieee80211_scan_conf conf;
 
 	/*
 	 * Scanning state: IEEE80211_SCAN_START or IEEE80211_SCAN_END.
 	 */
-	short					state;
+	short state;
 
 	/*
 	 * Flag to see if this scan has been cancelled.
 	 */
-	short					status;
-#define SCANNING_READY				0x0001
-#define SCANNING_CANCELLED			0x0002
+	short status;
+#define SCANNING_READY		0x0001
+#define SCANNING_CANCELLED	0x0002
 };
 
 
@@ -629,18 +617,18 @@ struct scanning{
  *	802.11g rates are set according to the ieee802.11a-1999 p.14.
  * The bit to enable preamble is set in a seperate define.
  */
-#define DEV_RATE			FIELD32(0x000007ff)
-#define DEV_PREAMBLE			FIELD32(0x00000800)
-#define DEV_RATEMASK			FIELD32(0x00fff000)
-#define DEV_PLCP			FIELD32(0xff000000)
+#define DEV_RATE	FIELD32(0x000007ff)
+#define DEV_PREAMBLE	FIELD32(0x00000800)
+#define DEV_RATEMASK	FIELD32(0x00fff000)
+#define DEV_PLCP	FIELD32(0xff000000)
 
 /*
  * Macro's for creating the device specific rate value.
  */
 #define DEVICE_RATE_VALUE(__rate, __mask, __plcp) \
-	(int) ((((__rate) << DEV_RATE.bit_offset) & DEV_RATE.bit_mask) \
-	| (((__mask) << DEV_RATEMASK.bit_offset) & DEV_RATEMASK.bit_mask) \
-	| (((__plcp) << DEV_PLCP.bit_offset) & DEV_PLCP.bit_mask) )
+	(int) ((((__rate) << DEV_RATE.bit_offset) & DEV_RATE.bit_mask) | \
+	 (((__mask) << DEV_RATEMASK.bit_offset) & DEV_RATEMASK.bit_mask) | \
+	 (((__plcp) << DEV_PLCP.bit_offset) & DEV_PLCP.bit_mask) )
 
 #define DEVICE_RATE_PREAMBLE(__value) \
 	(int)( (__value) | (1 << DEV_PREAMBLE.bit_offset) )
@@ -674,26 +662,24 @@ struct scanning{
  * then the size is multiplied with 10 to make the
  * real rate -> rate argument correction.
  */
-static inline u16
-get_duration(const unsigned int size, const u8 rate)
+static inline u16 get_duration(const unsigned int size, const u8 rate)
 {
 	return ((size * 8 * 10) / rate);
 }
 
-static inline u16
-get_duration_res(const unsigned int size, const u8 rate)
+static inline u16 get_duration_res(const unsigned int size, const u8 rate)
 {
 	return ((size * 8 * 10) % rate);
 }
 
-#define ACK_SIZE			14
-#define IEEE80211_HEADER		24
-#define PLCP				48
-#define BEACON				100
-#define SIFS				10
-#define PREAMBLE			144
-#define SHORT_PREAMBLE			72
-#define SLOT_TIME			20
-#define SHORT_SLOT_TIME			7
+#define ACK_SIZE		14
+#define IEEE80211_HEADER	24
+#define PLCP			48
+#define BEACON			100
+#define SIFS			10
+#define PREAMBLE		144
+#define SHORT_PREAMBLE		72
+#define SLOT_TIME		20
+#define SHORT_SLOT_TIME		7
 
 #endif /* RT2X00_H */
