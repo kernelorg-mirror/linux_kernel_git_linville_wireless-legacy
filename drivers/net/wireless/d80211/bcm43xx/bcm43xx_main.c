@@ -4272,7 +4272,7 @@ static int bcm43xx_add_interface(struct net_device *net_dev,
 			      "(type: 0x%08X, ID: %d, MAC: "
 			      MACSTR ")\n",
 		conf->type, conf->if_id,
-		MAC2STR(conf->mac_addr));
+		MAC2STR((u8 *)conf->mac_addr));
 
 out_unlock:
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
@@ -4303,7 +4303,7 @@ static void bcm43xx_remove_interface(struct net_device *net_dev,
 			      "(type: 0x%08X, ID: %d, MAC: "
 			      MACSTR ")\n",
 		conf->type, conf->if_id,
-		MAC2STR(conf->mac_addr));
+		MAC2STR((u8 *)conf->mac_addr));
 }
 
 static int bcm43xx_config_interface(struct net_device *net_dev,
