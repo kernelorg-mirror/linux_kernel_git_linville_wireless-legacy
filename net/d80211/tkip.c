@@ -286,6 +286,7 @@ int ieee80211_tkip_decrypt_data(struct crypto_tfm *tfm, struct ieee80211_key *ke
 
 	if (only_iv) {
 		res = TKIP_DECRYPT_OK;
+		key->u.tkip.rx_initialized[queue] = 1;
 		goto done;
 	}
 
