@@ -1314,7 +1314,7 @@ acxpci_free_desc_queues(acx_device_t *adev)
 {
 #define ACX_FREE_QUEUE(size, ptr, phyaddr) \
 	if (ptr) { \
-		free_coherent(0, size, ptr, phyaddr); \
+		free_coherent(NULL, size, ptr, phyaddr); \
 		ptr = NULL; \
 		size = 0; \
 	}

@@ -1843,7 +1843,7 @@ acxusb_e_init_module(void)
 ** deregisters this module at the kernel's USB subsystem.
 */
 void __exit
-acxusb_e_cleanup_module()
+acxusb_e_cleanup_module(void)
 {
 	usb_deregister(&acxusb_driver);
 }

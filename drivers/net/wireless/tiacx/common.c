@@ -1748,7 +1748,7 @@ manage_proc_entries(const struct net_device *ndev, int remove)
 		log(L_INIT, "%sing /proc entry %s\n",
 			remove ? "remov" : "creat", procbuf);
 		if (!remove) {
-			if (!create_proc_read_entry(procbuf, 0, 0, proc_funcs[i], adev)) {
+			if (!create_proc_read_entry(procbuf, 0, NULL, proc_funcs[i], adev)) {
 				printk("acx: cannot register /proc entry %s\n", procbuf);
 				return NOT_OK;
 			}
