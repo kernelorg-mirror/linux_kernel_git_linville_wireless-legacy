@@ -3977,10 +3977,10 @@ static void ieee80211_remove_tx_extra(struct ieee80211_local *local,
 	pkt_data->requeue = control->requeue;
 	pkt_data->queue = control->queue;
 
-	if (key == NULL)
-		return;
-
 	hdrlen = ieee80211_get_hdrlen_from_skb(skb);
+
+	if (key == NULL)
+		goto no_key;
 
 	switch (key->alg) {
 	case ALG_WEP:
@@ -3996,7 +3996,7 @@ static void ieee80211_remove_tx_extra(struct ieee80211_local *local,
 		mic_len = CCMP_MIC_LEN;
 		break;
 	default:
-		return;
+		goto no_key;
 	}
 
 	if (skb->len >= mic_len && key->force_sw_encrypt)
@@ -4006,6 +4006,7 @@ static void ieee80211_remove_tx_extra(struct ieee80211_local *local,
 		skb_pull(skb, iv_len);
 	}
 
+no_key:
 	{
 		struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) skb->data;
 		u16 fc = le16_to_cpu(hdr->frame_control);
