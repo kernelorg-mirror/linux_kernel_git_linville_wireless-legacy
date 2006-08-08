@@ -3476,7 +3476,6 @@ static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	hw->modes[0].num_channels = 14;
 	hw->modes[0].num_rates = 12;
 
-
 	/*
 	 * Intitialize 802.11b
 	 * Rates: CCK.

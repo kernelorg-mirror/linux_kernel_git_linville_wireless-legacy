@@ -2128,6 +2128,7 @@ static int rt73usb_tx(struct net_device *net_dev,
 static int rt73usb_reset(struct net_device *net_dev)
 {
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+
 	rt73usb_disable_radio(rt2x00dev);
 	return rt73usb_enable_radio(rt2x00dev);
 }
@@ -2983,7 +2984,6 @@ static int rt73usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	hw->modes[0].mode = MODE_IEEE80211G;
 	hw->modes[0].num_channels = 14;
 	hw->modes[0].num_rates = 12;
-
 
 	/*
 	 * Intitialize 802.11b
