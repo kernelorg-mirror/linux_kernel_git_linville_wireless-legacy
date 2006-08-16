@@ -275,9 +275,8 @@ void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
 			    struct bcm43xx_txhdr *txhdr,
 			    const unsigned char *fragment_data,
 			    const unsigned int fragment_len,
-			    const int is_first_fragment,
-			    const u16 cookie,
-			    struct ieee80211_tx_control *txctl)
+			    struct ieee80211_tx_control *txctl,
+			    const u16 cookie)
 {
 	const struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	const struct ieee80211_hdr *wireless_header = (const struct ieee80211_hdr *)fragment_data;
@@ -347,7 +346,7 @@ void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
 		flags |= 0x10; // FIXME: unknown meaning.
 	if (fallback_ofdm_modulation)
 		flags |= BCM43xx_TXHDRFLAG_FALLBACKOFDM;
-	if (is_first_fragment)
+	if (txctl->first_fragment)
 		flags |= BCM43xx_TXHDRFLAG_FIRSTFRAGMENT;
 
 	/* Set WSEC/RATE field */

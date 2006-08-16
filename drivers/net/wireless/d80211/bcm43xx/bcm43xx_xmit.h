@@ -82,9 +82,8 @@ void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
 			    struct bcm43xx_txhdr *txhdr,
 			    const unsigned char *fragment_data,
 			    const unsigned int fragment_len,
-			    const int is_first_fragment,
-			    const u16 cookie,
-			    struct ieee80211_tx_control *txctl);
+			    struct ieee80211_tx_control *txctl,
+			    const u16 cookie);
 
 /* RX header as received from the hardware. */
 struct bcm43xx_rxhdr {
