@@ -375,7 +375,7 @@ static struct rate_control_ops rate_control_simple = {
 };
 
 
-int __init rate_control_simple_init(void)
+static int __init rate_control_simple_init(void)
 {
 	return ieee80211_rate_control_register(&rate_control_simple);
 }
