@@ -7,8 +7,6 @@
  * published by the Free Software Foundation.
  */
 
-#include <linux/config.h>
-#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/netdevice.h>
@@ -287,11 +285,8 @@ static void * rate_control_simple_alloc(struct ieee80211_local *local)
 {
 	struct global_rate_control *rctrl;
 
-	rctrl = kmalloc(sizeof(*rctrl), GFP_ATOMIC);
-	if (rctrl == NULL) {
-		return NULL;
-	}
-	memset(rctrl, 0, sizeof(*rctrl));
+	rctrl = kzalloc(sizeof(*rctrl), GFP_ATOMIC);
+
 	return rctrl;
 }
 
@@ -312,11 +307,8 @@ static void * rate_control_simple_alloc_sta(void)
 {
 	struct sta_rate_control *rctrl;
 
-	rctrl = kmalloc(sizeof(*rctrl), GFP_ATOMIC);
-	if (rctrl == NULL) {
-		return NULL;
-	}
-	memset(rctrl, 0, sizeof(*rctrl));
+	rctrl = kzalloc(sizeof(*rctrl), GFP_ATOMIC);
+
 	return rctrl;
 }
 
@@ -383,7 +375,7 @@ static struct rate_control_ops rate_control_simple = {
 };
 
 
-int __init rate_control_simple_init(void)
+static int __init rate_control_simple_init(void)
 {
 	return ieee80211_rate_control_register(&rate_control_simple);
 }
