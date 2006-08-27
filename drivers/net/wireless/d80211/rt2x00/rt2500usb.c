@@ -1335,18 +1335,24 @@ static int rt2500usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	ieee80211_start_queues(net_dev);
+	ieee80211_netif_oper(net_dev, NETIF_WAKE);
 
 	return 0;
 }
 
 static void rt2500usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
+	struct net_device *net_dev =
+		usb_get_intfdata(rt2x00dev_usb(rt2x00dev));
 	struct data_ring *ring;
 	u16 reg;
 	unsigned int i;
 
 	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
 		return;
+
+	ieee80211_netif_oper(net_dev, NETIF_STOP);
+	ieee80211_stop_queues(net_dev);
 
 	/*
 	 * Disable LED
@@ -2802,6 +2808,8 @@ static int rt2500usb_probe(struct usb_interface *usb_intf,
 		goto exit_free_device;
 	}
 
+	ieee80211_netif_oper(net_dev, NETIF_ATTACH);
+
 	return 0;
 
 exit_free_device:
@@ -2819,6 +2827,8 @@ static void rt2500usb_disconnect(struct usb_interface *usb_intf)
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
 
 	rt2500usb_disable_radio(rt2x00dev);
+
+	ieee80211_netif_oper(net_dev, NETIF_DETACH);
 
 	rt2500usb_uninitialize(rt2x00dev);
 
@@ -2847,6 +2857,7 @@ static int rt2500usb_suspend(struct usb_interface *usb_intf,
 	 * Disable the radio.
 	 */
 	rt2500usb_disable_radio(rt2x00dev);
+	ieee80211_netif_oper(net_dev, NETIF_DETACH);
 
 	/*
 	 * Set device mode to sleep for power management.
@@ -2898,7 +2909,13 @@ static int rt2500usb_resume(struct usb_interface *usb_intf)
 	/*
 	 * Set device mode to awake for power management.
 	 */
-	return rt2500usb_set_state(rt2x00dev, STATE_AWAKE);
+	status = rt2500usb_set_state(rt2x00dev, STATE_AWAKE);
+	if (status)
+		return status;
+
+	ieee80211_netif_oper(net_dev, NETIF_ATTACH);
+
+	return 0;
 }
 #endif /* CONFIG_PM */
 

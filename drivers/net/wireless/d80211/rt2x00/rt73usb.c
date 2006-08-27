@@ -1600,18 +1600,24 @@ static int rt73usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	ieee80211_start_queues(net_dev);
+	ieee80211_netif_oper(net_dev, NETIF_WAKE);
 
 	return 0;
 }
 
 static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
+	struct net_device *net_dev =
+		usb_get_intfdata(rt2x00dev_usb(rt2x00dev));
 	struct data_ring *ring;
 	u32 reg;
 	unsigned int i;
 
 	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
 		return;
+
+	ieee80211_netif_oper(net_dev, NETIF_STOP);
+	ieee80211_stop_queues(net_dev);
 
 	/*
 	 * Disable LED
@@ -3168,6 +3174,8 @@ static int rt73usb_probe(struct usb_interface *usb_intf,
 		goto exit_free_device;
 	}
 
+	ieee80211_netif_oper(net_dev, NETIF_ATTACH);
+
 	return 0;
 
 exit_free_device:
@@ -3185,6 +3193,8 @@ static void rt73usb_disconnect(struct usb_interface *usb_intf)
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
 
 	rt73usb_disable_radio(rt2x00dev);
+
+	ieee80211_netif_oper(net_dev, NETIF_DETACH);
 
 	rt73usb_uninitialize(rt2x00dev);
 
@@ -3212,6 +3222,7 @@ static int rt73usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	 * Disable the radio.
 	 */
 	rt73usb_disable_radio(rt2x00dev);
+	ieee80211_netif_oper(net_dev, NETIF_DETACH);
 
 	/*
 	 * Set device mode to sleep for power management.
@@ -3263,7 +3274,12 @@ static int rt73usb_resume(struct usb_interface *usb_intf)
 	/*
 	 * Set device mode to awake for power management.
 	 */
-	return rt73usb_set_state(rt2x00dev, STATE_AWAKE);
+	status = rt73usb_set_state(rt2x00dev, STATE_AWAKE);
+	if (status)
+		return status;
+
+	ieee80211_netif_oper(net_dev, NETIF_ATTACH);
+	return 0;
 }
 #endif /* CONFIG_PM */
 
