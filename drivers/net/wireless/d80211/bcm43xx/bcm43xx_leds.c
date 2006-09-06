@@ -40,9 +40,9 @@ static void bcm43xx_led_changestate(struct bcm43xx_led *led)
 
 	assert(index >= 0 && index < BCM43xx_NR_LEDS);
 	assert(led->blink_interval);
-	ledctl = bcm43xx_read16(bcm, BCM43xx_MMIO_GPIO_CONTROL);
+	ledctl = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL);
 	ledctl = (ledctl & mask) ? (ledctl & ~mask) : (ledctl | mask);
-	bcm43xx_write16(bcm, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
 }
 
 static void bcm43xx_led_blink(unsigned long d)
@@ -86,12 +86,12 @@ static void bcm43xx_led_blink_stop(struct bcm43xx_led *led, int sync)
 
 	/* Make sure the LED is turned off. */
 	assert(index >= 0 && index < BCM43xx_NR_LEDS);
-	ledctl = bcm43xx_read16(bcm, BCM43xx_MMIO_GPIO_CONTROL);
+	ledctl = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL);
 	if (led->activelow)
 		ledctl |= (1 << index);
 	else
 		ledctl &= ~(1 << index);
-	bcm43xx_write16(bcm, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
 }
 
 static void bcm43xx_led_init_hardcoded(struct bcm43xx_private *bcm,
@@ -180,7 +180,7 @@ void bcm43xx_leds_update(struct bcm43xx_private *bcm, int activity)
 	unsigned long flags;
 
 	spin_lock_irqsave(&bcm->leds_lock, flags);
-	ledctl = bcm43xx_read16(bcm, BCM43xx_MMIO_GPIO_CONTROL);
+	ledctl = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL);
 	for (i = 0; i < BCM43xx_NR_LEDS; i++) {
 		led = &(bcm->leds[i]);
 
@@ -267,7 +267,7 @@ void bcm43xx_leds_update(struct bcm43xx_private *bcm, int activity)
 		else
 			ledctl &= ~(1 << i);
 	}
-	bcm43xx_write16(bcm, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
 	spin_unlock_irqrestore(&bcm->leds_lock, flags);
 }
 
@@ -280,7 +280,7 @@ void bcm43xx_leds_switch_all(struct bcm43xx_private *bcm, int on)
 	unsigned long flags;
 
 	spin_lock_irqsave(&bcm->leds_lock, flags);
-	ledctl = bcm43xx_read16(bcm, BCM43xx_MMIO_GPIO_CONTROL);
+	ledctl = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL);
 	for (i = 0; i < BCM43xx_NR_LEDS; i++) {
 		led = &(bcm->leds[i]);
 		if (led->behaviour == BCM43xx_LED_INACTIVE)
@@ -294,6 +294,6 @@ void bcm43xx_leds_switch_all(struct bcm43xx_private *bcm, int on)
 		else
 			ledctl &= ~(1 << i);
 	}
-	bcm43xx_write16(bcm, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
 	spin_unlock_irqrestore(&bcm->leds_lock, flags);
 }

@@ -278,14 +278,14 @@ static inline
 u32 bcm43xx_dma_read(struct bcm43xx_dmaring *ring,
 		     u16 offset)
 {
-	return bcm43xx_read32(ring->bcm, ring->mmio_base + offset);
+	return bcm43xx_read32(ring->bcm->wlcore, ring->mmio_base + offset);
 }
 
 static inline
 void bcm43xx_dma_write(struct bcm43xx_dmaring *ring,
 		       u16 offset, u32 value)
 {
-	bcm43xx_write32(ring->bcm, ring->mmio_base + offset, value);
+	bcm43xx_write32(ring->bcm->wlcore, ring->mmio_base + offset, value);
 }
 
 

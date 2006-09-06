@@ -423,10 +423,10 @@ int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_private *bcm,
 	u16 offset;
 
 	offset = dma64 ? BCM43xx_DMA64_RXCTL : BCM43xx_DMA32_RXCTL;
-	bcm43xx_write32(bcm, mmio_base + offset, 0);
+	bcm43xx_write32(bcm->wlcore, mmio_base + offset, 0);
 	for (i = 0; i < 1000; i++) {
 		offset = dma64 ? BCM43xx_DMA64_RXSTATUS : BCM43xx_DMA32_RXSTATUS;
-		value = bcm43xx_read32(bcm, mmio_base + offset);
+		value = bcm43xx_read32(bcm->wlcore, mmio_base + offset);
 		if (dma64) {
 			value &= BCM43xx_DMA64_RXSTAT;
 			if (value == BCM43xx_DMA64_RXSTAT_DISABLED) {
@@ -460,7 +460,7 @@ int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_private *bcm,
 
 	for (i = 0; i < 1000; i++) {
 		offset = dma64 ? BCM43xx_DMA64_TXSTATUS : BCM43xx_DMA32_TXSTATUS;
-		value = bcm43xx_read32(bcm, mmio_base + offset);
+		value = bcm43xx_read32(bcm->wlcore, mmio_base + offset);
 		if (dma64) {
 			value &= BCM43xx_DMA64_TXSTAT;
 			if (value == BCM43xx_DMA64_TXSTAT_DISABLED ||
@@ -477,10 +477,10 @@ int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_private *bcm,
 		udelay(10);
 	}
 	offset = dma64 ? BCM43xx_DMA64_TXCTL : BCM43xx_DMA32_TXCTL;
-	bcm43xx_write32(bcm, mmio_base + offset, 0);
+	bcm43xx_write32(bcm->wlcore, mmio_base + offset, 0);
 	for (i = 0; i < 1000; i++) {
 		offset = dma64 ? BCM43xx_DMA64_TXSTATUS : BCM43xx_DMA32_TXSTATUS;
-		value = bcm43xx_read32(bcm, mmio_base + offset);
+		value = bcm43xx_read32(bcm->wlcore, mmio_base + offset);
 		if (dma64) {
 			value &= BCM43xx_DMA64_TXSTAT;
 			if (value == BCM43xx_DMA64_TXSTAT_DISABLED) {
@@ -832,7 +832,7 @@ int bcm43xx_dma_init(struct bcm43xx_private *bcm)
 	int dma64 = 0;
 	u32 sbtmstatehi;
 
-	sbtmstatehi = bcm43xx_read32(bcm, SSB_TMSHIGH);
+	sbtmstatehi = bcm43xx_read32(bcm->wlcore, SSB_TMSHIGH);
 	if (sbtmstatehi & SSB_TMSHIGH_DMA64)
 		dma64 = 1;
 
@@ -873,7 +873,7 @@ int bcm43xx_dma_init(struct bcm43xx_private *bcm)
 		goto err_destroy_tx5;
 	dma->rx_ring0 = ring;
 
-	if (bcm->ssb.current_core->rev < 5) {
+	if (bcm->wlcore->rev < 5) {
 		ring = bcm43xx_setup_dmaring(bcm, 3, 0, dma64);
 		if (!ring)
 			goto err_destroy_rx0;

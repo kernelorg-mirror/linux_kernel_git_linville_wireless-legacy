@@ -573,10 +573,10 @@ struct bcm43xx_private {
 	/* Pointers to the available cores.
 	 * If a core is not available, this is NULL.
 	 */
-	struct ssb_core *core_80211[ BCM43xx_MAX_80211_CORES ];
-	struct ssb_core *active_80211_core;
-	struct ssb_core *core_chipcommon;
-	struct ssb_core *core_pci;
+	struct ssb_core *wlcores[ BCM43xx_MAX_80211_CORES ];
+	struct ssb_core *wlcore; /* Active 802.11 core */
+	struct ssb_core *chipcommoncore;
+	struct ssb_core *pcicore;
 
 	/* Additional information, specific to the 80211 cores. */
 	struct bcm43xx_corepriv_80211 corepriv_80211[ BCM43xx_MAX_80211_CORES ];
@@ -662,8 +662,8 @@ static inline
 struct bcm43xx_corepriv_80211 *
 bcm43xx_current_80211_priv(struct bcm43xx_private *bcm)
 {
-	assert(bcm->ssb.current_core->cc == SSB_CC_80211);
-	return bcm->ssb.current_core->priv;
+	assert(bcm->wlcore);
+	return bcm->wlcore->priv;
 }
 static inline
 struct bcm43xx_pio * bcm43xx_current_pio(struct bcm43xx_private *bcm)
@@ -722,27 +722,27 @@ int bcm43xx_is_mode(struct bcm43xx_private *bcm, int type)
 }
 
 static inline
-u16 bcm43xx_read16(struct bcm43xx_private *bcm, u16 offset)
+u16 bcm43xx_read16(struct ssb_core *core, u16 offset)
 {
-	return ioread16(bcm->ssb.mmio + ssb_core_offset(&bcm->ssb) + offset);
+	return ssb_read16(core, offset);
 }
 
 static inline
-void bcm43xx_write16(struct bcm43xx_private *bcm, u16 offset, u16 value)
+void bcm43xx_write16(struct ssb_core *core, u16 offset, u16 value)
 {
-	iowrite16(value, bcm->ssb.mmio + ssb_core_offset(&bcm->ssb) + offset);
+	ssb_write16(core, offset, value);
 }
 
 static inline
-u32 bcm43xx_read32(struct bcm43xx_private *bcm, u16 offset)
+u32 bcm43xx_read32(struct ssb_core *core, u16 offset)
 {
-	return ioread32(bcm->ssb.mmio + ssb_core_offset(&bcm->ssb) + offset);
+	return ssb_read32(core, offset);
 }
 
 static inline
-void bcm43xx_write32(struct bcm43xx_private *bcm, u16 offset, u32 value)
+void bcm43xx_write32(struct ssb_core *core, u16 offset, u32 value)
 {
-	iowrite32(value, bcm->ssb.mmio + ssb_core_offset(&bcm->ssb) + offset);
+	ssb_write32(core, offset, value);
 }
 
 static inline

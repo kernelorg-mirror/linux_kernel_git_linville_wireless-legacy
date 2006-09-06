@@ -86,14 +86,14 @@ static inline
 u16 bcm43xx_pio_read(struct bcm43xx_pioqueue *queue,
 		     u16 offset)
 {
-	return bcm43xx_read16(queue->bcm, queue->mmio_base + offset);
+	return bcm43xx_read16(queue->bcm->wlcore, queue->mmio_base + offset);
 }
 
 static inline
 void bcm43xx_pio_write(struct bcm43xx_pioqueue *queue,
 		       u16 offset, u16 value)
 {
-	bcm43xx_write16(queue->bcm, queue->mmio_base + offset, value);
+	bcm43xx_write16(queue->bcm->wlcore, queue->mmio_base + offset, value);
 	mmiowb();
 }
 

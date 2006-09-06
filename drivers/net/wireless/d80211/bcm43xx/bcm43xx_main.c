@@ -227,13 +227,13 @@ static void bcm43xx_ram_write(struct bcm43xx_private *bcm, u16 offset, u32 val)
 
 	assert(offset % 4 == 0);
 
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	if (status & BCM43xx_SBF_XFER_REG_BYTESWAP)
 		val = swab32(val);
 
-	bcm43xx_write32(bcm, BCM43xx_MMIO_RAM_CONTROL, offset);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_RAM_CONTROL, offset);
 	mmiowb();
-	bcm43xx_write32(bcm, BCM43xx_MMIO_RAM_DATA, val);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_RAM_DATA, val);
 }
 
 static inline
@@ -247,7 +247,7 @@ void bcm43xx_shm_control_word(struct bcm43xx_private *bcm,
 	control = routing;
 	control <<= 16;
 	control |= offset;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_SHM_CONTROL, control);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_CONTROL, control);
 }
 
 u32 bcm43xx_shm_read32(struct bcm43xx_private *bcm,
@@ -259,17 +259,19 @@ u32 bcm43xx_shm_read32(struct bcm43xx_private *bcm,
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(bcm, routing, offset >> 2);
-			ret = bcm43xx_read16(bcm, BCM43xx_MMIO_SHM_DATA_UNALIGNED);
+			ret = bcm43xx_read16(bcm->wlcore,
+					     BCM43xx_MMIO_SHM_DATA_UNALIGNED);
 			ret <<= 16;
 			bcm43xx_shm_control_word(bcm, routing, (offset >> 2) + 1);
-			ret |= bcm43xx_read16(bcm, BCM43xx_MMIO_SHM_DATA);
+			ret |= bcm43xx_read16(bcm->wlcore,
+					      BCM43xx_MMIO_SHM_DATA);
 
 			return ret;
 		}
 		offset >>= 2;
 	}
 	bcm43xx_shm_control_word(bcm, routing, offset);
-	ret = bcm43xx_read32(bcm, BCM43xx_MMIO_SHM_DATA);
+	ret = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA);
 
 	return ret;
 }
@@ -283,14 +285,15 @@ u16 bcm43xx_shm_read16(struct bcm43xx_private *bcm,
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(bcm, routing, offset >> 2);
-			ret = bcm43xx_read16(bcm, BCM43xx_MMIO_SHM_DATA_UNALIGNED);
+			ret = bcm43xx_read16(bcm->wlcore,
+					     BCM43xx_MMIO_SHM_DATA_UNALIGNED);
 
 			return ret;
 		}
 		offset >>= 2;
 	}
 	bcm43xx_shm_control_word(bcm, routing, offset);
-	ret = bcm43xx_read16(bcm, BCM43xx_MMIO_SHM_DATA);
+	ret = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_SHM_DATA);
 
 	return ret;
 }
@@ -304,12 +307,12 @@ void bcm43xx_shm_write32(struct bcm43xx_private *bcm,
 			/* Unaligned access */
 			bcm43xx_shm_control_word(bcm, routing, offset >> 2);
 			mmiowb();
-			bcm43xx_write16(bcm, BCM43xx_MMIO_SHM_DATA_UNALIGNED,
+			bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_SHM_DATA_UNALIGNED,
 					(value >> 16) & 0xffff);
 			mmiowb();
 			bcm43xx_shm_control_word(bcm, routing, (offset >> 2) + 1);
 			mmiowb();
-			bcm43xx_write16(bcm, BCM43xx_MMIO_SHM_DATA,
+			bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_SHM_DATA,
 					value & 0xffff);
 			return;
 		}
@@ -317,7 +320,7 @@ void bcm43xx_shm_write32(struct bcm43xx_private *bcm,
 	}
 	bcm43xx_shm_control_word(bcm, routing, offset);
 	mmiowb();
-	bcm43xx_write32(bcm, BCM43xx_MMIO_SHM_DATA, value);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA, value);
 }
 
 void bcm43xx_shm_write16(struct bcm43xx_private *bcm,
@@ -329,7 +332,7 @@ void bcm43xx_shm_write16(struct bcm43xx_private *bcm,
 			/* Unaligned access */
 			bcm43xx_shm_control_word(bcm, routing, offset >> 2);
 			mmiowb();
-			bcm43xx_write16(bcm, BCM43xx_MMIO_SHM_DATA_UNALIGNED,
+			bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_SHM_DATA_UNALIGNED,
 					value);
 			return;
 		}
@@ -337,7 +340,7 @@ void bcm43xx_shm_write16(struct bcm43xx_private *bcm,
 	}
 	bcm43xx_shm_control_word(bcm, routing, offset);
 	mmiowb();
-	bcm43xx_write16(bcm, BCM43xx_MMIO_SHM_DATA, value);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_SHM_DATA, value);
 }
 
 void bcm43xx_tsf_read(struct bcm43xx_private *bcm, u64 *tsf)
@@ -348,13 +351,13 @@ void bcm43xx_tsf_read(struct bcm43xx_private *bcm, u64 *tsf)
 	 * We try to be atomic here, by restaring the read process,
 	 * if any of the high registers changed (overflew).
 	 */
-	if (bcm->ssb.current_core->rev >= 3) {
+	if (bcm->wlcore->rev >= 3) {
 		u32 low, high, high2;
 
 		do {
-			high = bcm43xx_read32(bcm, BCM43xx_MMIO_REV3PLUS_TSF_HIGH);
-			low = bcm43xx_read32(bcm, BCM43xx_MMIO_REV3PLUS_TSF_LOW);
-			high2 = bcm43xx_read32(bcm, BCM43xx_MMIO_REV3PLUS_TSF_HIGH);
+			high = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_REV3PLUS_TSF_HIGH);
+			low = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_REV3PLUS_TSF_LOW);
+			high2 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_REV3PLUS_TSF_HIGH);
 		} while (unlikely(high != high2));
 
 		*tsf = high;
@@ -366,14 +369,14 @@ void bcm43xx_tsf_read(struct bcm43xx_private *bcm, u64 *tsf)
 		u16 test1, test2, test3;
 
 		do {
-			v3 = bcm43xx_read16(bcm, BCM43xx_MMIO_TSF_3);
-			v2 = bcm43xx_read16(bcm, BCM43xx_MMIO_TSF_2);
-			v1 = bcm43xx_read16(bcm, BCM43xx_MMIO_TSF_1);
-			v0 = bcm43xx_read16(bcm, BCM43xx_MMIO_TSF_0);
+			v3 = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_TSF_3);
+			v2 = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_TSF_2);
+			v1 = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_TSF_1);
+			v0 = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_TSF_0);
 
-			test3 = bcm43xx_read16(bcm, BCM43xx_MMIO_TSF_3);
-			test2 = bcm43xx_read16(bcm, BCM43xx_MMIO_TSF_2);
-			test1 = bcm43xx_read16(bcm, BCM43xx_MMIO_TSF_1);
+			test3 = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_TSF_3);
+			test2 = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_TSF_2);
+			test1 = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_TSF_1);
 		} while (v3 != test3 || v2 != test2 || v1 != test1);
 
 		*tsf = v3;
@@ -392,9 +395,9 @@ static void bcm43xx_time_lock(struct bcm43xx_private *bcm)
 {
 	u32 status;
 
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	status |= BCM43xx_SBF_TIME_UPDATE;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, status);
 	mmiowb();
 }
 
@@ -402,9 +405,9 @@ static void bcm43xx_time_unlock(struct bcm43xx_private *bcm)
 {
 	u32 status;
 
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	status &= ~BCM43xx_SBF_TIME_UPDATE;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, status);
 }
 
 static void bcm43xx_tsf_write_locked(struct bcm43xx_private *bcm, u64 tsf)
@@ -413,30 +416,30 @@ static void bcm43xx_tsf_write_locked(struct bcm43xx_private *bcm, u64 tsf)
 	 * First zero out the low register, so we have a full
 	 * register-overflow duration to complete the operation.
 	 */
-	if (bcm->ssb.current_core->rev >= 3) {
+	if (bcm->wlcore->rev >= 3) {
 		u32 lo = (tsf & 0x00000000FFFFFFFFULL);
 		u32 hi = (tsf & 0xFFFFFFFF00000000ULL) >> 32;
 
-		bcm43xx_write32(bcm, BCM43xx_MMIO_REV3PLUS_TSF_LOW, 0);
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_REV3PLUS_TSF_LOW, 0);
 		mmiowb();
-		bcm43xx_write32(bcm, BCM43xx_MMIO_REV3PLUS_TSF_HIGH, hi);
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_REV3PLUS_TSF_HIGH, hi);
 		mmiowb();
-		bcm43xx_write32(bcm, BCM43xx_MMIO_REV3PLUS_TSF_LOW, lo);
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_REV3PLUS_TSF_LOW, lo);
 	} else {
 		u16 v0 = (tsf & 0x000000000000FFFFULL);
 		u16 v1 = (tsf & 0x00000000FFFF0000ULL) >> 16;
 		u16 v2 = (tsf & 0x0000FFFF00000000ULL) >> 32;
 		u16 v3 = (tsf & 0xFFFF000000000000ULL) >> 48;
 
-		bcm43xx_write16(bcm, BCM43xx_MMIO_TSF_0, 0);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_TSF_0, 0);
 		mmiowb();
-		bcm43xx_write16(bcm, BCM43xx_MMIO_TSF_3, v3);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_TSF_3, v3);
 		mmiowb();
-		bcm43xx_write16(bcm, BCM43xx_MMIO_TSF_2, v2);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_TSF_2, v2);
 		mmiowb();
-		bcm43xx_write16(bcm, BCM43xx_MMIO_TSF_1, v1);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_TSF_1, v1);
 		mmiowb();
-		bcm43xx_write16(bcm, BCM43xx_MMIO_TSF_0, v0);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_TSF_0, v0);
 	}
 }
 
@@ -482,17 +485,17 @@ void bcm43xx_macfilter_set(struct bcm43xx_private *bcm,
 	u16 data;
 
 	offset |= 0x0020;
-	bcm43xx_write16(bcm, BCM43xx_MMIO_MACFILTER_CONTROL, offset);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_MACFILTER_CONTROL, offset);
 
 	data = mac[0];
 	data |= mac[1] << 8;
-	bcm43xx_write16(bcm, BCM43xx_MMIO_MACFILTER_DATA, data);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_MACFILTER_DATA, data);
 	data = mac[2];
 	data |= mac[3] << 8;
-	bcm43xx_write16(bcm, BCM43xx_MMIO_MACFILTER_DATA, data);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_MACFILTER_DATA, data);
 	data = mac[4];
 	data |= mac[5] << 8;
-	bcm43xx_write16(bcm, BCM43xx_MMIO_MACFILTER_DATA, data);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_MACFILTER_DATA, data);
 }
 
 static void bcm43xx_macfilter_clear(struct bcm43xx_private *bcm,
@@ -537,7 +540,7 @@ static void bcm43xx_set_slot_time(struct bcm43xx_private *bcm, u16 slot_time)
 	/* slot_time is in usec. */
 	if (bcm43xx_current_phy(bcm)->type != BCM43xx_PHYTYPE_G)
 		return;
-	bcm43xx_write16(bcm, 0x684, 510 + slot_time);
+	bcm43xx_write16(bcm->wlcore, 0x684, 510 + slot_time);
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0010, slot_time);
 }
 
@@ -556,12 +559,12 @@ static void bcm43xx_short_slot_timing_disable(struct bcm43xx_private *bcm)
 /* Enable a Generic IRQ. "mask" is the mask of which IRQs to enable.
  * Returns the _previously_ enabled IRQ mask.
  */
-static inline u32 bcm43xx_interrupt_enable(struct bcm43xx_private *bcm, u32 mask)
+static inline u32 bcm43xx_interrupt_enable(struct ssb_core *core, u32 mask)
 {
 	u32 old_mask;
 
-	old_mask = bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_MASK);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_MASK, old_mask | mask);
+	old_mask = bcm43xx_read32(core, BCM43xx_MMIO_GEN_IRQ_MASK);
+	bcm43xx_write32(core, BCM43xx_MMIO_GEN_IRQ_MASK, old_mask | mask);
 
 	return old_mask;
 }
@@ -569,12 +572,12 @@ static inline u32 bcm43xx_interrupt_enable(struct bcm43xx_private *bcm, u32 mask
 /* Disable a Generic IRQ. "mask" is the mask of which IRQs to disable.
  * Returns the _previously_ enabled IRQ mask.
  */
-static inline u32 bcm43xx_interrupt_disable(struct bcm43xx_private *bcm, u32 mask)
+static inline u32 bcm43xx_interrupt_disable(struct ssb_core *core, u32 mask)
 {
 	u32 old_mask;
 
-	old_mask = bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_MASK);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_MASK, old_mask & ~mask);
+	old_mask = bcm43xx_read32(core, BCM43xx_MMIO_GEN_IRQ_MASK);
+	bcm43xx_write32(core, BCM43xx_MMIO_GEN_IRQ_MASK, old_mask & ~mask);
 
 	return old_mask;
 }
@@ -599,8 +602,8 @@ static int bcm43xx_disable_interrupts_sync(struct bcm43xx_private *bcm)
 		spin_unlock_irqrestore(&bcm->irq_lock, flags);
 		return -EBUSY;
 	}
-	bcm43xx_interrupt_disable(bcm, BCM43xx_IRQ_ALL);
-	bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_MASK); /* flush */
+	bcm43xx_interrupt_disable(bcm->wlcore, BCM43xx_IRQ_ALL);
+	bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_MASK); /* flush */
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
 	bcm43xx_synchronize_irq(bcm);
 
@@ -624,11 +627,13 @@ static int bcm43xx_read_radioinfo(struct bcm43xx_private *bcm)
 		else
 			radio_id = 0x5205017F;
 	} else {
-		bcm43xx_write16(bcm, BCM43xx_MMIO_RADIO_CONTROL, BCM43xx_RADIOCTL_ID);
-		radio_id = bcm43xx_read16(bcm, BCM43xx_MMIO_RADIO_DATA_HIGH);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_RADIO_CONTROL,
+				BCM43xx_RADIOCTL_ID);
+		radio_id = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_RADIO_DATA_HIGH);
 		radio_id <<= 16;
-		bcm43xx_write16(bcm, BCM43xx_MMIO_RADIO_CONTROL, BCM43xx_RADIOCTL_ID);
-		radio_id |= bcm43xx_read16(bcm, BCM43xx_MMIO_RADIO_DATA_LOW);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_RADIO_CONTROL,
+				BCM43xx_RADIOCTL_ID);
+		radio_id |= bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_RADIO_DATA_LOW);
 	}
 
 	manufact = (radio_id & 0x00000FFF);
@@ -755,7 +760,7 @@ void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm)
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	unsigned int i, max_loop;
-	u16 value = 0;
+	u16 value;
 	u32 buffer[5] = {
 		0x00000000,
 		0x00D40000,
@@ -782,35 +787,36 @@ void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm)
 	for (i = 0; i < 5; i++)
 		bcm43xx_ram_write(bcm, i * 4, buffer[i]);
 
-	bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD); /* dummy read */
+	bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD); /* dummy read */
 
-	bcm43xx_write16(bcm, 0x0568, 0x0000);
-	bcm43xx_write16(bcm, 0x07C0, 0x0000);
-	bcm43xx_write16(bcm, 0x050C, ((phy->type == BCM43xx_PHYTYPE_A) ? 1 : 0));
-	bcm43xx_write16(bcm, 0x0508, 0x0000);
-	bcm43xx_write16(bcm, 0x050A, 0x0000);
-	bcm43xx_write16(bcm, 0x054C, 0x0000);
-	bcm43xx_write16(bcm, 0x056A, 0x0014);
-	bcm43xx_write16(bcm, 0x0568, 0x0826);
-	bcm43xx_write16(bcm, 0x0500, 0x0000);
-	bcm43xx_write16(bcm, 0x0502, 0x0030);
+	bcm43xx_write16(bcm->wlcore, 0x0568, 0x0000);
+	bcm43xx_write16(bcm->wlcore, 0x07C0, 0x0000);
+	value = ((phy->type == BCM43xx_PHYTYPE_A) ? 1 : 0);
+	bcm43xx_write16(bcm->wlcore, 0x050C, value);
+	bcm43xx_write16(bcm->wlcore, 0x0508, 0x0000);
+	bcm43xx_write16(bcm->wlcore, 0x050A, 0x0000);
+	bcm43xx_write16(bcm->wlcore, 0x054C, 0x0000);
+	bcm43xx_write16(bcm->wlcore, 0x056A, 0x0014);
+	bcm43xx_write16(bcm->wlcore, 0x0568, 0x0826);
+	bcm43xx_write16(bcm->wlcore, 0x0500, 0x0000);
+	bcm43xx_write16(bcm->wlcore, 0x0502, 0x0030);
 
 	if (radio->version == 0x2050 && radio->revision <= 0x5)
 		bcm43xx_radio_write16(bcm, 0x0051, 0x0017);
 	for (i = 0x00; i < max_loop; i++) {
-		value = bcm43xx_read16(bcm, 0x050E);
+		value = bcm43xx_read16(bcm->wlcore, 0x050E);
 		if (value & 0x0080)
 			break;
 		udelay(10);
 	}
 	for (i = 0x00; i < 0x0A; i++) {
-		value = bcm43xx_read16(bcm, 0x050E);
+		value = bcm43xx_read16(bcm->wlcore, 0x050E);
 		if (value & 0x0400)
 			break;
 		udelay(10);
 	}
 	for (i = 0x00; i < 0x0A; i++) {
-		value = bcm43xx_read16(bcm, 0x0690);
+		value = bcm43xx_read16(bcm->wlcore, 0x0690);
 		if (!(value & 0x0100))
 			break;
 		udelay(10);
@@ -859,7 +865,7 @@ static void keymac_write(struct bcm43xx_private *bcm,
 		return;
 
 	index -= 4;
-	if (bcm->ssb.current_core->rev >= 5) {
+	if (bcm->wlcore->rev >= 5) {
 		bcm43xx_shm_write32(bcm,
 				    BCM43xx_SHM_HWMAC,
 				    index * 2,
@@ -908,7 +914,7 @@ static void bcm43xx_clear_keys(struct bcm43xx_private *bcm)
 	unsigned int i,j, nr_keys = 54;
 	u16 offset;
 
-	if (bcm->ssb.current_core->rev < 5)
+	if (bcm->wlcore->rev < 5)
 		nr_keys = 16;
 	assert(nr_keys <= ARRAY_SIZE(bcm->key));
 
@@ -932,7 +938,7 @@ void bcm43xx_wireless_core_reset(struct bcm43xx_private *bcm, int connect_phy)
 {
 	u32 flags = 0x00040000;
 
-	if ((ssb_core_is_enabled(&bcm->ssb)) &&
+	if ((ssb_core_is_enabled(bcm->wlcore)) &&
 	    !bcm43xx_using_pio(bcm)) {
 //FIXME: Do we _really_ want #ifndef CONFIG_BCM947XX here?
 #if 0
@@ -943,23 +949,23 @@ void bcm43xx_wireless_core_reset(struct bcm43xx_private *bcm, int connect_phy)
 		bcm43xx_dmacontroller_tx_reset(bcm, BCM43xx_MMIO_DMA3_BASE);
 		bcm43xx_dmacontroller_tx_reset(bcm, BCM43xx_MMIO_DMA4_BASE);
 		bcm43xx_dmacontroller_rx_reset(bcm, BCM43xx_MMIO_DMA1_BASE);
-		if (bcm->ssb.current_core->rev < 5)
+		if (bcm->wlcore->rev < 5)
 			bcm43xx_dmacontroller_rx_reset(bcm, BCM43xx_MMIO_DMA4_BASE);
 #endif
 #endif
 	}
 	if (bcm43xx_status(bcm) == BCM43xx_STAT_SHUTTINGDOWN) {
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
-		                bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD)
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
+		                bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 				& ~(BCM43xx_SBF_MAC_ENABLED | 0x00000002));
 	} else {
 		if (connect_phy)
 			flags |= 0x20000000;
 		bcm43xx_phy_connect(bcm, connect_phy);
-		ssb_core_enable(&bcm->ssb, flags);
-		bcm43xx_write16(bcm, 0x03E6, 0x0000);
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
-				bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD)
+		ssb_core_enable(bcm->wlcore, flags);
+		bcm43xx_write16(bcm->wlcore, 0x03E6, 0x0000);
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
+				bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 				| BCM43xx_SBF_400);
 	}
 }
@@ -967,8 +973,8 @@ void bcm43xx_wireless_core_reset(struct bcm43xx_private *bcm, int connect_phy)
 static void bcm43xx_wireless_core_disable(struct bcm43xx_private *bcm)
 {
 	bcm43xx_radio_turn_off(bcm);
-	bcm43xx_write16(bcm, 0x03E6, 0x00F4);
-	ssb_core_disable(&bcm->ssb, 0);
+	bcm43xx_write16(bcm->wlcore, 0x03E6, 0x00F4);
+	ssb_core_disable(bcm->wlcore, 0);
 }
 
 /* Mark the current 80211 core inactive. */
@@ -976,17 +982,17 @@ static void bcm43xx_wireless_core_mark_inactive(struct bcm43xx_private *bcm)
 {
 	u32 sbtmstatelow;
 
-	bcm43xx_interrupt_disable(bcm, BCM43xx_IRQ_ALL);
+	bcm43xx_interrupt_disable(bcm->wlcore, BCM43xx_IRQ_ALL);
 	bcm43xx_radio_turn_off(bcm);
-	sbtmstatelow = bcm43xx_read32(bcm, SSB_TMSLOW);
+	sbtmstatelow = bcm43xx_read32(bcm->wlcore, SSB_TMSLOW);
 	sbtmstatelow &= 0xDFF5FFFF;
 	sbtmstatelow |= 0x000A0000;
-	bcm43xx_write32(bcm, SSB_TMSLOW, sbtmstatelow);
+	bcm43xx_write32(bcm->wlcore, SSB_TMSLOW, sbtmstatelow);
 	udelay(1);
-	sbtmstatelow = bcm43xx_read32(bcm, SSB_TMSLOW);
+	sbtmstatelow = bcm43xx_read32(bcm->wlcore, SSB_TMSLOW);
 	sbtmstatelow &= 0xFFF5FFFF;
 	sbtmstatelow |= 0x00080000;
-	bcm43xx_write32(bcm, SSB_TMSLOW, sbtmstatelow);
+	bcm43xx_write32(bcm->wlcore, SSB_TMSLOW, sbtmstatelow);
 	udelay(1);
 }
 
@@ -997,10 +1003,10 @@ static void handle_irq_transmit_status(struct bcm43xx_private *bcm)
 	struct bcm43xx_xmitstatus stat;
 
 	while (1) {
-		v0 = bcm43xx_read32(bcm, BCM43xx_MMIO_XMITSTAT_0);
+		v0 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_XMITSTAT_0);
 		if (!v0)
 			break;
-		v1 = bcm43xx_read32(bcm, BCM43xx_MMIO_XMITSTAT_1);
+		v1 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_XMITSTAT_1);
 
 		stat.cookie = (v0 >> 16) & 0x0000FFFF;
 		tmp = (u16)((v0 & 0xFFF0) | ((v0 & 0xF) >> 1));
@@ -1029,9 +1035,10 @@ static void bcm43xx_generate_noise_sample(struct bcm43xx_private *bcm)
 {
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x408, 0x7F7F);
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x40A, 0x7F7F);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD,
-			bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD) | (1 << 4));
-	assert(bcm->noisecalc.core_at_start == bcm->ssb.current_core);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD,
+			bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD)
+			| (1 << 4));
+	assert(bcm->noisecalc.core_at_start == bcm->wlcore);
 	assert(bcm->noisecalc.channel_at_start == bcm43xx_current_radio(bcm)->channel);
 }
 
@@ -1041,7 +1048,7 @@ static void bcm43xx_calculate_link_quality(struct bcm43xx_private *bcm)
 
 	if (bcm->noisecalc.calculation_running)
 		return;
-	bcm->noisecalc.core_at_start = bcm->ssb.current_core;
+	bcm->noisecalc.core_at_start = bcm->wlcore;
 	bcm->noisecalc.channel_at_start = bcm43xx_current_radio(bcm)->channel;
 	bcm->noisecalc.calculation_running = 1;
 	bcm->noisecalc.nr_samples = 0;
@@ -1060,7 +1067,7 @@ static void handle_irq_noise(struct bcm43xx_private *bcm)
 	/* Bottom half of Link Quality calculation. */
 
 	assert(bcm->noisecalc.calculation_running);
-	if (bcm->noisecalc.core_at_start != bcm->ssb.current_core ||
+	if (bcm->noisecalc.core_at_start != bcm->wlcore ||
 	    bcm->noisecalc.channel_at_start != radio->channel)
 		goto drop_calculation;
 	tmp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED, 0x408);
@@ -1141,8 +1148,8 @@ static void handle_irq_reg124(struct bcm43xx_private *bcm)
 {
 	if (!bcm->reg124_set_0x4)
 		return;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD,
-			bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD)
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD,
+			bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD)
 			| 0x4);
 }
 
@@ -1153,12 +1160,12 @@ static void handle_irq_pmq(struct bcm43xx_private *bcm)
 	//TODO: AP mode.
 
 	while (1) {
-		tmp = bcm43xx_read32(bcm, BCM43xx_MMIO_PS_STATUS);
+		tmp = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_PS_STATUS);
 		if (!(tmp & 0x00000008))
 			break;
 	}
 	/* 16bit write is odd, but correct. */
-	bcm43xx_write16(bcm, BCM43xx_MMIO_PS_STATUS, 0x0002);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_PS_STATUS, 0x0002);
 }
 
 static void bcm43xx_write_template_common(struct bcm43xx_private *bcm,
@@ -1361,9 +1368,9 @@ static void bcm43xx_update_templates(struct bcm43xx_private *bcm)
 	bcm43xx_write_probe_resp_template(bcm, 0x268, 0x4A,
 					  BCM43xx_CCK_RATE_11MB);
 
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD);
 	status |= 0x03;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD, status);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD, status);
 }
 
 static void bcm43xx_refresh_templates(struct bcm43xx_private *bcm,
@@ -1402,11 +1409,11 @@ static void bcm43xx_set_ssid(struct bcm43xx_private *bcm,
 static void bcm43xx_set_beacon_int(struct bcm43xx_private *bcm, u16 beacon_int)
 {
 	bcm43xx_time_lock(bcm);
-	if (bcm->ssb.current_core->rev >= 3) {
-		bcm43xx_write32(bcm, 0x188, (beacon_int << 16));
+	if (bcm->wlcore->rev >= 3) {
+		bcm43xx_write32(bcm->wlcore, 0x188, (beacon_int << 16));
 	} else {
-		bcm43xx_write16(bcm, 0x606, (beacon_int >> 6));
-		bcm43xx_write16(bcm, 0x610, beacon_int);
+		bcm43xx_write16(bcm->wlcore, 0x606, (beacon_int >> 6));
+		bcm43xx_write16(bcm->wlcore, 0x610, beacon_int);
 	}
 	bcm43xx_time_unlock(bcm);
 }
@@ -1416,11 +1423,11 @@ static void handle_irq_beacon(struct bcm43xx_private *bcm)
 	u32 status;
 
 	bcm->irq_savedstate &= ~BCM43xx_IRQ_BEACON;
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD);
 
 	if (!bcm->cached_beacon || ((status & 0x1) && (status & 0x2))) {
 		/* ACK beacon IRQ. */
-		bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON,
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON,
 				BCM43xx_IRQ_BEACON);
 		bcm->irq_savedstate |= BCM43xx_IRQ_BEACON;
 		if (bcm->cached_beacon)
@@ -1432,13 +1439,15 @@ static void handle_irq_beacon(struct bcm43xx_private *bcm)
 		bcm43xx_write_beacon_template(bcm, 0x68, 0x18,
 					      BCM43xx_CCK_RATE_1MB);
 		status |= 0x1;
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD, status);
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD,
+				status);
 	}
 	if (!(status & 0x2)) {
 		bcm43xx_write_beacon_template(bcm, 0x468, 0x1A,
 					      BCM43xx_CCK_RATE_1MB);
 		status |= 0x2;
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS2_BITFIELD, status);
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD,
+				status);
 	}
 }
 
@@ -1573,7 +1582,7 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 
 	if (!modparam_noleds)
 		bcm43xx_leds_update(bcm, activity);
-	bcm43xx_interrupt_enable(bcm, bcm->irq_savedstate);
+	bcm43xx_interrupt_enable(bcm->wlcore, bcm->irq_savedstate);
 	mmiowb();
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
 }
@@ -1583,7 +1592,7 @@ static void pio_irq_workaround(struct bcm43xx_private *bcm,
 {
 	u16 rxctl;
 
-	rxctl = bcm43xx_read16(bcm, base + BCM43xx_PIO_RXCTL);
+	rxctl = bcm43xx_read16(bcm->wlcore, base + BCM43xx_PIO_RXCTL);
 	if (rxctl & BCM43xx_PIO_RXCTL_DATAAVAILABLE)
 		bcm->dma_reason[queueidx] |= BCM43xx_DMAIRQ_RX_DONE;
 	else
@@ -1593,7 +1602,7 @@ static void pio_irq_workaround(struct bcm43xx_private *bcm,
 static void bcm43xx_interrupt_ack(struct bcm43xx_private *bcm, u32 reason)
 {
 	if (bcm43xx_using_pio(bcm) &&
-	    (bcm->ssb.current_core->rev < 3) &&
+	    (bcm->wlcore->rev < 3) &&
 	    (!(reason & BCM43xx_IRQ_PIO_WORKAROUND))) {
 		/* Apply a PIO specific workaround to the dma_reasons */
 		pio_irq_workaround(bcm, BCM43xx_MMIO_PIO1_BASE, 0);
@@ -1602,19 +1611,19 @@ static void bcm43xx_interrupt_ack(struct bcm43xx_private *bcm, u32 reason)
 		pio_irq_workaround(bcm, BCM43xx_MMIO_PIO4_BASE, 3);
 	}
 
-	bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON, reason);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON, reason);
 
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA0_REASON,
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA0_REASON,
 			bcm->dma_reason[0]);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA1_REASON,
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA1_REASON,
 			bcm->dma_reason[1]);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA2_REASON,
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA2_REASON,
 			bcm->dma_reason[2]);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA3_REASON,
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA3_REASON,
 			bcm->dma_reason[3]);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA4_REASON,
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA4_REASON,
 			bcm->dma_reason[4]);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA5_REASON,
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA5_REASON,
 			bcm->dma_reason[5]);
 }
 
@@ -1631,34 +1640,34 @@ static irqreturn_t bcm43xx_interrupt_handler(int irq, void *dev_id, struct pt_re
 	spin_lock(&bcm->irq_lock);
 
 	assert(bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZED);
-	assert(bcm->ssb.current_core->cc == SSB_CC_80211);
+	assert(bcm->wlcore->cc == SSB_CC_80211);
 
-	reason = bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON);
+	reason = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
 	if (reason == 0xffffffff) {
 		/* irq not for us (shared irq) */
 		ret = IRQ_NONE;
 		goto out;
 	}
-	reason &= bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_MASK);
+	reason &= bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_MASK);
 	if (!reason)
 		goto out;
 
-	bcm->dma_reason[0] = bcm43xx_read32(bcm, BCM43xx_MMIO_DMA0_REASON)
+	bcm->dma_reason[0] = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_DMA0_REASON)
 			     & 0x0001DC00;
-	bcm->dma_reason[1] = bcm43xx_read32(bcm, BCM43xx_MMIO_DMA1_REASON)
+	bcm->dma_reason[1] = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_DMA1_REASON)
 			     & 0x0000DC00;
-	bcm->dma_reason[2] = bcm43xx_read32(bcm, BCM43xx_MMIO_DMA2_REASON)
+	bcm->dma_reason[2] = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_DMA2_REASON)
 			     & 0x0000DC00;
-	bcm->dma_reason[3] = bcm43xx_read32(bcm, BCM43xx_MMIO_DMA3_REASON)
+	bcm->dma_reason[3] = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_DMA3_REASON)
 			     & 0x0001DC00;
-	bcm->dma_reason[4] = bcm43xx_read32(bcm, BCM43xx_MMIO_DMA4_REASON)
+	bcm->dma_reason[4] = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_DMA4_REASON)
 			     & 0x0000DC00;
-	bcm->dma_reason[5] = bcm43xx_read32(bcm, BCM43xx_MMIO_DMA5_REASON)
+	bcm->dma_reason[5] = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_DMA5_REASON)
 			     & 0x0000DC00;
 
 	bcm43xx_interrupt_ack(bcm, reason);
 	/* disable all IRQs. They are enabled again in the bottom half. */
-	bcm->irq_savedstate = bcm43xx_interrupt_disable(bcm, BCM43xx_IRQ_ALL);
+	bcm->irq_savedstate = bcm43xx_interrupt_disable(bcm->wlcore, BCM43xx_IRQ_ALL);
 	/* save the reason code and call our bottom half. */
 	bcm->irq_reason = reason;
 	tasklet_schedule(&bcm->isr_tasklet);
@@ -1688,7 +1697,7 @@ static void bcm43xx_release_firmware(struct bcm43xx_private *bcm, int force)
 static int bcm43xx_request_firmware(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
-	u8 rev = bcm->ssb.current_core->rev;
+	u8 rev = bcm->wlcore->rev;
 	int err = 0;
 	int nr;
 	char buf[22 + sizeof(modparam_fwpostfix) - 1] = { 0 };
@@ -1770,7 +1779,8 @@ static int bcm43xx_request_firmware(struct bcm43xx_private *bcm)
 
 			switch (phy->type) {
 			case BCM43xx_PHYTYPE_A:
-				sbtmstatehigh = bcm43xx_read32(bcm, SSB_TMSHIGH);
+				sbtmstatehigh = bcm43xx_read32(bcm->wlcore,
+							       SSB_TMSHIGH);
 				if (sbtmstatehigh & 0x00010000)
 					nr = 9;
 				else
@@ -1822,7 +1832,7 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 	len = phy->ucode->size / sizeof(u32);
 	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_UCODE, 0x0000);
 	for (i = 0; i < len; i++) {
-		bcm43xx_write32(bcm, BCM43xx_MMIO_SHM_DATA,
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA,
 				be32_to_cpu(data[i]));
 		udelay(10);
 	}
@@ -1831,10 +1841,10 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 	data = (u32 *)(phy->pcm->data);
 	len = phy->pcm->size / sizeof(u32);
 	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_PCM, 0x01ea);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_SHM_DATA, 0x00004000);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA, 0x00004000);
 	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_PCM, 0x01eb);
 	for (i = 0; i < len; i++) {
-		bcm43xx_write32(bcm, BCM43xx_MMIO_SHM_DATA,
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA,
 				be32_to_cpu(data[i]));
 		udelay(10);
 	}
@@ -1858,9 +1868,9 @@ static int bcm43xx_write_initvals(struct bcm43xx_private *bcm,
 		if (size == 2) {
 			if (unlikely(value & 0xFFFF0000))
 				goto err_format;
-			bcm43xx_write16(bcm, offset, (u16)value);
+			bcm43xx_write16(bcm->wlcore, offset, (u16)value);
 		} else if (size == 4) {
-			bcm43xx_write32(bcm, offset, value);
+			bcm43xx_write32(bcm->wlcore, offset, value);
 		} else
 			goto err_format;
 	}
@@ -1915,50 +1925,22 @@ static int bcm43xx_initialize_irq(struct bcm43xx_private *bcm)
 	return err;
 }
 
-/* Switch to the core used to write the GPIO register.
- * This is either the ChipCommon, or the PCI core.
- */
-static int switch_to_gpio_core(struct bcm43xx_private *bcm)
-{
-	int err = -ENODEV;
-
-	/* Where to find the GPIO register depends on the chipset.
-	 * If it has a ChipCommon, its register at offset 0x6c is the GPIO
-	 * control register. Otherwise the register at offset 0x6c in the
-	 * PCI core is the GPIO control register.
-	 */
-	if (bcm->core_chipcommon) {
-		err = ssb_switch_core(&bcm->ssb, bcm->core_chipcommon);
-		if (err)
-			goto out;
-	} else if (bcm->core_pci) {
-		err = ssb_switch_core(&bcm->ssb, bcm->core_pci);
-		if (err)
-			goto out;
-	} else {
-		printk(KERN_ERR PFX "gpio error: "
-				    "Neither ChipCommon nor PCI core available!\n");
-	}
-out:
-	return err;
-}
-
 /* Initialize the GPIOs
  * http://bcm-specs.sipsolutions.net/GPIO
  */
 static int bcm43xx_gpio_init(struct bcm43xx_private *bcm)
 {
-	struct ssb_core *old_core;
-	int err;
+	struct ssb_core *gpiocore;
 	u32 mask, set;
 
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
-			bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD)
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
+			bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 			& 0xFFFF3FFF);
 
 	bcm43xx_leds_switch_all(bcm, 0);
-	bcm43xx_write16(bcm, BCM43xx_MMIO_GPIO_MASK,
-			bcm43xx_read16(bcm, BCM43xx_MMIO_GPIO_MASK) | 0x000F);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_GPIO_MASK,
+			bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_GPIO_MASK)
+			| 0x000F);
 
 	mask = 0x0000001F;
 	set = 0x0000000F;
@@ -1967,48 +1949,37 @@ static int bcm43xx_gpio_init(struct bcm43xx_private *bcm)
 		set |= 0x0060;
 	}
 	if (0 /* FIXME: conditional unknown */) {
-		bcm43xx_write16(bcm, BCM43xx_MMIO_GPIO_MASK,
-				bcm43xx_read16(bcm, BCM43xx_MMIO_GPIO_MASK)
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_GPIO_MASK,
+				bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_GPIO_MASK)
 				| 0x0100);
 		mask |= 0x0180;
 		set |= 0x0180;
 	}
 	if (bcm->sprom.r1.boardflags_lo & BCM43xx_BFL_PACTRL) {
-		bcm43xx_write16(bcm, BCM43xx_MMIO_GPIO_MASK,
-				bcm43xx_read16(bcm, BCM43xx_MMIO_GPIO_MASK)
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_GPIO_MASK,
+				bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_GPIO_MASK)
 				| 0x0200);
 		mask |= 0x0200;
 		set |= 0x0200;
 	}
-	if (bcm->ssb.current_core->rev >= 2)
+	if (bcm->wlcore->rev >= 2)
 		mask  |= 0x0010; /* FIXME: This is redundant. */
 
-	old_core = bcm->ssb.current_core;
-	err = switch_to_gpio_core(bcm);
-	if (err)
-		goto out;
-	bcm43xx_write32(bcm, BCM43xx_GPIO_CONTROL,
-	                (bcm43xx_read32(bcm, BCM43xx_GPIO_CONTROL) & mask) | set);
-	err = ssb_switch_core(&bcm->ssb, old_core);
-out:
-	return err;
+	gpiocore = bcm->chipcommoncore ? : bcm->pcicore;
+	bcm43xx_write32(gpiocore, BCM43xx_GPIO_CONTROL,
+	                (bcm43xx_read32(gpiocore, BCM43xx_GPIO_CONTROL)
+			 & mask) | set);
+
+	return 0;
 }
 
 /* Turn off all GPIO stuff. Call this on module unload, for example. */
-static int bcm43xx_gpio_cleanup(struct bcm43xx_private *bcm)
+static void bcm43xx_gpio_cleanup(struct bcm43xx_private *bcm)
 {
-	struct ssb_core *old_core;
-	int err;
+	struct ssb_core *gpiocore;
 
-	old_core = bcm->ssb.current_core;
-	err = switch_to_gpio_core(bcm);
-	if (err)
-		return err;
-	bcm43xx_write32(bcm, BCM43xx_GPIO_CONTROL, 0x00000000);
-	err = ssb_switch_core(&bcm->ssb, old_core);
-	assert(err == 0);
-
-	return 0;
+	gpiocore = bcm->chipcommoncore ? : bcm->pcicore;
+	bcm43xx_write32(gpiocore, BCM43xx_GPIO_CONTROL, 0x00000000);
 }
 
 /* http://bcm-specs.sipsolutions.net/EnableMac */
@@ -2017,12 +1988,13 @@ void bcm43xx_mac_enable(struct bcm43xx_private *bcm)
 	bcm->mac_suspended--;
 	assert(bcm->mac_suspended >= 0);
 	if (bcm->mac_suspended == 0) {
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
-		                bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD)
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
+		                bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 				| BCM43xx_SBF_MAC_ENABLED);
-		bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON, BCM43xx_IRQ_READY);
-		bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD); /* dummy read */
-		bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON,
+				BCM43xx_IRQ_READY);
+		bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD); /* dummy read */
+		bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 		bcm43xx_power_saving_ctl_bits(bcm, -1, -1);
 	}
 }
@@ -2036,12 +2008,12 @@ void bcm43xx_mac_suspend(struct bcm43xx_private *bcm)
 	assert(bcm->mac_suspended >= 0);
 	if (bcm->mac_suspended == 0) {
 		bcm43xx_power_saving_ctl_bits(bcm, -1, 1);
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
-		                bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD)
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
+		                bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 				& ~BCM43xx_SBF_MAC_ENABLED);
-		bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
+		bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 		for (i = 10000; i; i--) {
-			tmp = bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON);
+			tmp = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
 			if (tmp & BCM43xx_IRQ_READY)
 				goto out;
 			udelay(1);
@@ -2057,7 +2029,7 @@ static void bcm43xx_select_opmode(struct bcm43xx_private *bcm)
 	u32 status;
 	u16 value;
 
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	/* Reset status to default STA mode */
 	status &= ~BCM43xx_SBF_MODE_AP;
 	status &= ~BCM43xx_SBF_MODE_MONITOR;
@@ -2090,7 +2062,7 @@ static void bcm43xx_select_opmode(struct bcm43xx_private *bcm)
 /* FIXME: Always enable promisc mode, until we get the MAC filters working correctly. */
 status |= BCM43xx_SBF_MODE_PROMISC;
 
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, status);
 
 	value = 0x0002;
 	if ((status & BCM43xx_SBF_MODE_NOTADHOC) &&
@@ -2100,7 +2072,7 @@ status |= BCM43xx_SBF_MODE_PROMISC;
 		else
 			value = 0x0032;
 	}
-	bcm43xx_write16(bcm, 0x0612, value);
+	bcm43xx_write16(bcm->wlcore, 0x0612, value);
 }
 
 static void bcm43xx_rate_memory_write(struct bcm43xx_private *bcm,
@@ -2165,7 +2137,7 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 	u32 value32;
 	u16 value16;
 
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
 			BCM43xx_SBF_CORE_READY
 			| BCM43xx_SBF_400);
 
@@ -2174,11 +2146,11 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 		goto out;
 	bcm43xx_upload_microcode(bcm);
 
-	bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON, 0xFFFFFFFF);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, 0x00020402);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON, 0xFFFFFFFF);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, 0x00020402);
 	i = 0;
 	while (1) {
-		value32 = bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON);
+		value32 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
 		if (value32 == BCM43xx_IRQ_READY)
 			break;
 		i++;
@@ -2189,7 +2161,7 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 		}
 		udelay(10);
 	}
-	bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
+	bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 
 	err = bcm43xx_gpio_init(bcm);
 	if (err)
@@ -2199,7 +2171,7 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 		goto err_gpio_cleanup;
 	bcm43xx_radio_turn_on(bcm);
 
-	bcm43xx_write16(bcm, 0x03E6, 0x0000);
+	bcm43xx_write16(bcm->wlcore, 0x03E6, 0x0000);
 	err = bcm43xx_phy_init(bcm);
 	if (err)
 		goto err_radio_off;
@@ -2212,30 +2184,30 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 	bcm43xx_phy_set_antenna_diversity(bcm);
 	bcm43xx_radio_set_txantenna(bcm, BCM43xx_RADIO_TXANTENNA_DEFAULT);
 	if (phy->type == BCM43xx_PHYTYPE_B) {
-		value16 = bcm43xx_read16(bcm, 0x005E);
+		value16 = bcm43xx_read16(bcm->wlcore, 0x005E);
 		value16 |= 0x0004;
-		bcm43xx_write16(bcm, 0x005E, value16);
+		bcm43xx_write16(bcm->wlcore, 0x005E, value16);
 	}
-	bcm43xx_write32(bcm, 0x0100, 0x01000000);
-	if (bcm->ssb.current_core->rev < 5)
-		bcm43xx_write32(bcm, 0x010C, 0x01000000);
+	bcm43xx_write32(bcm->wlcore, 0x0100, 0x01000000);
+	if (bcm->wlcore->rev < 5)
+		bcm43xx_write32(bcm->wlcore, 0x010C, 0x01000000);
 
-	value32 = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	value32 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	value32 &= ~ BCM43xx_SBF_MODE_NOTADHOC;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, value32);
-	value32 = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, value32);
+	value32 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	value32 |= BCM43xx_SBF_MODE_NOTADHOC;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, value32);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, value32);
 
-	value32 = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	value32 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	value32 |= 0x100000;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, value32);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, value32);
 
 	if (bcm43xx_using_pio(bcm)) {
-		bcm43xx_write32(bcm, 0x0210, 0x00000100);
-		bcm43xx_write32(bcm, 0x0230, 0x00000100);
-		bcm43xx_write32(bcm, 0x0250, 0x00000100);
-		bcm43xx_write32(bcm, 0x0270, 0x00000100);
+		bcm43xx_write32(bcm->wlcore, 0x0210, 0x00000100);
+		bcm43xx_write32(bcm->wlcore, 0x0230, 0x00000100);
+		bcm43xx_write32(bcm->wlcore, 0x0250, 0x00000100);
+		bcm43xx_write32(bcm->wlcore, 0x0270, 0x00000100);
 		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0034, 0x0000);
 	}
 
@@ -2246,28 +2218,29 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 	/* Initially set the wireless operation mode. */
 	bcm43xx_select_opmode(bcm);
 
-	if (bcm->ssb.current_core->rev < 3) {
-		bcm43xx_write16(bcm, 0x060E, 0x0000);
-		bcm43xx_write16(bcm, 0x0610, 0x8000);
-		bcm43xx_write16(bcm, 0x0604, 0x0000);
-		bcm43xx_write16(bcm, 0x0606, 0x0200);
+	if (bcm->wlcore->rev < 3) {
+		bcm43xx_write16(bcm->wlcore, 0x060E, 0x0000);
+		bcm43xx_write16(bcm->wlcore, 0x0610, 0x8000);
+		bcm43xx_write16(bcm->wlcore, 0x0604, 0x0000);
+		bcm43xx_write16(bcm->wlcore, 0x0606, 0x0200);
 	} else {
-		bcm43xx_write32(bcm, 0x0188, 0x80000000);
-		bcm43xx_write32(bcm, 0x018C, 0x02000000);
+		bcm43xx_write32(bcm->wlcore, 0x0188, 0x80000000);
+		bcm43xx_write32(bcm->wlcore, 0x018C, 0x02000000);
 	}
-	bcm43xx_write32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON, 0x00004000);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA0_IRQ_MASK, 0x0001DC00);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA1_IRQ_MASK, 0x0000DC00);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA2_IRQ_MASK, 0x0000DC00);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA3_IRQ_MASK, 0x0001DC00);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA4_IRQ_MASK, 0x0000DC00);
-	bcm43xx_write32(bcm, BCM43xx_MMIO_DMA5_IRQ_MASK, 0x0000DC00);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON, 0x00004000);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA0_IRQ_MASK, 0x0001DC00);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA1_IRQ_MASK, 0x0000DC00);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA2_IRQ_MASK, 0x0000DC00);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA3_IRQ_MASK, 0x0001DC00);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA4_IRQ_MASK, 0x0000DC00);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_DMA5_IRQ_MASK, 0x0000DC00);
 
-	value32 = bcm43xx_read32(bcm, SSB_TMSLOW);
+	value32 = bcm43xx_read32(bcm->wlcore, SSB_TMSLOW);
 	value32 |= 0x00100000;
-	bcm43xx_write32(bcm, SSB_TMSLOW, value32);
+	bcm43xx_write32(bcm->wlcore, SSB_TMSLOW, value32);
 
-	bcm43xx_write16(bcm, BCM43xx_MMIO_POWERUP_DELAY, bcm43xx_pctl_powerup_delay(bcm));
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_POWERUP_DELAY,
+			bcm43xx_pctl_powerup_delay(bcm));
 
 	assert(err == 0);
 	dprintk(KERN_INFO PFX "Chip initialized\n");
@@ -2303,10 +2276,10 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 	u32 sbimconfiglow;
 	u8 limit;
 
-	assert(bcm->core_pci);
-	if (bcm->core_pci->cc == SSB_CC_PCI &&
-	    bcm->core_pci->rev <= 5) {
-		sbimconfiglow = bcm43xx_read32(bcm, SSB_IMCFGLO);
+	assert(bcm->pcicore);
+	if (bcm->pcicore->cc == SSB_CC_PCI &&
+	    bcm->pcicore->rev <= 5) {
+		sbimconfiglow = bcm43xx_read32(bcm->wlcore, SSB_IMCFGLO);
 		sbimconfiglow &= ~SSB_IMCFGLO_REQTO;
 		sbimconfiglow &= ~SSB_IMCFGLO_SERTO;
 		if (bcm->bustype == BCM43xx_BUSTYPE_PCI)
@@ -2315,7 +2288,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 			sbimconfiglow |= 0x53;
 		else
 			assert(0);
-		bcm43xx_write32(bcm, SSB_IMCFGLO, sbimconfiglow);
+		bcm43xx_write32(bcm->wlcore, SSB_IMCFGLO, sbimconfiglow);
 	}
 
 	bcm43xx_phy_calibrate(bcm);
@@ -2323,7 +2296,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 	if (err)
 		goto out;
 
-	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0016, bcm->ssb.current_core->rev);
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0016, bcm->wlcore->rev);
 	ucodeflags = bcm43xx_shm_read32(bcm, BCM43xx_SHM_SHARED, BCM43xx_UCODEFLAGS_OFFSET);
 
 	if (0 /*FIXME: which condition has to be used here? */)
@@ -2374,8 +2347,8 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 
 	bcm43xx_write_mac_bssid_templates(bcm);
 
-	if (bcm->ssb.current_core->rev >= 5)
-		bcm43xx_write16(bcm, 0x043C, 0x000C);
+	if (bcm->wlcore->rev >= 5)
+		bcm43xx_write16(bcm->wlcore, 0x043C, 0x000C);
 
 	if (active_wlcore) {
 		if (bcm43xx_using_pio(bcm))
@@ -2385,7 +2358,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 		if (err)
 			goto err_chip_cleanup;
 	}
-	bcm43xx_write16(bcm, 0x0612, 0x0050);
+	bcm43xx_write16(bcm->wlcore, 0x0612, 0x0050);
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0416, 0x0050);
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0414, 0x01F4);
 
@@ -2524,7 +2497,7 @@ static void bcm43xx_periodic_work_handler(void *d)
 		bcm43xx_mac_suspend(bcm);
 		if (bcm43xx_using_pio(bcm))
 			bcm43xx_pio_freeze_txqueues(bcm);
-		savedirqs = bcm43xx_interrupt_disable(bcm, BCM43xx_IRQ_ALL);
+		savedirqs = bcm43xx_interrupt_disable(bcm->wlcore, BCM43xx_IRQ_ALL);
 		spin_unlock_irqrestore(&bcm->irq_lock, flags);
 		bcm43xx_synchronize_irq(bcm);
 	} else {
@@ -2540,7 +2513,7 @@ static void bcm43xx_periodic_work_handler(void *d)
 	if (badness > BADNESS_LIMIT) {
 		spin_lock_irqsave(&bcm->irq_lock, flags);
 		tasklet_enable(&bcm->isr_tasklet);
-		bcm43xx_interrupt_enable(bcm, savedirqs);
+		bcm43xx_interrupt_enable(bcm->wlcore, savedirqs);
 		if (bcm43xx_using_pio(bcm))
 			bcm43xx_pio_thaw_txqueues(bcm);
 		bcm43xx_mac_enable(bcm);
@@ -2565,36 +2538,28 @@ static void bcm43xx_periodic_tasks_setup(struct bcm43xx_private *bcm)
 	schedule_work(work);
 }
 
-static int bcm43xx_shutdown_all_wireless_cores(struct bcm43xx_private *bcm)
+static void bcm43xx_shutdown_all_wireless_cores(struct bcm43xx_private *bcm)
 {
-	int ret = 0;
-	int i, err;
+	int i;
 	struct ssb_core *core;
 	struct bcm43xx_corepriv_80211 *wlpriv;
 
 	bcm43xx_set_status(bcm, BCM43xx_STAT_SHUTTINGDOWN);
 	for (i = 0; i < bcm->nr_80211_available; i++) {
-		core = bcm->core_80211[i];
+		core = bcm->wlcores[i];
 		wlpriv = core->priv;
 		if (!wlpriv->initialized)
 			continue;
-		err = ssb_switch_core(&bcm->ssb, core);
-		if (err) {
-			dprintk(KERN_ERR PFX "shutdown_all_wireless_cores "
-					     "switch_core failed (%d)\n", err);
-			ret = err;
-			continue;
+bcm->wlcore = core;
+		if (core == bcm->wlcore) {
+			bcm43xx_interrupt_disable(core, BCM43xx_IRQ_ALL);
+			bcm43xx_read32(core, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 		}
-		bcm43xx_interrupt_disable(bcm, BCM43xx_IRQ_ALL);
-		bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 		bcm43xx_wireless_core_cleanup(bcm);
-		if (core == bcm->active_80211_core)
-			bcm->active_80211_core = NULL;
 	}
+	bcm->wlcore = NULL;
 	free_irq(bcm->irq, bcm);
 	bcm43xx_set_status(bcm, BCM43xx_STAT_UNINIT);
-
-	return ret;
 }
 
 /* This is the opposite of bcm43xx_init_board() */
@@ -2612,11 +2577,13 @@ static void bcm43xx_free_board(struct bcm43xx_private *bcm)
 
 /* Validate chip access
  * http://bcm-specs.sipsolutions.net/ValidateChipAccess */
-static int bcm43xx_validate_chip(struct bcm43xx_private *bcm)
+static int bcm43xx_validate_chip(struct bcm43xx_private *bcm,
+				 struct ssb_core *core)
 {
 	u32 value;
 	u32 shm_backup;
 
+bcm->wlcore = core;//FIXME
 	shm_backup = bcm43xx_shm_read32(bcm, BCM43xx_SHM_SHARED, 0x0000);
 	bcm43xx_shm_write32(bcm, BCM43xx_SHM_SHARED, 0x0000, 0xAA5555AA);
 	if (bcm43xx_shm_read32(bcm, BCM43xx_SHM_SHARED, 0x0000) != 0xAA5555AA)
@@ -2626,11 +2593,11 @@ static int bcm43xx_validate_chip(struct bcm43xx_private *bcm)
 		goto error;
 	bcm43xx_shm_write32(bcm, BCM43xx_SHM_SHARED, 0x0000, shm_backup);
 
-	value = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	value = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	if ((value | 0x80000000) != 0x80000400)
 		goto error;
 
-	value = bcm43xx_read32(bcm, BCM43xx_MMIO_GEN_IRQ_REASON);
+	value = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
 	if (value != 0x00000000)
 		goto error;
 
@@ -2711,18 +2678,18 @@ static int bcm43xx_probe_cores(struct bcm43xx_private *bcm)
 		goto out;
 
 	bcm->nr_80211_available = 0;
-	bcm->active_80211_core = NULL;
+	bcm->wlcore = NULL;
 	for (i = 0; i < ssb->nr_cores; i++) {
 		core = &(ssb->cores[i]);
 
 		switch (core->cc) {
 		case SSB_CC_PCI:
 		case SSB_CC_PCIE:
-			if (bcm->core_pci) {
+			if (bcm->pcicore) {
 				printk(KERN_WARNING PFX "Multiple PCI cores found.\n");
 				break;
 			}
-			bcm->core_pci = core;
+			bcm->pcicore = core;
 			break;
 		case SSB_CC_80211:
 			if (bcm->nr_80211_available == BCM43xx_MAX_80211_CORES) {
@@ -2744,7 +2711,7 @@ static int bcm43xx_probe_cores(struct bcm43xx_private *bcm)
 				}
 			}
 
-			bcm->core_80211[bcm->nr_80211_available] = core;
+			bcm->wlcores[bcm->nr_80211_available] = core;
 			priv_80211 = &(bcm->corepriv_80211[bcm->nr_80211_available]);
 			bcm->nr_80211_available++;
 
@@ -2763,23 +2730,19 @@ static int bcm43xx_probe_cores(struct bcm43xx_private *bcm)
 			bcm43xx_init_struct_radioinfo(&priv_80211->radio);
 			break;
 		case SSB_CC_CHIPCOMMON:
-			if (bcm->core_chipcommon) {
+			if (bcm->chipcommoncore) {
 				printk(KERN_WARNING PFX "Multiple CHIPCOMMON cores found.\n");
 				break;
 			}
-			bcm->core_chipcommon = core;
+			bcm->chipcommoncore = core;
 			break;
 		}
 	}
-	if (!bcm->core_80211[0]) {
+	if (!bcm->wlcores[0]) {
 		printk(KERN_ERR PFX "Error: No 80211 core found!\n");
 		err = -ENODEV;
 		goto out;
 	}
-	err = ssb_switch_core(ssb, bcm->core_80211[0]);
-	if (err)
-		goto out;
-
 out:
 	return err;
 }
@@ -2878,7 +2841,7 @@ static int bcm43xx_setup_modes(struct bcm43xx_private *bcm)
 	ieee->num_modes = 0;
 
 	for (i = 0; i < bcm->nr_80211_available; i++) {
-		core = bcm->core_80211[i];
+		core = bcm->wlcores[i];
 		wlpriv = core->priv;
 
 		switch (wlpriv->phy.type) {
@@ -2978,8 +2941,6 @@ static void prepare_priv_for_init(struct bcm43xx_private *bcm)
 	struct ssb_core *core;
 	struct bcm43xx_corepriv_80211 *wlpriv;
 
-	assert(!bcm->active_80211_core);
-
 	bcm43xx_set_status(bcm, BCM43xx_STAT_INITIALIZING);
 
 	/* Flags */
@@ -2991,7 +2952,7 @@ static void prepare_priv_for_init(struct bcm43xx_private *bcm)
 
 	/* Wireless core data */
 	for (i = 0; i < bcm->nr_80211_available; i++) {
-		core = bcm->core_80211[i];
+		core = bcm->wlcores[i];
 		wlpriv = core->priv;
 		assert(wlpriv == &(bcm->corepriv_80211[i]));
 
@@ -3018,7 +2979,7 @@ static int wireless_core_up(struct bcm43xx_private *bcm,
 {
 	int err;
 
-	if (!ssb_core_is_enabled(&bcm->ssb))
+	if (!ssb_core_is_enabled(bcm->wlcore))
 		bcm43xx_wireless_core_reset(bcm, 1);
 	if (!active_wlcore)
 		bcm43xx_wireless_core_mark_inactive(bcm);
@@ -3050,12 +3011,12 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 	if (phytype < 0) {
 		/* If no phytype is requested, select the first core. */
 		assert(bcm->nr_80211_available != 0);
-		wlpriv = bcm->core_80211[0]->priv;
+		wlpriv = bcm->wlcores[0]->priv;
 		phytype = wlpriv->phy.type;
 	}
 	/* Find the requested core. */
 	for (i = 0; i < bcm->nr_80211_available; i++) {
-		core = bcm->core_80211[i];
+		core = bcm->wlcores[i];
 		wlpriv = core->priv;
 		if (wlpriv->phy.type == phytype) {
 			active_core = core;
@@ -3071,7 +3032,7 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 		ieee80211_stop_queue(bcm->net_dev, i);
 	ieee80211_netif_oper(bcm->net_dev, NETIF_DETACH);
 
-	if (bcm->active_80211_core) {
+	if (bcm->wlcore) {
 		/* We already selected a wl core in the past.
 		 * So first clean up everything.
 		 */
@@ -3080,15 +3041,15 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 		err = bcm43xx_disable_interrupts_sync(bcm);
 		assert(!err);
 		tasklet_enable(&bcm->isr_tasklet);
-		err = bcm43xx_shutdown_all_wireless_cores(bcm);
-		if (err)
-			goto error;
+		bcm43xx_shutdown_all_wireless_cores(bcm);
 		/* Ok, everything down, continue to re-initialize. */
 		bcm43xx_set_status(bcm, BCM43xx_STAT_INITIALIZING);
 	}
 
+bcm->wlcore = active_core;//FIXME
 	/* Reset all data structures. */
 	prepare_priv_for_init(bcm);
+bcm->wlcore = NULL;
 
 	err = bcm43xx_pctl_set_clock(bcm, BCM43xx_PCTL_CLK_FAST);
 	if (err)
@@ -3096,17 +3057,12 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 
 	/* Mark all unused cores "inactive". */
 	for (i = 0; i < bcm->nr_80211_available; i++) {
-		core = bcm->core_80211[i];
+		core = bcm->wlcores[i];
 		wlpriv = core->priv;
+bcm->wlcore = core;
 
 		if (core == active_core)
 			continue;
-		err = ssb_switch_core(&bcm->ssb, core);
-		if (err) {
-			dprintk(KERN_ERR PFX "Could not switch to inactive "
-					     "802.11 core (%d)\n", err);
-			goto error;
-		}
 		err = wireless_core_up(bcm, 0);
 		if (err) {
 			dprintk(KERN_ERR PFX "core_up for inactive 802.11 core "
@@ -3116,20 +3072,15 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 		adjust_active_sbtmstatelow = 1;
 	}
 
+bcm->wlcore = active_core;
 	/* Now initialize the active 802.11 core. */
-	err = ssb_switch_core(&bcm->ssb, active_core);
-	if (err) {
-		dprintk(KERN_ERR PFX "Could not switch to active "
-				     "802.11 core (%d)\n", err);
-		goto error;
-	}
 	if (adjust_active_sbtmstatelow &&
 	    active_wlpriv->phy.type == BCM43xx_PHYTYPE_G) {
 		u32 sbtmstatelow;
 
-		sbtmstatelow = bcm43xx_read32(bcm, SSB_TMSLOW);
+		sbtmstatelow = bcm43xx_read32(bcm->wlcore, SSB_TMSLOW);
 		sbtmstatelow |= 0x20000000;
-		bcm43xx_write32(bcm, SSB_TMSLOW, sbtmstatelow);
+		bcm43xx_write32(bcm->wlcore, SSB_TMSLOW, sbtmstatelow);
 	}
 	err = wireless_core_up(bcm, 1);
 	if (err) {
@@ -3140,7 +3091,6 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 	err = bcm43xx_pctl_set_clock(bcm, BCM43xx_PCTL_CLK_DYNAMIC);
 	if (err)
 		goto error;
-	bcm->active_80211_core = active_core;
 
 	bcm43xx_macfilter_clear(bcm, BCM43xx_MACFILTER_ASSOC);
 	bcm43xx_macfilter_set(bcm, BCM43xx_MACFILTER_SELF, (u8 *)(bcm->net_dev->dev_addr));
@@ -3158,7 +3108,7 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 	err = bcm43xx_initialize_irq(bcm);
 	if (err)
 		goto error;
-	bcm43xx_interrupt_enable(bcm, bcm->irq_savedstate);
+	bcm43xx_interrupt_enable(bcm->wlcore, bcm->irq_savedstate);
 
 	dprintk(KERN_INFO PFX "Selected 802.11 core (phytype %d)\n",
 		active_wlpriv->phy.type);
@@ -3241,7 +3191,7 @@ static int bcm43xx_read_phyinfo(struct bcm43xx_private *bcm)
 	int phy_rev_ok = 1;
 	void *p;
 
-	value = bcm43xx_read16(bcm, BCM43xx_MMIO_PHY_VER);
+	value = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_PHY_VER);
 
 	phy_version = (value & 0xF000) >> 12;
 	phy_type = (value & 0x0F00) >> 8;
@@ -3372,7 +3322,7 @@ static int bcm43xx_attach_board(struct bcm43xx_private *bcm,
 	/* Attach all IO cores to the backplane. */
 	coremask = 0;
 	for (i = 0; i < bcm->nr_80211_available; i++)
-		coremask |= (1 << bcm->core_80211[i]->index);
+		coremask |= (1 << bcm->wlcores[i]->index);
 	err = ssb_cores_connect(&bcm->ssb, coremask);
 	if (err) {
 		printk(KERN_ERR PFX "Could not connect cores\n");
@@ -3387,11 +3337,7 @@ static int bcm43xx_attach_board(struct bcm43xx_private *bcm,
 		goto err_chipset_detach;
 
 	for (i = 0; i < bcm->nr_80211_available; i++) {
-		err = ssb_switch_core(&bcm->ssb, bcm->core_80211[i]);
-		assert(err != -ENODEV);
-		if (err)
-			goto err_80211_unwind;
-
+bcm->wlcore = bcm->wlcores[i];
 		/* Enable the selected wireless core.
 		 * Connect PHY only on the first core.
 		 */
@@ -3405,7 +3351,7 @@ static int bcm43xx_attach_board(struct bcm43xx_private *bcm,
 		if (err && (i == 0))
 			goto err_80211_unwind;
 
-		err = bcm43xx_validate_chip(bcm);
+		err = bcm43xx_validate_chip(bcm, bcm->wlcore);
 		if (err && (i == 0))
 			goto err_80211_unwind;
 
@@ -3425,6 +3371,7 @@ static int bcm43xx_attach_board(struct bcm43xx_private *bcm,
 	bcm43xx_setup_modes(bcm);
 
 	assert(err == 0);
+bcm->wlcore = NULL;
 out:
 	return err;
 
@@ -3547,12 +3494,12 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 
 	/* Hide/Show the SSID (AP mode only). */
 	if (conf->ssid_hidden) {
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
-				bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD)
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
+				bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 				| BCM43xx_SBF_NO_SSID_BCAST);
 	} else {
-		bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD,
-				bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD)
+		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD,
+				bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 				& ~BCM43xx_SBF_NO_SSID_BCAST);
 	}
 

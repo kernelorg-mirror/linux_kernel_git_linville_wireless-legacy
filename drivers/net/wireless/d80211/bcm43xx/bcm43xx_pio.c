@@ -315,7 +315,7 @@ struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_private *bcm,
 
 	queue->bcm = bcm;
 	queue->mmio_base = pio_mmio_base;
-	queue->need_workarounds = (bcm->ssb.current_core->rev < 3);
+	queue->need_workarounds = (bcm->wlcore->rev < 3);
 
 	INIT_LIST_HEAD(&queue->txfree);
 	INIT_LIST_HEAD(&queue->txqueue);
@@ -323,11 +323,11 @@ struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_private *bcm,
 	tasklet_init(&queue->txtask, tx_tasklet,
 		     (unsigned long)queue);
 
-	value = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	value = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	value &= ~BCM43xx_SBF_XFER_REG_BYTESWAP;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, value);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, value);
 
-	qsize = bcm43xx_read16(bcm, queue->mmio_base + BCM43xx_PIO_TXQBUFSIZE);
+	qsize = bcm43xx_read16(bcm->wlcore, queue->mmio_base + BCM43xx_PIO_TXQBUFSIZE);
 	if (qsize == 0) {
 		printk(KERN_ERR PFX "ERROR: This card does not support PIO "
 				    "operation mode. Please use DMA mode "
@@ -419,7 +419,7 @@ int bcm43xx_pio_init(struct bcm43xx_private *bcm)
 		goto err_destroy2;
 	pio->queue3 = queue;
 
-	if (bcm->ssb.current_core->rev < 3)
+	if (bcm->wlcore->rev < 3)
 		bcm->irq_savedstate |= BCM43xx_IRQ_PIO_WORKAROUND;
 
 	dprintk(KERN_INFO PFX "PIO initialized\n");

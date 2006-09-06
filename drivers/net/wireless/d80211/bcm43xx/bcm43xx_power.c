@@ -41,8 +41,7 @@ static int bcm43xx_pctl_get_slowclksrc(struct bcm43xx_private *bcm)
 	u32 tmp;
 	int err;
 
-	assert(bcm->ssb.current_core == bcm->core_chipcommon);
-	if (bcm->ssb.current_core->rev < 6) {
+	if (bcm->chipcommoncore->rev < 6) {
 		if (bcm->bustype == BCM43xx_BUSTYPE_PCMCIA ||
 		    bcm->bustype == BCM43xx_BUSTYPE_SB)
 			return BCM43xx_PCTL_CLKSRC_XTALOS;
@@ -54,8 +53,9 @@ static int bcm43xx_pctl_get_slowclksrc(struct bcm43xx_private *bcm)
 			return BCM43xx_PCTL_CLKSRC_XTALOS;
 		}
 	}
-	if (bcm->ssb.current_core->rev < 10) {
-		tmp = bcm43xx_read32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL);
+	if (bcm->chipcommoncore->rev < 10) {
+		tmp = bcm43xx_read32(bcm->chipcommoncore,
+				     SSB_CHIPCOMMON_SLOWCLKCTL);
 		tmp &= 0x7;
 		if (tmp == 0)
 			return BCM43xx_PCTL_CLKSRC_LOPWROS;
@@ -79,11 +79,8 @@ static int bcm43xx_pctl_clockfreqlimit(struct bcm43xx_private *bcm,
 	int divisor;
 	u32 tmp;
 
-	assert(bcm->ssb.chipcommon_capabilities & SSB_CHIPCOMMON_CAP_PCTL);
-	assert(bcm->ssb.current_core == bcm->core_chipcommon);
-
 	clocksrc = bcm43xx_pctl_get_slowclksrc(bcm);
-	if (bcm->ssb.current_core->rev < 6) {
+	if (bcm->chipcommoncore->rev < 6) {
 		switch (clocksrc) {
 		case BCM43xx_PCTL_CLKSRC_PCI:
 			divisor = 64;
@@ -95,14 +92,15 @@ static int bcm43xx_pctl_clockfreqlimit(struct bcm43xx_private *bcm,
 			assert(0);
 			divisor = 1;
 		}
-	} else if (bcm->ssb.current_core->rev < 10) {
+	} else if (bcm->chipcommoncore->rev < 10) {
 		switch (clocksrc) {
 		case BCM43xx_PCTL_CLKSRC_LOPWROS:
 			divisor = 1;
 			break;
 		case BCM43xx_PCTL_CLKSRC_XTALOS:
 		case BCM43xx_PCTL_CLKSRC_PCI:
-			tmp = bcm43xx_read32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL);
+			tmp = bcm43xx_read32(bcm->chipcommoncore,
+					     SSB_CHIPCOMMON_SLOWCLKCTL);
 			divisor = ((tmp & 0xFFFF0000) >> 16) + 1;
 			divisor *= 4;
 			break;
@@ -111,7 +109,8 @@ static int bcm43xx_pctl_clockfreqlimit(struct bcm43xx_private *bcm,
 			divisor = 1;
 		}
 	} else {
-		tmp = bcm43xx_read32(bcm, SSB_CHIPCOMMON_SYSCLKCTL);
+		tmp = bcm43xx_read32(bcm->chipcommoncore,
+				     SSB_CHIPCOMMON_SYSCLKCTL);
 		divisor = ((tmp & 0xFFFF0000) >> 16) + 1;
 		divisor *= 4;
 	}
@@ -150,72 +149,54 @@ static int bcm43xx_pctl_clockfreqlimit(struct bcm43xx_private *bcm,
  */
 int bcm43xx_pctl_init(struct bcm43xx_private *bcm)
 {
-	int err, maxfreq;
-	struct ssb_core *old_core;
+	int maxfreq;
 
-	if (!bcm->core_chipcommon)
+	if (!bcm->chipcommoncore)
 		return 0;
 
-	old_core = bcm->ssb.current_core;
-	err = ssb_switch_core(&bcm->ssb, bcm->core_chipcommon);
-	if (err)
-		goto out;
-
 	if (bcm->ssb.chip_id == 0x4321) {
-		if (bcm->ssb.chip_rev == 0)
-			bcm43xx_write32(bcm, SSB_CHIPCOMMON_CHIPCTL, 0x03A4);
-		else if (bcm->ssb.chip_rev == 1)
-			bcm43xx_write32(bcm, SSB_CHIPCOMMON_CHIPCTL, 0x00A4);
+		if (bcm->ssb.chip_rev == 0) {
+			bcm43xx_write32(bcm->chipcommoncore,
+					SSB_CHIPCOMMON_CHIPCTL, 0x03A4);
+		} else if (bcm->ssb.chip_rev == 1) {
+			bcm43xx_write32(bcm->chipcommoncore,
+					SSB_CHIPCOMMON_CHIPCTL, 0x00A4);
+		}
 	}
 	if (bcm->ssb.chipcommon_capabilities & SSB_CHIPCOMMON_CAP_PCTL) {
-		if (bcm->core_chipcommon->rev >= 10) {
+		if (bcm->chipcommoncore->rev >= 10) {
 			/* Set Idle Power clock rate to 1Mhz */
-			bcm43xx_write32(bcm, SSB_CHIPCOMMON_SYSCLKCTL,
-					(bcm43xx_read32(bcm, SSB_CHIPCOMMON_SYSCLKCTL) &
+			bcm43xx_write32(bcm->chipcommoncore, SSB_CHIPCOMMON_SYSCLKCTL,
+					(bcm43xx_read32(bcm->chipcommoncore, SSB_CHIPCOMMON_SYSCLKCTL) &
 					 0x0000FFFF) | 0x00040000);
 		} else {
 			maxfreq = bcm43xx_pctl_clockfreqlimit(bcm, 1);
-			bcm43xx_write32(bcm, SSB_CHIPCOMMON_PLLONDELAY,
+			bcm43xx_write32(bcm->chipcommoncore, SSB_CHIPCOMMON_PLLONDELAY,
 					(maxfreq * 150 + 999999) / 1000000);
-			bcm43xx_write32(bcm, SSB_CHIPCOMMON_FREFSELDELAY,
+			bcm43xx_write32(bcm->chipcommoncore, SSB_CHIPCOMMON_FREFSELDELAY,
 					(maxfreq * 15 + 999999) / 1000000);
 		}
 	}
-
-	err = ssb_switch_core(&bcm->ssb, old_core);
-	assert(err == 0);
-
-out:
-	return err;
+	return 0;
 }
 
 u16 bcm43xx_pctl_powerup_delay(struct bcm43xx_private *bcm)
 {
 	u16 delay = 0;
-	int err;
 	u32 pll_on_delay;
-	struct ssb_core *old_core;
 	int minfreq;
 
 	if (bcm->bustype != BCM43xx_BUSTYPE_PCI)
 		goto out;
 	if (!(bcm->ssb.chipcommon_capabilities & SSB_CHIPCOMMON_CAP_PCTL))
 		goto out;
-	if (!bcm->core_chipcommon)
-		goto out;
-
-	old_core = bcm->ssb.current_core;
-	err = ssb_switch_core(&bcm->ssb, bcm->core_chipcommon);
-	if (err)
+	if (!bcm->chipcommoncore)
 		goto out;
 
 	minfreq = bcm43xx_pctl_clockfreqlimit(bcm, 0);
-	pll_on_delay = bcm43xx_read32(bcm, SSB_CHIPCOMMON_PLLONDELAY);
+	pll_on_delay = bcm43xx_read32(bcm->chipcommoncore,
+				      SSB_CHIPCOMMON_PLLONDELAY);
 	delay = (((pll_on_delay + 2) * 1000000) + (minfreq - 1)) / minfreq;
-
-	err = ssb_switch_core(&bcm->ssb, old_core);
-	assert(err == 0);
-
 out:
 	return delay;
 }
@@ -225,19 +206,13 @@ out:
  */
 int bcm43xx_pctl_set_clock(struct bcm43xx_private *bcm, u16 mode)
 {
-	int err;
-	struct ssb_core *old_core;
+	int err = 0;
 	u32 tmp;
 
-	if (!bcm->core_chipcommon)
+	if (!bcm->chipcommoncore)
 		return 0;
 
-	old_core = bcm->ssb.current_core;
-	err = ssb_switch_core(&bcm->ssb, bcm->core_chipcommon);
-	if (err)
-		goto out;
-
-	if (bcm->core_chipcommon->rev < 6) {
+	if (bcm->chipcommoncore->rev < 6) {
 		if (mode == BCM43xx_PCTL_CLK_FAST) {
 			err = bcm43xx_pctl_set_crystal(bcm, 1);
 			if (err)
@@ -245,31 +220,33 @@ int bcm43xx_pctl_set_clock(struct bcm43xx_private *bcm, u16 mode)
 		}
 	} else {
 		if ((bcm->ssb.chipcommon_capabilities & SSB_CHIPCOMMON_CAP_PCTL) &&
-		    (bcm->core_chipcommon->rev < 10)) {
+		    (bcm->chipcommoncore->rev < 10)) {
 			switch (mode) {
 			case BCM43xx_PCTL_CLK_FAST:
-				tmp = bcm43xx_read32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL);
+				tmp = bcm43xx_read32(bcm->chipcommoncore,
+						     SSB_CHIPCOMMON_SLOWCLKCTL);
 				tmp = (tmp & ~BCM43xx_PCTL_FORCE_SLOW) | BCM43xx_PCTL_FORCE_PLL;
-				bcm43xx_write32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL, tmp);
+				bcm43xx_write32(bcm->chipcommoncore,
+						SSB_CHIPCOMMON_SLOWCLKCTL, tmp);
 				break;
 			case BCM43xx_PCTL_CLK_SLOW:
-				tmp = bcm43xx_read32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL);
+				tmp = bcm43xx_read32(bcm->chipcommoncore,
+						     SSB_CHIPCOMMON_SLOWCLKCTL);
 				tmp |= BCM43xx_PCTL_FORCE_SLOW;
-				bcm43xx_write32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL, tmp);
+				bcm43xx_write32(bcm->chipcommoncore,
+						SSB_CHIPCOMMON_SLOWCLKCTL, tmp);
 				break;
 			case BCM43xx_PCTL_CLK_DYNAMIC:
-				tmp = bcm43xx_read32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL);
+				tmp = bcm43xx_read32(bcm->chipcommoncore,
+						     SSB_CHIPCOMMON_SLOWCLKCTL);
 				tmp &= ~BCM43xx_PCTL_FORCE_SLOW;
 				tmp |= BCM43xx_PCTL_FORCE_PLL;
 				tmp &= ~BCM43xx_PCTL_DYN_XTAL;
-				bcm43xx_write32(bcm, SSB_CHIPCOMMON_SLOWCLKCTL, tmp);
+				bcm43xx_write32(bcm->chipcommoncore,
+						SSB_CHIPCOMMON_SLOWCLKCTL, tmp);
 			}
 		}
 	}
-	
-	err = ssb_switch_core(&bcm->ssb, old_core);
-	assert(err == 0);
-
 out:
 	return err;
 }
@@ -313,9 +290,9 @@ int bcm43xx_pctl_set_crystal(struct bcm43xx_private *bcm, int on)
 			goto err_pci;
 		msleep(5);
 	} else {
-		if (!bcm->ssb.current_core)
+		if (!bcm->wlcore)//FIXME
 			return 0;
-		if (bcm->ssb.current_core->rev < 5)
+		if (bcm->wlcore->rev < 5)
 			return 0;
 		if (bcm->sprom.r1.boardflags_lo & BCM43xx_BFL_XTAL_NOSLOW)
 			return 0;
@@ -324,9 +301,9 @@ int bcm43xx_pctl_set_crystal(struct bcm43xx_private *bcm, int on)
  *		err = bcm43xx_switch_core(bcm, bcm->active_80211_core);
  *		if (err)
  *			return err;
- *		if (((bcm->ssb.current_core->rev >= 3) &&
+ *		if (((bcm->wlcore->rev >= 3) &&
  *			(bcm43xx_read32(bcm, BCM43xx_MMIO_RADIO_HWENABLED_HI) & (1 << 16))) ||
- *		      ((bcm->ssb.current_core->rev < 3) &&
+ *		      ((bcm->wlcore->rev < 3) &&
  *			!(bcm43xx_read16(bcm, BCM43xx_MMIO_RADIO_HWENABLED_LO) & (1 << 4))))
  *			return 0;
  *		err = bcm43xx_switch_core(bcm, &bcm->core_chipcommon);
@@ -380,7 +357,7 @@ bit26 = 1;
 		//	or we are associated, or FIXME, or the latest PS-Poll packet sent was
 		//	successful, set bit26
 	}
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	if (bit25)
 		status |= BCM43xx_SBF_PS1;
 	else
@@ -389,8 +366,8 @@ bit26 = 1;
 		status |= BCM43xx_SBF_PS2;
 	else
 		status &= ~BCM43xx_SBF_PS2;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, status);
-	if (bit26 && bcm->ssb.current_core->rev >= 5) {
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	if (bit26 && bcm->wlcore->rev >= 5) {
 		for (i = 0; i < 100; i++) {
 			if (bcm43xx_shm_read32(bcm, BCM43xx_SHM_SHARED, 0x0040) != 4)
 				break;
