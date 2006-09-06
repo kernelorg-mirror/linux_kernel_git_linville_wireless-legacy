@@ -7,6 +7,7 @@
 #include <linux/list.h>
 #include <linux/mutex.h>
 
+
 /* SSB PCI config space registers. */
 #define	SSB_BAR0_WIN		0x80	/* Backplane address space 0 */
 #define	SSB_BAR1_WIN		0x84	/* Backplane address space 1 */
@@ -341,6 +342,9 @@ enum {
 #define  SSB_PCICORE_TRANS2_MASK2	0xc0000000
 
 
+/* Size of a core MMIO area */
+#define SSB_CORE_SIZE		0x1000
+
 
 struct pci_dev;
 
@@ -433,6 +437,7 @@ struct ssb_sprom {
  * @vendor:	Core vendor ID number.
  * @rev:	Core revision code.
  * @index:	Index in the ssb->cores array.
+ * @ssb:	Pointer to the Backplane.
  * @priv:	Private data for use by the driver.
  * 		This is not touched by the ssb subsystem (except
  * 		initialized to NULL in ssb_probe_cores()).
@@ -442,8 +447,14 @@ struct ssb_core {
 	u16 vendor;
 	u8 rev;
 	u8 index;
+	struct ssb *ssb;
 
 	void *priv;
+};
+
+enum ssb_bus_t {
+	SSB_BUS_PCI,	/** PCI or PCI-E system bus */
+	SSB_BUS_SSB,	/** Sonics Silicon Backplane system bus */
 };
 
 /**
@@ -457,8 +468,7 @@ struct ssb_core {
  * @cores:			Array of all available cores.
  * @current_core:		Pointer to the currently mapped core. Don't
  * 				modify directly. Use ssb_switch_core().
- *
- * @current_core_offset:	Internal. Use ssb_core_offset().
+ * @bus:			The bustype.
  */
 struct ssb {
 	u32 chipcommon_capabilities;
@@ -470,12 +480,11 @@ struct ssb {
 	struct ssb_core	*cores;
 	struct ssb_core *current_core;
 
+	enum ssb_bus_t bus;
+
 	/* The following stuff is considered
 	 * to be internal to ssb. */
 
-#ifdef CONFIG_BCM947XX
-	u32 current_core_offset;
-#endif
 	struct pci_dev *pci_dev;
 	void __iomem *mmio;
 
@@ -487,27 +496,14 @@ struct ssb {
 	struct list_head list;
 };
 
-/**
- * ssb_core_offset - Get the MMIO core-specific offset.
- * Add this offset to all MMIO offsets on every MMIO
- * access to the core.
- * @ssb:	Pointer to struct ssb.
- */
-static inline u32 ssb_core_offset(struct ssb *ssb)
-{
-#ifdef CONFIG_BCM947XX
-	return ssb->current_core_offset;
-#else
-	return 0;
-#endif
-}
 
 /**
  * ssb_init - Initialize struct ssb.
  * Call this before initializing the hardware.
  * @ssb:	Pointer to struct ssb to init. This will usually
  * 		be embedded in the device's private struct.
- * @pci_dev:	Pointer to the PCI device.
+ * @pci_dev:	Pointer to the PCI device. If this is NULL,
+ * 		a SSB-bus is assumed.
  * @mmio:	Pointer to the MMIO area of the device.
  * @device_suspend:	This callback suspends any device activity (IRQ...)
  * @device_resume:	This callback resumes the device activity again.
@@ -532,6 +528,17 @@ int ssb_start(struct ssb *ssb);
  * @ssb:	Pointer to struct ssb.
  */
 void ssb_stop(struct ssb *ssb);
+
+
+/** Read 16bits from a core at offset. */
+u16 ssb_read16(struct ssb_core *core, u16 offset);
+/** Read 32bits from a core at offset. */
+u32 ssb_read32(struct ssb_core *core, u16 offset);
+/** Write 16bits to a core at offset. */
+void ssb_write16(struct ssb_core *core, u16 offset, u16 value);
+/** Write 32bits to a core at offset. */
+void ssb_write32(struct ssb_core *core, u16 offset, u32 value);
+
 
 /**
  * struct ssb_nrcores_elem - Array element of the
@@ -562,39 +569,29 @@ int ssb_probe_cores(struct ssb *ssb,
 		    u16 chipid_fallback,
 		    const struct ssb_nrcores_elem *nrcores_fallback,
 		    size_t nrcores_fb_size);
-/**
- * ssb_switch_core - Switch the "current_core" to another
- * one out of the ssb->cores array.
- * Current core IRQs must be disabled when calling this.
- * Returns 0 on success or an error code on failure.
- * @ssb:	Pointer to struct ssb.
- * @new_core:	The new core to switch to.
- */
-int ssb_switch_core(struct ssb *ssb,
-		    struct ssb_core *new_core);
 
 /**
  * ssb_core_is_enabled - Check if current_core is enabled in hardware.
  * Returns a boolean.
- * @ssb:	Pointer to struct ssb.
+ * @core:	Pointer to the core to check.
  */
-int ssb_core_is_enabled(struct ssb *ssb);
+int ssb_core_is_enabled(struct ssb_core *core);
 /**
  * ssb_core_enable - Reset and enable current_core.
- * Current core IRQs must be disabled when calling this.
- * @ssb:	Pointer to struct ssb.
+ * IRQs must be disabled when calling this.
+ * @core:	Pointer to the core to enable.
  * @core_specific_flags:	Additional SSB_TMSLOW flags for
  * 				this core. Pass 0 for none.
  */
-void ssb_core_enable(struct ssb *ssb, u32 core_specific_flags);
+void ssb_core_enable(struct ssb_core *core, u32 core_specific_flags);
 /**
  * ssb_core_disable - Disable current_core.
  * Current core IRQs must be disabled when calling this.
- * @ssb:	Pointer to struct ssb.
+ * @core:	Pointer to the core to disable.
  * @core_specific_flags:	Additional SSB_TMSLOW flags for
  * 				this core. Pass 0 for none.
  */
-void ssb_core_disable(struct ssb *ssb, u32 core_specific_flags);
+void ssb_core_disable(struct ssb_core *core, u32 core_specific_flags);
 /**
  * ssb_cores_connect - Connect I/O cores to the backplane.
  * Cores need to be connected to the backplane in order
