@@ -504,7 +504,7 @@ static inline u32 ssb_core_offset(struct ssb *ssb)
 
 /**
  * ssb_init - Initialize struct ssb.
- * This does not init hardware. May fail and return NULL.
+ * Call this before initializing the hardware.
  * @ssb:	Pointer to struct ssb to init. This will usually
  * 		be embedded in the device's private struct.
  * @pci_dev:	Pointer to the PCI device.
@@ -519,6 +519,19 @@ int ssb_init(struct ssb *ssb,
 	     int (*device_resume)(struct ssb *ssb));
 /** ssb_exit - Clean up and destroy ssb. */
 void ssb_exit(struct ssb *ssb);
+
+/**
+ * ssb_start - Start the ssb operation.
+ * Call this after initializing the hardware.
+ * @ssb:	Pointer to struct ssb.
+ */
+int ssb_start(struct ssb *ssb);
+/**
+ * ssb_stop - Stop the ssb operation.
+ * Call this before shutting down the hardware.
+ * @ssb:	Pointer to struct ssb.
+ */
+void ssb_stop(struct ssb *ssb);
 
 /**
  * struct ssb_nrcores_elem - Array element of the
