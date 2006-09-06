@@ -979,7 +979,7 @@ struct bcm43xx_dmaring * parse_cookie(struct bcm43xx_private *bcm,
 		assert(0);
 	}
 	*slot = (cookie & 0x0FFF);
-	assert(*slot >= 0 && *slot < ring->nr_slots);
+	assert(ring && *slot >= 0 && *slot < ring->nr_slots);
 
 	return ring;
 }
@@ -1066,7 +1066,8 @@ void bcm43xx_dma_handle_xmitstatus(struct bcm43xx_private *bcm,
 	int slot;
 
 	ring = parse_cookie(bcm, status->cookie, &slot);
-	assert(ring);
+	if (unlikely(!ring))
+		return;
 	assert(ring->tx);
 	ops = ring->ops;
 	while (1) {
