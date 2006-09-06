@@ -1822,6 +1822,7 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	const u32 *data;
 	unsigned int i, len;
+	u16 fwrev, fwpatch, fwdate, fwtime;
 
 	/* Upload Microcode. */
 	data = (u32 *)(phy->ucode->data);
@@ -1844,6 +1845,25 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 				be32_to_cpu(data[i]));
 		udelay(10);
 	}
+
+	/* Get and check the revisions. */
+	fwrev = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				   BCM43xx_SHM_UCODE_REV);
+	fwpatch = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				     BCM43xx_SHM_UCODE_PATCHLEV);
+	fwdate = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				    BCM43xx_SHM_UCODE_DATE);
+	fwtime = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				    BCM43xx_SHM_UCODE_TIME);
+
+	phy->fw = BCM43xx_FW_3;
+	if (fwrev > 0x128)
+		phy->fw = BCM43xx_FW_4;
+	printk(KERN_DEBUG PFX "firmware revision %X, patchlevel %X, "
+			      "date 20%.2i-%.2i-%.2i %.2i:%.2i:%.2i\n",
+	       fwrev, fwpatch,
+	       (fwdate >> 12) & 0xF, (fwdate >> 8) & 0xF, fwdate & 0xFF,
+	       (fwtime >> 11) & 0x1F, (fwtime >> 5) & 0x3F, fwtime & 0x1F);
 }
 
 static int bcm43xx_write_initvals(struct bcm43xx_private *bcm,

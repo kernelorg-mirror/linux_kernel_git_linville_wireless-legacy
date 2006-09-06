@@ -188,6 +188,12 @@
 #define BCM43xx_SBF_TIME_UPDATE		0x10000000
 #define BCM43xx_SBF_80000000		0x80000000 /*FIXME: fix name*/
 
+/* SHM microcode information */
+#define BCM43xx_SHM_UCODE_REV		0x0000
+#define BCM43xx_SHM_UCODE_PATCHLEV	0x0002
+#define BCM43xx_SHM_UCODE_DATE		0x0004
+#define BCM43xx_SHM_UCODE_TIME		0x0006
+
 /* MicrocodeFlagsBitfield (addr + lo-word values?)*/
 #define BCM43xx_UCODEFLAGS_OFFSET	0x005E
 
@@ -310,6 +316,11 @@ struct bcm43xx_initval {
 	u32 value;
 } __attribute__((__packed__));
 
+/* Firmware compatibility identifier. */
+enum bcm43xx_firmware_compat {
+	BCM43xx_FW_3, /* Firmware from v3.x drivers */
+	BCM43xx_FW_4, /* Firmware from x4.x drivers */
+};
 
 /* Value pair to measure the LocalOscillator. */
 struct bcm43xx_lopair {
@@ -355,6 +366,7 @@ struct bcm43xx_phyinfo {
 	const struct firmware *pcm;
 	const struct firmware *initvals0;
 	const struct firmware *initvals1;
+	enum bcm43xx_firmware_compat fw;
 };
 
 
