@@ -838,7 +838,7 @@ static void key_write(struct bcm43xx_private *bcm,
 		basic_wep = 1;
  
 	/* Write key payload, 8 little endian words */
-	offset = bcm->security_offset + (index * BCM43xx_SEC_KEYSIZE);
+	offset = bcm->ktp + (index * BCM43xx_SEC_KEYSIZE);
 	for (i = 0; i < (BCM43xx_SEC_KEYSIZE / sizeof(u16)); i++) {
 		value = cpu_to_le16(key[i]);
 		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
@@ -863,11 +863,11 @@ static void keymac_write(struct bcm43xx_private *bcm,
 	index -= 4;
 	if (bcm->wlcore->rev >= 5) {
 		bcm43xx_shm_write32(bcm,
-				    BCM43xx_SHM_HWMAC,
+				    BCM43xx_SHM_RCMTA,
 				    index * 2,
 				    cpu_to_be32(*addr));
 		bcm43xx_shm_write16(bcm,
-				    BCM43xx_SHM_HWMAC,
+				    BCM43xx_SHM_RCMTA,
 				    (index * 2) + 1,
 				    cpu_to_be16(*((u16 *)(addr + 1))));
 	} else {
@@ -921,7 +921,7 @@ static void bcm43xx_clear_keys(struct bcm43xx_private *bcm)
 		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
 				    0x100 + (i * 2), 0x0000);
 		for (j = 0; j < 8; j++) {
-			offset = bcm->security_offset + (j * 4) + (i * BCM43xx_SEC_KEYSIZE);
+			offset = bcm->ktp + (j * 4) + (i * BCM43xx_SEC_KEYSIZE);
 			bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
 					    offset, 0x0000);
 		}
@@ -1820,7 +1820,9 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 	/* Upload Microcode. */
 	data = (u32 *)(phy->ucode->data);
 	len = phy->ucode->size / sizeof(u32);
-	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_UCODE, 0x0000);
+	bcm43xx_shm_control_word(bcm,
+				 BCM43xx_SHM_UCODE | BCM43xx_SHM_AUTOINC_W,
+				 0x0000);
 	for (i = 0; i < len; i++) {
 		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA,
 				be32_to_cpu(data[i]));
@@ -1830,9 +1832,11 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 	/* Upload PCM data. */
 	data = (u32 *)(phy->pcm->data);
 	len = phy->pcm->size / sizeof(u32);
-	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_PCM, 0x01ea);
+	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_HW, 0x01ea);
 	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA, 0x00004000);
-	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_PCM, 0x01eb);
+	//FIXME: Why no autoinc bit here?
+	bcm43xx_shm_control_word(bcm, BCM43xx_SHM_HW /*| BCM43xx_SHM_AUTOINC_W*/,
+				 0x01eb);
 	for (i = 0; i < len; i++) {
 		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_SHM_DATA,
 				be32_to_cpu(data[i]));
@@ -1841,13 +1845,13 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 
 	/* Get and check the revisions. */
 	fwrev = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
-				   BCM43xx_SHM_UCODE_REV);
+				   BCM43xx_SHM_SH_UCODEREV);
 	fwpatch = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
-				     BCM43xx_SHM_UCODE_PATCHLEV);
+				     BCM43xx_SHM_SH_UCODEPATCH);
 	fwdate = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
-				    BCM43xx_SHM_UCODE_DATE);
+				    BCM43xx_SHM_SH_UCODEDATE);
 	fwtime = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
-				    BCM43xx_SHM_UCODE_TIME);
+				    BCM43xx_SHM_SH_UCODETIME);
 
 	phy->fw = BCM43xx_FW_3;
 	if (fwrev > 0x128)
@@ -2348,22 +2352,30 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 	 * the chip-internal counter.
 	 */
 	limit = limit_value(modparam_short_retry, 0, 0xF);
-	bcm43xx_shm_write32(bcm, BCM43xx_SHM_WIRELESS, 0x0006, limit);
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SCRATCH,
+			    BCM43xx_SHM_SC_SRLIMIT, limit);
 	limit = limit_value(modparam_long_retry, 0, 0xF);
-	bcm43xx_shm_write32(bcm, BCM43xx_SHM_WIRELESS, 0x0007, limit);
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SCRATCH,
+			    BCM43xx_SHM_SC_LRLIMIT, limit);
 
-	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0044, 3);
-	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0046, 2);
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_SFFBLIM, 3);
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_LFFBLIM, 2);
 
 	bcm43xx_rate_memory_init(bcm);
 
 	/* Minimum Contention Window */
-	if (phy->type == BCM43xx_PHYTYPE_B)
-		bcm43xx_shm_write32(bcm, BCM43xx_SHM_WIRELESS, 0x0003, 0x0000001f);
-	else
-		bcm43xx_shm_write32(bcm, BCM43xx_SHM_WIRELESS, 0x0003, 0x0000000f);
+	if (phy->type == BCM43xx_PHYTYPE_B) {
+		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SCRATCH,
+				    BCM43xx_SHM_SC_MINCONT, 0x1F);
+	} else {
+		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SCRATCH,
+				    BCM43xx_SHM_SC_MINCONT, 0xF);
+	}
 	/* Maximum Contention Window */
-	bcm43xx_shm_write32(bcm, BCM43xx_SHM_WIRELESS, 0x0004, 0x000003ff);
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SCRATCH,
+			    BCM43xx_SHM_SC_MAXCONT, 0x3FF);
 
 	bcm43xx_write_mac_bssid_templates(bcm);
 
@@ -2906,8 +2918,8 @@ error:
 
 static void bcm43xx_security_init(struct bcm43xx_private *bcm)
 {
-	bcm->security_offset = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
-						  0x0056) * 2;
+	bcm->ktp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				      BCM43xx_SHM_SH_KTP) * 2;
 	bcm43xx_clear_keys(bcm);
 }
 
