@@ -104,8 +104,8 @@ void bcm43xx_pio_free(struct bcm43xx_private *bcm);
 int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
 		   struct sk_buff *skb,
 		   struct ieee80211_tx_control *ctl);
-void bcm43xx_pio_handle_xmitstatus(struct bcm43xx_private *bcm,
-				   struct bcm43xx_xmitstatus *status);
+void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
+				 const struct bcm43xx_txstatus *status);
 void bcm43xx_pio_get_tx_stats(struct bcm43xx_private *bcm,
 			      struct ieee80211_tx_queue_stats *stats);
 void bcm43xx_pio_rx(struct bcm43xx_pioqueue *queue);
@@ -136,8 +136,8 @@ int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
 	return 0;
 }
 static inline
-void bcm43xx_pio_handle_xmitstatus(struct bcm43xx_private *bcm,
-				   struct bcm43xx_xmitstatus *status)
+void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
+				 const struct bcm43xx_txstatus *status)
 {
 }
 static inline

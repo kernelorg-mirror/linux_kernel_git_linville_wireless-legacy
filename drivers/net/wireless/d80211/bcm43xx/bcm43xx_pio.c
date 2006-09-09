@@ -54,19 +54,20 @@ static void tx_octet(struct bcm43xx_pioqueue *queue,
 	}
 }
 
-static u16 tx_get_next_word(struct bcm43xx_txhdr *txhdr,
+static u16 tx_get_next_word(const u8 *txhdr,
 			    const u8 *packet,
+			    size_t txhdr_size,
 			    unsigned int *pos)
 {
 	const u8 *source;
 	unsigned int i = *pos;
 	u16 ret;
 
-	if (i < sizeof(*txhdr)) {
-		source = (const u8 *)txhdr;
+	if (i < txhdr_size) {
+		source = txhdr;
 	} else {
 		source = packet;
-		i -= sizeof(*txhdr);
+		i -= txhdr_size;
 	}
 	ret = le16_to_cpu( *((u16 *)(source + i)) );
 	*pos += 2;
@@ -75,26 +76,29 @@ static u16 tx_get_next_word(struct bcm43xx_txhdr *txhdr,
 }
 
 static void tx_data(struct bcm43xx_pioqueue *queue,
-		    struct bcm43xx_txhdr *txhdr,
+		    u8 *txhdr,
 		    const u8 *packet,
 		    unsigned int octets)
 {
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(queue->bcm);
 	u16 data;
 	unsigned int i = 0;
 
 	if (queue->need_workarounds) {
-		data = tx_get_next_word(txhdr, packet, &i);
+		data = tx_get_next_word(txhdr, packet,
+					phy->txhdr_size, &i);
 		bcm43xx_pio_write(queue, BCM43xx_PIO_TXDATA, data);
 	}
 	bcm43xx_pio_write(queue, BCM43xx_PIO_TXCTL,
 			  BCM43xx_PIO_TXCTL_WRITELO |
 			  BCM43xx_PIO_TXCTL_WRITEHI);
 	while (i < octets - 1) {
-		data = tx_get_next_word(txhdr, packet, &i);
+		data = tx_get_next_word(txhdr, packet,
+					phy->txhdr_size, &i);
 		bcm43xx_pio_write(queue, BCM43xx_PIO_TXDATA, data);
 	}
 	if (octets % 2)
-		tx_octet(queue, packet[octets - sizeof(*txhdr) - 1]);
+		tx_octet(queue, packet[octets - phy->txhdr_size - 1]);
 }
 
 static void tx_complete(struct bcm43xx_pioqueue *queue,
@@ -176,24 +180,42 @@ struct bcm43xx_pioqueue * parse_cookie(struct bcm43xx_private *bcm,
 	return queue;
 }
 
+union txhdr_union {
+	struct bcm43xx_txhdr_fw3 txhdr_fw3;
+	struct bcm43xx_txhdr_fw4 txhdr_fw4;
+};
+
 static void pio_tx_write_fragment(struct bcm43xx_pioqueue *queue,
 				  struct sk_buff *skb,
-				  struct bcm43xx_pio_txpacket *packet)
+				  struct bcm43xx_pio_txpacket *packet,
+				  size_t txhdr_size)
 {
-	struct bcm43xx_txhdr txhdr;
+	union txhdr_union txhdr_data;
+	u8 *txhdr = NULL;
 	unsigned int octets;
+
+	switch (bcm43xx_current_phy(queue->bcm)->fw) {
+	case BCM43xx_FW_3:
+		txhdr = (u8 *)(&txhdr_data.txhdr_fw3);
+		break;
+	case BCM43xx_FW_4:
+		txhdr = (u8 *)(&txhdr_data.txhdr_fw4);
+		break;
+	default:
+		assert(0);
+	}
 
 	assert(skb_shinfo(skb)->nr_frags == 0);
 	bcm43xx_generate_txhdr(queue->bcm,
-			       &txhdr, skb->data, skb->len,
+			       txhdr, skb->data, skb->len,
 			       &packet->txstat.control,
 			       generate_cookie(queue, packet));
 
 	tx_start(queue);
-	octets = skb->len + sizeof(txhdr);
+	octets = skb->len + txhdr_size;
 	if (queue->need_workarounds)
 		octets--;
-	tx_data(queue, &txhdr, (u8 *)skb->data, octets);
+	tx_data(queue, txhdr, (u8 *)skb->data, octets);
 	tx_complete(queue, skb);
 }
 
@@ -215,10 +237,11 @@ static void free_txpacket(struct bcm43xx_pio_txpacket *packet,
 static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 {
 	struct bcm43xx_pioqueue *queue = packet->queue;
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(queue->bcm);
 	struct sk_buff *skb = packet->skb;
 	u16 octets;
 
-	octets = (u16)skb->len + sizeof(struct bcm43xx_txhdr);
+	octets = (u16)skb->len + phy->txhdr_size;
 	if (queue->tx_devq_size < octets) {
 		printkl(KERN_WARNING PFX "PIO queue too small. "
 					 "Dropping packet.\n");
@@ -237,7 +260,7 @@ static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 	if (queue->tx_devq_used + octets > queue->tx_devq_size)
 		return -EBUSY;
 	/* Now poke the device. */
-	pio_tx_write_fragment(queue, skb, packet);
+	pio_tx_write_fragment(queue, skb, packet, phy->txhdr_size);
 
 	/* Account for the packet size.
 	 * (We must not overflow the device TX queue)
@@ -465,9 +488,10 @@ int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
 	return 0;
 }
 
-void bcm43xx_pio_handle_xmitstatus(struct bcm43xx_private *bcm,
-				   struct bcm43xx_xmitstatus *status)
+void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
+				 const struct bcm43xx_txstatus *status)
 {
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_pioqueue *queue;
 	struct bcm43xx_pio_txpacket *packet;
 
@@ -475,10 +499,10 @@ void bcm43xx_pio_handle_xmitstatus(struct bcm43xx_private *bcm,
 	assert(queue);
 
 	queue->tx_devq_packets--;
-	queue->tx_devq_used -= (packet->skb->len + sizeof(struct bcm43xx_txhdr));
+	queue->tx_devq_used -= (packet->skb->len + phy->txhdr_size);
 
-	packet->txstat.ack = !!(status->flags & BCM43xx_TXSTAT_FLAG_ACK);
-	packet->txstat.retry_count = status->cnt2 - 1;
+	packet->txstat.ack = status->acked;
+	packet->txstat.retry_count = status->frame_count - 1;
 	ieee80211_tx_status_irqsafe(bcm->net_dev, packet->skb,
 				    &(packet->txstat));
 	packet->skb = NULL;
@@ -527,7 +551,7 @@ void bcm43xx_pio_rx(struct bcm43xx_pioqueue *queue)
 {
 	u16 preamble[21] = { 0 };
 	struct bcm43xx_rxhdr *rxhdr;
-	u16 tmp, len, rxflags2;
+	u16 tmp, len, macstat;
 	int i, preamble_readwords;
 	struct sk_buff *skb;
 
@@ -566,28 +590,19 @@ data_ready:
 		preamble[i + 1] = cpu_to_le16(tmp);
 	}
 	rxhdr = (struct bcm43xx_rxhdr *)preamble;
-	rxflags2 = le16_to_cpu(rxhdr->flags2);
-	if (unlikely(rxflags2 & BCM43xx_RXHDR_FLAGS2_INVALIDFRAME)) {
+	macstat = le16_to_cpu(rxhdr->mac_status);
+	if (macstat & BCM43xx_RX_MAC_FCSERR) {
 		pio_rx_error(queue,
 			     (queue->mmio_base == BCM43xx_MMIO_PIO1_BASE),
-			     "invalid frame");
+			     "Frame FCS error");
 		return;
 	}
 	if (queue->mmio_base == BCM43xx_MMIO_PIO4_BASE) {
 		/* We received an xmit status. */
-		struct bcm43xx_hwxmitstatus *hw;
-		struct bcm43xx_xmitstatus stat;
+		struct bcm43xx_hwtxstatus *hw;
 
-		hw = (struct bcm43xx_hwxmitstatus *)(preamble + 1);
-		stat.cookie = le16_to_cpu(hw->cookie);
-		stat.flags = hw->flags;
-		stat.cnt1 = hw->cnt1;
-		stat.cnt2 = hw->cnt2;
-		stat.seq = le16_to_cpu(hw->seq);
-		stat.unknown = le16_to_cpu(hw->unknown);
-
-		bcm43xx_debugfs_log_txstat(queue->bcm, &stat);
-		bcm43xx_pio_handle_xmitstatus(queue->bcm, &stat);
+		hw = (struct bcm43xx_hwtxstatus *)(preamble + 1);
+		bcm43xx_handle_hwtxstatus(queue->bcm, hw);
 
 		return;
 	}

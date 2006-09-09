@@ -45,6 +45,14 @@ static const u16 rcc_table[16] = {
 	0x000E, 0x000F, 0x000D, 0x000F,
 };
 
+const u8 bcm43xx_radio_channel_codes_bg[] = {
+	12, 17, 22, 27,
+	32, 37, 42, 47,
+	52, 57, 62, 67,
+	72, 84,
+};
+
+
 /* Reverse the bits of a 4bit value.
  * Example:  1101 is flipped 1011
  */
@@ -66,19 +74,9 @@ static u16 flip_4bit(u16 value)
 static inline
 u16 channel2freq_bg(u8 channel)
 {
-	/* Frequencies are given as frequencies_bg[index] + 2.4GHz
-	 * Starting with channel 1
-	 */
-	static const u16 frequencies_bg[14] = {
-		12, 17, 22, 27,
-		32, 37, 42, 47,
-		52, 57, 62, 67,
-		72, 84,
-	};
-
 	assert(channel >= 1 && channel <= 14);
 
-	return frequencies_bg[channel - 1];
+	return bcm43xx_radio_channel_codes_bg[channel - 1];
 }
 
 /* Get the freq, as it has to be written to the device. */

@@ -197,7 +197,7 @@ struct bcm43xx_dmadesc_generic {
 
 struct sk_buff;
 struct bcm43xx_private;
-struct bcm43xx_xmitstatus;
+struct bcm43xx_txstatus;
 
 
 struct bcm43xx_dmadesc_meta {
@@ -235,11 +235,11 @@ struct bcm43xx_dmaring {
 	void *descbase;
 	/* Meta data about all descriptors. */
 	struct bcm43xx_dmadesc_meta *meta;
-	/* Cache of struct bcm43xx_txhdr for each slot.
+	/* Cache of TX headers for each slot.
 	 * This is to avoid an allocation on each TX.
 	 * This is NULL for an RX ring.
 	 */
-	struct bcm43xx_txhdr *txhdr_cache;
+	u8 *txhdr_cache;
 	/* DMA Routing value. */
 	u32 routing;
 	/* (Unadjusted) DMA base bus-address of the ring memory. */
@@ -310,8 +310,8 @@ void bcm43xx_dma_get_tx_stats(struct bcm43xx_private *bcm,
 int bcm43xx_dma_tx(struct bcm43xx_private *bcm,
 		   struct sk_buff *skb,
 		   struct ieee80211_tx_control *ctl);
-void bcm43xx_dma_handle_xmitstatus(struct bcm43xx_private *bcm,
-				   struct bcm43xx_xmitstatus *status);
+void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
+				 const struct bcm43xx_txstatus *status);
 
 void bcm43xx_dma_rx(struct bcm43xx_dmaring *ring);
 
@@ -354,8 +354,8 @@ int bcm43xx_dma_tx(struct bcm43xx_private *bcm,
 	return 0;
 }
 static inline
-void bcm43xx_dma_handle_xmitstatus(struct bcm43xx_private *bcm,
-				   struct bcm43xx_xmitstatus *status)
+void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
+				 const struct bcm43xx_txstatus *status)
 {
 }
 static inline

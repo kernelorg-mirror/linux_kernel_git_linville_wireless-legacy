@@ -2,17 +2,22 @@
 #define BCM43xx_DEBUGFS_H_
 
 struct bcm43xx_private;
-struct bcm43xx_xmitstatus;
+struct bcm43xx_txstatus;
 
 #ifdef CONFIG_BCM43XX_D80211_DEBUG
 
-#include <linux/list.h>
-#include <asm/semaphore.h>
-
 struct dentry;
 
-/* limited by the size of the "really_big_buffer" */
-#define BCM43xx_NR_LOGGED_XMITSTATUS	100
+#define BCM43xx_NR_LOGGED_TXSTATUS	100
+
+struct bcm43xx_txstatus_log {
+	struct bcm43xx_txstatus *log;
+	int end;
+	int printing;
+	char printbuf[(BCM43xx_NR_LOGGED_TXSTATUS * 70) + 200];
+	size_t buf_avail;
+	spinlock_t lock;
+};
 
 struct bcm43xx_dfsentry {
 	struct dentry *subdir;
@@ -22,18 +27,7 @@ struct bcm43xx_dfsentry {
 
 	struct bcm43xx_private *bcm;
 
-	/* saved xmitstatus. */
-	struct bcm43xx_xmitstatus *xmitstatus_buffer;
-	int xmitstatus_ptr;
-	int xmitstatus_cnt;
-	/* We need a seperate buffer while printing to avoid
-	 * concurrency issues. (New xmitstatus can arrive
-	 * while we are printing).
-	 */
-	struct bcm43xx_xmitstatus *xmitstatus_print_buffer;
-	int saved_xmitstatus_ptr;
-	int saved_xmitstatus_cnt;
-	int xmitstatus_printing;
+	struct bcm43xx_txstatus_log txstatlog;
 };
 
 struct bcm43xx_debugfs {
@@ -46,7 +40,7 @@ void bcm43xx_debugfs_exit(void);
 void bcm43xx_debugfs_add_device(struct bcm43xx_private *bcm);
 void bcm43xx_debugfs_remove_device(struct bcm43xx_private *bcm);
 void bcm43xx_debugfs_log_txstat(struct bcm43xx_private *bcm,
-				struct bcm43xx_xmitstatus *status);
+				const struct bcm43xx_txstatus *status);
 
 /* Debug helper: Dump binary data through printk. */
 void bcm43xx_printk_dump(const char *data,
@@ -76,7 +70,7 @@ static inline
 void bcm43xx_debugfs_remove_device(struct bcm43xx_private *bcm) { }
 static inline
 void bcm43xx_debugfs_log_txstat(struct bcm43xx_private *bcm,
-				struct bcm43xx_xmitstatus *status) { }
+				const struct bcm43xx_txstatus *status) { }
 
 static inline
 void bcm43xx_printk_dump(const char *data,

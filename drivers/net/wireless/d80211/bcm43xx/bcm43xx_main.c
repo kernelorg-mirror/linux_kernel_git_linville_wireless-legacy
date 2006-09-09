@@ -996,34 +996,27 @@ static void handle_irq_transmit_status(struct bcm43xx_private *bcm)
 {
 	u32 v0, v1;
 	u16 tmp;
-	struct bcm43xx_xmitstatus stat;
+	struct bcm43xx_txstatus stat;
 
 	while (1) {
 		v0 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_XMITSTAT_0);
-		if (!v0)
+		if (!(v0 & 0x00000001))
 			break;
 		v1 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_XMITSTAT_1);
 
-		stat.cookie = (v0 >> 16) & 0x0000FFFF;
-		tmp = (u16)((v0 & 0xFFF0) | ((v0 & 0xF) >> 1));
-		stat.flags = tmp & 0xFF;
-		stat.cnt1 = (tmp & 0x0F00) >> 8;
-		stat.cnt2 = (tmp & 0xF000) >> 12;
-		stat.seq = (u16)(v1 & 0xFFFF);
-		stat.unknown = (u16)((v1 >> 16) & 0xFF);
+		stat.cookie = (v0 >> 16);
+		stat.seq = (v1 & 0x0000FFFF);
+		stat.phy_stat = ((v1 & 0x00FF0000) >> 16);
+		tmp = (v0 & 0x0000FFFF);
+		stat.frame_count = ((tmp & 0xF000) >> 12);
+		stat.rts_count = ((tmp & 0x0F00) >> 8);
+		stat.supp_reason = ((tmp & 0x001C) >> 2);
+		stat.pm_indicated = !!(tmp & 0x0080);
+		stat.intermediate = !!(tmp & 0x0040);
+		stat.for_ampdu = !!(tmp & 0x0020);
+		stat.acked = !!(tmp & 0x0002);
 
-		bcm43xx_debugfs_log_txstat(bcm, &stat);
-
-		if (stat.flags & BCM43xx_TXSTAT_FLAG_IGNORE)
-			continue;
-		if (!(stat.flags & BCM43xx_TXSTAT_FLAG_ACK))
-			bcm->ieee_stats.dot11ACKFailureCount++;
-		//TODO: There are more (unknown) flags to test. see bcm43xx_main.h
-
-		if (bcm43xx_using_pio(bcm))
-			bcm43xx_pio_handle_xmitstatus(bcm, &stat);
-		else
-			bcm43xx_dma_handle_xmitstatus(bcm, &stat);
+		bcm43xx_handle_txstatus(bcm, &stat);
 	}
 }
 
@@ -1864,6 +1857,17 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 	       fwrev, fwpatch,
 	       (fwdate >> 12) & 0xF, (fwdate >> 8) & 0xF, fwdate & 0xFF,
 	       (fwtime >> 11) & 0x1F, (fwtime >> 5) & 0x3F, fwtime & 0x1F);
+
+	switch (phy->fw) {
+	case BCM43xx_FW_3:
+		phy->txhdr_size = sizeof(struct bcm43xx_txhdr_fw3);
+		break;
+	case BCM43xx_FW_4:
+		phy->txhdr_size = sizeof(struct bcm43xx_txhdr_fw4);
+		break;
+	default:
+		assert(0);
+	}
 }
 
 static int bcm43xx_write_initvals(struct bcm43xx_private *bcm,

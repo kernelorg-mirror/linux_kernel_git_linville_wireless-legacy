@@ -367,6 +367,8 @@ struct bcm43xx_phyinfo {
 	const struct firmware *initvals0;
 	const struct firmware *initvals1;
 	enum bcm43xx_firmware_compat fw;
+	/* The TX header length. This depends on the firmware. */
+	size_t txhdr_size;
 };
 
 
