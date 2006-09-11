@@ -240,6 +240,13 @@ has_only_one_bit(u16 v)
 	return ((v-1) ^ v) >= v;
 }
 
+static inline int
+is_hidden_essid(char *essid)
+{
+	return '\0' == essid[0]
+	    || (' ' == essid[0] && '\0' == essid[1]);
+}
+
 
 /***********************************************************************
 ** LOCKING
@@ -506,10 +513,10 @@ int acxpci_s_upload_radio(acx_device_t *adev);
 #define acx_l_tx_data(adev, tx_opaque, len) \
 	(adev)->ops.tx_data(adev, tx_opaque, len)
 
-static inline wlan_hdr_t*
+static inline struct ieee80211_hdr_3addr*
 acx_get_wlan_hdr(acx_device_t *adev, const rxbuffer_t *rxbuf)
 {
-	return (wlan_hdr_t*)((u8*)&rxbuf->hdr_a3 + adev->phy_header_len);
+	return (struct ieee80211_hdr_3addr*)((u8*)&rxbuf->hdr_a3 + adev->phy_header_len);
 }
 
 void acxpci_l_power_led(acx_device_t *adev, int enable);
@@ -558,7 +565,6 @@ void acx_l_handle_txrate_auto(acx_device_t *adev, struct client *txc,
 			int pkts_to_ignore);
 
 void acx_dump_bytes(const void *, int);
-void acx_log_bad_eid(wlan_hdr_t* hdr, int len, wlan_ie_t* ie_ptr);
 
 u8 acx_rate111to100(u16);
 
@@ -590,8 +596,6 @@ int __init acxusb_e_init_module(void);
 void __exit acxpci_e_cleanup_module(void);
 void __exit acxusb_e_cleanup_module(void);
 
-
-//SM
 int acx_i_ieee80211_start_xmit(struct ieee80211_txb *txb, struct net_device *ndev, int pri);
 void acx_e_ieee80211_set_security(struct net_device *dev, struct ieee80211_security *sec);
 void acx_e_ieee80211_set_chan(struct net_device *ndev, u8 channel);

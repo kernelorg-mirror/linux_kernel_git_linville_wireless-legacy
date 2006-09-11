@@ -1,4 +1,4 @@
-#define ACX_RELEASE "v0.4.7"
+#define ACX_RELEASE "v0.4.9"
 
 /* set to 0 if you don't want any debugging code to be compiled in */
 /* set to 1 if you want some debugging */

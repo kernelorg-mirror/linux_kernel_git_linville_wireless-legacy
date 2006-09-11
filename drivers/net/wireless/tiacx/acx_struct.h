@@ -74,21 +74,13 @@ enum { acx_debug = 0 };
 /***********************************************************************
 ** Random helpers
 */
-#define ACX_PACKED __WLAN_ATTRIB_PACK__
+#define ACX_PACKED __attribute__ ((packed))
 
 #define VEC_SIZE(a) (sizeof(a)/sizeof(a[0]))
 
-/* Use worker_queues for 2.5/2.6 kernels and queue tasks for 2.4 kernels
-   (used for the 'bottom half' of the interrupt routine) */
-
-#include <linux/workqueue.h>
-#define USE_WORKER_TASKS
-#define WORK_STRUCT struct work_struct
-#define SCHEDULE_WORK schedule_work
-#define FLUSH_SCHEDULED_WORK flush_scheduled_work
 
 /***********************************************************************
-** Chip-specific functions get set here.
+** Vtable for chip-specific functions.
 */
 
 struct acx_ops {
@@ -319,12 +311,12 @@ DEF_IE(100_IE_DOT11_WEP_DEFAULT_KEY_WRITE	,0x1007, 0x20);	/* configure default k
 DEF_IE(1xx_IE_DOT11_MAX_XMIT_MSDU_LIFETIME	,0x1008, 0x04);
 DEF_IE(1xx_IE_DOT11_GROUP_ADDR		,0x1009, -1);
 DEF_IE(1xx_IE_DOT11_CURRENT_REG_DOMAIN	,0x100a, 0x02);
-//It's harmless to have larger struct. Use USB case always.
+/* It's harmless to have larger struct. Use USB case always. */
 DEF_IE(1xx_IE_DOT11_CURRENT_ANTENNA	,0x100b, 0x02);	/* in fact len=1 for PCI */
 DEF_IE(1xx_IE_DOT11_UNKNOWN_100C	,0x100c, -1);	/* mapped to cfgInvalid in FW150 */
 DEF_IE(1xx_IE_DOT11_TX_POWER_LEVEL	,0x100d, 0x01); /* TNETW1450 has length 2!! */
 DEF_IE(1xx_IE_DOT11_CURRENT_CCA_MODE	,0x100e, 0x02);	/* in fact len=1 for PCI */
-//USB doesn't return anything - len==0?!
+/* USB doesn't return anything - len==0?! */
 DEF_IE(100_IE_DOT11_ED_THRESHOLD	,0x100f, 0x04);
 DEF_IE(1xx_IE_DOT11_WEP_DEFAULT_KEY_SET	,0x1010, 0x01);	/* set default key ID; TNETW1450: length 2 */
 DEF_IE(100_IE_DOT11_UNKNOWN_1011	,0x1011, -1);	/* mapped to cfgInvalid in FW150 */
@@ -488,7 +480,7 @@ DEF_IE(111_IE_DOT11_INVAL_1013,			0x1013, -1);
 
 
 /***********************************************************************
-**Information Frames Structures
+** Information Frames Structures
 */
 
 /* Used in beacon frames and the like */
@@ -595,7 +587,7 @@ typedef struct rxbuffer {
 /* 4-byte (acx100) or 8-byte (acx111) phy header will be here
 ** if RX_CFG1_INCLUDE_PHY_HDR is in effect:
 **	phy_hdr_t phy			*/
-	wlan_hdr_a3_t hdr_a3;
+	struct ieee80211_hdr_3addr hdr_a3;
 	/* maximally sized data part of wlan packet */
 	u8	data_a3[WLAN_A4FR_MAXLEN_WEP_FCS - WLAN_HDR_A3_LEN];
 	/* can add hdr/data_a4 if needed */
@@ -673,28 +665,28 @@ typedef struct fw_stats_pwr {
 } ACX_PACKED fw_stats_pwr_t;
 
 typedef struct fw_stats_mic {
-	u32 mic_rx_pkts;
-	u32 mic_calc_fail;
+	u32	mic_rx_pkts;
+	u32	mic_calc_fail;
 } ACX_PACKED fw_stats_mic_t;
 
 typedef struct fw_stats_aes {
-	u32 aes_enc_fail;
-	u32 aes_dec_fail;
-	u32 aes_enc_pkts;
-	u32 aes_dec_pkts;
-	u32 aes_enc_irq;
-	u32 aes_dec_irq;
+	u32	aes_enc_fail;
+	u32	aes_dec_fail;
+	u32	aes_enc_pkts;
+	u32	aes_dec_pkts;
+	u32	aes_enc_irq;
+	u32	aes_dec_irq;
 } ACX_PACKED fw_stats_aes_t;
 
 typedef struct fw_stats_event {
-	u32 heartbeat;
-	u32 calibration;
-	u32 rx_mismatch;
-	u32 rx_mem_empty;
-	u32 rx_pool;
-	u32 oom_late;
-	u32 phy_tx_err;
-	u32 tx_stuck;
+	u32	heartbeat;
+	u32	calibration;
+	u32	rx_mismatch;
+	u32	rx_mem_empty;
+	u32	rx_pool;
+	u32	oom_late;
+	u32	phy_tx_err;
+	u32	tx_stuck;
 } ACX_PACKED fw_stats_event_t;
 
 /* mainly for size calculation only */
@@ -896,7 +888,7 @@ struct txdesc {
 	acx_ptr	HostMemPtr;			/* 0x04 */
 	acx_ptr	AcxMemPtr;			/* 0x08 */
 	u32	tx_time;			/* 0x0c */
-	u16	total_length;		/* 0x10 */
+	u16	total_length;			/* 0x10 */
 	u16	Reserved;			/* 0x12 */
 
 /* The following 16 bytes do not change when acx100 owns the descriptor */
@@ -912,13 +904,13 @@ struct txdesc {
 	u8	rts_ok;			/* 0x29 */
 	union {
 		struct {
-			u8	rate;	/* 0x2a */
+			u8	rate;		/* 0x2a */
 			u8	queue_ctrl;	/* 0x2b */
 		} ACX_PACKED r1;
 		struct {
 			u16	rate111;	/* 0x2a */
 		} ACX_PACKED r2;
-	} ACX_PACKED u;
+	} u;
 	u32	queue_info;			/* 0x2c (acx100, reserved on acx111) */
 } ACX_PACKED;		/* size : 48 = 0x30 */
 /* NB: acx111 txdesc structure is 4 byte larger */
@@ -929,7 +921,7 @@ struct rxdesc {
 	acx_ptr	HostMemPtr;			/* 0x04 */
 	acx_ptr	ACXMemPtr;			/* 0x08 */
 	u32	rx_time;			/* 0x0c */
-	u16	total_length;		/* 0x10 */
+	u16	total_length;			/* 0x10 */
 	u16	WEP_length;			/* 0x12 */
 	u32	WEP_ofs;			/* 0x14 */
 
@@ -1095,7 +1087,7 @@ typedef struct usb_rx {
 	struct urb	*urb;
 	acx_device_t	*adev;
 	rxbuffer_t	bulkin;
- /* Make entire structure 4k. Report if it breaks something. */
+	/* Make entire structure 4k */
 	u8 padding[4*1024 - sizeof(struct usb_rx_plain)];
 } usb_rx_t;
 #endif /* ACX_USB */
@@ -1170,7 +1162,6 @@ typedef struct acx111_ie_configoption {
 	u8			_padding[4];
 } ACX_PACKED acx111_ie_configoption_t;
 
-
 /***********************************************************************
 ** Main acx per-device data structure
 */
@@ -1232,7 +1223,7 @@ struct acx_device {
 	struct ieee80211softmac_device *softmac;
 
 	/*** Power managment ***/
-	struct pm_dev		*pm;		/* PM crap */
+	/* struct pm_dev	*pm; */
 
 	/*** Management timer ***/
 	struct timer_list	mgmt_timer;
@@ -1282,7 +1273,7 @@ struct acx_device {
 	u16		irq_status;
 
 	u8		after_interrupt_jobs;	/* mini job list for doing actions after an interrupt occurred */
-	WORK_STRUCT	after_interrupt_task;	/* our task for after interrupt actions */
+	struct work_struct	after_interrupt_task;	/* our task for after interrupt actions */
 
 	/*** scanning ***/
 	u16		scan_count;		/* number of times to do channel scan */
@@ -1592,13 +1583,6 @@ ndev2adev(struct net_device *ndev)
 
 
 /***********************************************************************
-** Firmware loading
-*/
-#include <linux/firmware.h>	/* request_firmware() */
-#include <linux/pci.h>		/* struct pci_device */
-
-
-/***********************************************************************
 */
 typedef struct acx100_ie_memblocksize {
 	u16	type;
@@ -1771,7 +1755,7 @@ typedef struct acx100_scan {
 	u8	options;	/* bit mask, see defines above */
 	u16	chan_duration;
 	u16	max_probe_delay;
-} ACX_PACKED acx100_scan_t;			/* length 0xc */
+} ACX_PACKED acx100_scan_t; 			/* length 0xc */
 
 #define ACX111_SCAN_RATE_6	0x0B
 #define ACX111_SCAN_RATE_9	0x0F
@@ -1802,7 +1786,6 @@ typedef struct acx111_scan {
 						/* 26 bytes is enough to cover 802.11a */
 } ACX_PACKED acx111_scan_t;
 
-
 /*
 ** Radio calibration command structure
 */
@@ -1813,7 +1796,6 @@ typedef struct acx111_cmd_radiocalib {
 	u32	methods;
 	u32	interval;
 } ACX_PACKED acx111_cmd_radiocalib_t;
-
 
 /*
 ** Packet template structures
@@ -1880,9 +1862,8 @@ typedef struct acx_template_proberesp {
 
 typedef struct acx_template_nullframe {
 	u16	size;
-	struct wlan_hdr_a3 hdr;
+	struct ieee80211_hdr_3addr hdr;
 } ACX_PACKED acx_template_nullframe_t;
-
 
 /*
 ** JOIN command structure
@@ -2005,10 +1986,8 @@ typedef struct acx_ie_generic {
 	u16	type;
 	u16	len;
 	union {
-		/* struct wep wp; */
 		/* Association ID IE: just a 16bit value: */
 		u16	aid;
-		/* UNUSED? struct defaultkey dkey; */
 		/* generic member for quick implementation of commands */
 		u8	bytes[32];
 	} ACX_PACKED m;

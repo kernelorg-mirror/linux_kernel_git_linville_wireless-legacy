@@ -57,6 +57,7 @@
 #include <linux/wireless.h>
 #include <net/iw_handler.h>
 #include <linux/vmalloc.h>
+#include <linux/workqueue.h>
 
 #include "acx.h"
 
@@ -202,9 +203,9 @@ acxusb_driver = {
 ** directly (drivers/usb/core/urb.c))
 **
 ** In light of this, timeout is just for paranoid reasons...
-*
-* Actually, it's useful for debugging. If we reach timeout, we're doing
-* something wrong with the urbs.
+**
+** Actually, it's useful for debugging. If we reach timeout, we're doing
+** something wrong with the urbs.
 */
 static void
 acxusb_unlink_urb(struct urb* urb)
@@ -239,7 +240,7 @@ acxusb_s_read_phy_reg(acx_device_t *adev, u32 reg, u8 *charbuf)
 
 	FN_ENTER;
 
-	printk("%s doesn't seem to work yet, disabled.\n", __func__);
+	printk("read_phy_reg doesn't seem to work yet, disabled\n");
 
 	/*
 	mem.addr = cpu_to_le16(reg);
@@ -806,7 +807,8 @@ acxusb_e_probe(struct usb_interface *intf, const struct usb_device_id *devID)
 	int result = OK;
 	int i;
 	int radio_type;
-	/* this one needs to be more precise in case there appears a TNETW1450 from the same vendor */
+	/* This one needs to be more precise in case there appears
+	** a TNETW1450 from the same vendor */
 	int is_tnetw1450 = (usbdev->descriptor.idVendor != ACX100_VENDOR_ID);
 
 	FN_ENTER;
@@ -835,11 +837,11 @@ acxusb_e_probe(struct usb_interface *intf, const struct usb_device_id *devID)
 			log(L_INIT, "finished booting, returning from probe()\n");
 			result = OK; /* success */
 			goto end;
+		} else {
+			if (usbdev->descriptor.idProduct != ACX100_PRODUCT_ID_BOOTED)
+				/* device not unbooted, but invalid USB ID!? */
+				goto end_nodev;
 		}
-		else
-		/* device not unbooted, but invalid USB ID!? */
-		if (usbdev->descriptor.idProduct != ACX100_PRODUCT_ID_BOOTED)
-			goto end_nodev;
 	}
 
 /* Ok, so it's our device and it has already booted */
@@ -1237,7 +1239,7 @@ acxusb_e_close(struct net_device *ndev)
 	 * See pci.c:acxpci_s_down() for deails.
 	 */
 	acx_sem_unlock(adev);
-	FLUSH_SCHEDULED_WORK();
+	flush_scheduled_work();
 	acx_sem_lock(adev);
 
 	/* Power down the device */
@@ -1690,7 +1692,7 @@ acxusb_l_tx_data(acx_device_t *adev, tx_t* tx_opaque, int wlanpkt_len)
 	usb_tx_t* tx;
 	usb_txbuffer_t* txbuf;
 	client_t *clt;
-	wlan_hdr_t* whdr;
+	struct ieee80211_hdr_3addr* whdr;
 	unsigned int outpipe;
 	int ucode, txnum;
 
@@ -1699,7 +1701,7 @@ acxusb_l_tx_data(acx_device_t *adev, tx_t* tx_opaque, int wlanpkt_len)
 	tx = ((usb_tx_t *)tx_opaque);
 	txurb = tx->urb;
 	txbuf = &tx->bulkout;
-	whdr = (wlan_hdr_t *)txbuf->data;
+	whdr = (struct ieee80211_hdr_3addr*)txbuf->data;
 	txnum = tx - adev->usb_tx;
 
 	log(L_DEBUG, "using buf#%d free=%d len=%d\n",
@@ -1708,7 +1710,7 @@ acxusb_l_tx_data(acx_device_t *adev, tx_t* tx_opaque, int wlanpkt_len)
 	switch (adev->mode) {
 	case ACX_MODE_0_ADHOC:
 	case ACX_MODE_3_AP:
-		clt = NULL; //sm? clt = acx_l_sta_list_get(adev, whdr->a1);
+		clt = NULL; //sm? clt = acx_l_sta_list_get(adev, whdr->addr1);
 		break;
 	case ACX_MODE_2_STA:
 		clt = adev->ap_client;
@@ -1835,7 +1837,6 @@ acxusb_e_init_module(void)
 }
 
 
-
 /***********************************************************************
 ** cleanup_module()
 **
@@ -1850,6 +1851,8 @@ acxusb_e_cleanup_module(void)
 
 module_init(acxusb_e_init_module);
 module_exit(acxusb_e_cleanup_module);
+
+
 /***********************************************************************
 ** DEBUG STUFF
 */

@@ -1,4 +1,4 @@
-acx-common-y := wlan.o ioctl.o common.o
+acx-common-y := ioctl.o common.o
 acx-usb-y := usb.o
 acx-pci-y := pci.o
 

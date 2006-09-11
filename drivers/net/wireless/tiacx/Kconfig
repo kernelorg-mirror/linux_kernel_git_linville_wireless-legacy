@@ -55,11 +55,10 @@ config ACX_USB
 	You will need to provide a firmware image via hotplug.
 
 	Firmware for USB device is requested from hotplug
-	by the 'tiacx100usb' name.
+	by 'tiacx1NNusbcNN' names.
 
 	Firmware files are not covered by GPL and are not distributed
 	with this driver for legal reasons.
 
 	Texas Instruments did not take part in development of this driver
 	in any way, shape or form.
-
