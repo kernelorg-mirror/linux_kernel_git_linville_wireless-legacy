@@ -122,7 +122,7 @@ int ieee80211_if_add_mgmt(struct net_device *dev)
 	if (!ndev)
 		return -ENOMEM;
 	ret = dev_alloc_name(ndev, "wmgmt%d");
-	if (ret)
+	if (ret < 0)
 		goto fail;
 
 	ndev->ieee80211_ptr = local;
