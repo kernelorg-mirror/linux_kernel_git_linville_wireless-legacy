@@ -600,6 +600,10 @@ struct ieee80211_hw {
         int (*passive_scan)(struct net_device *dev, int state,
                             struct ieee80211_scan_conf *conf);
 
+	/* Ask the hardware to service the scan request, no need to start
+	 * the scan state machine in stack. */
+	int (*hw_scan)(struct net_device *dev, u8 *ssid, size_t len);
+
         /* return low-level statistics */
 	int (*get_stats)(struct net_device *dev,
 			 struct ieee80211_low_level_stats *stats);
@@ -863,6 +867,8 @@ struct dev_mc_list *ieee80211_get_mc_list_item(struct net_device *dev,
 struct ieee80211_conf *
 ieee80211_get_hw_conf(struct net_device *dev);
 
+/* called by driver to notify scan status completed */
+void ieee80211_scan_completed(struct net_device *dev);
 
 /* Return a pointer to the low-level private data area for the given device. */
 void * ieee80211_dev_hw_data(struct net_device *dev);
