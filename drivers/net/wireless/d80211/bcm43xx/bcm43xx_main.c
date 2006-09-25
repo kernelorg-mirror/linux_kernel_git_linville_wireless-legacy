@@ -2517,14 +2517,13 @@ static void bcm43xx_periodic_work_handler(void *d)
 	u32 savedirqs = 0;
 	int badness;
 
+	mutex_lock(&bcm->mutex);
 	badness = estimate_periodic_work_badness(bcm->periodic_state);
 	if (badness > BADNESS_LIMIT) {
 		/* Periodic work will take a long time, so we want it to
 		 * be preemtible.
 		 */
-		mutex_lock(&bcm->mutex);
-		netif_stop_queue(bcm->net_dev);
-		synchronize_net();
+		ieee80211_stop_queues(bcm->net_dev);
 		spin_lock_irqsave(&bcm->irq_lock, flags);
 		bcm43xx_mac_suspend(bcm);
 		if (bcm43xx_using_pio(bcm))
@@ -2536,7 +2535,6 @@ static void bcm43xx_periodic_work_handler(void *d)
 		/* Periodic work should take short time, so we want low
 		 * locking overhead.
 		 */
-		mutex_lock(&bcm->mutex);
 		spin_lock_irqsave(&bcm->irq_lock, flags);
 	}
 
@@ -2549,7 +2547,7 @@ static void bcm43xx_periodic_work_handler(void *d)
 		if (bcm43xx_using_pio(bcm))
 			bcm43xx_pio_thaw_txqueues(bcm);
 		bcm43xx_mac_enable(bcm);
-		netif_wake_queue(bcm->net_dev);
+		ieee80211_start_queues(bcm->net_dev);
 	}
 	mmiowb();
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
@@ -3060,9 +3058,7 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 		return -ESRCH; /* No such PHYTYPE on this board. */
 
 	/* Disable all network traffic. */
-	for (i = 0; i < bcm->ieee->queues; i++)
-		ieee80211_stop_queue(bcm->net_dev, i);
-	ieee80211_netif_oper(bcm->net_dev, NETIF_DETACH);
+	ieee80211_stop_queues(bcm->net_dev);
 
 	if (bcm->wlcore) {
 		/* We already selected a wl core in the past.
@@ -3129,7 +3125,6 @@ bcm->wlcore = active_core;
 	bcm43xx_security_init(bcm);
 	bcm43xx_measure_channel_change_time(bcm);
 	ieee80211_update_hw(bcm->net_dev, bcm->ieee);
-	ieee80211_netif_oper(bcm->net_dev, NETIF_ATTACH);
 	ieee80211_start_queues(bcm->net_dev);
 
 	/* Let's go! Be careful after enabling the IRQs.
@@ -3271,13 +3266,10 @@ static int bcm43xx_read_phyinfo(struct bcm43xx_private *bcm)
 
 static int bcm43xx_ssb_suspend(struct ssb *ssb)
 {
-	int i;
 	int err;
 	struct bcm43xx_private *bcm = ssb_to_bcm43xx(ssb);
 
-	for (i = 0; i < bcm->ieee->queues; i++)
-		ieee80211_stop_queue(bcm->net_dev, i);
-	ieee80211_netif_oper(bcm->net_dev, NETIF_DETACH);
+	ieee80211_stop_queues(bcm->net_dev);
 
 	err = bcm43xx_net_stop(bcm->net_dev);
 	if (!err)
@@ -3956,7 +3948,6 @@ static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 	bcm43xx_debugfs_remove_device(bcm);
 
 	/* Bring down the device early to stop all TX and RX operation. */
-	ieee80211_netif_oper(net_dev, NETIF_DETACH);
 	bcm43xx_net_stop(net_dev);
 
 	ieee80211_unregister_hw(net_dev);
@@ -4015,8 +4006,7 @@ static int bcm43xx_suspend(struct pci_dev *pdev, pm_message_t state)
 
 	dprintk(KERN_INFO PFX "Suspending...\n");
 
-	ieee80211_netif_oper(bcm->net_dev, NETIF_STOP);
-	ieee80211_netif_oper(bcm->net_dev, NETIF_DETACH);
+	ieee80211_stop_queues(bcm->net_dev);
 	bcm->was_initialized = 0;
 	if (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZED) {
 		bcm->was_initialized = 1;
@@ -4059,8 +4049,7 @@ static int bcm43xx_resume(struct pci_dev *pdev)
 		printk(KERN_ERR PFX "Resume failed!\n");
 		return err;
 	}
-	ieee80211_netif_oper(bcm->net_dev, NETIF_ATTACH);
-	ieee80211_netif_oper(bcm->net_dev, NETIF_WAKE);
+	ieee80211_start_queues(bcm->net_dev);
 
 	dprintk(KERN_INFO PFX "Device resumed.\n");
 

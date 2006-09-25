@@ -380,7 +380,6 @@ static void cancel_transfers(struct bcm43xx_pioqueue *queue)
 {
 	struct bcm43xx_pio_txpacket *packet, *tmp_packet;
 
-	ieee80211_netif_oper(queue->bcm->net_dev, NETIF_DETACH);
 	tasklet_disable(&queue->txtask);
 
 	list_for_each_entry_safe(packet, tmp_packet, &queue->txrunning, list)
