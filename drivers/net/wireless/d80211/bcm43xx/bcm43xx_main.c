@@ -2383,10 +2383,12 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 		bcm43xx_write16(bcm->wlcore, 0x043C, 0x000C);
 
 	if (active_wlcore) {
-		if (bcm43xx_using_pio(bcm))
-			err = bcm43xx_pio_init(bcm);
-		else
-			err = bcm43xx_dma_init(bcm);
+		do {
+			if (bcm43xx_using_pio(bcm))
+				err = bcm43xx_pio_init(bcm);
+			else
+				err = bcm43xx_dma_init(bcm);
+		} while (err == -EAGAIN);
 		if (err)
 			goto err_chip_cleanup;
 	}
@@ -3838,22 +3840,8 @@ static int bcm43xx_init_private(struct bcm43xx_private *bcm,
 		     (void (*)(unsigned long))bcm43xx_interrupt_tasklet,
 		     (unsigned long)bcm);
 	tasklet_disable_nosync(&bcm->isr_tasklet);
-	if (modparam_pio) {
+	if (modparam_pio)
 		bcm->__using_pio = 1;
-	} else {
-		err = pci_set_dma_mask(pci_dev, DMA_30BIT_MASK);
-		err |= pci_set_consistent_dma_mask(pci_dev, DMA_30BIT_MASK);
-		if (err) {
-#ifdef CONFIG_BCM43XX_D80211_PIO
-			printk(KERN_WARNING PFX "DMA not supported. Falling back to PIO.\n");
-			bcm->__using_pio = 1;
-#else
-			printk(KERN_ERR PFX "FATAL: DMA not supported and PIO not configured. "
-					    "Recompile the driver with PIO support, please.\n");
-			return -ENODEV;
-#endif /* CONFIG_BCM43XX_D80211_PIO */
-		}
-	}
 
 	return 0;
 }

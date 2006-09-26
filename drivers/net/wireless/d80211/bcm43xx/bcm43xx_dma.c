@@ -691,6 +691,26 @@ static void free_all_descbuffers(struct bcm43xx_dmaring *ring)
 	}
 }
 
+static u64 supported_dma_mask(struct bcm43xx_private *bcm)
+{
+	u32 tmp;
+	u16 mmio_base;
+
+	tmp = bcm43xx_read32(bcm->wlcore, SSB_TMSHIGH);
+	if (tmp & SSB_TMSHIGH_DMA64)
+		return DMA_64BIT_MASK;
+	mmio_base = bcm43xx_dmacontroller_base(0, 0);
+	bcm43xx_write32(bcm->wlcore,
+			mmio_base + BCM43xx_DMA32_TXCTL,
+			BCM43xx_DMA32_TXADDREXT_MASK);
+	tmp = bcm43xx_read32(bcm->wlcore,
+			     mmio_base + BCM43xx_DMA32_TXCTL);
+	if (tmp & BCM43xx_DMA32_TXADDREXT_MASK)
+		return DMA_32BIT_MASK;
+
+	return DMA_30BIT_MASK;
+}
+
 /* Main initialization function. */
 static
 struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_private *bcm,
@@ -828,14 +848,30 @@ int bcm43xx_dma_init(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_dma *dma = bcm43xx_current_dma(bcm);
 	struct bcm43xx_dmaring *ring;
-	int err = -ENOMEM;
+	int err;
+	u64 dmamask;
 	int dma64 = 0;
-	u32 sbtmstatehi;
 
-	sbtmstatehi = bcm43xx_read32(bcm->wlcore, SSB_TMSHIGH);
-	if (sbtmstatehi & SSB_TMSHIGH_DMA64)
+	dmamask = supported_dma_mask(bcm);
+	if (dmamask == DMA_64BIT_MASK)
 		dma64 = 1;
 
+	err = pci_set_dma_mask(bcm->ssb.pci_dev, dmamask);
+	err |= pci_set_consistent_dma_mask(bcm->ssb.pci_dev, dmamask);
+	if (err) {
+#ifdef BCM43XX_D80211_PIO
+		printk(KERN_WARNING PFX "DMA for this device not supported. "
+					"Falling back to PIO\n");
+		bcm->__using_pio = 1;
+		return -EAGAIN;
+#else
+		printk(KERN_ERR PFX "DMA for this device not supported and "
+				    "no PIO support compiled in\n");
+		return -EOPNOTSUPP;
+#endif
+	}
+
+	err = -ENOMEM;
 	/* setup TX DMA channels. */
 	ring = bcm43xx_setup_dmaring(bcm, 0, 1, dma64);
 	if (!ring)
@@ -880,8 +916,9 @@ int bcm43xx_dma_init(struct bcm43xx_private *bcm)
 		dma->rx_ring3 = ring;
 	}
 
-	dprintk(KERN_INFO PFX "%s DMA initialized\n",
-			dma64 ? "64-bit" : "32-bit");
+	dprintk(KERN_INFO PFX "%d-bit DMA initialized\n",
+		(dmamask == DMA_64BIT_MASK) ? 64 :
+		(dmamask == DMA_32BIT_MASK) ? 32 : 30);
 	err = 0;
 out:
 	return err;
