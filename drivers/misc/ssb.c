@@ -516,8 +516,6 @@ int ssb_init(struct ssb *ssb,
 	     int (*device_suspend)(struct ssb *ssb),
 	     int (*device_resume)(struct ssb *ssb))
 {
-	int err;
-
 	if (!ssb || !pci_dev || !mmio ||
 	    !device_suspend || !device_resume)
 		return -EINVAL;
@@ -535,19 +533,12 @@ int ssb_init(struct ssb *ssb,
 	list_add(&ssb->list, &ssb_list);
 	mutex_unlock(&ssb_list_mutex);
 
-	err = device_create_file(&pci_dev->dev, &dev_attr_ssb_sprom);
-	if (err)
-		goto out;
-
-out:
-	return err;
+	return 0;
 }
 EXPORT_SYMBOL_GPL(ssb_init);
 
 void ssb_exit(struct ssb *ssb)
 {
-	device_remove_file(&ssb->pci_dev->dev, &dev_attr_ssb_sprom);
-
 	mutex_lock(&ssb_list_mutex);
 	list_del(&ssb->list);
 	mutex_unlock(&ssb_list_mutex);
@@ -557,6 +548,24 @@ void ssb_exit(struct ssb *ssb)
 	kfree(ssb->cores);
 }
 EXPORT_SYMBOL_GPL(ssb_exit);
+
+int ssb_start(struct ssb *ssb)
+{
+	int err;
+
+	err = device_create_file(&ssb->pci_dev->dev,
+				 &dev_attr_ssb_sprom);
+
+	return err;
+}
+EXPORT_SYMBOL_GPL(ssb_start);
+
+void ssb_stop(struct ssb *ssb)
+{
+	device_remove_file(&ssb->pci_dev->dev,
+			   &dev_attr_ssb_sprom);
+}
+EXPORT_SYMBOL_GPL(ssb_stop);
 
 static int do_switch_core(struct ssb *ssb, u8 coreidx)
 {
