@@ -177,7 +177,7 @@ source "net/lapb/Kconfig"
 
 config NET_DIVERT
 	bool "Frame Diverter (EXPERIMENTAL)"
-	depends on EXPERIMENTAL
+	depends on EXPERIMENTAL && BROKEN
 	---help---
 	  The Frame Diverter allows you to divert packets from the
 	  network, that are not aimed at the interface receiving it (in
@@ -248,6 +248,11 @@ source "net/d80211/Kconfig"
 source "net/ieee80211/Kconfig"
 
 config WIRELESS_EXT
+	bool
+
+source "net/netlabel/Kconfig"
+
+config FIB_RULES
 	bool
 
 endif   # if NET
