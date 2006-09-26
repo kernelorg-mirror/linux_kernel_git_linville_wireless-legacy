@@ -743,13 +743,17 @@ struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_private *bcm,
 			goto err_kfree_meta;
 	}
 
-	ring->routing = BCM43xx_DMA32_CLIENTTRANS;
-	if (dma64)
-		ring->routing = BCM43xx_DMA64_CLIENTTRANS;
-#ifdef CONFIG_BCM947XX
-	if (bcm->ssb.pci_dev->bus->number == 0)
-		ring->routing = dma64 ? BCM43xx_DMA64_NOTRANS : BCM43xx_DMA32_NOTRANS;
-#endif
+	if (bcm->ssb.bus == SSB_BUS_SSB) {
+		if (dma64)
+			ring->routing = BCM43xx_DMA64_NOTRANS;
+		else
+			ring->routing = BCM43xx_DMA32_NOTRANS;
+	} else {
+		if (dma64)
+			ring->routing = BCM43xx_DMA64_CLIENTTRANS;
+		else
+			ring->routing = BCM43xx_DMA32_CLIENTTRANS;
+	}
 
 	ring->bcm = bcm;
 	ring->nr_slots = nr_slots;
