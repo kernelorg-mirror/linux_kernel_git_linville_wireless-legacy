@@ -1848,6 +1848,9 @@ void ieee80211_sta_timer(unsigned long ptr)
 	struct ieee80211_if_sta *ifsta;
 
 	dev = (struct net_device *) ptr;
+	if (!netif_running(dev))
+		return;
+
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	if (sdata->type != IEEE80211_IF_TYPE_STA &&
 	    sdata->type != IEEE80211_IF_TYPE_IBSS) {
