@@ -4449,8 +4449,10 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 	result = sysfs_create_link(&local->class_dev.kobj,
 				   &dev->class_dev.kobj,
 				   "master");
-	if (result < 0)
+	if (result < 0) {
+		rtnl_unlock();
 		goto fail_masterlink;
+	}
 	result = ieee80211_sysfs_add_netdevice(dev);
 	rtnl_unlock();
 	if (result < 0)
