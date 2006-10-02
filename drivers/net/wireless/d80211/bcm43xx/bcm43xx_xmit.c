@@ -602,18 +602,44 @@ static s8 bcm43xx_rssinoise_postprocess(struct bcm43xx_private *bcm,
 
 void bcm43xx_rx(struct bcm43xx_private *bcm,
 		struct sk_buff *skb,
-		const struct bcm43xx_rxhdr *rxhdr)
+		const void *_rxhdr)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct ieee80211_rx_status status;
 	struct bcm43xx_plcp_hdr6 *plcp;
-	u16 phystat0, phystat3;
+	u16 phystat0, phystat3, chanstat, mactime;
 	u32 macstat;
+	u16 chanid;
+	u8 jssi;
 	int padding;
 
-	phystat0 = le16_to_cpu(rxhdr->phy_status0);
-	phystat3 = le16_to_cpu(rxhdr->phy_status3);
-	macstat = le32_to_cpu(rxhdr->mac_status);
+	/* Get metadata about the frame from the header. */
+	switch (bcm43xx_current_phy(bcm)->fw) {
+	case BCM43xx_FW_3: {
+		const struct bcm43xx_rxhdr_fw3 *rxhdr = _rxhdr;
+
+		phystat0 = le16_to_cpu(rxhdr->phy_status0);
+		phystat3 = le16_to_cpu(rxhdr->phy_status3);
+		jssi = rxhdr->jssi;
+		macstat = le16_to_cpu(rxhdr->mac_status);
+		mactime = le16_to_cpu(rxhdr->mac_time);
+		chanstat = le16_to_cpu(rxhdr->channel);
+		break;
+	}
+	case BCM43xx_FW_4: {
+		const struct bcm43xx_rxhdr_fw4 *rxhdr = _rxhdr;
+
+		phystat0 = le16_to_cpu(rxhdr->phy_status0);
+		phystat3 = le16_to_cpu(rxhdr->phy_status3);
+		jssi = rxhdr->jssi;
+		macstat = le32_to_cpu(rxhdr->mac_status);
+		mactime = le16_to_cpu(rxhdr->mac_time);
+		chanstat = le16_to_cpu(rxhdr->channel);
+		break;
+	}
+	default:
+		assert(0);
+		return;
+	}
 
 	/* Skip PLCP and padding */
 	padding = (macstat & BCM43xx_RX_MAC_PADDING) ? 2 : 0;
@@ -622,7 +648,7 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 	/* The skb contains the Wireless Header + payload data now */
 
 	memset(&status, 0, sizeof(status));
-	status.ssi = bcm43xx_rssi_postprocess(bcm, rxhdr->jssi,
+	status.ssi = bcm43xx_rssi_postprocess(bcm, jssi,
 					      (phystat0 & BCM43xx_RX_PHYST0_OFDM),
 					      (phystat0 & BCM43xx_RX_PHYST0_GAINCTL),
 					      (phystat3 & BCM43xx_RX_PHYST3_TRSTATE));
@@ -630,8 +656,29 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 		status.rate = bcm43xx_plcp_get_bitrate_ofdm(plcp);
 	else
 		status.rate = bcm43xx_plcp_get_bitrate_cck(plcp);
-	//FIXME N-PHY
-	status.channel = radio->channel;//FIXME can read this from rxhdr
+	status.antenna = !!(phystat0 & BCM43xx_RX_PHYST0_ANT);
+	status.mactime = mactime;
+
+	chanid = (chanstat & BCM43xx_RX_CHAN_ID) >> BCM43xx_RX_CHAN_ID_SHIFT;
+	switch (chanstat & BCM43xx_RX_CHAN_PHYTYPE) {
+	case BCM43xx_PHYTYPE_A:
+		status.phymode = MODE_IEEE80211A;
+		status.freq = chanid;
+		status.channel = bcm43xx_freq_to_channel_a(chanid);
+		break;
+	case BCM43xx_PHYTYPE_B:
+		status.phymode = MODE_IEEE80211B;
+		status.freq = chanid + 2400;
+		status.channel = bcm43xx_freq_to_channel_bg(chanid + 2400);
+		break;
+	case BCM43xx_PHYTYPE_G:
+		status.phymode = MODE_IEEE80211G;
+		status.freq = chanid + 2400;
+		status.channel = bcm43xx_freq_to_channel_bg(chanid + 2400);
+		break;
+	default:
+		assert(0);
+	}
 
 	bcm->stats.last_rx = jiffies;
 	ieee80211_rx_irqsafe(bcm->net_dev, skb, &status);

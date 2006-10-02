@@ -194,8 +194,23 @@ struct bcm43xx_hwtxstatus {
 
 
 
-/* Receive header */
-struct bcm43xx_rxhdr {
+/* Receive header for v3 firmware. */
+struct bcm43xx_rxhdr_fw3 {
+	__le16 frame_len;	/* Frame length */
+	PAD_BYTES(2);
+	__le16 phy_status0;	/* PHY RX Status 0 */
+	__u8 jssi;		/* PHY RX Status 1: JSSI */
+	__u8 sig_qual;		/* PHY RX Status 1: Signal Quality */
+	__le16 phy_status2;	/* PHY RX Status 2 */
+	__le16 phy_status3;	/* PHY RX Status 3 */
+	__le16 mac_status;	/* MAC RX status */
+	__le16 mac_time;
+	__le16 channel;
+	PAD_BYTES(2);
+} __attribute__((__packed__));
+
+/* Receive header for v4 firmware. */
+struct bcm43xx_rxhdr_fw4 {
 	__le16 frame_len;	/* Frame length */
 	PAD_BYTES(2);
 	__le16 phy_status0;	/* PHY RX Status 0 */
@@ -207,6 +222,7 @@ struct bcm43xx_rxhdr {
 	__le16 mac_time;
 	__le16 channel;
 } __attribute__((__packed__));
+
 
 /* PHY RX Status 0 */
 #define BCM43xx_RX_PHYST0_GAINCTL	0x4000 /* Gain Control */
@@ -263,7 +279,7 @@ void bcm43xx_generate_plcp_hdr(struct bcm43xx_plcp_hdr4 *plcp,
 
 void bcm43xx_rx(struct bcm43xx_private *bcm,
 		struct sk_buff *skb,
-		const struct bcm43xx_rxhdr *rxhdr);
+		const void *_rxhdr);
 
 void bcm43xx_handle_txstatus(struct bcm43xx_private *bcm,
 			     const struct bcm43xx_txstatus *status);

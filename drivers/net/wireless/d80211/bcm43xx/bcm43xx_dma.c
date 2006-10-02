@@ -511,7 +511,7 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 			       struct bcm43xx_dmadesc_meta *meta,
 			       gfp_t gfp_flags)
 {
-	struct bcm43xx_rxhdr *rxhdr;
+	struct bcm43xx_rxhdr_fw3 *rxhdr;
 	struct bcm43xx_hwtxstatus *txstat;
 	dma_addr_t dmaaddr;
 	struct sk_buff *skb;
@@ -530,7 +530,7 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 	ring->ops->fill_descriptor(ring, desc, dmaaddr,
 				   ring->rx_buffersize, 0, 0, 0);
 
-	rxhdr = (struct bcm43xx_rxhdr *)(skb->data);
+	rxhdr = (struct bcm43xx_rxhdr_fw3 *)(skb->data);
 	rxhdr->frame_len = 0;
 	txstat = (struct bcm43xx_hwtxstatus *)(skb->data);
 	txstat->cookie = 0;
@@ -1170,11 +1170,14 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 	const struct bcm43xx_dma_ops *ops = ring->ops;
 	struct bcm43xx_dmadesc_generic *desc;
 	struct bcm43xx_dmadesc_meta *meta;
-	struct bcm43xx_rxhdr *rxhdr;
+	struct bcm43xx_rxhdr_fw3 *rxhdr;
 	struct sk_buff *skb;
 	u16 len;
 	int err;
 	dma_addr_t dmaaddr;
+
+	BUILD_BUG_ON(sizeof(struct bcm43xx_rxhdr_fw3) != sizeof(struct bcm43xx_rxhdr_fw4) &&
+		     sizeof(struct bcm43xx_rxhdr_fw3) != 30);
 
 	desc = ops->idx2desc(ring, *slot, &meta);
 
@@ -1199,7 +1202,7 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 
 		return;
 	}
-	rxhdr = (struct bcm43xx_rxhdr *)skb->data;
+	rxhdr = (struct bcm43xx_rxhdr_fw3 *)skb->data;
 	len = le16_to_cpu(rxhdr->frame_len);
 	if (len == 0) {
 		int i = 0;

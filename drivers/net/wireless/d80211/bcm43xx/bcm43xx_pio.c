@@ -549,7 +549,7 @@ static void pio_rx_error(struct bcm43xx_pioqueue *queue,
 void bcm43xx_pio_rx(struct bcm43xx_pioqueue *queue)
 {
 	u16 preamble[21] = { 0 };
-	struct bcm43xx_rxhdr *rxhdr;
+	struct bcm43xx_rxhdr_fw3 *rxhdr;
 	u16 tmp, len, macstat;
 	int i, preamble_readwords;
 	struct sk_buff *skb;
@@ -588,7 +588,7 @@ data_ready:
 		tmp = bcm43xx_pio_read(queue, BCM43xx_PIO_RXDATA);
 		preamble[i + 1] = cpu_to_le16(tmp);
 	}
-	rxhdr = (struct bcm43xx_rxhdr *)preamble;
+	rxhdr = (struct bcm43xx_rxhdr_fw3 *)preamble;
 	macstat = le16_to_cpu(rxhdr->mac_status);
 	if (macstat & BCM43xx_RX_MAC_FCSERR) {
 		pio_rx_error(queue,
