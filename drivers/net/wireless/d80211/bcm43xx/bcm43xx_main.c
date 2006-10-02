@@ -3115,6 +3115,7 @@ bcm->wlcore = active_core;
 error:
 	bcm43xx_set_status(bcm, BCM43xx_STAT_UNINIT);
 	bcm43xx_pctl_set_clock(bcm, BCM43xx_PCTL_CLK_SLOW);
+	bcm->wlcore = NULL;
 	return err;
 }
 
