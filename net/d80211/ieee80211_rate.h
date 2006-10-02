@@ -37,6 +37,7 @@ struct rate_control_extra {
 
 
 struct rate_control_ops {
+	struct module *module;
 	const char *name;
 	void (*tx_status)(struct net_device *dev, struct sk_buff *skb,
 			  struct ieee80211_tx_status *status);
@@ -61,6 +62,8 @@ struct rate_control_ops {
 int ieee80211_rate_control_register(struct rate_control_ops *ops);
 void ieee80211_rate_control_unregister(struct rate_control_ops *ops);
 
+struct rate_control_ops *ieee80211_rate_control_ops_get(char *name);
+void ieee80211_rate_control_ops_put(struct rate_control_ops *ops);
 
 static inline void rate_control_tx_status(struct net_device *dev,
 					  struct sk_buff *skb,
@@ -93,9 +96,10 @@ static inline void rate_control_clear(struct ieee80211_local *local)
 }
 
 
-static inline void * rate_control_alloc(struct ieee80211_local *local)
+static inline void *rate_control_alloc(struct rate_control_ops *ops,
+				       struct ieee80211_local *local)
 {
-	return local->rate_ctrl->alloc(local);
+	return ops->alloc(local);
 }
 
 
