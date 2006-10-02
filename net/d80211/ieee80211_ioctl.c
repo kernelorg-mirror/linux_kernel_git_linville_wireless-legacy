@@ -270,6 +270,10 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
         struct ieee80211_sub_if_data *sdata;
 	int add_key_entry = 1;
 
+	/* Prevent a race with changing the rate control algorithm */
+	if (!netif_running(dev))
+		return -ENETDOWN;
+
 	sta = sta_info_get(local, param->sta_addr);
 
 	if (!sta) {

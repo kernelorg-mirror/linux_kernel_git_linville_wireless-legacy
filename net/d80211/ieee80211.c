@@ -4303,21 +4303,43 @@ static void ieee80211_precalc_modes(struct ieee80211_hw *hw,
 	}
 }
 
-static int rate_control_initialize(struct ieee80211_local *local)
+int ieee80211_init_rate_ctrl_alg(struct ieee80211_local *local,
+				 const char *name)
 {
-	struct rate_control_ref *ref;
+	struct rate_control_ref *ref, *old;
+	int res;
 
-	ref = rate_control_alloc(NULL, local);
+	ASSERT_RTNL();
+	if (local->open_count || netif_running(local->mdev) ||
+	    (local->apdev && netif_running(local->apdev)))
+		return -EBUSY;
+
+	ref = rate_control_alloc(name, local);
 	if (!ref) {
 		printk(KERN_WARNING "%s: Failed to select rate control "
 		       "algorithm\n", local->mdev->name);
-		return -1;
+		return -ENOENT;
 	}
+	res = rate_control_add_attrs(ref, &local->class_dev.kobj);
+	if (res < 0) {
+		printk(KERN_DEBUG "%s: Failed to register sysfs attributes "
+		       "for rate control\n", local->mdev->name);
+		rate_control_put(ref);
+		return res;
+	}
+
+	old = local->rate_ctrl;
 	local->rate_ctrl = ref;
+	if (old) {
+		rate_control_remove_attrs(ref, &local->class_dev.kobj);
+		rate_control_put(old);
+		sta_info_flush(local, NULL);
+	}
 
 	printk(KERN_DEBUG "%s: Selected rate control "
 	       "algorithm '%s'\n", local->mdev->name,
 	       ref->ops->name);
+
 
 	return 0;
 }
@@ -4328,6 +4350,7 @@ static void rate_control_deinitialize(struct ieee80211_local *local)
 
 	ref = local->rate_ctrl;
 	local->rate_ctrl = NULL;
+	rate_control_remove_attrs(ref, &local->class_dev.kobj);
 	rate_control_put(ref);
 }
 
@@ -4496,28 +4519,24 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 		goto fail_masterlink;
 	}
 	result = ieee80211_sysfs_add_netdevice(dev);
-	rtnl_unlock();
-	if (result < 0)
+	if (result < 0) {
+		rtnl_unlock();
 		goto fail_if_sysfs;
+	}
 
-	result = rate_control_initialize(local);
+	result = ieee80211_init_rate_ctrl_alg(local, NULL);
+	rtnl_unlock();
 	if (result < 0) {
 		printk(KERN_DEBUG "%s: Failed to initialize rate control "
 		       "algorithm\n", dev->name);
 		goto fail_rate;
-	}
-	result = rate_control_add_attrs(local->ref, &local->class_dev.kobj);
-	if (result < 0) {
-		printk(KERN_DEBUG "%s: Failed to register sysfs attributes "
-		       "for rate control\n", dev->name);
-		goto fail_rate_attrs;
 	}
 
 	result = ieee80211_wep_init(local);
 
 	if (result < 0) {
 		printk(KERN_DEBUG "%s: Failed to initialize wep\n", dev->name);
-		goto fail_rate_attrs;
+		goto fail_wep;
 	}
 
 	/* TODO: add rtnl locking around device creation and qdisc install */
@@ -4536,7 +4555,7 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 
 	return 0;
 
-fail_rate_attrs:
+fail_wep:
 	rate_control_deinitialize(local);
 fail_rate:
 	ieee80211_sysfs_remove_netdevice(dev);
@@ -4624,7 +4643,6 @@ void ieee80211_unregister_hw(struct net_device *dev)
 	ieee80211_rx_bss_list_deinit(dev);
 	ieee80211_clear_tx_pending(local);
 	sta_info_stop(local);
-	rate_control_remove_attrs(local->ref, &local->class_dev.kobj);
 	rate_control_deinitialize(local);
 	ieee80211_dev_sysfs_del(local);
 
