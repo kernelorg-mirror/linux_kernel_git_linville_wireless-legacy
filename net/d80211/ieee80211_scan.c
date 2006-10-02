@@ -333,7 +333,7 @@ void ieee80211_init_scan(struct net_device *dev)
 	memset(&extra, 0, sizeof(extra));
 	extra.endidx = local->num_curr_rates;
 	local->scan.tx_control.tx_rate =
-		rate_control_get_rate(dev, local->scan.skb, &extra)->val;
+		rate_control_get_rate(local, dev, local->scan.skb, &extra)->val;
 	local->scan.tx_control.no_ack = 1;
 }
 

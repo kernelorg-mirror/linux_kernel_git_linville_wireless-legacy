@@ -123,7 +123,8 @@ void sta_info_release(struct kobject *kobj)
 	while ((skb = skb_dequeue(&sta->tx_filtered)) != NULL) {
 		dev_kfree_skb_any(skb);
 	}
-	rate_control_free_sta(local, sta->rate_ctrl_priv);
+	rate_control_free_sta(sta->rate_ctrl, sta->rate_ctrl_priv);
+	rate_control_put(sta->rate_ctrl);
 	kfree(sta);
 }
 
@@ -146,8 +147,10 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 	sta->kobj.kset = &local->sta_kset;
 	kobject_init(&sta->kobj);
 
-	sta->rate_ctrl_priv = rate_control_alloc_sta(local);
+	sta->rate_ctrl = rate_control_get(local->rate_ctrl);
+	sta->rate_ctrl_priv = rate_control_alloc_sta(sta->rate_ctrl);
 	if (!sta->rate_ctrl_priv) {
+		rate_control_put(sta->rate_ctrl);
 		kobject_put(&sta->kobj);
 		kfree(sta);
 		return NULL;
@@ -177,8 +180,7 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 	if (!in_interrupt()) {
 		sta->sysfs_registered = 1;
 		ieee80211_sta_sysfs_add(sta);
-		rate_control_add_sta_attrs(local, sta->rate_ctrl_priv,
-					   &sta->kobj);
+		rate_control_add_sta_attrs(sta, &sta->kobj);
 	} else {
 		/* procfs entry adding might sleep, so schedule process context
 		 * task for adding proc entry for STAs that do not yet have
@@ -203,7 +205,7 @@ static void finish_sta_info_free(struct ieee80211_local *local,
 		sta->key = NULL;
 	}
 
-	rate_control_remove_sta_attrs(local, sta->rate_ctrl_priv, &sta->kobj);
+	rate_control_remove_sta_attrs(sta, &sta->kobj);
 	ieee80211_sta_sysfs_remove(sta);
 
 	sta_info_put(sta);
@@ -370,7 +372,7 @@ static void sta_info_proc_add_task(void *data)
 
 		sta->sysfs_registered = 1;
 		ieee80211_sta_sysfs_add(sta);
-		rate_control_add_sta_attrs(local, sta->rate_ctrl_priv, &sta->kobj);
+		rate_control_add_sta_attrs(sta, &sta->kobj);
 		sta_info_put(sta);
 	}
 }

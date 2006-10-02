@@ -351,7 +351,8 @@ ieee80211_tx_h_rate_ctrl(struct ieee80211_txrx_data *tx)
 	extra.startidx  = 0;
 	extra.endidx    = tx->local->num_curr_rates;
 
-	tx->u.tx.rate = rate_control_get_rate(tx->dev, tx->skb, &extra);
+	tx->u.tx.rate = rate_control_get_rate(tx->local, tx->dev, tx->skb,
+					      &extra);
 	if (unlikely(extra.probe != NULL)) {
 		tx->u.tx.control->rate_ctrl_probe = 1;
 		tx->u.tx.probe_last_frag = 1;
@@ -1781,7 +1782,7 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int if_id,
 		memset(&extra, 0, sizeof(extra));
 		extra.endidx = local->num_curr_rates;
 
-		rate = rate_control_get_rate(dev, skb, &extra);
+		rate = rate_control_get_rate(local, dev, skb, &extra);
 		if (!rate) {
 			if (net_ratelimit()) {
 				printk(KERN_DEBUG "%s: ieee80211_beacon_get: no rate "
@@ -4102,7 +4103,7 @@ void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
 			return;
 		}
 	} else {
-		rate_control_tx_status(dev, skb, status);
+		rate_control_tx_status(local, dev, skb, status);
 	}
 
 	ieee80211_led_tx(local, 0);
@@ -4304,36 +4305,30 @@ static void ieee80211_precalc_modes(struct ieee80211_hw *hw,
 
 static int rate_control_initialize(struct ieee80211_local *local)
 {
-	struct rate_control_ops *ops;
+	struct rate_control_ref *ref;
 
-	ops = ieee80211_rate_control_ops_get(NULL);
-	if (!ops) {
+	ref = rate_control_alloc(NULL, local);
+	if (!ref) {
 		printk(KERN_WARNING "%s: Failed to select rate control "
 		       "algorithm\n", local->mdev->name);
 		return -1;
 	}
-	local->rate_ctrl_priv = rate_control_alloc(ops, local);
-	if (!local->rate_ctrl_priv) {
-		ieee80211_rate_control_ops_put(ops);
-		return -1;
-	}
-	local->rate_ctrl = ops;
+	local->rate_ctrl = ref;
 
 	printk(KERN_DEBUG "%s: Selected rate control "
 	       "algorithm '%s'\n", local->mdev->name,
-	       local->rate_ctrl->name);
+	       ref->ops->name);
 
 	return 0;
 }
 
 static void rate_control_deinitialize(struct ieee80211_local *local)
 {
-	struct rate_control_ops *ops;
+	struct rate_control_ref *ref;
 
-	rate_control_free(local);
-	ops = local->rate_ctrl;
+	ref = local->rate_ctrl;
 	local->rate_ctrl = NULL;
-	ieee80211_rate_control_ops_put(ops);
+	rate_control_put(ref);
 }
 
 struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
@@ -4511,8 +4506,7 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw)
 		       "algorithm\n", dev->name);
 		goto fail_rate;
 	}
-	result = rate_control_add_attrs(local, local->rate_ctrl_priv,
-					&local->class_dev.kobj);
+	result = rate_control_add_attrs(local->ref, &local->class_dev.kobj);
 	if (result < 0) {
 		printk(KERN_DEBUG "%s: Failed to register sysfs attributes "
 		       "for rate control\n", dev->name);
@@ -4630,8 +4624,8 @@ void ieee80211_unregister_hw(struct net_device *dev)
 	ieee80211_rx_bss_list_deinit(dev);
 	ieee80211_clear_tx_pending(local);
 	sta_info_stop(local);
-	rate_control_remove_attrs(local, local->rate_ctrl_priv,
-				  &local->class_dev.kobj);
+	rate_control_remove_attrs(local->ref, &local->class_dev.kobj);
+	rate_control_deinitialize(local);
 	ieee80211_dev_sysfs_del(local);
 
 	for (i = 0; i < NUM_IEEE80211_MODES; i++) {
@@ -4662,7 +4656,6 @@ EXPORT_SYMBOL(ieee80211_free_hw);
 
 void ieee80211_release_hw(struct ieee80211_local *local)
 {
-	rate_control_deinitialize(local);
 	kfree(local);
 }
 
