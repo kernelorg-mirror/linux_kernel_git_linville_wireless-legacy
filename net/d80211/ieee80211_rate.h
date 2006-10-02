@@ -7,8 +7,8 @@
  * published by the Free Software Foundation.
  */
 
-#ifndef RATE_CONTROL
-#define RATE_CONTROL
+#ifndef IEEE80211_RATE_H
+#define IEEE80211_RATE_H
 
 #include <linux/netdevice.h>
 #include <linux/skbuff.h>
@@ -151,4 +151,4 @@ static inline void rate_control_remove_sta_attrs(struct ieee80211_local *local,
 		local->rate_ctrl->remove_sta_attrs(priv, kobj);
 }
 
-#endif /* RATE_CONTROL */
+#endif /* IEEE80211_RATE_H */
