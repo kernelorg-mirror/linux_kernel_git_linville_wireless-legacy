@@ -277,7 +277,7 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 	sta = sta_info_get(local, param->sta_addr);
 
 	if (!sta) {
-		sta = sta_info_add(local, dev, param->sta_addr);
+		sta = sta_info_add(local, dev, param->sta_addr, GFP_KERNEL);
 		if (!sta)
 			return -ENOMEM;
         }

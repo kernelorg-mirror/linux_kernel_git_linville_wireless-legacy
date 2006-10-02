@@ -130,15 +130,13 @@ void sta_info_release(struct kobject *kobj)
 
 
 struct sta_info * sta_info_add(struct ieee80211_local *local,
-			       struct net_device *dev, u8 *addr)
+			       struct net_device *dev, u8 *addr, gfp_t gfp)
 {
 	struct sta_info *sta;
 
-	sta = kmalloc(sizeof(*sta), GFP_ATOMIC);
+	sta = kzalloc(sizeof(*sta), gfp);
 	if (!sta)
 		return NULL;
-
-	memset(sta, 0, sizeof(*sta));
 
 	if (kobject_set_name(&sta->kobj, MAC_FMT, MAC_ARG(addr))) {
 		kfree(sta);
@@ -148,7 +146,7 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 	kobject_init(&sta->kobj);
 
 	sta->rate_ctrl = rate_control_get(local->rate_ctrl);
-	sta->rate_ctrl_priv = rate_control_alloc_sta(sta->rate_ctrl);
+	sta->rate_ctrl_priv = rate_control_alloc_sta(sta->rate_ctrl, gfp);
 	if (!sta->rate_ctrl_priv) {
 		rate_control_put(sta->rate_ctrl);
 		kobject_put(&sta->kobj);

@@ -52,7 +52,7 @@ struct rate_control_ops {
 
 	void *(*alloc)(struct ieee80211_local *local);
 	void (*free)(void *priv);
-	void *(*alloc_sta)(void *priv);
+	void *(*alloc_sta)(void *priv, gfp_t gfp);
 	void (*free_sta)(void *priv, void *priv_sta);
 
 	int (*add_attrs)(void *priv, struct kobject *kobj);
@@ -112,9 +112,10 @@ static inline void rate_control_clear(struct ieee80211_local *local)
 	ref->ops->clear(ref->priv);
 }
 
-static inline void *rate_control_alloc_sta(struct rate_control_ref *ref)
+static inline void *rate_control_alloc_sta(struct rate_control_ref *ref,
+					   gfp_t gfp)
 {
-	return ref->ops->alloc_sta(ref->priv);
+	return ref->ops->alloc_sta(ref->priv, gfp);
 }
 
 static inline void rate_control_free_sta(struct rate_control_ref *ref,

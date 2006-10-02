@@ -305,11 +305,11 @@ static void rate_control_simple_clear(void *priv)
 }
 
 
-static void * rate_control_simple_alloc_sta(void *priv)
+static void * rate_control_simple_alloc_sta(void *priv, gfp_t gfp)
 {
 	struct sta_rate_control *rctrl;
 
-	rctrl = kzalloc(sizeof(*rctrl), GFP_ATOMIC);
+	rctrl = kzalloc(sizeof(*rctrl), gfp);
 
 	return rctrl;
 }
