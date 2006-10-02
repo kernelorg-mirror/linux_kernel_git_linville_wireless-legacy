@@ -1589,12 +1589,21 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm,
 				int synthetic_pu_workaround)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	u16 r8, tmp;
 	u16 freq;
+	u16 channelcookie;
 
-	if ((radio->manufact == 0x17F) &&
-	    (radio->version == 0x2060) &&
-	    (radio->revision == 1)) {
+	/* First we set the channel radio code to prevent the
+	 * firmware from sending ghost packets.
+	 */
+	channelcookie = channel;
+	if (phy->type == BCM43xx_PHYTYPE_A)
+		channelcookie |= 0x100;
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_CHAN, channelcookie);
+
+	if (phy->type == BCM43xx_PHYTYPE_A) {
 		if (channel > 200)
 			return -EINVAL;
 		freq = channel2freq_a(channel);

@@ -438,20 +438,11 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 	if (rate_fb_ofdm)
 		extra_ft |= BCM43xx_TX4_EFT_FBOFDM;
 
-	if (phy->type == BCM43xx_PHYTYPE_B ||
-	    phy->type == BCM43xx_PHYTYPE_G) {
-		int idx = radio->channel - 1;
-		assert(idx >= 0 && idx <= 13);
-		/* FIXME: I think the channel code here is used to prevent
-		 * 	zombie packets when switching channels with packets
-		 * 	in the queues.
-		 * 	I _guess_ we must write this channel cookie value
-		 * 	to some PHY register in PHY channel switch code.
-		 * 	Well, always using 0 seems to work for now.
-		 * 	Is 0 the default for the register?
-		 */
-//		txhdr->chan_radio_code = bcm43xx_radio_channel_codes_bg[idx];
-	}
+	/* Set channel radio code. Note that the micrcode ORs 0x100 to
+	 * this value before comparing it to the value in SHM, if this
+	 * is a 5Ghz packet.
+	 */
+	txhdr->chan_radio_code = radio->channel;
 
 	/* PHY TX Control word */
 	if (rate_ofdm)
