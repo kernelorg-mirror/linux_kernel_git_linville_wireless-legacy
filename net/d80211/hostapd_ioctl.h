@@ -186,7 +186,6 @@ struct prism2_hostapd_param {
 			 * IEEE80211_ATHEROS_SUPER_AG
 			 */
 			u8 atheros_super_ag;
-			u8 atheros_xr_mode;
 			u8 wds_flags;
 #define IEEE80211_STA_DYNAMIC_ENC BIT(0)
 			u8 enc_flags;

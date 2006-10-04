@@ -26,7 +26,6 @@
 				    */
 #define WLAN_STA_SHORT_PREAMBLE BIT(7)
 #define WLAN_STA_WME BIT(9)
-#define WLAN_STA_XR BIT(26)
 #define WLAN_STA_WDS BIT(27)
 
 
