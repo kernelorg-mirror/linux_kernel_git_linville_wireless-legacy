@@ -189,6 +189,7 @@ struct prism2_hostapd_param {
 			u8 wds_flags;
 #define IEEE80211_STA_DYNAMIC_ENC BIT(0)
 			u8 enc_flags;
+			u16 listen_interval;
 		} add_sta;
 		struct {
 			u32 inactive_msec;

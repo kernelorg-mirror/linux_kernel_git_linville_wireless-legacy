@@ -300,6 +300,7 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 	sta->aid = param->u.add_sta.aid;
 	if (sta->aid > IEEE80211_MAX_AID)
 		sta->aid = 0;
+	sta->listen_interval = param->u.add_sta.listen_interval;
 
 	rates = 0;
 	for (i = 0; i < sizeof(param->u.add_sta.supp_rates); i++) {
