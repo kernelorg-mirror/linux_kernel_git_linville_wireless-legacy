@@ -1790,12 +1790,14 @@ err_noinitval:
 	goto error;
 }
 
-static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
+static int bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	const u32 *data;
 	unsigned int i, len;
 	u16 fwrev, fwpatch, fwdate, fwtime;
+	u32 tmp;
+	int err = 0;
 
 	/* Upload Microcode. */
 	data = (u32 *)(phy->ucode->data);
@@ -1822,6 +1824,24 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 				be32_to_cpu(data[i]));
 		udelay(10);
 	}
+
+	/* Wait for the microcode to load and respond */
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON, 0xFFFFFFFF);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, 0x00020402);
+	i = 0;
+	while (1) {
+		tmp = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
+		if (tmp == BCM43xx_IRQ_READY)
+			break;
+		i++;
+		if (i >= BCM43xx_IRQWAIT_MAX_RETRIES) {
+			printk(KERN_ERR PFX "IRQ_READY timeout\n");
+			err = -ENODEV;
+			goto out;
+		}
+		udelay(10);
+	}
+	bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 
 	/* Get and check the revisions. */
 	fwrev = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
@@ -1852,6 +1872,9 @@ static void bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 	default:
 		assert(0);
 	}
+
+out:
+	return err;
 }
 
 static int bcm43xx_write_initvals(struct bcm43xx_private *bcm,
@@ -2126,8 +2149,7 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
-	int err;
-	int i, tmp;
+	int err, tmp;
 	u32 value32;
 	u16 value16;
 
@@ -2138,24 +2160,9 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 	err = bcm43xx_request_firmware(bcm);
 	if (err)
 		goto out;
-	bcm43xx_upload_microcode(bcm);
-
-	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON, 0xFFFFFFFF);
-	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, 0x00020402);
-	i = 0;
-	while (1) {
-		value32 = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
-		if (value32 == BCM43xx_IRQ_READY)
-			break;
-		i++;
-		if (i >= BCM43xx_IRQWAIT_MAX_RETRIES) {
-			printk(KERN_ERR PFX "IRQ_READY timeout\n");
-			err = -ENODEV;
-			goto err_release_fw;
-		}
-		udelay(10);
-	}
-	bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
+	err = bcm43xx_upload_microcode(bcm);
+	if (err)
+		goto err_release_fw;
 
 	err = bcm43xx_gpio_init(bcm);
 	if (err)
