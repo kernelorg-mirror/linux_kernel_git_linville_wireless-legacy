@@ -1000,10 +1000,51 @@ static void handle_irq_transmit_status(struct bcm43xx_private *bcm)
 	}
 }
 
+static u32 bcm43xx_jssi_read(struct bcm43xx_private *bcm)
+{
+	u32 val = 0;
+
+	switch (bcm43xx_current_phy(bcm)->fw) {
+	case BCM43xx_FW_3:
+		val = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED, 0x40A);
+		val <<= 16;
+		val |= bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED, 0x408);
+		break;
+	case BCM43xx_FW_4:
+		val = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED, 0x08A);
+		val <<= 16;
+		val |= bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED, 0x088);
+		break;
+	default:
+		assert(0);
+	}
+
+	return val;
+}
+
+static void bcm43xx_jssi_write(struct bcm43xx_private *bcm, u32 jssi)
+{
+	switch (bcm43xx_current_phy(bcm)->fw) {
+	case BCM43xx_FW_3:
+		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x408,
+				    (jssi & 0x0000FFFF));
+		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x40A,
+				    (jssi & 0xFFFF0000) >> 16);
+		break;
+	case BCM43xx_FW_4:
+		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x088,
+				    (jssi & 0x0000FFFF));
+		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x08A,
+				    (jssi & 0xFFFF0000) >> 16);
+		break;
+	default:
+		assert(0);
+	}
+}
+
 static void bcm43xx_generate_noise_sample(struct bcm43xx_private *bcm)
 {
-	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x408, 0x7F7F);
-	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x40A, 0x7F7F);
+	bcm43xx_jssi_write(bcm, 0x7F7F7F7F);
 	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD,
 			bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD)
 			| (1 << 4));
@@ -1039,12 +1080,7 @@ static void handle_irq_noise(struct bcm43xx_private *bcm)
 	if (bcm->noisecalc.core_at_start != bcm->wlcore ||
 	    bcm->noisecalc.channel_at_start != radio->channel)
 		goto drop_calculation;
-	tmp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED, 0x408);
-	noise[0] = (tmp & 0x00FF);
-	noise[1] = (tmp & 0xFF00) >> 8;
-	tmp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED, 0x40A);
-	noise[2] = (tmp & 0x00FF);
-	noise[3] = (tmp & 0xFF00) >> 8;
+	*((u32 *)noise) = cpu_to_le32(bcm43xx_jssi_read(bcm));
 	if (noise[0] == 0x7F || noise[1] == 0x7F ||
 	    noise[2] == 0x7F || noise[3] == 0x7F)
 		goto generate_new;

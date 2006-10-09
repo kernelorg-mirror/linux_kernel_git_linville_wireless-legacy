@@ -408,7 +408,7 @@ struct bcm43xx_initval {
 /* Firmware compatibility identifier. */
 enum bcm43xx_firmware_compat {
 	BCM43xx_FW_3, /* Firmware from v3.x drivers */
-	BCM43xx_FW_4, /* Firmware from x4.x drivers */
+	BCM43xx_FW_4, /* Firmware from v4.x drivers */
 };
 
 /* Value pair to measure the LocalOscillator. */
