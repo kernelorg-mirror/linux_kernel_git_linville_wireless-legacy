@@ -15,7 +15,6 @@
  * more details.
  */
 
-#include <linux/config.h>
 #include <linux/version.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
@@ -737,8 +736,7 @@ static void adm8211_interrupt_rci(struct net_device *dev)
 }
 
 
-static irqreturn_t adm8211_interrupt(int irq, void *dev_id,
-				     struct pt_regs *regs)
+static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 {
 #define ADM8211_INT(x) if (unlikely(stsr & ADM8211_STSR_ ## x)) printk(KERN_DEBUG "%s: " #x "\n", dev->name)
 
@@ -2041,7 +2039,7 @@ static int adm8211_open(struct net_device *dev)
 	adm8211_set_rx_mode(dev);
 
 	retval = request_irq(dev->irq, &adm8211_interrupt,
-			     SA_SHIRQ, dev->name, dev);
+			     IRQF_SHARED, dev->name, dev);
 	if (retval) {
 		printk(KERN_ERR "%s: failed to register IRQ handler\n",
 		       dev->name);
