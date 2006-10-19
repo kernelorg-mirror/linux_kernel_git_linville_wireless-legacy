@@ -759,7 +759,7 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int if_id,
 				      struct ieee80211_tx_control *control);
 
 /**
- * ieee80211_beacon_get - accessing buffered broadcast and multicast frames
+ * ieee80211_get_buffered_bc - accessing buffered broadcast and multicast frames
  * @dev: pointer to &struct net_device as obtained from
  *	ieee80211_alloc_hw().
  * @if_id: interface ID from &struct ieee80211_if_init_conf.
