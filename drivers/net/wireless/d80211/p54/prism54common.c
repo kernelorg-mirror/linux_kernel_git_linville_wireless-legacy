@@ -257,8 +257,8 @@ static void p54_rx_frame_sent(struct net_device *dev, struct sk_buff *skb)
 		entry = entry->next;
 	}
 		
-	if (freed < IEEE80211_MAX_RTS_THRESHOLD + 0x170 + sizeof(struct p54_control_hdr))
-		ieee80211_wake_queue(dev, 0);	
+	if (skb_queue_empty(&priv->tx_queue))
+		ieee80211_wake_queue(dev, 0);
 }
 
 static void p54_rx_control(struct net_device *dev, struct sk_buff *skb)
@@ -304,9 +304,9 @@ EXPORT_SYMBOL_GPL(p54_rx);
 /*
  * So, the firmware is somewhat stupid and doesn't know what places in its
  * memory incoming data should go to. By poking around in the firmware, we
- * can some unused memory to upload our packets to. However, data that we want
- * the card to TX needs to stay intact until the card has told us that it is
- * done with it. This function finds empty places we can upload to and
+ * can find some unused memory to upload our packets to. However, data that we
+ * want the card to TX needs to stay intact until the card has told us that
+ * it is done with it. This function finds empty places we can upload to and
  * marks allocated areas as reserved if necessary. p54_rx_frame_sent frees
  * allocated areas.
  */

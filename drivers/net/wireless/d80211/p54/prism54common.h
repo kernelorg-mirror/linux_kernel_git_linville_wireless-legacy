@@ -30,6 +30,8 @@ struct bootrec_exp_if {
 #define FW_LM87 0x4c4d3837
 #define FW_LM20 0x4c4d3230
 
+/* PDA defines are Copyright (C) 2005 Nokia Corporation (taken from islsm_pda.h) */
+
 struct pda_entry {
 	u16 len;	/* includes both code and data */
 	u16 code;
