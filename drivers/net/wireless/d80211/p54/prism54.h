@@ -40,6 +40,7 @@ struct p54_common {
 	int (*open)(struct net_device *dev);
 	void (*stop)(struct net_device *dev);
 	int mode;
+	int channel;
 	struct pda_iq_autocal_entry *iq_autocal;
 	unsigned int iq_autocal_len;
 	struct pda_channel_output_limit *output_limit;

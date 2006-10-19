@@ -552,6 +552,9 @@ static void adm8211_interrupt_rci(struct net_device *dev)
 			if (rate <= 4)
 				rx_status.rate = rate_tbl[rate];
 
+			rx_status.channel = priv->channel;
+			rx_status.freq = adm8211_channels[priv->channel - 1].freq;
+
 			/* remove FCS */
 			/* TODO: remove this and set flag in ieee80211_hw instead? */
 			if (dev->flags & IFF_PROMISC)
