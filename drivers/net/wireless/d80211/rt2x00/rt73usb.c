@@ -2792,7 +2792,7 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	hw->wep_include_iv = 1;
 	hw->data_nullfunc_ack = 1;
 	hw->no_tkip_wmm_hwaccel = 1;
-	hw->extra_hdr_room = 0;
+	hw->extra_tx_headroom = 0;
 	hw->device_strips_mic = 0;
 	hw->monitor_during_oper = 1;
 	hw->fraglist = 0;

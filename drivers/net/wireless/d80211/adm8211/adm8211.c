@@ -2016,7 +2016,7 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 	hw->wep_include_iv = 1;
 	hw->data_nullfunc_ack = 0;
 	hw->no_tkip_wmm_hwaccel = 1;
-	hw->extra_hdr_room = 0;
+	hw->extra_tx_headroom = 0;
 	hw->device_strips_mic = 0;
 	hw->monitor_during_oper = 0;
 	hw->fraglist = 0;
