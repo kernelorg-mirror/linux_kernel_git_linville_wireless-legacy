@@ -30,6 +30,9 @@ config GENERIC_CALIBRATE_DELAY
 	bool
 	default y
 
+config GENERIC_TIME
+	def_bool y
+
 config GENERIC_BUST_SPINLOCK
 	bool
 
@@ -50,6 +53,10 @@ config 64BIT
 	help
 	  Select this option if you have a 64 bit IBM zSeries machine
 	  and want to use the 64 bit addressing mode.
+
+config 32BIT
+	bool
+	default y if !64BIT
 
 config SMP
 	bool "Symmetric multi-processing support"
@@ -149,6 +156,14 @@ config MARCH_Z990
 	  This will be slightly faster but does not work on
 	  older machines such as the z900.
 
+config MARCH_Z9_109
+	bool "IBM System z9"
+	help
+	  Select this to enable optimizations for IBM System z9-109, IBM
+	  System z9 Enterprise Class (z9 EC), and IBM System z9 Business
+	  Class (z9 BC). The kernel will be slightly faster but will not
+	  work on older machines such as the z990, z890, z900, and z800.
+
 endchoice
 
 config PACK_STACK
@@ -220,6 +235,9 @@ config WARN_STACK_SIZE
 	help
 	  This allows you to specify the maximum frame size a function may
 	  have without the compiler complaining about it.
+
+config ARCH_POPULATES_NODE_MAP
+	def_bool y
 
 source "mm/Kconfig"
 
