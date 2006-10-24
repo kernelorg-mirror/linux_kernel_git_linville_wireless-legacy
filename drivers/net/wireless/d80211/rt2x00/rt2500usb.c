@@ -1733,7 +1733,7 @@ static void rt2500usb_txdone(void *data)
 			entry->tx_status.control.queue);
 }
 
-static void rt2500usb_interrupt(struct urb *urb, struct pt_regs *regs)
+static void rt2500usb_interrupt(struct urb *urb)
 {
 	struct data_entry *entry = (struct data_entry*)urb->context;
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(

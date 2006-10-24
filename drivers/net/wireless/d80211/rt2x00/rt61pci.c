@@ -2439,8 +2439,7 @@ static void rt61pci_txdone(void *data)
 		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_READY);
 }
 
-static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance,
-	struct pt_regs *regs)
+static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 {
 	struct rt2x00_dev *rt2x00dev = dev_instance;
 	u32 reg;

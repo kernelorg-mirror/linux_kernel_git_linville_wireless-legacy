@@ -1204,7 +1204,6 @@ static void rt2500pci_disable_radio(struct rt2x00_dev *rt2x00dev);
 static void rt2500pci_beacondone(void *data);
 static void rt2500pci_rxdone(void *data);
 static void rt2500pci_txdone(void *data);
-static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance,
-	struct pt_regs *regs);
+static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance);
 
 #endif /* RT2500PCI_H */

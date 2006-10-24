@@ -989,6 +989,6 @@ static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev);
 static void rt73usb_beacondone(void *data);
 static void rt73usb_rxdone(void *data);
 static void rt73usb_txdone(void *data);
-static void rt73usb_interrupt(struct urb *urb, struct pt_regs *regs);
+static void rt73usb_interrupt(struct urb *urb);
 
 #endif /* RT73USB_H */
