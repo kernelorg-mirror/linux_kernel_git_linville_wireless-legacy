@@ -86,14 +86,14 @@ static inline
 u16 bcm43xx_pio_read(struct bcm43xx_pioqueue *queue,
 		     u16 offset)
 {
-	return bcm43xx_read16(queue->bcm, queue->mmio_base + offset);
+	return bcm43xx_read16(queue->bcm->wlcore, queue->mmio_base + offset);
 }
 
 static inline
 void bcm43xx_pio_write(struct bcm43xx_pioqueue *queue,
 		       u16 offset, u16 value)
 {
-	bcm43xx_write16(queue->bcm, queue->mmio_base + offset, value);
+	bcm43xx_write16(queue->bcm->wlcore, queue->mmio_base + offset, value);
 	mmiowb();
 }
 
@@ -104,8 +104,8 @@ void bcm43xx_pio_free(struct bcm43xx_private *bcm);
 int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
 		   struct sk_buff *skb,
 		   struct ieee80211_tx_control *ctl);
-void bcm43xx_pio_handle_xmitstatus(struct bcm43xx_private *bcm,
-				   struct bcm43xx_xmitstatus *status);
+void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
+				 const struct bcm43xx_txstatus *status);
 void bcm43xx_pio_get_tx_stats(struct bcm43xx_private *bcm,
 			      struct ieee80211_tx_queue_stats *stats);
 void bcm43xx_pio_rx(struct bcm43xx_pioqueue *queue);
@@ -136,8 +136,8 @@ int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
 	return 0;
 }
 static inline
-void bcm43xx_pio_handle_xmitstatus(struct bcm43xx_private *bcm,
-				   struct bcm43xx_xmitstatus *status)
+void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
+				 const struct bcm43xx_txstatus *status)
 {
 }
 static inline

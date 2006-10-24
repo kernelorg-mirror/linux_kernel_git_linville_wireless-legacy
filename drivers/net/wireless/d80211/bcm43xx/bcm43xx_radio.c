@@ -45,6 +45,14 @@ static const u16 rcc_table[16] = {
 	0x000E, 0x000F, 0x000D, 0x000F,
 };
 
+const u8 bcm43xx_radio_channel_codes_bg[] = {
+	12, 17, 22, 27,
+	32, 37, 42, 47,
+	52, 57, 62, 67,
+	72, 84,
+};
+
+
 /* Reverse the bits of a 4bit value.
  * Example:  1101 is flipped 1011
  */
@@ -66,19 +74,9 @@ static u16 flip_4bit(u16 value)
 static inline
 u16 channel2freq_bg(u8 channel)
 {
-	/* Frequencies are given as frequencies_bg[index] + 2.4GHz
-	 * Starting with channel 1
-	 */
-	static const u16 frequencies_bg[14] = {
-		12, 17, 22, 27,
-		32, 37, 42, 47,
-		52, 57, 62, 67,
-		72, 84,
-	};
-
 	assert(channel >= 1 && channel <= 14);
 
-	return frequencies_bg[channel - 1];
+	return bcm43xx_radio_channel_codes_bg[channel - 1];
 }
 
 /* Get the freq, as it has to be written to the device. */
@@ -94,9 +92,9 @@ void bcm43xx_radio_lock(struct bcm43xx_private *bcm)
 {
 	u32 status;
 
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	status |= BCM43xx_SBF_RADIOREG_LOCK;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, status);
 	mmiowb();
 	udelay(10);
 }
@@ -105,10 +103,10 @@ void bcm43xx_radio_unlock(struct bcm43xx_private *bcm)
 {
 	u32 status;
 
-	bcm43xx_read16(bcm, BCM43xx_MMIO_PHY_VER); /* dummy read */
-	status = bcm43xx_read32(bcm, BCM43xx_MMIO_STATUS_BITFIELD);
+	bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_PHY_VER); /* dummy read */
+	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
 	status &= ~BCM43xx_SBF_RADIOREG_LOCK;
-	bcm43xx_write32(bcm, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, status);
 	mmiowb();
 }
 
@@ -137,15 +135,15 @@ u16 bcm43xx_radio_read16(struct bcm43xx_private *bcm, u16 offset)
 		break;
 	}
 
-	bcm43xx_write16(bcm, BCM43xx_MMIO_RADIO_CONTROL, offset);
-	return bcm43xx_read16(bcm, BCM43xx_MMIO_RADIO_DATA_LOW);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_RADIO_CONTROL, offset);
+	return bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_RADIO_DATA_LOW);
 }
 
 void bcm43xx_radio_write16(struct bcm43xx_private *bcm, u16 offset, u16 val)
 {
-	bcm43xx_write16(bcm, BCM43xx_MMIO_RADIO_CONTROL, offset);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_RADIO_CONTROL, offset);
 	mmiowb();
-	bcm43xx_write16(bcm, BCM43xx_MMIO_RADIO_DATA_LOW, val);
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_RADIO_DATA_LOW, val);
 }
 
 static void bcm43xx_set_all_gains(struct bcm43xx_private *bcm,
@@ -225,14 +223,14 @@ static void bcm43xx_synth_pu_workaround(struct bcm43xx_private *bcm, u8 channel)
 	}
 
 	if (channel <= 10) {
-		bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL,
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL,
 				channel2freq_bg(channel + 4));
 	} else {
-		bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL,
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL,
 				channel2freq_bg(1));
 	}
 	udelay(100);
-	bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL,
+	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL,
 			channel2freq_bg(channel));
 }
 
@@ -551,15 +549,15 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		backup[8] = bcm43xx_phy_read(bcm, 0x005A);
 		backup[9] = bcm43xx_phy_read(bcm, 0x0059);
 		backup[10] = bcm43xx_phy_read(bcm, 0x0058);
-		backup[11] = bcm43xx_read16(bcm, 0x03E2);
-		backup[12] = bcm43xx_read16(bcm, 0x03E6);
-		backup[13] = bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT);
+		backup[11] = bcm43xx_read16(bcm->wlcore, 0x03E2);
+		backup[12] = bcm43xx_read16(bcm->wlcore, 0x03E6);
+		backup[13] = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT);
 
 		tmp  = bcm43xx_radio_read16(bcm, 0x007A);
 		tmp &= (phy->rev >= 5) ? 0x007F : 0x000F;
 		bcm43xx_radio_write16(bcm, 0x007A, tmp);
 		bcm43xx_phy_write(bcm, 0x0030, 0x00FF);
-		bcm43xx_write16(bcm, 0x03EC, 0x7F7F);
+		bcm43xx_write16(bcm->wlcore, 0x03EC, 0x7F7F);
 		bcm43xx_phy_write(bcm, 0x0026, 0x0000);
 		bcm43xx_phy_write(bcm, 0x0015,
 				  bcm43xx_phy_read(bcm, 0x0015) | 0x0020);
@@ -571,12 +569,12 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		bcm43xx_radio_write16(bcm, 0x007A,
 				      bcm43xx_radio_read16(bcm, 0x007A) & 0x007F);
 		if (phy->rev >= 2) {
-			bcm43xx_write16(bcm, 0x03E6, 0x0040);
+			bcm43xx_write16(bcm->wlcore, 0x03E6, 0x0040);
 		} else if (phy->rev == 0) {
-			bcm43xx_write16(bcm, 0x03E6, 0x0122);
+			bcm43xx_write16(bcm->wlcore, 0x03E6, 0x0122);
 		} else {
-			bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL_EXT,
-					bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT) & 0x2000);
+			bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT,
+					bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT) & 0x2000);
 		}
 		bcm43xx_phy_write(bcm, 0x0020, 0x3F3F);
 		bcm43xx_phy_write(bcm, 0x0015, 0xF330);
@@ -591,13 +589,13 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		nrssi1 = (s16)bcm43xx_phy_read(bcm, 0x0027);
 		bcm43xx_phy_write(bcm, 0x0030, backup[3]);
 		bcm43xx_radio_write16(bcm, 0x007A, backup[0]);
-		bcm43xx_write16(bcm, 0x03E2, backup[11]);
+		bcm43xx_write16(bcm->wlcore, 0x03E2, backup[11]);
 		bcm43xx_phy_write(bcm, 0x0026, backup[4]);
 		bcm43xx_phy_write(bcm, 0x0015, backup[5]);
 		bcm43xx_phy_write(bcm, 0x002A, backup[6]);
 		bcm43xx_synth_pu_workaround(bcm, radio->channel);
 		if (phy->rev != 0)
-			bcm43xx_write16(bcm, 0x03F4, backup[13]);
+			bcm43xx_write16(bcm->wlcore, 0x03F4, backup[13]);
 
 		bcm43xx_phy_write(bcm, 0x0020, backup[7]);
 		bcm43xx_phy_write(bcm, 0x005A, backup[8]);
@@ -626,9 +624,9 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 				  bcm43xx_phy_read(bcm, BCM43xx_PHY_G_CRS) & 0x7FFF);
 		bcm43xx_phy_write(bcm, 0x0802,
 				  bcm43xx_phy_read(bcm, 0x0802) & 0xFFFC);
-		backup[7] = bcm43xx_read16(bcm, 0x03E2);
-		bcm43xx_write16(bcm, 0x03E2,
-				bcm43xx_read16(bcm, 0x03E2) | 0x8000);
+		backup[7] = bcm43xx_read16(bcm->wlcore, 0x03E2);
+		bcm43xx_write16(bcm->wlcore, 0x03E2,
+				bcm43xx_read16(bcm->wlcore, 0x03E2) | 0x8000);
 		backup[0] = bcm43xx_radio_read16(bcm, 0x007A);
 		backup[1] = bcm43xx_radio_read16(bcm, 0x0052);
 		backup[2] = bcm43xx_radio_read16(bcm, 0x0043);
@@ -636,8 +634,8 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		backup[4] = bcm43xx_phy_read(bcm, 0x005A);
 		backup[5] = bcm43xx_phy_read(bcm, 0x0059);
 		backup[6] = bcm43xx_phy_read(bcm, 0x0058);
-		backup[8] = bcm43xx_read16(bcm, 0x03E6);
-		backup[9] = bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT);
+		backup[8] = bcm43xx_read16(bcm->wlcore, 0x03E6);
+		backup[9] = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT);
 		if (phy->rev >= 3) {
 			backup[10] = bcm43xx_phy_read(bcm, 0x002E);
 			backup[11] = bcm43xx_phy_read(bcm, 0x002F);
@@ -698,8 +696,8 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 					   & 0xFF9F) | 0x0040);
 		}
 
-		bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL_EXT,
-				bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT)
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT,
+				bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT)
 				| 0x2000);
 		bcm43xx_radio_write16(bcm, 0x007A,
 				      bcm43xx_radio_read16(bcm, 0x007A) | 0x000F);
@@ -751,9 +749,9 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		bcm43xx_radio_write16(bcm, 0x007A, backup[0]);
 		bcm43xx_radio_write16(bcm, 0x0052, backup[1]);
 		bcm43xx_radio_write16(bcm, 0x0043, backup[2]);
-		bcm43xx_write16(bcm, 0x03E2, backup[7]);
-		bcm43xx_write16(bcm, 0x03E6, backup[8]);
-		bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL_EXT, backup[9]);
+		bcm43xx_write16(bcm->wlcore, 0x03E2, backup[7]);
+		bcm43xx_write16(bcm->wlcore, 0x03E6, backup[8]);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT, backup[9]);
 		bcm43xx_phy_write(bcm, 0x0015, backup[3]);
 		bcm43xx_phy_write(bcm, 0x005A, backup[4]);
 		bcm43xx_phy_write(bcm, 0x0059, backup[5]);
@@ -1361,9 +1359,9 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_private *bcm)
 	backup[18] = bcm43xx_phy_read(bcm, 0x0058);
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		backup[2] = bcm43xx_phy_read(bcm, 0x0030);
-		backup[3] = bcm43xx_read16(bcm, 0x03EC);
+		backup[3] = bcm43xx_read16(bcm->wlcore, 0x03EC);
 		bcm43xx_phy_write(bcm, 0x0030, 0x00FF);
-		bcm43xx_write16(bcm, 0x03EC, 0x3F3F);
+		bcm43xx_write16(bcm->wlcore, 0x03EC, 0x3F3F);
 	} else {
 		if (phy->connected) {
 			backup[4] = bcm43xx_phy_read(bcm, 0x0811);
@@ -1383,23 +1381,23 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_private *bcm)
 			bcm43xx_phy_write(bcm, 0x0811, 0x01B3);
 			bcm43xx_phy_write(bcm, 0x0812, 0x0FB2);
 		}
-		bcm43xx_write16(bcm, BCM43xx_MMIO_PHY_RADIO,
-		                (bcm43xx_read16(bcm, BCM43xx_MMIO_PHY_RADIO) | 0x8000));
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_PHY_RADIO,
+		                (bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_PHY_RADIO) | 0x8000));
 	}
 	backup[10] = bcm43xx_phy_read(bcm, 0x0035);
 	bcm43xx_phy_write(bcm, 0x0035,
 	                  (bcm43xx_phy_read(bcm, 0x0035) & 0xFF7F));
-	backup[11] = bcm43xx_read16(bcm, 0x03E6);
-	backup[12] = bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT);
+	backup[11] = bcm43xx_read16(bcm->wlcore, 0x03E6);
+	backup[12] = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT);
 
 	// Initialization
 	if (phy->version == 0) {
-		bcm43xx_write16(bcm, 0x03E6, 0x0122);
+		bcm43xx_write16(bcm->wlcore, 0x03E6, 0x0122);
 	} else {
 		if (phy->version >= 2)
-			bcm43xx_write16(bcm, 0x03E6, 0x0040);
-		bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL_EXT,
-		                (bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT) | 0x2000));
+			bcm43xx_write16(bcm->wlcore, 0x03E6, 0x0040);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT,
+		                (bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT) | 0x2000));
 	}
 
 	ret = bcm43xx_radio_calibrationvalue(bcm);
@@ -1487,17 +1485,17 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_private *bcm)
 	bcm43xx_phy_write(bcm, 0x005A, backup[16]);
 	bcm43xx_phy_write(bcm, 0x0059, backup[17]);
 	bcm43xx_phy_write(bcm, 0x0058, backup[18]);
-	bcm43xx_write16(bcm, 0x03E6, backup[11]);
+	bcm43xx_write16(bcm->wlcore, 0x03E6, backup[11]);
 	if (phy->version != 0)
-		bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL_EXT, backup[12]);
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT, backup[12]);
 	bcm43xx_phy_write(bcm, 0x0035, backup[10]);
 	bcm43xx_radio_selectchannel(bcm, radio->channel, 1);
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		bcm43xx_phy_write(bcm, 0x0030, backup[2]);
-		bcm43xx_write16(bcm, 0x03EC, backup[3]);
+		bcm43xx_write16(bcm->wlcore, 0x03EC, backup[3]);
 	} else {
-		bcm43xx_write16(bcm, BCM43xx_MMIO_PHY_RADIO,
-				(bcm43xx_read16(bcm, BCM43xx_MMIO_PHY_RADIO) & 0x7FFF));
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_PHY_RADIO,
+				(bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_PHY_RADIO) & 0x7FFF));
 		if (phy->connected) {
 			bcm43xx_phy_write(bcm, 0x0811, backup[4]);
 			bcm43xx_phy_write(bcm, 0x0812, backup[5]);
@@ -1591,18 +1589,27 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm,
 				int synthetic_pu_workaround)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	u16 r8, tmp;
 	u16 freq;
+	u16 channelcookie;
 
-	if ((radio->manufact == 0x17F) &&
-	    (radio->version == 0x2060) &&
-	    (radio->revision == 1)) {
+	/* First we set the channel radio code to prevent the
+	 * firmware from sending ghost packets.
+	 */
+	channelcookie = channel;
+	if (phy->type == BCM43xx_PHYTYPE_A)
+		channelcookie |= 0x100;
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_CHAN, channelcookie);
+
+	if (phy->type == BCM43xx_PHYTYPE_A) {
 		if (channel > 200)
 			return -EINVAL;
 		freq = channel2freq_a(channel);
 
 		r8 = bcm43xx_radio_read16(bcm, 0x0008);
-		bcm43xx_write16(bcm, 0x03F0, freq);
+		bcm43xx_write16(bcm->wlcore, 0x03F0, freq);
 		bcm43xx_radio_write16(bcm, 0x0008, r8);
 
 		TODO();//TODO: write max channel TX power? to Radio 0x2D
@@ -1657,7 +1664,7 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm,
 		if (synthetic_pu_workaround)
 			bcm43xx_synth_pu_workaround(bcm, channel);
 
-		bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL,
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL,
 				channel2freq_bg(channel));
 
 		if (channel == 14) {
@@ -1674,12 +1681,12 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm,
 								       BCM43xx_UCODEFLAGS_OFFSET)
 						    | (1 << 7));
 			}
-			bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL_EXT,
-					bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT)
+			bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT,
+					bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT)
 					| (1 << 11));
 		} else {
-			bcm43xx_write16(bcm, BCM43xx_MMIO_CHANNEL_EXT,
-					bcm43xx_read16(bcm, BCM43xx_MMIO_CHANNEL_EXT)
+			bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT,
+					bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT)
 					& 0xF7BF);
 		}
 	}
@@ -1997,7 +2004,7 @@ void bcm43xx_radio_turn_off(struct bcm43xx_private *bcm)
 		bcm43xx_phy_write(bcm, 0x0010, bcm43xx_phy_read(bcm, 0x0010) | 0x0008);
 		bcm43xx_phy_write(bcm, 0x0011, bcm43xx_phy_read(bcm, 0x0011) | 0x0008);
 	}
-	if (phy->type == BCM43xx_PHYTYPE_G && bcm->ssb.current_core->rev >= 5) {
+	if (phy->type == BCM43xx_PHYTYPE_G && bcm->wlcore->rev >= 5) {
 		bcm43xx_phy_write(bcm, 0x0811, bcm43xx_phy_read(bcm, 0x0811) | 0x008C);
 		bcm43xx_phy_write(bcm, 0x0812, bcm43xx_phy_read(bcm, 0x0812) & 0xFF73);
 	} else

@@ -19,8 +19,10 @@
 #include <linux/pci.h>
 #include <linux/delay.h>
 
+#include <asm/io.h>
 
-#define SSB_DEBUG	0
+
+#define SSB_DEBUG	1
 #define PFX		"ssb: "
 
 
@@ -39,6 +41,34 @@
 #endif
 
 
+static struct list_head ssb_list = LIST_HEAD_INIT(ssb_list);
+static DEFINE_MUTEX(ssb_list_mutex);
+
+
+static inline
+u16 ssb_raw_read16(struct ssb *ssb, u16 offset)
+{
+	return readw(ssb->mmio + offset);
+}
+
+static inline
+u32 ssb_raw_read32(struct ssb *ssb, u16 offset)
+{
+	return readl(ssb->mmio + offset);
+}
+
+static inline
+void ssb_raw_write16(struct ssb *ssb, u16 offset, u16 value)
+{
+	writew(value, ssb->mmio + offset);
+}
+
+static inline
+void ssb_raw_write32(struct ssb *ssb, u16 offset, u32 value)
+{
+	writel(value, ssb->mmio + offset);
+}
+
 static inline int ssb_pci_read_config32(struct ssb *ssb, int offset,
 					u32 *value)
 {
@@ -55,28 +85,6 @@ static inline int ssb_pci_write_config32(struct ssb *ssb, int offset,
 					 u32 value)
 {
 	return pci_write_config_dword(ssb->pci_dev, offset, value);
-}
-
-static inline u32 ssb_read32(struct ssb *ssb, u16 offset)
-{
-	return ioread32(ssb->mmio + offset + ssb_core_offset(ssb));
-}
-
-static inline void ssb_write32(struct ssb *ssb, u16 offset,
-			       u32 value)
-{
-	iowrite32(value, ssb->mmio + offset + ssb_core_offset(ssb));
-}
-
-static inline u16 ssb_read16(struct ssb *ssb, u16 offset)
-{
-	return ioread16(ssb->mmio + offset + ssb_core_offset(ssb));
-}
-
-static inline void ssb_write16(struct ssb *ssb, u16 offset,
-			       u16 value)
-{
-	iowrite16(value, ssb->mmio + offset + ssb_core_offset(ssb));
 }
 
 
@@ -142,7 +150,7 @@ static void sprom_do_read(struct ssb *ssb, u16 *sprom)
 	int i;
 
 	for (i = 0; i < SSB_SPROMSIZE_WORDS; i++)
-		sprom[i] = ssb_read16(ssb, SSB_SPROM_BASE + (i * 2));
+		sprom[i] = ssb_raw_read16(ssb, SSB_SPROM_BASE + (i * 2));
 }
 
 static int sprom_do_write(struct ssb *ssb, const u16 *sprom)
@@ -169,7 +177,7 @@ static int sprom_do_write(struct ssb *ssb, const u16 *sprom)
 			printk("75%%");
 		else if (i % 2)
 			printk(".");
-		ssb_write16(ssb, SSB_SPROM_BASE + (i * 2), sprom[i]);
+		ssb_raw_write16(ssb, SSB_SPROM_BASE + (i * 2), sprom[i]);
 		mmiowb();
 		msleep(20);
 	}
@@ -357,6 +365,9 @@ int ssb_sprom_read(struct ssb *ssb, struct ssb_sprom *sprom, int force)
 	int err = -ENOMEM;
 	u16 *buf;
 
+	if (ssb->bus != SSB_BUS_PCI)
+		return -ENOSYS;
+
 	buf = kcalloc(SSB_SPROMSIZE_WORDS, sizeof(u16), GFP_KERNEL);
 	if (!buf)
 		goto out;
@@ -378,9 +389,6 @@ out:
 }
 EXPORT_SYMBOL_GPL(ssb_sprom_read);
 
-
-static struct list_head ssb_list = LIST_HEAD_INIT(ssb_list);
-static DEFINE_MUTEX(ssb_list_mutex);
 
 static struct ssb * device_to_ssb(struct device *dev)
 {
@@ -440,6 +448,7 @@ static ssize_t ssb_attr_sprom_show(struct device *dev,
 	ssb = device_to_ssb(dev);
 	if (!ssb)
 		goto out;
+	assert(ssb->bus == SSB_BUS_PCI);
 	err = -ENOMEM;
 	sprom = kcalloc(SSB_SPROMSIZE_WORDS, sizeof(u16), GFP_KERNEL);
 	if (!sprom)
@@ -471,6 +480,7 @@ static ssize_t ssb_attr_sprom_store(struct device *dev,
 	ssb = device_to_ssb(dev);
 	if (!ssb)
 		goto out;
+	assert(ssb->bus == SSB_BUS_PCI);
 	err = -ENOMEM;
 	sprom = kcalloc(SSB_SPROMSIZE_WORDS, sizeof(u16), GFP_KERNEL);
 	if (!sprom)
@@ -516,12 +526,16 @@ int ssb_init(struct ssb *ssb,
 	     int (*device_suspend)(struct ssb *ssb),
 	     int (*device_resume)(struct ssb *ssb))
 {
-	if (!ssb || !pci_dev || !mmio ||
+	if (!ssb || !mmio ||
 	    !device_suspend || !device_resume)
 		return -EINVAL;
 
 	memset(ssb, 0, sizeof(*ssb));
 	ssb->pci_dev = pci_dev;
+	if (pci_dev)
+		ssb->bus = SSB_BUS_PCI;
+	else
+		ssb->bus = SSB_BUS_SSB;
 	ssb->mmio = mmio;
 	ssb->device_suspend = device_suspend;
 	ssb->device_resume = device_resume;
@@ -551,10 +565,12 @@ EXPORT_SYMBOL_GPL(ssb_exit);
 
 int ssb_start(struct ssb *ssb)
 {
-	int err;
+	int err = 0;
 
-	err = device_create_file(&ssb->pci_dev->dev,
-				 &dev_attr_ssb_sprom);
+	if (ssb->bus == SSB_BUS_PCI) {
+		err = device_create_file(&ssb->pci_dev->dev,
+					 &dev_attr_ssb_sprom);
+	}
 
 	return err;
 }
@@ -562,12 +578,14 @@ EXPORT_SYMBOL_GPL(ssb_start);
 
 void ssb_stop(struct ssb *ssb)
 {
-	device_remove_file(&ssb->pci_dev->dev,
-			   &dev_attr_ssb_sprom);
+	if (ssb->bus == SSB_BUS_PCI) {
+		device_remove_file(&ssb->pci_dev->dev,
+				   &dev_attr_ssb_sprom);
+	}
 }
 EXPORT_SYMBOL_GPL(ssb_stop);
 
-static int do_switch_core(struct ssb *ssb, u8 coreidx)
+static int ssb_pci_switch_coreidx(struct ssb *ssb, u8 coreidx)
 {
 	int err;
 	int attempts = 0;
@@ -575,61 +593,119 @@ static int do_switch_core(struct ssb *ssb, u8 coreidx)
 
 	while (1) {
 		err = ssb_pci_write_config32(ssb, SSB_BAR0_WIN,
-					     (coreidx * 0x1000) + 0x18000000);
-		if (unlikely(err))
+					     (coreidx * SSB_CORE_SIZE)
+					     + 0x18000000);
+		if (err)
 			goto error;
 		err = ssb_pci_read_config32(ssb, SSB_BAR0_WIN,
 					    &cur_core);
-		if (unlikely(err))
+		if (err)
 			goto error;
-		cur_core = (cur_core - 0x18000000) / 0x1000;
+		cur_core = (cur_core - 0x18000000)
+			   / SSB_CORE_SIZE;
 		if (cur_core == coreidx)
 			break;
 
-		if (unlikely(attempts++ > SSB_BAR0_MAX_RETRIES))
+		if (attempts++ > SSB_BAR0_MAX_RETRIES)
 			goto error;
-		msleep(1);
+		udelay(10);
 	}
-#ifdef CONFIG_BCM947XX
-	ssb->current_core_offset = 0;
-	if (ssb->pci_dev->bus->number == 0)
-		ssb->current_core_offset = 0x1000 * coreidx;
-#endif /* CONFIG_BCM947XX */
-
 	return 0;
 error:
 	printk(KERN_ERR PFX "Failed to switch to core %u\n", coreidx);
 	return -ENODEV;
 }
 
-static int ssb_switch_core_locked(struct ssb *ssb,
-				  struct ssb_core *new_core)
+static int ssb_pci_switch_core(struct ssb *ssb,
+			       struct ssb_core *core)
+{
+	int err;
+
+	dprintk(KERN_INFO PFX "Switching to core %d\n",
+		core->index);
+
+	mutex_lock(&ssb->mutex);
+	err = ssb_pci_switch_coreidx(ssb, core->index);
+	if (!err)
+		ssb->current_core = core;
+	mutex_unlock(&ssb->mutex);
+
+	return err;
+}
+
+static inline
+int do_select_core(struct ssb *ssb,
+		   struct ssb_core *core,
+		   u16 *offset)
 {
 	int err = 0;
 
-	if (unlikely(!new_core))
-		return -EINVAL;
-	if (ssb->current_core != new_core) {
-		err = do_switch_core(ssb, new_core->index);
-		if (likely(!err))
-			ssb->current_core = new_core;
+	if (ssb->bus == SSB_BUS_PCI) {
+		if (unlikely(core != ssb->current_core))
+			err = ssb_pci_switch_core(ssb, core);
+	} else {
+		assert(ssb->bus == SSB_BUS_SSB);
+		*offset += core->index * SSB_CORE_SIZE;
 	}
 
 	return err;
 }
 
-int ssb_switch_core(struct ssb *ssb,
-		    struct ssb_core *new_core)
+u16 ssb_read16(struct ssb_core *core, u16 offset)
 {
-	int err;
+	struct ssb *ssb = core->ssb;
 
-	mutex_lock(&ssb->mutex);
-	err = ssb_switch_core_locked(ssb, new_core);
-	mutex_unlock(&ssb->mutex);
-
-	return err;
+	if (unlikely(do_select_core(ssb, core, &offset)))
+		return 0xFFFF;
+	return ssb_raw_read16(ssb, offset);
 }
-EXPORT_SYMBOL_GPL(ssb_switch_core);
+EXPORT_SYMBOL_GPL(ssb_read16);
+
+u32 ssb_read32(struct ssb_core *core, u16 offset)
+{
+	struct ssb *ssb = core->ssb;
+
+	if (unlikely(do_select_core(ssb, core, &offset)))
+		return 0xFFFFFFFF;
+	return ssb_raw_read32(ssb, offset);
+}
+EXPORT_SYMBOL_GPL(ssb_read32);
+
+void ssb_write16(struct ssb_core *core, u16 offset, u16 value)
+{
+	struct ssb *ssb = core->ssb;
+
+	if (unlikely(do_select_core(ssb, core, &offset)))
+		return;
+	ssb_raw_write16(ssb, offset, value);
+}
+EXPORT_SYMBOL_GPL(ssb_write16);
+
+void ssb_write32(struct ssb_core *core, u16 offset, u32 value)
+{
+	struct ssb *ssb = core->ssb;
+
+	if (unlikely(do_select_core(ssb, core, &offset)))
+		return;
+	ssb_raw_write32(ssb, offset, value);
+}
+EXPORT_SYMBOL_GPL(ssb_write32);
+
+static int probe_switchcore(struct ssb *ssb, u8 coreidx)
+{
+	if (ssb->bus == SSB_BUS_PCI)
+		return ssb_pci_switch_coreidx(ssb, coreidx);
+	assert(ssb->bus == SSB_BUS_SSB);
+	return 0;
+}
+
+static u32 probe_read32(struct ssb *ssb, u8 current_coreidx,
+			u16 offset)
+{
+	if (ssb->bus == SSB_BUS_SSB)
+		offset += current_coreidx * SSB_CORE_SIZE;
+	return ssb_raw_read32(ssb, offset);
+}
 
 int ssb_probe_cores(struct ssb *ssb,
 		    u16 chipid_fallback,
@@ -645,13 +721,11 @@ int ssb_probe_cores(struct ssb *ssb,
 
 	WARN_ON(ssb->cores);
 
-	mutex_lock(&ssb->mutex);
-
-	err = do_switch_core(ssb, 0);
+	err = probe_switchcore(ssb, 0);
 	if (err)
 		goto error;
 
-	idhi = ssb_read32(ssb, SSB_IDHIGH);
+	idhi = probe_read32(ssb, 0, SSB_IDHIGH);
 	cc = (idhi & SSB_IDHIGH_CC) >> SSB_IDHIGH_CC_SHIFT;
 	rev = (idhi & SSB_IDHIGH_RCLO);
 	rev |= (idhi & SSB_IDHIGH_RCHI) >> SSB_IDHIGH_RCHI_SHIFT;
@@ -659,7 +733,7 @@ int ssb_probe_cores(struct ssb *ssb,
 	ssb->chipcommon_capabilities = 0;
 	ssb->nr_cores = 0;
 	if (cc == SSB_CC_CHIPCOMMON) {
-		tmp = ssb_read32(ssb, SSB_CHIPCOMMON_CHIPID);
+		tmp = probe_read32(ssb, 0, SSB_CHIPCOMMON_CHIPID);
 
 		ssb->chip_id = (tmp & SSB_CHIPCOMMON_IDMASK);
 		ssb->chip_rev = (tmp & SSB_CHIPCOMMON_REVMASK) >>
@@ -670,7 +744,7 @@ int ssb_probe_cores(struct ssb *ssb,
 			ssb->nr_cores = (tmp & SSB_CHIPCOMMON_NRCORESMASK) >>
 					SSB_CHIPCOMMON_NRCORESSHIFT;
 		}
-		tmp = ssb_read32(ssb, SSB_CHIPCOMMON_CAP);
+		tmp = probe_read32(ssb, 0, SSB_CHIPCOMMON_CAP);
 		ssb->chipcommon_capabilities = tmp;
 	} else {
 		u16 revtmp;
@@ -720,60 +794,57 @@ int ssb_probe_cores(struct ssb *ssb,
 		goto error;
 
 	for (i = 0; i < ssb->nr_cores; i++) {
-		err = do_switch_core(ssb, i);
+		err = probe_switchcore(ssb, i);
 		if (err)
 			goto error;
 		core = &(ssb->cores[i]);
 
-		idhi = ssb_read32(ssb, SSB_IDHIGH);
+		idhi = probe_read32(ssb, i, SSB_IDHIGH);
 		core->cc = (idhi & SSB_IDHIGH_CC) >> SSB_IDHIGH_CC_SHIFT;
 		core->rev = (idhi & SSB_IDHIGH_RCLO);
 		core->rev |= (idhi & SSB_IDHIGH_RCHI) >> SSB_IDHIGH_RCHI_SHIFT;
 		core->vendor = (idhi & SSB_IDHIGH_VC) >> SSB_IDHIGH_VC_SHIFT;
 		core->index = i;
+		core->ssb = ssb;
 
 		dprintk(KERN_DEBUG PFX "Core %d found: "
 				       "cc %04X, rev %02X, vendor %04X\n",
 			i, core->cc, core->rev, core->vendor);
 	}
 	err = 0;
-out_unlock:
-	mutex_unlock(&ssb->mutex);
 
 	return err;
 error:
 	printk(KERN_ERR PFX "Failed to probe cores\n");
-	goto out_unlock;
+	return err;
 }
 EXPORT_SYMBOL_GPL(ssb_probe_cores);
 
-int ssb_core_is_enabled(struct ssb *ssb)
+int ssb_core_is_enabled(struct ssb_core *core)
 {
 	u32 val;
 
-	mutex_lock(&ssb->mutex);
-	val = ssb_read32(ssb, SSB_TMSLOW);
-	mutex_unlock(&ssb->mutex);
+	val = ssb_read32(core, SSB_TMSLOW);
 	val &= SSB_TMSLOW_CLOCK | SSB_TMSLOW_RESET | SSB_TMSLOW_REJECT;
 
 	return (val == SSB_TMSLOW_CLOCK);
 }
 EXPORT_SYMBOL_GPL(ssb_core_is_enabled);
 
-static void ssb_flush_bus(struct ssb *ssb, u16 dummyreg)
+static void ssb_flush_bus(struct ssb_core *core, u16 dummyreg)
 {
-	ssb_read32(ssb, dummyreg); /* dummy read */
+	ssb_read32(core, dummyreg); /* dummy read */
 	udelay(1);
 }
 
-static int ssb_wait_bit(struct ssb *ssb, u16 reg, u32 bitmask,
+static int ssb_wait_bit(struct ssb_core *core, u16 reg, u32 bitmask,
 			int timeout, int set)
 {
 	int i;
 	u32 val;
 
 	for (i = 0; i < timeout; i++) {
-		val = ssb_read32(ssb, reg);
+		val = ssb_read32(core, reg);
 		if (set) {
 			if (val & bitmask)
 				return 0;
@@ -790,83 +861,71 @@ static int ssb_wait_bit(struct ssb *ssb, u16 reg, u32 bitmask,
 	return -ETIMEDOUT;
 }
 
-static void ssb_core_disable_locked(struct ssb *ssb,
-				    u32 core_specific_flags)
-{
-	if (ssb_read32(ssb, SSB_TMSLOW) & SSB_TMSLOW_RESET)
-		return;
-
-	ssb_write32(ssb, SSB_TMSLOW, SSB_TMSLOW_REJECT | SSB_TMSLOW_CLOCK);
-	ssb_wait_bit(ssb, SSB_TMSLOW, SSB_TMSLOW_REJECT, 100, 1);
-	ssb_wait_bit(ssb, SSB_TMSHIGH, SSB_TMSHIGH_BUSY, 100, 0);
-	ssb_write32(ssb, SSB_TMSLOW,
-		    SSB_TMSLOW_FGC | SSB_TMSLOW_CLOCK |
-		    SSB_TMSLOW_REJECT | SSB_TMSLOW_RESET |
-		    core_specific_flags);
-	ssb_flush_bus(ssb, SSB_TMSLOW);
-
-	ssb_write32(ssb, SSB_TMSLOW,
-		    SSB_TMSLOW_REJECT | SSB_TMSLOW_RESET |
-		    core_specific_flags);
-	ssb_flush_bus(ssb, SSB_TMSLOW);
-}
-
-void ssb_core_enable(struct ssb *ssb, u32 core_specific_flags)
+void ssb_core_enable(struct ssb_core *core, u32 core_specific_flags)
 {
 	u32 val;
 
-	mutex_lock(&ssb->mutex);
-
-	ssb_core_disable_locked(ssb, core_specific_flags);
-	ssb_write32(ssb, SSB_TMSLOW,
+	ssb_core_disable(core, core_specific_flags);
+	ssb_write32(core, SSB_TMSLOW,
 		    SSB_TMSLOW_RESET | SSB_TMSLOW_CLOCK |
 		    SSB_TMSLOW_FGC | core_specific_flags);
-	ssb_flush_bus(ssb, SSB_TMSLOW);
+	ssb_flush_bus(core, SSB_TMSLOW);
 
 	/* Clear SERR if set. This is a hw bug workaround. */
-	if (ssb_read32(ssb, SSB_TMSHIGH) & SSB_TMSHIGH_SERR)
-		ssb_write32(ssb, SSB_TMSHIGH, 0);
+	if (ssb_read32(core, SSB_TMSHIGH) & SSB_TMSHIGH_SERR)
+		ssb_write32(core, SSB_TMSHIGH, 0);
 
-	val = ssb_read32(ssb, SSB_IMSTATE);
+	val = ssb_read32(core, SSB_IMSTATE);
 	if (val & (SSB_IMSTATE_IBE | SSB_IMSTATE_TO)) {
 		val &= ~(SSB_IMSTATE_IBE | SSB_IMSTATE_TO);
-		ssb_write32(ssb, SSB_IMSTATE, val);
+		ssb_write32(core, SSB_IMSTATE, val);
 	}
 
-	ssb_write32(ssb, SSB_TMSLOW,
+	ssb_write32(core, SSB_TMSLOW,
 		    SSB_TMSLOW_CLOCK | SSB_TMSLOW_FGC |
 		    core_specific_flags);
-	ssb_flush_bus(ssb, SSB_TMSLOW);
+	ssb_flush_bus(core, SSB_TMSLOW);
 
-	ssb_write32(ssb, SSB_TMSLOW, SSB_TMSLOW_CLOCK |
+	ssb_write32(core, SSB_TMSLOW, SSB_TMSLOW_CLOCK |
 		    core_specific_flags);
-	ssb_flush_bus(ssb, SSB_TMSLOW);
-
-	mutex_unlock(&ssb->mutex);
+	ssb_flush_bus(core, SSB_TMSLOW);
 }
 EXPORT_SYMBOL_GPL(ssb_core_enable);
 
-void ssb_core_disable(struct ssb *ssb, u32 core_specific_flags)
+void ssb_core_disable(struct ssb_core *core, u32 core_specific_flags)
 {
-	mutex_lock(&ssb->mutex);
-	ssb_core_disable_locked(ssb, core_specific_flags);
-	mutex_unlock(&ssb->mutex);
+	if (ssb_read32(core, SSB_TMSLOW) & SSB_TMSLOW_RESET)
+		return;
+
+	ssb_write32(core, SSB_TMSLOW, SSB_TMSLOW_REJECT | SSB_TMSLOW_CLOCK);
+	ssb_wait_bit(core, SSB_TMSLOW, SSB_TMSLOW_REJECT, 100, 1);
+	ssb_wait_bit(core, SSB_TMSHIGH, SSB_TMSHIGH_BUSY, 100, 0);
+	ssb_write32(core, SSB_TMSLOW,
+		    SSB_TMSLOW_FGC | SSB_TMSLOW_CLOCK |
+		    SSB_TMSLOW_REJECT | SSB_TMSLOW_RESET |
+		    core_specific_flags);
+	ssb_flush_bus(core, SSB_TMSLOW);
+
+	ssb_write32(core, SSB_TMSLOW,
+		    SSB_TMSLOW_REJECT | SSB_TMSLOW_RESET |
+		    core_specific_flags);
+	ssb_flush_bus(core, SSB_TMSLOW);
 }
 EXPORT_SYMBOL_GPL(ssb_core_disable);
 
-static u32 ssb_pcie_read(struct ssb *ssb, u32 address)
+static u32 ssb_pcie_read(struct ssb_core *core, u32 address)
 {
-	ssb_write32(ssb, 0x130, address);
-	return ssb_read32(ssb, 0x134);
+	ssb_write32(core, 0x130, address);
+	return ssb_read32(core, 0x134);
 }
 
-static void ssb_pcie_write(struct ssb *ssb, u32 address, u32 data)
+static void ssb_pcie_write(struct ssb_core *core, u32 address, u32 data)
 {
-	ssb_write32(ssb, 0x130, address);
-	ssb_write32(ssb, 0x134, data);
+	ssb_write32(core, 0x130, address);
+	ssb_write32(core, 0x134, data);
 }
 
-static void ssb_pcie_mdio_write(struct ssb *ssb, u8 device,
+static void ssb_pcie_mdio_write(struct ssb_core *core, u8 device,
 				u8 address, u16 data)
 {
 	const u16 mdio_control = 0x128;
@@ -876,7 +935,7 @@ static void ssb_pcie_mdio_write(struct ssb *ssb, u8 device,
 
 	v = 0x80; /* Enable Preamble Sequence */
 	v |= 0x2; /* MDIO Clock Divisor */
-	ssb_write32(ssb, mdio_control, v);
+	ssb_write32(core, mdio_control, v);
 
 	v = (1 << 30); /* Start of Transaction */
 	v |= (1 << 28); /* Write Transaction */
@@ -884,63 +943,47 @@ static void ssb_pcie_mdio_write(struct ssb *ssb, u8 device,
 	v |= (u32)device << 22;
 	v |= (u32)address << 18;
 	v |= data;
-	ssb_write32(ssb, mdio_data, v);
+	ssb_write32(core, mdio_data, v);
 	udelay(10);
 	for (i = 0; i < 10; i++) {
-		v = ssb_read32(ssb, mdio_control);
+		v = ssb_read32(core, mdio_control);
 		if (v & 0x100 /* Trans complete */)
 			break;
 		msleep(1);
 	}
-	ssb_write32(ssb, mdio_control, 0);
+	ssb_write32(core, mdio_control, 0);
 }
 
-static void ssb_broadcast_value(struct ssb *ssb,
+static void ssb_broadcast_value(struct ssb_core *core,
 				u32 address, u32 data)
 {
 	/* This is for both, PCI and ChipCommon core, so be careful. */
 	BUILD_BUG_ON(SSB_PCICORE_BCAST_ADDR != SSB_CHIPCOMMON_BCAST_ADDR);
 	BUILD_BUG_ON(SSB_PCICORE_BCAST_DATA != SSB_CHIPCOMMON_BCAST_DATA);
 
-	ssb_write32(ssb, SSB_PCICORE_BCAST_ADDR, address);
-	ssb_flush_bus(ssb, 0x0);
-	ssb_write32(ssb, SSB_PCICORE_BCAST_DATA, data);
-	ssb_flush_bus(ssb, 0x0);
+	ssb_write32(core, SSB_PCICORE_BCAST_ADDR, address);
+	ssb_flush_bus(core, 0x0);
+	ssb_write32(core, SSB_PCICORE_BCAST_DATA, data);
+	ssb_flush_bus(core, 0x0);
 }
 
-static int ssb_pcicore_commit_settings(struct ssb *ssb,
-				       struct ssb_core *chipcommon_core)
+static void ssb_pcicore_commit_settings(struct ssb_core *pci_core,
+					struct ssb_core *chipcommon_core)
 {
-	struct ssb_core *old_core = NULL;
-	int err;
+	struct ssb_core *core;
 
-	if (chipcommon_core) {
-		old_core = ssb->current_core;
-		err = ssb_switch_core_locked(ssb, chipcommon_core);
-		if (err)
-			goto out;
-	}
+	core = chipcommon_core ? : pci_core;
+	assert(core);
 	/* This forces an update of the cached registers. */
-	ssb_broadcast_value(ssb, 0xFD8, 0);
-	if (old_core) {
-		err = ssb_switch_core_locked(ssb, old_core);
-		if (err)
-			goto out;
-	}
-out:
-	return err;
+	ssb_broadcast_value(core, 0xFD8, 0);
 }
 
 int ssb_cores_connect(struct ssb *ssb, u32 coremask)
 {
-	struct ssb_core *old_core;
 	struct ssb_core *pci_core = NULL;
 	struct ssb_core *chipcommon_core = NULL;
-	u32 backplane_flag_nr;
-	u32 value;
-	int i, err;
-
-	mutex_lock(&ssb->mutex);
+	u32 value, tmp;
+	int i, err = -ENODEV;
 
 	for (i = 0; i < ssb->nr_cores; i++) {
 		if (ssb->cores[i].cc == SSB_CC_PCI ||
@@ -949,75 +992,79 @@ int ssb_cores_connect(struct ssb *ssb, u32 coremask)
 		else if (ssb->cores[i].cc == SSB_CC_CHIPCOMMON)
 			chipcommon_core = &(ssb->cores[i]);
 	}
-
-	value = ssb_read32(ssb, SSB_TPSFLAG);
-	backplane_flag_nr = value & SSB_TPSFLAG_BPFLAG;
-
-	old_core = ssb->current_core;
-	err = ssb_switch_core_locked(ssb, pci_core);
-	if (err)
+	if (!pci_core) {
+		printk(KERN_ERR PFX "ssb_cores_connect(): "
+				    "no PCI core found\n");
 		goto out;
+	}
+
 	if ((pci_core->rev >= 6) || (pci_core->cc == SSB_CC_PCIE)) {
 		err = ssb_pci_read_config32(ssb, SSB_PCI_IRQMASK, &value);
 		if (err)
-			goto out_switch_back;
+			goto out;
 		value |= coremask << 8;
 		err = ssb_pci_write_config32(ssb, SSB_PCI_IRQMASK, value);
 		if (err)
-			goto out_switch_back;
+			goto out;
 	} else {
-		value = ssb_read32(ssb, SSB_INTVEC);
-		value |= (1 << backplane_flag_nr);
-		ssb_write32(ssb, SSB_INTVEC, value);
+		err = -EINVAL;
+		value = ssb_read32(pci_core, SSB_INTVEC);
+		for (i = 0; i < (sizeof(coremask) * 8); i++) {
+			if (coremask & (1 << i)) {
+				if (i >= ssb->nr_cores)
+					goto out;
+				tmp = ssb_read32(&ssb->cores[i],
+						 SSB_TPSFLAG);
+				tmp &= SSB_TPSFLAG_BPFLAG;
+				value |= tmp;
+			}
+		}
+		ssb_write32(pci_core, SSB_INTVEC, value);
 	}
 	if (pci_core->cc == SSB_CC_PCI) {
-		value = ssb_read32(ssb, SSB_PCICORE_TRANS2);
+		value = ssb_read32(pci_core, SSB_PCICORE_TRANS2);
 		value |= SSB_PCICORE_TRANS2_PREF;
 		value |= SSB_PCICORE_TRANS2_BURST;
-		ssb_write32(ssb, SSB_PCICORE_TRANS2, value);
+		ssb_write32(pci_core, SSB_PCICORE_TRANS2, value);
 		if (pci_core->rev < 5) {
-			value = ssb_read32(ssb, SSB_IMCFGLO);
+			value = ssb_read32(pci_core, SSB_IMCFGLO);
 			value &= ~SSB_IMCFGLO_SERTO;
 			value |= 2;
 			value &= ~SSB_IMCFGLO_REQTO;
 			value |= 3 << SSB_IMCFGLO_REQTO_SHIFT;
-			ssb_write32(ssb, SSB_IMCFGLO, value);
-			err = ssb_pcicore_commit_settings(ssb, chipcommon_core);
-			if (err)
-				goto out_switch_back;
+			ssb_write32(pci_core, SSB_IMCFGLO, value);
+			ssb_pcicore_commit_settings(pci_core,
+						    chipcommon_core);
 		} else if (pci_core->rev >= 11) {
-			value = ssb_read32(ssb, SSB_PCICORE_TRANS2);
+			value = ssb_read32(pci_core, SSB_PCICORE_TRANS2);
 			value |= SSB_PCICORE_TRANS2_MRM;
-			ssb_write32(ssb, SSB_PCICORE_TRANS2, value);
+			ssb_write32(pci_core, SSB_PCICORE_TRANS2, value);
 		}
 	} else {
+		assert(pci_core->cc == SSB_CC_PCIE);
 		if ((pci_core->rev == 0) || (pci_core->rev == 1)) {
 			/* TLP Workaround register. */
-			value = ssb_pcie_read(ssb, 0x4);
+			value = ssb_pcie_read(pci_core, 0x4);
 			value |= 0x8;
-			ssb_pcie_write(ssb, 0x4, value);
+			ssb_pcie_write(pci_core, 0x4, value);
 		}
 		if (pci_core->rev == 0) {
 			const u8 serdes_rx_device = 0x1F;
 
-			ssb_pcie_mdio_write(ssb, serdes_rx_device,
+			ssb_pcie_mdio_write(pci_core, serdes_rx_device,
 					    2 /* Timer */, 0x8128);
-			ssb_pcie_mdio_write(ssb, serdes_rx_device,
+			ssb_pcie_mdio_write(pci_core, serdes_rx_device,
 					    6 /* CDR */, 0x0100);
-			ssb_pcie_mdio_write(ssb, serdes_rx_device,
+			ssb_pcie_mdio_write(pci_core, serdes_rx_device,
 					    7 /* CDR BW */, 0x1466);
 		} else if (pci_core->rev == 1) {
 			/* DLLP Link Control register. */
-			value = ssb_pcie_read(ssb, 0x100);
+			value = ssb_pcie_read(pci_core, 0x100);
 			value |= 0x40;
-			ssb_pcie_write(ssb, 0x100, value);
+			ssb_pcie_write(pci_core, 0x100, value);
 		}
 	}
-out_switch_back:
-	err = ssb_switch_core_locked(ssb, old_core);
 out:
-	mutex_unlock(&ssb->mutex);
-
 	return err;
 }
 EXPORT_SYMBOL_GPL(ssb_cores_connect);

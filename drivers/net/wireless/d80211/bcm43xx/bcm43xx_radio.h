@@ -52,6 +52,7 @@
 #define BCM43xx_RADIO_INTERFMODE_MANUALWLAN	2
 #define BCM43xx_RADIO_INTERFMODE_AUTOWLAN	3
 
+extern const u8 bcm43xx_radio_channel_codes_bg[];
 
 void bcm43xx_radio_lock(struct bcm43xx_private *bcm);
 void bcm43xx_radio_unlock(struct bcm43xx_private *bcm);
