@@ -17,7 +17,7 @@
 
 #include <net/d80211.h>
 #include "ieee80211_i.h"
-#include "rate_control.h"
+#include "ieee80211_rate.h"
 
 
 /* This is a minimal implementation of TX rate controlling that can be used
@@ -28,7 +28,7 @@
 #define RATE_CONTROL_INTERVAL (HZ / 20)
 #define RATE_CONTROL_MIN_TX 10
 
-MODULE_ALIAS("ieee80211_rate_control");
+MODULE_ALIAS("rc80211_default");
 
 static void rate_control_rate_inc(struct ieee80211_local *local,
 				  struct sta_info *sta)
@@ -120,7 +120,7 @@ struct sta_rate_control {
 };
 
 
-static void rate_control_simple_tx_status(struct net_device *dev,
+static void rate_control_simple_tx_status(void *priv, struct net_device *dev,
 					  struct sk_buff *skb,
 					  struct ieee80211_tx_status *status)
 {
@@ -212,7 +212,8 @@ static void rate_control_simple_tx_status(struct net_device *dev,
 
 
 static struct ieee80211_rate *
-rate_control_simple_get_rate(struct net_device *dev, struct sk_buff *skb,
+rate_control_simple_get_rate(void *priv, struct net_device *dev,
+			     struct sk_buff *skb,
 			     struct rate_control_extra *extra)
 {
 	struct ieee80211_local *local = dev->ieee80211_ptr;
@@ -264,7 +265,8 @@ rate_control_simple_get_rate(struct net_device *dev, struct sk_buff *skb,
 }
 
 
-static void rate_control_simple_rate_init(struct ieee80211_local *local,
+static void rate_control_simple_rate_init(void *priv, void *priv_sta,
+					  struct ieee80211_local *local,
 					  struct sta_info *sta)
 {
 	int i;
@@ -303,19 +305,19 @@ static void rate_control_simple_clear(void *priv)
 }
 
 
-static void * rate_control_simple_alloc_sta(void)
+static void * rate_control_simple_alloc_sta(void *priv, gfp_t gfp)
 {
 	struct sta_rate_control *rctrl;
 
-	rctrl = kzalloc(sizeof(*rctrl), GFP_ATOMIC);
+	rctrl = kzalloc(sizeof(*rctrl), gfp);
 
 	return rctrl;
 }
 
 
-static void rate_control_simple_free_sta(void *priv)
+static void rate_control_simple_free_sta(void *priv, void *priv_sta)
 {
-	struct sta_rate_control *rctrl = priv;
+	struct sta_rate_control *rctrl = priv_sta;
 	kfree(rctrl);
 }
 
@@ -349,18 +351,20 @@ static struct attribute_group rate_control_simple_sta_group = {
 	.attrs = rate_control_simple_sta_attrs,
 };
 
-static int rate_control_simple_add_sta_attrs(void *priv, struct kobject *kobj)
+static int rate_control_simple_add_sta_attrs(void *priv, void *priv_sta,
+					     struct kobject *kobj)
 {
 	return sysfs_create_group(kobj, &rate_control_simple_sta_group);
 }
 
-static void rate_control_simple_remove_sta_attrs(void *priv,
+static void rate_control_simple_remove_sta_attrs(void *priv, void *priv_sta,
 						 struct kobject *kobj)
 {
 	sysfs_remove_group(kobj, &rate_control_simple_sta_group);
 }
 
 static struct rate_control_ops rate_control_simple = {
+	.module = THIS_MODULE,
 	.name = "simple",
 	.tx_status = rate_control_simple_tx_status,
 	.get_rate = rate_control_simple_get_rate,

@@ -242,6 +242,9 @@ void ieee80211_if_reinit(struct net_device *dev)
 		ieee80211_key_free(sdata->keys[i]);
 	}
 
+	/* Shouldn't be necessary but won't hurt */
+	ieee80211_if_shutdown(dev);
+
 	switch (sdata->type) {
 	case IEEE80211_IF_TYPE_AP: {
 		/* Remove all virtual interfaces that use this BSS
@@ -286,15 +289,6 @@ void ieee80211_if_reinit(struct net_device *dev)
 		break;
 	case IEEE80211_IF_TYPE_STA:
 	case IEEE80211_IF_TYPE_IBSS:
-		del_timer_sync(&sdata->u.sta.timer);
-		if (local->scan_work.data == sdata->dev) {
-			local->sta_scanning = 0;
-			cancel_delayed_work(&local->scan_work);
-			flush_scheduled_work();
-			/* see comment in ieee80211_unregister_hw to
-			 * understand why this works */
-			local->scan_work.data = NULL;
-		}
 		kfree(sdata->u.sta.extra_ie);
 		sdata->u.sta.extra_ie = NULL;
 		kfree(sdata->u.sta.assocreq_ies);
