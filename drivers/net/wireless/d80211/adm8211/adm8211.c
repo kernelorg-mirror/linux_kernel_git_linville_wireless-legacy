@@ -2072,13 +2072,13 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	priv->channel = priv->modes[0].channels[0].chan;
 
-	err = ieee80211_register_hw(dev, &priv->hw);
+	err = ieee80211_register_hw(dev, hw);
 	if (err) {
 		printk(KERN_ERR "%s (adm8211): Cannot register netdevice\n", pci_name(pdev));
 		goto err_free_desc;
 	}
 
-	printk("%s: hwaddr " MAC_FMT ", Rev 0x%02x\n",
+	printk(KERN_INFO "%s: hwaddr " MAC_FMT ", Rev 0x%02x\n",
 	       dev->name, MAC_ARG(dev->dev_addr), priv->revid);
 
 	return 0;
