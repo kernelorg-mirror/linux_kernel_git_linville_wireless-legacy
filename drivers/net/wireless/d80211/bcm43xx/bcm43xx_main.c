@@ -1136,7 +1136,7 @@ generate_new:
 	bcm43xx_generate_noise_sample(bcm);
 }
 
-static void handle_irq_ps(struct bcm43xx_private *bcm)
+static void handle_irq_tbtt_indication(struct bcm43xx_private *bcm)
 {
 	if (bcm43xx_is_mode(bcm, IEEE80211_IF_TYPE_AP)) {
 		///TODO: PS TBTT
@@ -1149,9 +1149,9 @@ static void handle_irq_ps(struct bcm43xx_private *bcm)
 		bcm->reg124_set_0x4 = 1;
 }
 
-static void handle_irq_reg124(struct bcm43xx_private *bcm)
+static void handle_irq_atim_end(struct bcm43xx_private *bcm)
 {
-	if (!bcm->reg124_set_0x4)
+	if (!bcm->reg124_set_0x4 /*FIXME rename this variable*/)
 		return;
 	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD,
 			bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD)
@@ -1427,6 +1427,9 @@ static void handle_irq_beacon(struct bcm43xx_private *bcm)
 {
 	u32 status;
 
+	if (!bcm43xx_is_mode(bcm, IEEE80211_IF_TYPE_AP))
+		return;
+
 	bcm->irq_savedstate &= ~BCM43xx_IRQ_BEACON;
 	status = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD);
 
@@ -1456,6 +1459,11 @@ static void handle_irq_beacon(struct bcm43xx_private *bcm)
 	}
 }
 
+static void handle_irq_ucode_debug(struct bcm43xx_private *bcm)
+{
+	//TODO
+}
+
 /* Interrupt handler bottom-half */
 static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 {
@@ -1465,13 +1473,6 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 	int i, activity = 0;
 	unsigned long flags;
 
-#ifdef CONFIG_BCM43XX_D80211_DEBUG
-	u32 _handled = 0x00000000;
-# define bcmirq_handled(irq)	do { _handled |= (irq); } while (0)
-#else
-# define bcmirq_handled(irq)	do { /* nothing */ } while (0)
-#endif /* CONFIG_BCM43XX_D80211_DEBUG*/
-
 	spin_lock_irqsave(&bcm->irq_lock, flags);
 	reason = bcm->irq_reason;
 	for (i = 0; i < ARRAY_SIZE(dma_reason); i++) {
@@ -1479,15 +1480,12 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 		merged_dma_reason |= dma_reason[i];
 	}
 
-	if (unlikely(reason & BCM43xx_IRQ_XMIT_ERROR)) {
-		/* TX error. We get this when Template Ram is written in wrong endianess
-		 * in dummy_tx(). We also get this if something is wrong with the TX header
-		 * on DMA or PIO queues.
-		 * Maybe we get this in other error conditions, too.
-		 */
-		printkl(KERN_ERR PFX "FATAL ERROR: BCM43xx_IRQ_XMIT_ERROR\n");
-		bcmirq_handled(BCM43xx_IRQ_XMIT_ERROR);
-	}
+	if (unlikely(reason & BCM43xx_IRQ_MAC_TXERR))
+		printkl(KERN_ERR PFX "MAC transmission error\n");
+
+	if (unlikely(reason & BCM43xx_IRQ_PHY_TXERR))
+		printkl(KERN_ERR PFX "PHY transmission error\n");
+
 	if (unlikely(merged_dma_reason & (BCM43xx_DMAIRQ_FATALMASK |
 					  BCM43xx_DMAIRQ_NONFATALMASK))) {
 		if (merged_dma_reason & BCM43xx_DMAIRQ_FATALMASK) {
@@ -1512,36 +1510,20 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 		}
 	}
 
-	if (reason & BCM43xx_IRQ_PS) {
-		handle_irq_ps(bcm);
-		bcmirq_handled(BCM43xx_IRQ_PS);
-	}
-
-	if (reason & BCM43xx_IRQ_REG124) {
-		handle_irq_reg124(bcm);
-		bcmirq_handled(BCM43xx_IRQ_REG124);
-	}
-
-	if (reason & BCM43xx_IRQ_BEACON) {
-		if (bcm43xx_is_mode(bcm, IEEE80211_IF_TYPE_AP))
-			handle_irq_beacon(bcm);
-		bcmirq_handled(BCM43xx_IRQ_BEACON);
-	}
-
-	if (reason & BCM43xx_IRQ_PMQ) {
+	if (unlikely(reason & BCM43xx_IRQ_UCODE_DEBUG))
+		handle_irq_ucode_debug(bcm);
+	if (reason & BCM43xx_IRQ_TBTT_INDI)
+		handle_irq_tbtt_indication(bcm);
+	if (reason & BCM43xx_IRQ_ATIM_END)
+		handle_irq_atim_end(bcm);
+	if (reason & BCM43xx_IRQ_BEACON)
+		handle_irq_beacon(bcm);
+	if (reason & BCM43xx_IRQ_PMQ)
 		handle_irq_pmq(bcm);
-		bcmirq_handled(BCM43xx_IRQ_PMQ);
-	}
-
-	if (reason & BCM43xx_IRQ_SCAN) {
-		/*TODO*/
-		//bcmirq_handled(BCM43xx_IRQ_SCAN);
-	}
-
-	if (reason & BCM43xx_IRQ_NOISE) {
+	if (reason & BCM43xx_IRQ_TXFIFO_FLUSH_OK)
+		;/*TODO*/
+	if (reason & BCM43xx_IRQ_NOISESAMPLE_OK)
 		handle_irq_noise(bcm);
-		bcmirq_handled(BCM43xx_IRQ_NOISE);
-	}
 
 	/* Check the DMA reason registers for received data. */
 	if (dma_reason[0] & BCM43xx_DMAIRQ_RX_DONE) {
@@ -1562,28 +1544,12 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_private *bcm)
 	}
 	assert(!(dma_reason[4] & BCM43xx_DMAIRQ_RX_DONE));
 	assert(!(dma_reason[5] & BCM43xx_DMAIRQ_RX_DONE));
-	bcmirq_handled(BCM43xx_IRQ_RX);
 
-	if (reason & BCM43xx_IRQ_XMIT_STATUS) {
+	if (reason & BCM43xx_IRQ_TX_OK) {
 		handle_irq_transmit_status(bcm);
 		activity = 1;
 		//TODO: In AP mode, this also causes sending of powersave responses.
-		bcmirq_handled(BCM43xx_IRQ_XMIT_STATUS);
 	}
-
-	/* IRQ_PIO_WORKAROUND is handled in the top-half. */
-	bcmirq_handled(BCM43xx_IRQ_PIO_WORKAROUND);
-#ifdef CONFIG_BCM43XX_D80211_DEBUG
-	if (unlikely(reason & ~_handled)) {
-		printkl(KERN_WARNING PFX
-			"Unhandled IRQ! Reason: 0x%08x,  Unhandled: 0x%08x,  "
-			"DMA: 0x%08x, 0x%08x, 0x%08x, 0x%08x\n",
-			reason, (reason & ~_handled),
-			dma_reason[0], dma_reason[1],
-			dma_reason[2], dma_reason[3]);
-	}
-#endif
-#undef bcmirq_handled
 
 	if (!modparam_noleds)
 		bcm43xx_leds_update(bcm, activity);
@@ -1861,17 +1827,18 @@ static int bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 		udelay(10);
 	}
 
-	/* Wait for the microcode to load and respond */
-	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON, 0xFFFFFFFF);
+	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON, BCM43xx_IRQ_ALL);
 	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, 0x00020402);
+
+	/* Wait for the microcode to load and respond */
 	i = 0;
 	while (1) {
 		tmp = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
-		if (tmp == BCM43xx_IRQ_READY)
+		if (tmp == BCM43xx_IRQ_MAC_SUSPENDED)
 			break;
 		i++;
 		if (i >= BCM43xx_IRQWAIT_MAX_RETRIES) {
-			printk(KERN_ERR PFX "IRQ_READY timeout\n");
+			printk(KERN_ERR PFX "Microcode not responding\n");
 			err = -ENODEV;
 			goto out;
 		}
@@ -2045,7 +2012,7 @@ void bcm43xx_mac_enable(struct bcm43xx_private *bcm)
 		                bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD)
 				| BCM43xx_SBF_MAC_ENABLED);
 		bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON,
-				BCM43xx_IRQ_READY);
+				BCM43xx_IRQ_MAC_SUSPENDED);
 		bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD); /* dummy read */
 		bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 		bcm43xx_power_saving_ctl_bits(bcm, -1, -1);
@@ -2067,7 +2034,7 @@ void bcm43xx_mac_suspend(struct bcm43xx_private *bcm)
 		bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
 		for (i = 10000; i; i--) {
 			tmp = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_GEN_IRQ_REASON);
-			if (tmp & BCM43xx_IRQ_READY)
+			if (tmp & BCM43xx_IRQ_MAC_SUSPENDED)
 				goto out;
 			udelay(1);
 		}
@@ -3006,7 +2973,7 @@ static void prepare_priv_for_init(struct bcm43xx_private *bcm)
 	/* IRQ related flags */
 	bcm->irq_reason = 0;
 	memset(bcm->dma_reason, 0, sizeof(bcm->dma_reason));
-	bcm->irq_savedstate = BCM43xx_IRQ_INITIAL;
+	bcm->irq_savedstate = BCM43xx_IRQ_MASKTEMPLATE;
 
 	bcm->mac_suspended = 1;
 
@@ -3840,7 +3807,6 @@ static int bcm43xx_init_private(struct bcm43xx_private *bcm,
 				struct ieee80211_hw *ieee)
 {
 	bcm->ieee = ieee;
-	bcm->irq_savedstate = BCM43xx_IRQ_INITIAL;
 	bcm->net_dev = net_dev;
 	bcm->bad_frames_preempt = modparam_bad_frames_preempt;
 	spin_lock_init(&bcm->irq_lock);
