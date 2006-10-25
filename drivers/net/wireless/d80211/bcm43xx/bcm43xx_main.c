@@ -3667,6 +3667,14 @@ static int bcm43xx_net_set_key(struct net_device *net_dev,
 	spin_lock_irqsave(&bcm->irq_lock, flags);
 	switch (cmd) {
 	case SET_KEY:
+
+if (algorithm == BCM43xx_SEC_ALGO_TKIP) {
+	/* FIXME: No TKIP hardware encryption for now. */
+	err = 0;
+	key->force_sw_encrypt = 1;
+	goto out_unlock;
+}
+
 		if (is_broadcast_ether_addr(addr)) {
 			/* addr is FF:FF:FF:FF:FF:FF for default keys */
 			err = bcm43xx_default_key_write(bcm, index,
