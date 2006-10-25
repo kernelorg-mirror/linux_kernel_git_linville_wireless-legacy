@@ -335,6 +335,31 @@ void bcm43xx_shm_write16(struct bcm43xx_private *bcm,
 	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_SHM_DATA, value);
 }
 
+/* Read HostFlags */
+u32 bcm43xx_hf_read(struct bcm43xx_private *bcm)
+{
+	u32 ret;
+
+	ret = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				 BCM43xx_SHM_SH_HOSTFHI);
+	ret <<= 16;
+	ret |= bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				  BCM43xx_SHM_SH_HOSTFLO);
+
+	return ret;
+}
+
+/* Write HostFlags */
+void bcm43xx_hf_write(struct bcm43xx_private *bcm, u32 value)
+{
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_HOSTFLO,
+			    (value & 0x0000FFFF));
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_HOSTFHI,
+			    ((value & 0xFFFF0000) >> 16));
+}
+
 void bcm43xx_tsf_read(struct bcm43xx_private *bcm, u64 *tsf)
 {
 	/* We need to be careful. As we read the TSF from multiple
@@ -818,109 +843,164 @@ void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm)
 }
 
 static void key_write(struct bcm43xx_private *bcm,
-		      u8 index, u8 algorithm, const u16 *key)
+		      u8 index, u8 algorithm, const u8 *key)
 {
-	unsigned int i, basic_wep = 0;
+	unsigned int i;
 	u32 offset;
 	u16 value;
- 
-	/* Write associated key information */
-	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x100 + (index * 2),
-			    ((index << 4) | (algorithm & 0x0F)));
- 
-	/* The first 4 WEP keys need extra love */
-	if (((algorithm == BCM43xx_SEC_ALGO_WEP) ||
-	    (algorithm == BCM43xx_SEC_ALGO_WEP104)) && (index < 4))
-		basic_wep = 1;
- 
-	/* Write key payload, 8 little endian words */
+	u16 kidx;
+
+	/* Key index/algo block */
+	kidx = index;
+	if (kidx >= 4)
+		kidx -= 4;
+	value = ((kidx << 4) | algorithm);
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_KEYIDXBLOCK +
+			    (kidx * 2), value);
+
+	/* Write the key to the Key Table Pointer offset */
 	offset = bcm->ktp + (index * BCM43xx_SEC_KEYSIZE);
-	for (i = 0; i < (BCM43xx_SEC_KEYSIZE / sizeof(u16)); i++) {
-		value = cpu_to_le16(key[i]);
+	for (i = 0; i < BCM43xx_SEC_KEYSIZE; i += 2) {
+		value = key[i];
+		value |= (u16)(key[i + 1]) << 8;
 		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
-				    offset + (i * 2), value);
- 
-		if (!basic_wep)
-			continue;
- 
-		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
-				    offset + (i * 2) + 4 * BCM43xx_SEC_KEYSIZE,
-				    value);
+				    offset + i, value);
 	}
 }
 
 static void keymac_write(struct bcm43xx_private *bcm,
-			 u8 index, const u32 *addr)
+			 u8 index, const u8 *addr)
 {
-	/* for keys 0-3 there is no associated mac address */
-	if (index < 4)
-		return;
+	u32 addrtmp[2];
 
-	index -= 4;
+	/* We have two default TX keys and two default RX keys.
+	 * Physical mac 0 is mapped to physical key 8.
+	 * So we must adjust the index here.
+	 */
+	assert(index >= 4 + 4);
+	index -= 8;
+
+	addrtmp[0] = addr[0];
+	addrtmp[0] |= ((u32)(addr[1]) << 8);
+	addrtmp[0] |= ((u32)(addr[2]) << 16);
+	addrtmp[0] |= ((u32)(addr[3]) << 24);
+	addrtmp[1] = addr[4];
+	addrtmp[1] |= ((u32)(addr[5]) << 8);
+
 	if (bcm->wlcore->rev >= 5) {
-		bcm43xx_shm_write32(bcm,
-				    BCM43xx_SHM_RCMTA,
-				    index * 2,
-				    cpu_to_be32(*addr));
-		bcm43xx_shm_write16(bcm,
-				    BCM43xx_SHM_RCMTA,
-				    (index * 2) + 1,
-				    cpu_to_be16(*((u16 *)(addr + 1))));
+		/* Receive match transmitter address mechanism */
+		bcm43xx_shm_write32(bcm, BCM43xx_SHM_RCMTA,
+				    (index * 2) + 0, addrtmp[0]);
+		bcm43xx_shm_write16(bcm, BCM43xx_SHM_RCMTA,
+				    (index * 2) + 1, addrtmp[1]);
 	} else {
+		/* RXE (Receive Engine) and
+		 * PSM (Programmable State Machine) mechanism
+		 */
 		if (index < 8) {
-			TODO(); /* Put them in the macaddress filter */
-		} else {
+			/* TODO write to RCM 16, 19, 22 and 25 */
 			TODO();
-			/* Put them BCM43xx_SHM_SHARED, stating index 0x0120.
-			   Keep in mind to update the count of keymacs in 0x003E as well! */
+		} else {
+			bcm43xx_shm_write32(bcm, BCM43xx_SHM_SHARED,
+					    BCM43xx_SHM_SH_PSM + (index * 6) + 0,
+					    addrtmp[0]);
+			bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+					    BCM43xx_SHM_SH_PSM + (index * 6) + 4,
+					    addrtmp[1]);
 		}
 	}
 }
 
-static int bcm43xx_key_write(struct bcm43xx_private *bcm,
-			     u8 index, u8 algorithm,
-			     const u8 *_key, int key_len,
-			     const u8 *mac_addr)
+static int key_write_common(struct bcm43xx_private *bcm,
+			    u8 index, u8 algorithm,
+			    struct ieee80211_key_conf *keyconf,
+			    const u8 *mac_addr)
 {
-	u8 key[BCM43xx_SEC_KEYSIZE] = { 0 };
+	u8 buf[BCM43xx_SEC_KEYSIZE];
 
-	if (index >= ARRAY_SIZE(bcm->key))
-		return -EINVAL;
-	if (key_len > ARRAY_SIZE(key))
-		return -EINVAL;
-	if (algorithm < 1 || algorithm > 5)
+	/* The "index" passed to this function is the
+	 * absolute key table index.
+	 */
+
+	if ((index >= bcm->max_nr_keys) ||
+	    (keyconf && (keyconf->keylen > BCM43xx_SEC_KEYSIZE)))
 		return -EINVAL;
 
-	memcpy(key, _key, key_len);
-	key_write(bcm, index, algorithm, (const u16 *)key);
-	keymac_write(bcm, index, (const u32 *)mac_addr);
-
+	memset(buf, 0, sizeof(buf));
+	if (mac_addr)
+		keymac_write(bcm, index, buf); /* First zero out mac. */
+	if (keyconf)
+		memcpy(buf, keyconf->key, keyconf->keylen);
+	key_write(bcm, index, algorithm, buf);
+	if (mac_addr)
+		keymac_write(bcm, index, mac_addr);
 	bcm->key[index].algorithm = algorithm;
+	bcm->key[index].used = 1;
+	bcm->key[index].enabled = 1;
+	if (mac_addr)
+		memcpy(bcm->key[index].address, mac_addr, 6);
+	else
+		memset(bcm->key[index].address, 0, 6);
 
 	return 0;
 }
 
+static int bcm43xx_default_key_write(struct bcm43xx_private *bcm,
+				     u8 index, u8 algorithm,
+				     struct ieee80211_key_conf *key)
+{
+	int err;
+
+	if (index > 3)
+		return -EINVAL;
+
+	/* Write default TX key */
+	err = key_write_common(bcm, index, algorithm,
+			       key, NULL);
+	if (err)
+		return err;
+	/* Write default RX key */
+	err = key_write_common(bcm, index + 4, algorithm,
+			       key, NULL);
+	key->hw_key_idx = index;
+
+	return err;
+}
+
+static int bcm43xx_key_write(struct bcm43xx_private *bcm,
+			     u8 algorithm,
+			     struct ieee80211_key_conf *key,
+			     const u8 *mac_addr)
+{
+	int err;
+	u8 index;
+
+	for (index = 4 + 4; index < bcm->max_nr_keys; index++) {
+		if (!bcm->key[index].used)
+			break;
+	}
+	if (index >= bcm->max_nr_keys)
+		return -ENOBUFS;
+
+	err = key_write_common(bcm, index, algorithm,
+			       key, mac_addr);
+	key->hw_key_idx = index;
+
+	return err;
+}
+
 static void bcm43xx_clear_keys(struct bcm43xx_private *bcm)
 {
-	static const u32 zero_mac[2] = { 0 };
-	unsigned int i,j, nr_keys = 54;
-	u16 offset;
+	static const u8 zero[6] = { 0 };
+	unsigned int i;
 
-	if (bcm->wlcore->rev < 5)
-		nr_keys = 16;
-	assert(nr_keys <= ARRAY_SIZE(bcm->key));
-
-	for (i = 0; i < nr_keys; i++) {
+	for (i = 0; i < bcm->max_nr_keys; i++) {
+		key_write_common(bcm, i, 0, NULL,
+				 (i >= 4 + 4) ? zero : NULL);
+		bcm->key[i].used = 0;
 		bcm->key[i].enabled = 0;
-		/* returns for i < 4 immediately */
-		keymac_write(bcm, i, zero_mac);
-		bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
-				    0x100 + (i * 2), 0x0000);
-		for (j = 0; j < 8; j++) {
-			offset = bcm->ktp + (j * 4) + (i * BCM43xx_SEC_KEYSIZE);
-			bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
-					    offset, 0x0000);
-		}
+		bcm->key[i].algorithm = 0;
 	}
 	dprintk(KERN_INFO PFX "Keys cleared\n");
 }
@@ -2303,11 +2383,10 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0016, bcm->wlcore->rev);
 	ucodeflags = bcm43xx_shm_read32(bcm, BCM43xx_SHM_SHARED, BCM43xx_UCODEFLAGS_OFFSET);
 
+	//TODO: rename "ucodeflags" to "hostflags"
+
 	if (0 /*FIXME: which condition has to be used here? */)
 		ucodeflags |= 0x00000010;
-
-	/* HW decryption needs to be set now. */
-	ucodeflags |= 0x40000000;
 
 	if (phy->type == BCM43xx_PHYTYPE_G) {
 		ucodeflags |= BCM43xx_UCODEFLAG_UNKBGPHY;
@@ -2358,9 +2437,6 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 			    BCM43xx_SHM_SC_MAXCONT, 0x3FF);
 
 	bcm43xx_write_mac_bssid_templates(bcm);
-
-	if (bcm->wlcore->rev >= 5)
-		bcm43xx_write16(bcm->wlcore, 0x043C, 0x000C);
 
 	if (active_wlcore) {
 		do {
@@ -2896,8 +2972,16 @@ error:
 
 static void bcm43xx_security_init(struct bcm43xx_private *bcm)
 {
+	bcm->max_nr_keys = (bcm->wlcore->rev >= 5) ? 58 : 20;
+	assert(bcm->max_nr_keys <= ARRAY_SIZE(bcm->key));
 	bcm->ktp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
-				      BCM43xx_SHM_SH_KTP) * 2;
+				      BCM43xx_SHM_SH_KTP);
+	/* KTP is a word address, but we address SHM bytewise.
+	 * So multiply by two.
+	 */
+	bcm->ktp *= 2;
+	/* Number of RCMTA address slots */
+	bcm43xx_write16(bcm->wlcore, 0x043C, bcm->max_nr_keys - 8);
 	bcm43xx_clear_keys(bcm);
 }
 
@@ -3551,16 +3635,16 @@ static int bcm43xx_net_set_key(struct net_device *net_dev,
 	u8 algorithm;
 	u8 index;
 	int err = -EINVAL;
+	int i;
 
 	switch (key->alg) {
-	default:
 	case ALG_NONE:
 	case ALG_NULL:
 		algorithm = BCM43xx_SEC_ALGO_NONE;
 		break;
 	case ALG_WEP:
 		if (key->keylen == 5)
-			algorithm = BCM43xx_SEC_ALGO_WEP;
+			algorithm = BCM43xx_SEC_ALGO_WEP40;
 		else
 			algorithm = BCM43xx_SEC_ALGO_WEP104;
 		break;
@@ -3570,30 +3654,49 @@ static int bcm43xx_net_set_key(struct net_device *net_dev,
 	case ALG_CCMP:
 		algorithm = BCM43xx_SEC_ALGO_AES;
 		break;
+	default:
+		assert(0);
+		goto out;
 	}
 
 	index = (u8)(key->keyidx);
-	if (index >= ARRAY_SIZE(bcm->key))
+	if (index > 3)
 		goto out;
 
 	mutex_lock(&bcm->mutex);
 	spin_lock_irqsave(&bcm->irq_lock, flags);
 	switch (cmd) {
 	case SET_KEY:
-		err = bcm43xx_key_write(bcm, index, algorithm,
-					key->key, key->keylen,
-					addr);
+		if (is_broadcast_ether_addr(addr)) {
+			/* addr is FF:FF:FF:FF:FF:FF for default keys */
+			err = bcm43xx_default_key_write(bcm, index,
+							algorithm, key);
+			bcm43xx_hf_write(bcm,
+					 bcm43xx_hf_read(bcm) |
+					 BCM43xx_HF_USEDEFKEYS);
+		} else {
+			err = bcm43xx_key_write(bcm, algorithm, key,
+						addr);
+			bcm43xx_hf_write(bcm,
+					 bcm43xx_hf_read(bcm) &
+					 ~BCM43xx_HF_USEDEFKEYS);
+		}
 		if (err)
 			goto out_unlock;
-		key->hw_key_idx = index;
 		key->force_sw_encrypt = 0;
-		if (key->default_tx_key)
-			bcm->default_key_idx = index;
-		bcm->key[index].enabled = 1;
 		break;
 	case DISABLE_KEY:
-		bcm->key[index].enabled = 0;
-		err = 0;
+		if (is_broadcast_ether_addr(addr)) {
+			err = key_write_common(bcm, index, 0, NULL, NULL);
+		} else {
+			static const u8 zero[6] = { 0 };
+
+			for (i = 8; i < bcm->max_nr_keys; i++) {
+				if (compare_ether_addr(bcm->key[i].address, addr) != 0)
+					continue;
+				err = key_write_common(bcm, i, 0, NULL, zero);
+			}
+		}
 		break;
 	case REMOVE_ALL_KEYS:
 		bcm43xx_clear_keys(bcm);
@@ -3603,6 +3706,8 @@ static int bcm43xx_net_set_key(struct net_device *net_dev,
 	case DISABLE_COMPRESSION:
 		err = 0;
 		break;
+	default:
+		assert(0);
 	}
 out_unlock:
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
@@ -3841,7 +3946,7 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 	ieee->version = IEEE80211_VERSION;
 	ieee->name = KBUILD_MODNAME;
 	ieee->host_gen_beacon_template = 1;
-	ieee->rx_includes_fcs = 1;
+	ieee->rx_includes_fcs = 0;
 	ieee->monitor_during_oper = 1;
 	ieee->tx = bcm43xx_net_hard_start_xmit;
 	ieee->open = bcm43xx_net_open;
@@ -3852,7 +3957,8 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 	ieee->config = bcm43xx_net_config;
 	ieee->config_interface = bcm43xx_config_interface;
 	ieee->set_multicast_list = bcm43xx_set_multicast_list;
-//TODO	ieee->set_key = bcm43xx_net_set_key;
+	ieee->set_key = bcm43xx_net_set_key;
+	ieee->device_hides_wep = 1;
 	ieee->get_stats = bcm43xx_net_get_stats;
 	ieee->queues = 1;
 	ieee->get_tx_stats = bcm43xx_net_get_tx_stats;

@@ -126,6 +126,9 @@ void bcm43xx_shm_write16(struct bcm43xx_private *bcm,
 			 u16 routing, u16 offset,
 			 u16 value);
 
+u32 bcm43xx_hf_read(struct bcm43xx_private *bcm);
+void bcm43xx_hf_write(struct bcm43xx_private *bcm, u32 value);
+
 void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm);
 
 int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
