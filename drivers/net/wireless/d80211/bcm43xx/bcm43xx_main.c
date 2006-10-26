@@ -3694,18 +3694,22 @@ static int bcm43xx_net_set_key(struct net_device *net_dev,
 			/* addr is FF:FF:FF:FF:FF:FF for default keys */
 			err = bcm43xx_default_key_write(bcm, index,
 							algorithm, key);
+		} else {
+			err = bcm43xx_key_write(bcm, algorithm, key,
+						addr);
+		}
+		if (err)
+			goto out_unlock;
+		if (algorithm == BCM43xx_SEC_ALGO_WEP40 ||
+		    algorithm == BCM43xx_SEC_ALGO_WEP104) {
 			bcm43xx_hf_write(bcm,
 					 bcm43xx_hf_read(bcm) |
 					 BCM43xx_HF_USEDEFKEYS);
 		} else {
-			err = bcm43xx_key_write(bcm, algorithm, key,
-						addr);
 			bcm43xx_hf_write(bcm,
 					 bcm43xx_hf_read(bcm) &
 					 ~BCM43xx_HF_USEDEFKEYS);
 		}
-		if (err)
-			goto out_unlock;
 		key->force_sw_encrypt = 0;
 		break;
 	case DISABLE_KEY:
@@ -3737,7 +3741,7 @@ out_unlock:
 	mutex_unlock(&bcm->mutex);
 out:
 	if (!err) {
-		dprintk(KERN_INFO PFX "Using %s based encryption for keyidx: %d, "
+		dprintk(KERN_DEBUG PFX "Using %s based encryption for keyidx: %d, "
 			"mac: " MAC_FMT "\n",
 			(key->force_sw_encrypt) ? "software" : "hardware",
 			key->keyidx, MAC_ARG(addr));
