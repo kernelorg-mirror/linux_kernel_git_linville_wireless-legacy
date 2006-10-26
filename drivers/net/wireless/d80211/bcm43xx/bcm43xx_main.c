@@ -2980,8 +2980,11 @@ static void bcm43xx_security_init(struct bcm43xx_private *bcm)
 	 * So multiply by two.
 	 */
 	bcm->ktp *= 2;
-	/* Number of RCMTA address slots */
-	bcm43xx_write16(bcm->wlcore, 0x043C, bcm->max_nr_keys - 8);
+	if (bcm->wlcore->rev >= 5) {
+		/* Number of RCMTA address slots */
+		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_RCMTA_COUNT,
+				bcm->max_nr_keys - 8);
+	}
 	bcm43xx_clear_keys(bcm);
 }
 
@@ -3665,15 +3668,27 @@ static int bcm43xx_net_set_key(struct net_device *net_dev,
 
 	mutex_lock(&bcm->mutex);
 	spin_lock_irqsave(&bcm->irq_lock, flags);
+
+	if (bcm43xx_status(bcm) != BCM43xx_STAT_INITIALIZED) {
+		err = -ENODEV;
+		goto out_unlock;
+	}
+	if (bcm43xx_current_phy(bcm)->fw == BCM43xx_FW_3) {
+		/* No support for HW-crypto with v3 firmware. */
+		key->force_sw_encrypt = 1;
+		err = 0;
+		goto out_unlock;
+	}
+
 	switch (cmd) {
 	case SET_KEY:
 
-if (algorithm == BCM43xx_SEC_ALGO_TKIP) {
-	/* FIXME: No TKIP hardware encryption for now. */
-	err = 0;
-	key->force_sw_encrypt = 1;
-	goto out_unlock;
-}
+		if (algorithm == BCM43xx_SEC_ALGO_TKIP) {
+			/* FIXME: No TKIP hardware encryption for now. */
+			err = 0;
+			key->force_sw_encrypt = 1;
+			goto out_unlock;
+		}
 
 		if (is_broadcast_ether_addr(addr)) {
 			/* addr is FF:FF:FF:FF:FF:FF for default keys */
@@ -3721,6 +3736,12 @@ out_unlock:
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
 	mutex_unlock(&bcm->mutex);
 out:
+	if (!err) {
+		dprintk(KERN_INFO PFX "Using %s based encryption for keyidx: %d, "
+			"mac: " MAC_FMT "\n",
+			(key->force_sw_encrypt) ? "software" : "hardware",
+			key->keyidx, MAC_ARG(addr));
+	}
 	return err;
 }
 
@@ -4019,9 +4040,6 @@ static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 	struct ieee80211_hw *ieee = bcm->ieee;
 
 	bcm43xx_debugfs_remove_device(bcm);
-
-	/* Bring down the device early to stop all TX and RX operation. */
-	bcm43xx_net_stop(net_dev);
 
 	ieee80211_unregister_hw(net_dev);
 	bcm43xx_detach_board(bcm);

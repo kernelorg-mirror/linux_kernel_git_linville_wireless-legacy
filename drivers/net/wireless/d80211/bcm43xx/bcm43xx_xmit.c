@@ -283,7 +283,6 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 {
 	const struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	const struct ieee80211_hdr *wireless_header = (const struct ieee80211_hdr *)fragment_data;
-	const int use_encryption = (!txctl->do_not_encrypt && txctl->key_idx >= 0);
 	u16 fctl = le16_to_cpu(wireless_header->frame_control);
 	u8 bitrate;
 	u8 fallback_bitrate;
@@ -293,6 +292,9 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 	u16 flags = 0;
 	u16 control = 0;
 	u16 wsec_rate = 0;
+
+	/* No support for HW encryption with v3 firmware. */
+	assert(txctl->do_not_encrypt || txctl->key_idx < 0);
 
 	/* Now construct the TX header. */
 	memset(txhdr, 0, sizeof(*txhdr));
@@ -314,21 +316,6 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 
 	/* Hardware appends FCS. */
 	plcp_fragment_len += FCS_LEN;
-	if (use_encryption) {
-		u16 key_idx = (u16)(txctl->key_idx);
-		struct bcm43xx_key *key = &(bcm->key[key_idx]);
-		int wlhdr_len;
-
-		if (key->enabled) {
-			/* Hardware appends ICV. */
-			plcp_fragment_len += txctl->icv_len;
-
-			wsec_rate |= ((key_idx & 0x000F) << 4);
-			wsec_rate |= key->algorithm;
-			wlhdr_len = ieee80211_get_hdrlen(fctl);
-			memcpy(txhdr->wep_iv, ((u8 *)wireless_header) + wlhdr_len, 4);
-		}
-	}
 	/* Generate the PLCP header and the fallback PLCP header. */
 	bcm43xx_generate_plcp_hdr((struct bcm43xx_plcp_hdr4 *)(&txhdr->plcp),
 				  plcp_fragment_len, bitrate);

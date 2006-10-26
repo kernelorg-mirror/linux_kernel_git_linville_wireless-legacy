@@ -95,7 +95,7 @@ struct bcm43xx_txhdr_fw3 {
 			__le16 frame_control;
 			u16 unknown_zeroed_0;
 			__le16 control;
-			u8 wep_iv[10];
+			u8 iv[10];
 			u8 unknown_wsec_tkip_data[3]; //FIXME
 			PAD_BYTES(3);
 			u8 mac1[6];
