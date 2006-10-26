@@ -2025,7 +2025,7 @@ static void rt73usb_txdone(void *data)
 			entry->tx_status.control.queue);
 }
 
-static void rt73usb_interrupt(struct urb *urb, struct pt_regs *regs)
+static void rt73usb_interrupt(struct urb *urb)
 {
 	struct data_entry *entry = (struct data_entry*)urb->context;
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(
@@ -3036,11 +3036,6 @@ static int rt73usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 
 	rt73usb_init_hw_channels(rt2x00dev, hw->modes[0].channels);
 	rt73usb_init_hw_rates(rt2x00dev, hw->modes[0].rates);
-
-	/*
-	 * xr_end is only used on Atheros cards.
-	 */
-	hw->modes->xr_end = 0;
 
 	return ieee80211_update_hw(net_dev, hw);
 

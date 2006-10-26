@@ -1803,8 +1803,7 @@ static void rt2400pci_txdone(void *data)
 			entry->tx_status.control.queue);
 }
 
-static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance,
-	struct pt_regs *regs)
+static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 {
 	struct rt2x00_dev *rt2x00dev = dev_instance;
 	u32 reg;
@@ -2703,11 +2702,6 @@ static int rt2400pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 
 	rt2400pci_init_hw_channels(rt2x00dev, hw->modes->channels);
 	rt2400pci_init_hw_rates(rt2x00dev, hw->modes->rates);
-
-	/*
-	 * xr_end is only used on Atheros cards.
-	 */
-	hw->modes->xr_end = 0;
 
 	return ieee80211_update_hw(net_dev, hw);
 

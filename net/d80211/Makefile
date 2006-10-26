@@ -1,4 +1,4 @@
-obj-$(CONFIG_D80211) += 80211.o rate_control.o
+obj-$(CONFIG_D80211) += 80211.o rc80211_simple.o
 
 80211-objs-$(CONFIG_D80211_LEDS) += ieee80211_led.o
 
@@ -12,6 +12,7 @@ obj-$(CONFIG_D80211) += 80211.o rate_control.o
 	ieee80211_sta.o \
 	ieee80211_dev.o \
 	ieee80211_iface.o \
+	ieee80211_rate.o \
 	ieee80211_sysfs.o \
 	ieee80211_sysfs_sta.o \
 	michael.o \

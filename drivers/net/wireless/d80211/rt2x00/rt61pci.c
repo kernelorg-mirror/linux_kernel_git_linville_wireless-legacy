@@ -2439,8 +2439,7 @@ static void rt61pci_txdone(void *data)
 		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_READY);
 }
 
-static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance,
-	struct pt_regs *regs)
+static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 {
 	struct rt2x00_dev *rt2x00dev = dev_instance;
 	u32 reg;
@@ -3500,11 +3499,6 @@ static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 
 	rt61pci_init_hw_channels(rt2x00dev, hw->modes[0].channels);
 	rt61pci_init_hw_rates(rt2x00dev, hw->modes[0].rates);
-
-	/*
-	 * xr_end is only used on Atheros cards.
-	 */
-	hw->modes->xr_end = 0;
 
 	return ieee80211_update_hw(net_dev, hw);
 

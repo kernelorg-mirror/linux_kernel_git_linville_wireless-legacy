@@ -15,7 +15,6 @@
  * more details.
  */
 
-#include <linux/config.h>
 #include <linux/version.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
@@ -568,8 +567,7 @@ static void adm8211_interrupt_rci(struct net_device *dev)
 }
 
 
-static irqreturn_t adm8211_interrupt(int irq, void *dev_id,
-				     struct pt_regs *regs)
+static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 {
 #define ADM8211_INT(x) if (unlikely(stsr & ADM8211_STSR_ ## x)) printk(KERN_DEBUG "%s: " #x "\n", dev->name)
 
@@ -2072,13 +2070,13 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	priv->channel = priv->modes[0].channels[0].chan;
 
-	err = ieee80211_register_hw(dev, &priv->hw);
+	err = ieee80211_register_hw(dev, hw);
 	if (err) {
 		printk(KERN_ERR "%s (adm8211): Cannot register netdevice\n", pci_name(pdev));
 		goto err_free_desc;
 	}
 
-	printk("%s: hwaddr " MAC_FMT ", Rev 0x%02x\n",
+	printk(KERN_INFO "%s: hwaddr " MAC_FMT ", Rev 0x%02x\n",
 	       dev->name, MAC_ARG(dev->dev_addr), priv->revid);
 
 	return 0;
