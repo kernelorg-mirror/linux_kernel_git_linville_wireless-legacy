@@ -37,9 +37,16 @@
 /*** PHY Registers ***/
 
 /* Routing */
-#define BCM43xx_PHY_BASE(reg)	(reg)		/* Base register */
-#define BCM43xx_PHY_OFDM(reg)	(reg | 0x400)	/* OFDM (A) PHY register */
-#define BCM43xx_PHY_EXTG(reg)	(reg | 0x800)	/* Extended G PHY register */
+#define BCM43xx_PHYROUTE_OFDM_GPHY	0x400
+#define BCM43xx_PHYROUTE_EXT_GPHY	0x800
+
+/* Base registers. */
+#define BCM43xx_PHY_BASE(reg)	(reg)
+/* OFDM (A) registers of a G-PHY */
+#define BCM43xx_PHY_OFDM(reg)	((reg) | BCM43xx_PHYROUTE_OFDM_GPHY)
+/* Extended G-PHY registers */
+#define BCM43xx_PHY_EXTG(reg)	((reg) | BCM43xx_PHYROUTE_EXT_GPHY)	
+
 
 /* OFDM (A) PHY Registers */
 #define BCM43xx_PHY_BBANDCFG		BCM43xx_PHY_OFDM(0x01)	/* Baseband config */

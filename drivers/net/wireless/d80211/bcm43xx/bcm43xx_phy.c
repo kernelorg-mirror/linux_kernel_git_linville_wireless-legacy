@@ -119,12 +119,42 @@ void bcm43xx_raw_phy_unlock(struct bcm43xx_private *bcm)
 
 u16 bcm43xx_phy_read(struct bcm43xx_private *bcm, u16 offset)
 {
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+
+	if (phy->type == BCM43xx_PHYTYPE_A) {
+		/* OFDM registers are base-registers for the A-PHY. */
+		offset &= ~BCM43xx_PHYROUTE_OFDM_GPHY;
+	}
+	if (offset & BCM43xx_PHYROUTE_EXT_GPHY) {
+		/* Ext-G registers are only available on G-PHYs */
+		if (phy->type != BCM43xx_PHYTYPE_G) {
+			dprintk(KERN_ERR PFX "EXT-G PHY access at "
+				"0x%04X on %u type PHY\n",
+				offset, phy->type);
+		}
+	}
+
 	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_PHY_CONTROL, offset);
 	return bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_PHY_DATA);
 }
 
 void bcm43xx_phy_write(struct bcm43xx_private *bcm, u16 offset, u16 val)
 {
+	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+
+	if (phy->type == BCM43xx_PHYTYPE_A) {
+		/* OFDM registers are base-registers for the A-PHY. */
+		offset &= ~BCM43xx_PHYROUTE_OFDM_GPHY;
+	}
+	if (offset & BCM43xx_PHYROUTE_EXT_GPHY) {
+		/* Ext-G registers are only available on G-PHYs */
+		if (phy->type != BCM43xx_PHYTYPE_G) {
+			dprintk(KERN_ERR PFX "EXT-G PHY access at "
+				"0x%04X on %u type PHY\n",
+				offset, phy->type);
+		}
+	}
+
 	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_PHY_CONTROL, offset);
 	mmiowb();
 	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_PHY_DATA, val);
