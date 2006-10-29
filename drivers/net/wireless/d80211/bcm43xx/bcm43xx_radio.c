@@ -34,7 +34,7 @@
 #include "bcm43xx_main.h"
 #include "bcm43xx_phy.h"
 #include "bcm43xx_radio.h"
-#include "bcm43xx_ilt.h"
+#include "bcm43xx_tables.h"
 
 
 /* Table for bcm43xx_radio_calibrationvalue() */
@@ -152,20 +152,22 @@ static void bcm43xx_set_all_gains(struct bcm43xx_private *bcm,
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	u16 i;
 	u16 start = 0x08, end = 0x18;
-	u16 offset = 0x0400;
 	u16 tmp;
+	u16 table;
 
 	if (phy->rev <= 1) {
-		offset = 0x5000;
 		start = 0x10;
 		end = 0x20;
 	}
 
+	table = BCM43xx_OFDMTAB_GAINX;
+	if (phy->rev <= 1)
+		table = BCM43xx_OFDMTAB_GAINX_R1;
 	for (i = 0; i < 4; i++)
-		bcm43xx_ilt_write(bcm, offset + i, first);
+		bcm43xx_ofdmtab_write16(bcm, table, i, first);
 
 	for (i = start; i < end; i++)
-		bcm43xx_ilt_write(bcm, offset + i, second);
+		bcm43xx_ofdmtab_write16(bcm, table, i, second);
 
 	if (third != -1) {
 		tmp = ((u16)third << 14) | ((u16)third << 6);
@@ -183,25 +185,27 @@ static void bcm43xx_set_original_gains(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	u16 i, tmp;
-	u16 offset = 0x0400;
+	u16 table;
 	u16 start = 0x0008, end = 0x0018;
 
 	if (phy->rev <= 1) {
-		offset = 0x5000;
 		start = 0x0010;
 		end = 0x0020;
 	}
 
+	table = BCM43xx_OFDMTAB_GAINX;
+	if (phy->rev <= 1)
+		table = BCM43xx_OFDMTAB_GAINX_R1;
 	for (i = 0; i < 4; i++) {
 		tmp = (i & 0xFFFC);
 		tmp |= (i & 0x0001) << 1;
 		tmp |= (i & 0x0002) >> 1;
 
-		bcm43xx_ilt_write(bcm, offset + i, tmp);
+		bcm43xx_ofdmtab_write16(bcm, table, i, tmp);
 	}
 
 	for (i = start; i < end; i++)
-		bcm43xx_ilt_write(bcm, offset + i, i - start);
+		bcm43xx_ofdmtab_write16(bcm, table, i, i - start);
 
 	bcm43xx_phy_write(bcm, 0x04A0,
 	                  (bcm43xx_phy_read(bcm, 0x04A0) & 0xBFBF) | 0x4040);
@@ -930,16 +934,16 @@ static u16 _stack_restore(u32 *stackptr,
 				      _stack_restore(stack, 0x2,	\
 						     (offset)));	\
 	} while (0)
-#define ilt_stacksave(offset)					\
+#define ofdmtab_stacksave(table, offset)			\
 	do {							\
-		_stack_save(stack, &stackidx, 0x3, (offset),	\
-			    bcm43xx_ilt_read(bcm, (offset)));	\
+		_stack_save(stack, &stackidx, 0x3, (offset)|(table),	\
+			    bcm43xx_ofdmtab_read16(bcm, (table), (offset)));	\
 	} while (0)
-#define ilt_stackrestore(offset)				\
+#define ofdmtab_stackrestore(table, offset)			\
 	do {							\
-		bcm43xx_ilt_write(bcm, (offset),		\
+		bcm43xx_ofdmtab_write16(bcm, (table),	(offset),	\
 				  _stack_restore(stack, 0x3,	\
-						 (offset)));	\
+						 (offset)|(table)));	\
 	} while (0)
 
 static void
@@ -1047,8 +1051,8 @@ bcm43xx_radio_interference_mitigation_enable(struct bcm43xx_private *bcm,
 			phy_stacksave(0x0415);
 			phy_stacksave(0x0416);
 			phy_stacksave(0x0417);
-			ilt_stacksave(0x1A00 + 0x2);
-			ilt_stacksave(0x1A00 + 0x3);
+			ofdmtab_stacksave(0x1A00, 0x2);
+			ofdmtab_stacksave(0x1A00, 0x3);
 		}
 		phy_stacksave(0x042B);
 		phy_stacksave(0x048C);
@@ -1167,8 +1171,8 @@ bcm43xx_radio_interference_mitigation_enable(struct bcm43xx_private *bcm,
 					  (bcm43xx_phy_read(bcm, 0x04AD)
 					   & 0x00FF) | 0x1300);
 		} else if (phy->rev >= 6) {
-			bcm43xx_ilt_write(bcm, 0x1A00 + 0x3, 0x007F);
-			bcm43xx_ilt_write(bcm, 0x1A00 + 0x2, 0x007F);
+			bcm43xx_ofdmtab_write16(bcm, 0x1A00, 0x3, 0x007F);
+			bcm43xx_ofdmtab_write16(bcm, 0x1A00, 0x2, 0x007F);
 			bcm43xx_phy_write(bcm, 0x04AD,
 					  bcm43xx_phy_read(bcm, 0x04AD)
 					  & 0x00FF);
@@ -1254,8 +1258,8 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_private *bcm,
 			phy_stackrestore(0x0415);
 			phy_stackrestore(0x0416);
 			phy_stackrestore(0x0417);
-			ilt_stackrestore(0x1A00 + 0x2);
-			ilt_stackrestore(0x1A00 + 0x3);
+			ofdmtab_stackrestore(0x1A00, 0x2);
+			ofdmtab_stackrestore(0x1A00, 0x3);
 		}
 		phy_stackrestore(0x04A2);
 		phy_stackrestore(0x04A8);
@@ -1280,8 +1284,8 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_private *bcm,
 #undef phy_stackrestore
 #undef radio_stacksave
 #undef radio_stackrestore
-#undef ilt_stacksave
-#undef ilt_stackrestore
+#undef ofdmtab_stacksave
+#undef ofdmtab_stackrestore
 
 int bcm43xx_radio_set_interference_mitigation(struct bcm43xx_private *bcm,
 					      int mode)
@@ -1782,7 +1786,7 @@ static u16 bcm43xx_get_txgain_dac(u16 txpower)
 void bcm43xx_radio_set_txpower_a(struct bcm43xx_private *bcm, u16 txpower)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
-	u16 pamp, base, dac, ilt;
+	u16 pamp, base, dac, t;
 
 	txpower = limit_value(txpower, 0, 63);
 
@@ -1795,14 +1799,14 @@ void bcm43xx_radio_set_txpower_a(struct bcm43xx_private *bcm, u16 txpower)
 	base &= 0x000F;
 	bcm43xx_phy_write(bcm, 0x0017, base | 0x0020);
 
-	ilt = bcm43xx_ilt_read(bcm, 0x3001);
-	ilt &= 0x0007;
+	t = bcm43xx_ofdmtab_read16(bcm, 0x3000, 1);
+	t &= 0x0007;
 
 	dac = bcm43xx_get_txgain_dac(txpower);
 	dac <<= 3;
-	dac |= ilt;
+	dac |= t;
 
-	bcm43xx_ilt_write(bcm, 0x3001, dac);
+	bcm43xx_ofdmtab_write16(bcm, 0x3000, 1, dac);
 
 	radio->txpwr_offset = txpower;
 

@@ -56,8 +56,8 @@
 #define  BCM43xx_PHY_OTABLEOFF		0x03FF			/* OFDM table offset (see below) */
 #define  BCM43xx_PHY_OTABLENR		0xFC00			/* OFDM table number (see below) */
 #define  BCM43xx_PHY_OTABLENR_SHIFT	10
-#define BCM43xx_PHY_A_OTABLEI		BCM43xx_PHY_OFDM(0x73)	/* OFDM table data I */
-#define BCM43xx_PHY_A_OTABLEQ		BCM43xx_PHY_OFDM(0x74)	/* OFDM table data Q */
+#define BCM43xx_PHY_OTABLEI		BCM43xx_PHY_OFDM(0x73)	/* OFDM table data I */
+#define BCM43xx_PHY_OTABLEQ		BCM43xx_PHY_OFDM(0x74)	/* OFDM table data Q */
 #define BCM43xx_PHY_HPWR_TSSICTL	BCM43xx_PHY_OFDM(0x78)	/* Hardware power TSSI control */
 #define BCM43xx_PHY_NRSSITHRES		BCM43xx_PHY_OFDM(0x8A)	/* NRSSI threshold */
 #define BCM43xx_PHY_ANTWRSETT		BCM43xx_PHY_OFDM(0x8C)	/* Antenna WR settle */
@@ -103,6 +103,7 @@
 #define  BCM43xx_PHY_GTABOFF		0x03FF			/* G-PHY table offset (see below) */
 #define  BCM43xx_PHY_GTABNR		0xFC00			/* G-PHY table number (see below) */
 #define  BCM43xx_PHY_GTABNR_SHIFT	10
+#define BCM43xx_PHY_GTABDATA		BCM43xx_PHY_EXTG(0x04)	/* G-PHY table data */
 #define BCM43xx_PHY_LO_MASK		BCM43xx_PHY_EXTG(0x0F)	/* Local Oscillator control mask */
 #define BCM43xx_PHY_LO_CTL		BCM43xx_PHY_EXTG(0x10)	/* Local Oscillator control */
 #define BCM43xx_PHY_RFOVER		BCM43xx_PHY_EXTG(0x11)	/* RF override */
@@ -116,7 +117,7 @@
 #define BCM43xx_OFDMTAB(number, offset)	(((number) << BCM43xx_PHY_OTABLENR_SHIFT) | (offset))
 #define BCM43xx_OFDMTAB_AGC1		BCM43xx_OFDMTAB(0x00, 0)
 #define BCM43xx_OFDMTAB_GAIN0		BCM43xx_OFDMTAB(0x00, 0)
-//TODO
+#define BCM43xx_OFDMTAB_GAINX		BCM43xx_OFDMTAB(0x01, 0)	//TODO rename
 #define BCM43xx_OFDMTAB_GAIN1		BCM43xx_OFDMTAB(0x01, 4)
 #define BCM43xx_OFDMTAB_AGC3		BCM43xx_OFDMTAB(0x02, 0)
 #define BCM43xx_OFDMTAB_GAIN2		BCM43xx_OFDMTAB(0x02, 3)
@@ -136,6 +137,7 @@
 #define BCM43xx_OFDMTAB_RSSI		BCM43xx_OFDMTAB(0x10, 0)
 //TODO
 #define BCM43xx_OFDMTAB_AGC1_R1		BCM43xx_OFDMTAB(0x13, 0)
+#define BCM43xx_OFDMTAB_GAINX_R1	BCM43xx_OFDMTAB(0x14, 0)	//TODO rename
 #define BCM43xx_OFDMTAB_MINSIGSQ	BCM43xx_OFDMTAB(0x14, 1)
 #define BCM43xx_OFDMTAB_AGC3_R1		BCM43xx_OFDMTAB(0x15, 0)
 #define BCM43xx_OFDMTAB_WRSSI_R1	BCM43xx_OFDMTAB(0x15, 4)
@@ -144,10 +146,12 @@
 #define BCM43xx_OFDMTAB_DACOFF		BCM43xx_OFDMTAB(0x17, 0)
 #define BCM43xx_OFDMTAB_DCBIAS		BCM43xx_OFDMTAB(0x18, 0)
 
-u16 bcm43xx_ofdmtab_read(struct bcm43xx_private *bcm, u16 table, u16 offset);	//TODO implement
-void bcm43xx_ofdmtab_write(struct bcm43xx_private *bcm, u16 table,
-			   u16 offset, u16 value);				//TODO implement
-/* TODO remove old ILT access functions */
+u16 bcm43xx_ofdmtab_read16(struct bcm43xx_private *bcm, u16 table, u16 offset);
+void bcm43xx_ofdmtab_write16(struct bcm43xx_private *bcm, u16 table,
+			     u16 offset, u16 value);
+u32 bcm43xx_ofdmtab_read32(struct bcm43xx_private *bcm, u16 table, u16 offset);
+void bcm43xx_ofdmtab_write32(struct bcm43xx_private *bcm, u16 table,
+			     u16 offset, u32 value);
 
 
 /*** G-PHY table numbers */
