@@ -19,6 +19,9 @@
 
 #include "bcm43xx_debugfs.h"
 #include "bcm43xx_leds.h"
+#include "bcm43xx_lo.h"
+#include "bcm43xx_phy.h"
+#include "bcm43xx_vstack.h"
 
 
 #define PFX				KBUILD_MODNAME ": "
@@ -402,15 +405,17 @@ enum {
 # undef assert
 #endif
 #ifdef CONFIG_BCM43XX_D80211_DEBUG
-#define assert(expr) \
+# define assert(expr) \
 	do {									\
 		if (unlikely(!(expr))) {					\
 		printk(KERN_ERR PFX "ASSERTION FAILED (%s) at: %s:%d:%s()\n",	\
 			#expr, __FILE__, __LINE__, __FUNCTION__);		\
 		}								\
 	} while (0)
+# define BCM43xx_DEBUG	1
 #else
-#define assert(expr)	do { /* nothing */ } while (0)
+# define assert(expr)	do { /* nothing */ } while (0)
+# define BCM43xx_DEBUG	0
 #endif
 
 /* rate limited printk(). */
@@ -443,6 +448,7 @@ struct net_device;
 struct pci_dev;
 struct bcm43xx_dmaring;
 struct bcm43xx_pioqueue;
+struct bcm43xx_vstack;
 
 struct bcm43xx_initval {
 	u16 offset;
@@ -456,39 +462,33 @@ enum bcm43xx_firmware_compat {
 	BCM43xx_FW_4, /* Firmware from v4.x drivers */
 };
 
-/* Value pair to measure the LocalOscillator. */
-struct bcm43xx_lopair {
-	s8 low;
-	s8 high;
-	u8 used:1;
-};
-#define BCM43xx_LO_COUNT	(14*4)
-
 struct bcm43xx_phyinfo {
-	/* Hardware Data */
+	/* PHY version number. */
 	u8 version;
+	/* BCM43xx_PHYTYPE_ */
 	u8 type;
+	/* PHY revision number. */
 	u8 rev;
+
+	u8 connected:1,
+	   calibrated:1,
+	   locked:1,		/* Only used in bcm43xx_phy_{un}lock() */
+	   dyn_tssi_tbl:1;	/* tssi2dbm is kmalloc()ed. */
+
 	u16 antenna_diversity;
 	u16 savedpctlreg;
 	u16 minlowsig[2];
 	u16 minlowsigpos[2];
-	u8 connected:1,
-	   calibrated:1,
-	   is_locked:1, /* used in bcm43xx_phy_{un}lock() */
-	   dyn_tssi_tbl:1; /* used in bcm43xx_phy_init_tssi2dbm_table() */
-	/* LO Measurement Data.
-	 * Use bcm43xx_get_lopair() to get a value.
-	 */
-	struct bcm43xx_lopair *_lo_pairs;
-
 	/* TSSI to dBm table in use */
 	const s8 *tssi2dbm;
 	/* idle TSSI value */
 	s8 idle_tssi;
-
+	/* LocalOscillator control values. */
+	struct bcm43xx_txpower_lo_control *lo_control;
 	/* Values from bcm43xx_calc_loopback_gain() */
-	u16 loopback_gain[2];
+	s16 loopback_gain[2];
+	/* LocalOscillator Gain values */
+	u16 lo_gain[4];
 
 	/* PHY lock for core.rev < 3
 	 * This lock is only used by bcm43xx_phy_{un}lock()
@@ -505,7 +505,6 @@ struct bcm43xx_phyinfo {
 	size_t txhdr_size;
 };
 
-
 struct bcm43xx_radioinfo {
 	u16 manufact;
 	u16 version;
@@ -515,18 +514,18 @@ struct bcm43xx_radioinfo {
 	 * This is set by the user and adjusted in bcm43xx_phy_xmitpower(). */
 	u8 power_level;
 	/* TX Power control values. */
-	union {
-		/* B/G PHY */
-		struct {
-			u16 baseband_atten;
-			u16 radio_atten;
-			u16 txctl1;
-			u16 txctl2;
-		};
-		/* A PHY */
-		struct {
-			u16 txpwr_offset;
-		};
+	/* B/G PHY */
+	struct {
+		/* Current Radio Attenuation for TXpower recalculation. */
+		u16 rfatt;
+		/* Current Baseband Attenuation for TXpower recalculation. */
+		u16 bbatt;
+		/* Current TXpower control value for TXpower recalculation. */
+		u16 txctl1;
+	};
+	/* A PHY */
+	struct {
+		u16 txpwr_offset;
 	};
 
 	/* Current Interference Mitigation mode */
@@ -760,6 +759,12 @@ struct bcm43xx_private {
 	/* Cached beacon template while uploading the template. */
 	struct sk_buff *cached_beacon;
 
+	/* Generic value stack used to tempoarly store
+	 * register values.
+	 */
+	struct bcm43xx_vstack genstack;
+#define BCM43xx_GENSTACK_SIZE	23
+
 	/* Debugging stuff follows. */
 #ifdef CONFIG_BCM43XX_D80211_DEBUG
 	struct bcm43xx_dfsentry *dfsentry;
@@ -839,15 +844,6 @@ struct bcm43xx_radioinfo * bcm43xx_current_radio(struct bcm43xx_private *bcm)
 }
 
 
-static inline
-struct bcm43xx_lopair * bcm43xx_get_lopair(struct bcm43xx_phyinfo *phy,
-					   u16 radio_attenuation,
-					   u16 baseband_attenuation)
-{
-	return phy->_lo_pairs + (radio_attenuation + 14 * (baseband_attenuation / 2));
-}
-
-struct device;
 
 static inline
 struct bcm43xx_private * dev_to_bcm(struct device *dev)

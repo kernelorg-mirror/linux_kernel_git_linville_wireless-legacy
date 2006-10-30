@@ -70,9 +70,11 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm, u8 channel,
 				int synthetic_pu_workaround);
 
 void bcm43xx_radio_set_txpower_a(struct bcm43xx_private *bcm, u16 txpower);
+/* Set the txpower on device. If the values are < 0, use the saved ones. */
 void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
-                               u16 baseband_attenuation, u16 attenuation,
-			       u16 txpower);
+				  s16 baseband_attenuation,
+				  s16 radio_attenuation,
+				  s16 txctl1);
 
 u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_private *bcm);
 u16 bcm43xx_default_radio_attenuation(struct bcm43xx_private *bcm);

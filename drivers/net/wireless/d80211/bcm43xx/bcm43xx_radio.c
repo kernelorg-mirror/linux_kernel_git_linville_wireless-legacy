@@ -1815,40 +1815,60 @@ void bcm43xx_radio_set_txpower_a(struct bcm43xx_private *bcm, u16 txpower)
 }
 
 void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
-                                 u16 baseband_attenuation, u16 radio_attenuation,
-                                 u16 txpower)
+				  s16 baseband_attenuation,
+				  s16 radio_attenuation,
+				  s16 txctl1)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	u16 txctl2 = phy->lo_control->txctl2;
 
-	if (baseband_attenuation == 0xFFFF)
-		baseband_attenuation = radio->baseband_atten;
-	if (radio_attenuation == 0xFFFF)
-		radio_attenuation = radio->radio_atten;
-	if (txpower == 0xFFFF)
-		txpower = radio->txctl1;
-	radio->baseband_atten = baseband_attenuation;
-	radio->radio_atten = radio_attenuation;
-	radio->txctl1 = txpower;
+	if (baseband_attenuation < 0)
+		baseband_attenuation = radio->bbatt;
+	if (radio_attenuation < 0)
+		radio_attenuation = radio->rfatt;
+	if (txctl1 < 0)
+		txctl1 = radio->txctl1;
+	radio->bbatt = baseband_attenuation;
+	radio->rfatt = radio_attenuation;
+	radio->txctl1 = txctl1;
 
-	assert(/*baseband_attenuation >= 0 &&*/ baseband_attenuation <= 11);
-	if (radio->revision < 6)
-		assert(/*radio_attenuation >= 0 &&*/ radio_attenuation <= 9);
-	else
-		assert(/* radio_attenuation >= 0 &&*/ radio_attenuation <= 31);
-	assert(/*txpower >= 0 &&*/ txpower <= 7);
-
+	/* Set Baseband Attenuation on device. */
 	bcm43xx_phy_set_baseband_attenuation(bcm, baseband_attenuation);
-	bcm43xx_radio_write16(bcm, 0x0043, radio_attenuation);
-	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0064, radio_attenuation);
-	if (radio->version == 0x2050) {
-		bcm43xx_radio_write16(bcm, 0x0052,
-		                      (bcm43xx_radio_read16(bcm, 0x0052) & ~0x0070)
-				       | ((txpower << 4) & 0x0070));
+
+	/* Set Radio Attenuation on device. */
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    0x0064, radio_attenuation);
+	if (radio->version == 0x2050 && radio->revision == 8) {
+		bcm43xx_phy_write(bcm, 0x0043, radio_attenuation);
+	} else {
+		bcm43xx_radio_write16(bcm, 0x0043,
+				      (bcm43xx_radio_read16(bcm, 0x0043)
+				       & 0xFFF0) | radio_attenuation);
 	}
-	//FIXME: The spec is very weird and unclear here.
+
+	/* Set txctl values on device. */
+	if (radio->version == 0x2050) {
+		if (radio->revision < 6) {
+			bcm43xx_radio_write16(bcm, 0x0043,
+					      (bcm43xx_radio_read16(bcm, 0x0043)
+					       & 0xFF8F) | (txctl1 << 4));
+		} else if (radio->revision != 8) {
+			bcm43xx_radio_write16(bcm, 0x0052,
+					      (bcm43xx_radio_read16(bcm, 0x0052)
+					       & 0xFF8F) | (txctl1 << 4));
+		} else {
+			bcm43xx_radio_write16(bcm, 0x0052,
+					      (txctl1 << 4) | txctl2);
+		}
+	}
+	if (radio->revision != 8) {
+		bcm43xx_radio_write16(bcm, 0x0052,
+				      (bcm43xx_radio_read16(bcm, 0x0052)
+				       & 0xFFF0) | txctl2);
+	}
 	if (phy->type == BCM43xx_PHYTYPE_G)
-		bcm43xx_phy_lo_adjust(bcm, 0);
+		bcm43xx_lo_adjust(bcm);
 }
 
 u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_private *bcm)

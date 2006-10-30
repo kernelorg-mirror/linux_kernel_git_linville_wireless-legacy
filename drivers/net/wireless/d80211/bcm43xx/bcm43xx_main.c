@@ -53,6 +53,7 @@
 #include "bcm43xx_ethtool.h"
 #include "bcm43xx_xmit.h"
 #include "bcm43xx_sysfs.h"
+#include "bcm43xx_lo.h"
 
 
 MODULE_DESCRIPTION("Broadcom BCM43xx wireless driver");
@@ -2477,13 +2478,13 @@ static void bcm43xx_periodic_every120sec(struct bcm43xx_private *bcm)
 		return;
 
 	bcm43xx_mac_suspend(bcm);
-	bcm43xx_phy_lo_g_measure(bcm);
+	bcm43xx_lo_g_measure(bcm);
 	bcm43xx_mac_enable(bcm);
 }
 
 static void bcm43xx_periodic_every60sec(struct bcm43xx_private *bcm)
 {
-	bcm43xx_phy_lo_mark_all_unused(bcm);
+	bcm43xx_loctl_mark_all_unused(bcm);
 	if (bcm->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI) {
 		bcm43xx_mac_suspend(bcm);
 		bcm43xx_calc_nrssi_slope(bcm);
@@ -2996,11 +2997,11 @@ static void prepare_phydata_for_init(struct bcm43xx_phyinfo *phy)
 
 	/* Flags */
 	phy->calibrated = 0;
-	phy->is_locked = 0;
+	phy->locked = 0;
 
-	if (phy->_lo_pairs) {
-		memset(phy->_lo_pairs, 0,
-		       sizeof(struct bcm43xx_lopair) * BCM43xx_LO_COUNT);
+	if (phy->lo_control) {
+		memset(phy->lo_control, 0, sizeof(*(phy->lo_control)));
+		phy->lo_control->txctl2 = 0xFFFF;
 	}
 	memset(phy->loopback_gain, 0, sizeof(phy->loopback_gain));
 }
@@ -3011,10 +3012,9 @@ static void prepare_radiodata_for_init(struct bcm43xx_private *bcm,
 	int i;
 
 	/* Set default attenuation values. */
-	radio->baseband_atten = bcm43xx_default_baseband_attenuation(bcm);
-	radio->radio_atten = bcm43xx_default_radio_attenuation(bcm);
+	radio->bbatt = bcm43xx_default_baseband_attenuation(bcm);
+	radio->rfatt = bcm43xx_default_radio_attenuation(bcm);
 	radio->txctl1 = bcm43xx_default_txctl1(bcm);
-	radio->txctl2 = 0xFFFF;
 	radio->txpwr_offset = 0;
 
 	/* NRSSI */
@@ -3269,7 +3269,7 @@ static void bcm43xx_detach_board(struct bcm43xx_private *bcm)
 
 	/* Free allocated structures/fields */
 	for (i = 0; i < BCM43xx_MAX_80211_CORES; i++) {
-		kfree(bcm->corepriv_80211[i].phy._lo_pairs);
+		kfree(bcm->corepriv_80211[i].phy.lo_control);
 		if (bcm->corepriv_80211[i].phy.dyn_tssi_tbl)
 			kfree(bcm->corepriv_80211[i].phy.tssi2dbm);
 	}
@@ -3284,7 +3284,6 @@ static int bcm43xx_read_phyinfo(struct bcm43xx_private *bcm)
 	u8 phy_type;
 	u8 phy_rev;
 	int phy_rev_ok = 1;
-	void *p;
 
 	value = bcm43xx_read16(bcm->wlcore, BCM43xx_MMIO_PHY_VER);
 
@@ -3322,11 +3321,9 @@ static int bcm43xx_read_phyinfo(struct bcm43xx_private *bcm)
 	phy->type = phy_type;
 	phy->rev = phy_rev;
 	if ((phy_type == BCM43xx_PHYTYPE_B) || (phy_type == BCM43xx_PHYTYPE_G)) {
-		p = kzalloc(sizeof(struct bcm43xx_lopair) * BCM43xx_LO_COUNT,
-			    GFP_KERNEL);
-		if (!p)
+		phy->lo_control = kzalloc(sizeof(*(phy->lo_control)), GFP_KERNEL);
+		if (!phy->lo_control)
 			return -ENOMEM;
-		phy->_lo_pairs = p;
 	}
 
 	return 0;
@@ -3469,7 +3466,7 @@ out:
 
 err_80211_unwind:
 	for (i = 0; i < BCM43xx_MAX_80211_CORES; i++) {
-		kfree(bcm->corepriv_80211[i].phy._lo_pairs);
+		kfree(bcm->corepriv_80211[i].phy.lo_control);
 		if (bcm->corepriv_80211[i].phy.dyn_tssi_tbl)
 			kfree(bcm->corepriv_80211[i].phy.tssi2dbm);
 	}
@@ -4012,12 +4009,18 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 	if (err)
 		goto err_free_netdev;
 
+	err = bcm43xx_vstack_alloc(bcm, &bcm->genstack,
+				   BCM43xx_GENSTACK_SIZE,
+				   GFP_KERNEL);
+	if (err)
+		goto err_free_netdev;
+
 	pci_set_drvdata(pdev, net_dev);
 	SET_NETDEV_DEV(net_dev, &pdev->dev);
 
 	err = bcm43xx_attach_board(bcm, pdev);
 	if (err)
-		goto err_free_netdev;
+		goto err_free_vstack;
 	err = ieee80211_register_hw(net_dev, ieee);
 	if (err)
 		goto err_detach_board;
@@ -4030,6 +4033,8 @@ out:
 
 err_detach_board:
 	bcm43xx_detach_board(bcm);
+err_free_vstack:
+	bcm43xx_vstack_free(&bcm->genstack);
 err_free_netdev:
 	ieee80211_free_hw(net_dev);
 err_free_ieee:
@@ -4050,6 +4055,7 @@ static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 	if (bcm->cached_beacon)
 		kfree_skb(bcm->cached_beacon);
 	bcm->cached_beacon = NULL;
+	bcm43xx_vstack_free(&bcm->genstack);
 	ieee80211_free_hw(net_dev);
 	kfree(ieee);
 }
