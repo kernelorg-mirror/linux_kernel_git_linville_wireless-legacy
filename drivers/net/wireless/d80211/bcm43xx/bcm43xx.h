@@ -470,10 +470,23 @@ struct bcm43xx_phy {
 	/* PHY revision number. */
 	u8 rev;
 
-	u8 connected:1,
-	   calibrated:1,
-	   locked:1,		/* Only used in bcm43xx_phy_{un}lock() */
-	   dyn_tssi_tbl:1;	/* tssi2dbm is kmalloc()ed. */
+	/* Radio versioning */
+	u16 radio_manuf;	/* Radio manufacturer */
+	u16 radio_ver;		/* Radio version */
+	u8 radio_rev;		/* Radio revision */
+
+	u8 connected:1;		/* PHY is connected */
+	u8 calibrated:1;	/* PHY is calibrated */
+	u8 radio_on:1;		/* Radio switched on/off */
+	u8 locked:1;		/* Only used in bcm43xx_phy_{un}lock() */
+	u8 dyn_tssi_tbl:1;	/* tssi2dbm is kmalloc()ed. */
+
+	//TODO add "gmode enabled" bit?
+
+	/* ACI (adjacent channel interference) flags. */
+	u8 aci_enable:1;
+	u8 aci_wlan_automatic:1;
+	u8 aci_hw_rssi:1;
 
 	u16 antenna_diversity;
 	u16 savedpctlreg;
@@ -494,21 +507,6 @@ struct bcm43xx_phy {
 	 * This lock is only used by bcm43xx_phy_{un}lock()
 	 */
 	spinlock_t lock;
-
-	/* Firmware. */
-	const struct firmware *ucode;
-	const struct firmware *pcm;
-	const struct firmware *initvals0;
-	const struct firmware *initvals1;
-	enum bcm43xx_firmware_compat fw;
-	/* The TX header length. This depends on the firmware. */
-	size_t txhdr_size;
-};
-
-struct bcm43xx_radioinfo {
-	u16 manufact;
-	u16 version;
-	u8 revision;
 
 	/* Desired TX power level (in dBm).
 	 * This is set by the user and adjusted in bcm43xx_phy_xmitpower(). */
@@ -538,7 +536,7 @@ struct bcm43xx_radioinfo {
 	 * register ID is: 0x1 PHY, 0x2 Radio, 0x3 ILT
 	 */
 #define BCM43xx_INTERFSTACK_SIZE	26
-	u32 interfstack[BCM43xx_INTERFSTACK_SIZE];
+	u32 interfstack[BCM43xx_INTERFSTACK_SIZE];//FIXME use generic vstack
 
 	/* Saved values from the NRSSI Slope calculation */
 	s16 nrssi[2];
@@ -552,13 +550,16 @@ struct bcm43xx_radioinfo {
 
 	u16 lofcal;
 
-	u16 initval;
+	u16 initval;//FIXME rename?
 
-	u8 enabled:1;
-	/* ACI (adjacent channel interference) flags. */
-	u8 aci_enable:1,
-	   aci_wlan_automatic:1,
-	   aci_hw_rssi:1;
+	/* Firmware. FIXME: This belongs into the 802.11 core struct. */
+	const struct firmware *ucode;
+	const struct firmware *pcm;
+	const struct firmware *initvals0;
+	const struct firmware *initvals1;
+	enum bcm43xx_firmware_compat fw;
+	/* The TX header length. This depends on the firmware. */
+	size_t txhdr_size;
 };
 
 /* Data structures for DMA transmission, per 80211 core. */
@@ -587,10 +588,8 @@ struct bcm43xx_pio {
 /* Additional information for each 80211 core. */
 struct bcm43xx_corepriv_80211 {
 	u8 initialized:1;
-	/* PHY device. */
+	/* PHY/Radio device. */
 	struct bcm43xx_phy phy;
-	/* Radio device. */
-	struct bcm43xx_radioinfo radio;
 	union {
 		/* DMA context. */
 		struct bcm43xx_dma dma;
@@ -837,12 +836,6 @@ struct bcm43xx_phy * bcm43xx_current_phy(struct bcm43xx_private *bcm)
 {
 	return &(bcm43xx_current_80211_priv(bcm)->phy);
 }
-static inline
-struct bcm43xx_radioinfo * bcm43xx_current_radio(struct bcm43xx_private *bcm)
-{
-	return &(bcm43xx_current_80211_priv(bcm)->radio);
-}
-
 
 
 static inline

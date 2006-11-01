@@ -136,7 +136,6 @@ static u16 lo_b_r15_loop(struct bcm43xx_private *bcm)
 
 void bcm43xx_lo_b_measure(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 regstack[12] = { 0 };
 	u16 mls;
@@ -146,7 +145,7 @@ void bcm43xx_lo_b_measure(struct bcm43xx_private *bcm)
 	regstack[0] = bcm43xx_phy_read(bcm, 0x0015);
 	regstack[1] = bcm43xx_radio_read16(bcm, 0x0052) & 0xFFF0;
 
-	if (radio->version == 0x2053) {
+	if (phy->radio_ver == 0x2053) {
 		regstack[2] = bcm43xx_phy_read(bcm, 0x000A);
 		regstack[3] = bcm43xx_phy_read(bcm, 0x002A);
 		regstack[4] = bcm43xx_phy_read(bcm, 0x0035);
@@ -167,7 +166,7 @@ void bcm43xx_lo_b_measure(struct bcm43xx_private *bcm)
 	bcm43xx_phy_write(bcm, 0x0015, 0xB000);
 	bcm43xx_phy_write(bcm, 0x002B, 0x0004);
 
-	if (radio->version == 0x2053) {
+	if (phy->radio_ver == 0x2053) {
 		bcm43xx_phy_write(bcm, 0x002B, 0x0203);
 		bcm43xx_phy_write(bcm, 0x002A, 0x08A3);
 	}
@@ -207,7 +206,7 @@ void bcm43xx_lo_b_measure(struct bcm43xx_private *bcm)
 	phy->minlowsigpos[1] += 0x0101;
 
 	bcm43xx_phy_write(bcm, 0x002F, phy->minlowsigpos[1]);
-	if (radio->version == 0x2053) {
+	if (phy->radio_ver == 0x2053) {
 		bcm43xx_phy_write(bcm, 0x000A, regstack[2]);
 		bcm43xx_phy_write(bcm, 0x002A, regstack[3]);
 		bcm43xx_phy_write(bcm, 0x0035, regstack[4]);
@@ -284,12 +283,11 @@ static u16 lo_txctl_register_table(struct bcm43xx_private *bcm,
 				   u16 *value, u16 *flag)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 reg, v, f;
 
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		v = 0x30;
-		if (radio->revision <= 5) {
+		if (phy->radio_rev <= 5) {
 			reg = 0x43;
 			f = 0;
 		} else {
@@ -297,7 +295,7 @@ static u16 lo_txctl_register_table(struct bcm43xx_private *bcm,
 			f = 5;
 		}
 	} else {
-		if (phy->rev >= 2 && radio->revision == 8) {
+		if (phy->rev >= 2 && phy->radio_rev == 8) {
 			reg = 0x43;
 			v = 0x10;
 			f = 2;
@@ -318,7 +316,6 @@ static u16 lo_txctl_register_table(struct bcm43xx_private *bcm,
 static void lo_measure_txctl_values(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	u16 i, j;
 	u16 tmp0;
@@ -354,7 +351,7 @@ static void lo_measure_txctl_values(struct bcm43xx_private *bcm)
 			stmp1 = 0x24;
 			if (phy->type == BCM43xx_PHYTYPE_G &&
 			    phy->rev >= 2 &&
-			    radio->revision == 8)
+			    phy->radio_rev == 8)
 				stmp1 = 0x3C;
 			if (stmp1 < (10 - stmp0 * 2))
 				stmp1 = 10 - stmp0 * 2;
@@ -365,7 +362,7 @@ static void lo_measure_txctl_values(struct bcm43xx_private *bcm)
 			stmp2 = 0x9;
 			if (phy->type == BCM43xx_PHYTYPE_G &&
 			    phy->rev >= 2 &&
-			    radio->revision == 8)
+			    phy->radio_rev == 8)
 				stmp2 = 0xF;
 			if ((stmp1 / 4) >= stmp2)
 				r43v = stmp2;
@@ -384,8 +381,8 @@ static void lo_measure_txctl_values(struct bcm43xx_private *bcm)
 			      & reg);
 
 	if (phy->type == BCM43xx_PHYTYPE_G &&
-	    radio->version == 0x2050 &&
-	    radio->revision == 8) {
+	    phy->radio_ver == 0x2050 &&
+	    phy->radio_rev == 8) {
 		u32 minimum = 0xFFFFFFFF;
 		u16 txctl1;
 		u16 txctl2;
@@ -521,7 +518,6 @@ static void lo_measure_setup(struct bcm43xx_private *bcm,
 			     struct bcm43xx_vstack *stack)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
 	const int hwpctl = has_hardware_pctl(phy);
 	u16 tmp;
@@ -548,8 +544,8 @@ static void lo_measure_setup(struct bcm43xx_private *bcm,
 				  | 0x0200);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_B &&
-	    radio->version == 0x2050 &&
-	    radio->revision < 6) {
+	    phy->radio_ver == 0x2050 &&
+	    phy->radio_rev < 6) {
 		bcm43xx_phy_write(bcm, 0x0016, 0x0410);
 		bcm43xx_phy_write(bcm, 0x0017, 0x0820);
 	}
@@ -592,7 +588,7 @@ static void lo_measure_setup(struct bcm43xx_private *bcm,
 	bcm43xx_phy_stacksave(stack, 0x0060);
 	bcm43xx_radio_stacksave(stack, 0x0043);
 	bcm43xx_radio_stacksave(stack, 0x007A);
-	if (radio->revision != 8) {
+	if (phy->radio_rev != 8) {
 		tmp = bcm43xx_radio_read16(bcm, 0x0052);
 		tmp &= 0x00F0;
 		bcm43xx_vstack_save(stack, BCM43xx_VSTACK_RADIO,
@@ -624,8 +620,8 @@ static void lo_measure_setup(struct bcm43xx_private *bcm,
 	bcm43xx_phy_write(bcm, 0x002A, 0x08A3);
 	if (phy->type == BCM43xx_PHYTYPE_G ||
 	    (phy->type == BCM43xx_PHYTYPE_B &&
-	     radio->version == 0x2050 &&
-	     radio->revision >= 6)) {
+	     phy->radio_ver == 0x2050 &&
+	     phy->radio_rev >= 6)) {
 		bcm43xx_phy_write(bcm, 0x002B, 0x1003);
 	} else
 		bcm43xx_phy_write(bcm, 0x002B, 0x0802);
@@ -652,7 +648,6 @@ static void lo_measure_restore(struct bcm43xx_private *bcm,
 			       u8 old_channel)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
 	const int hwpctl = has_hardware_pctl(phy);
 	u16 tmp;
@@ -694,7 +689,7 @@ static void lo_measure_restore(struct bcm43xx_private *bcm,
 	bcm43xx_phy_stackrestore(stack, 0x0060);
 	bcm43xx_radio_stackrestore(stack, 0x0043);
 	bcm43xx_radio_stackrestore(stack, 0x007A);
-	if (!(radio->version == 0x2050 && radio->revision == 8)) {
+	if (!(phy->radio_ver == 0x2050 && phy->radio_rev == 8)) {
 		tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_RADIO,
 					     0x0052);
 		bcm43xx_radio_write16(bcm, 0x0052,
@@ -703,8 +698,8 @@ static void lo_measure_restore(struct bcm43xx_private *bcm,
 	}
 	bcm43xx_mmio_stackrestore(stack, 0x03E2);
 	if (phy->type == BCM43xx_PHYTYPE_B &&
-	    radio->version == 0x2050 &&
-	    radio->revision <= 5) {
+	    phy->radio_ver == 0x2050 &&
+	    phy->radio_rev <= 5) {
 		bcm43xx_phy_stackrestore(stack, 0x0030);
 		bcm43xx_phy_stackrestore(stack, 0x0006);
 	}
@@ -969,7 +964,6 @@ static inline void validate_all_loctls(struct bcm43xx_private *bcm) { }
 void bcm43xx_lo_g_measure(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u8 old_channel;
 	struct bcm43xx_vstack *stack;
 
@@ -979,7 +973,7 @@ void bcm43xx_lo_g_measure(struct bcm43xx_private *bcm)
 	/* We use the generic value stack. */
 	stack = &bcm->genstack;
 
-	old_channel = radio->channel;
+	old_channel = phy->channel;
 	lo_measure_setup(bcm, stack);
 	lo_measure(bcm);
 	lo_measure_restore(bcm, stack, old_channel);

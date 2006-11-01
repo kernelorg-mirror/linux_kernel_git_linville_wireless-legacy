@@ -113,19 +113,18 @@ void bcm43xx_radio_unlock(struct bcm43xx_private *bcm)
 u16 bcm43xx_radio_read16(struct bcm43xx_private *bcm, u16 offset)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	switch (phy->type) {
 	case BCM43xx_PHYTYPE_A:
 		offset |= 0x0040;
 		break;
 	case BCM43xx_PHYTYPE_B:
-		if (radio->version == 0x2053) {
+		if (phy->radio_ver == 0x2053) {
 			if (offset < 0x70)
 				offset += 0x80;
 			else if (offset < 0x80)
 				offset += 0x70;
-		} else if (radio->version == 0x2050) {
+		} else if (phy->radio_ver == 0x2050) {
 			offset |= 0x80;
 		} else
 			assert(0);
@@ -219,9 +218,9 @@ static void bcm43xx_set_original_gains(struct bcm43xx_private *bcm)
 /* Synthetic PU workaround */
 static void bcm43xx_synth_pu_workaround(struct bcm43xx_private *bcm, u8 channel)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
-	
-	if (radio->version != 0x2050 || radio->revision >= 6) {
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
+
+	if (phy->radio_ver != 0x2050 || phy->radio_rev >= 6) {
 		/* We do not need the workaround. */
 		return;
 	}
@@ -240,7 +239,7 @@ static void bcm43xx_synth_pu_workaround(struct bcm43xx_private *bcm, u8 channel)
 
 u8 bcm43xx_radio_aci_detect(struct bcm43xx_private *bcm, u8 channel)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u8 ret = 0;
 	u16 saved, rssi, temp;
 	int i, j = 0;
@@ -248,7 +247,7 @@ u8 bcm43xx_radio_aci_detect(struct bcm43xx_private *bcm, u8 channel)
 	saved = bcm43xx_phy_read(bcm, 0x0403);
 	bcm43xx_radio_selectchannel(bcm, channel, 0);
 	bcm43xx_phy_write(bcm, 0x0403, (saved & 0xFFF8) | 5);
-	if (radio->aci_hw_rssi)
+	if (phy->aci_hw_rssi)
 		rssi = bcm43xx_phy_read(bcm, 0x048A) & 0x3F;
 	else
 		rssi = saved & 0x3F;
@@ -272,9 +271,8 @@ u8 bcm43xx_radio_aci_detect(struct bcm43xx_private *bcm, u8 channel)
 u8 bcm43xx_radio_aci_scan(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u8 ret[13];
-	unsigned int channel = radio->channel;
+	unsigned int channel = phy->channel;
 	unsigned int i, j, start, end;
 	unsigned long phylock_flags;
 
@@ -353,17 +351,17 @@ void bcm43xx_nrssi_hw_update(struct bcm43xx_private *bcm, u16 val)
 /* http://bcm-specs.sipsolutions.net/NRSSILookupTable */
 void bcm43xx_nrssi_mem_update(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	s16 i, delta;
 	s32 tmp;
 
-	delta = 0x1F - radio->nrssi[0];
+	delta = 0x1F - phy->nrssi[0];
 	for (i = 0; i < 64; i++) {
-		tmp = (i - delta) * radio->nrssislope;
+		tmp = (i - delta) * phy->nrssislope;
 		tmp /= 0x10000;
 		tmp += 0x3A;
 		tmp = limit_value(tmp, 0, 0x3F);
-		radio->nrssi_lt[i] = tmp;
+		phy->nrssi_lt[i] = tmp;
 	}
 }
 
@@ -535,7 +533,6 @@ static void bcm43xx_calc_nrssi_offset(struct bcm43xx_private *bcm)
 void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 backup[18] = { 0 };
 	u16 tmp;
 	s16 nrssi0, nrssi1;
@@ -597,7 +594,7 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		bcm43xx_phy_write(bcm, 0x0026, backup[4]);
 		bcm43xx_phy_write(bcm, 0x0015, backup[5]);
 		bcm43xx_phy_write(bcm, 0x002A, backup[6]);
-		bcm43xx_synth_pu_workaround(bcm, radio->channel);
+		bcm43xx_synth_pu_workaround(bcm, phy->channel);
 		if (phy->rev != 0)
 			bcm43xx_write16(bcm->wlcore, 0x03F4, backup[13]);
 
@@ -609,19 +606,19 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		bcm43xx_radio_write16(bcm, 0x0043, backup[2]);
 
 		if (nrssi0 == nrssi1)
-			radio->nrssislope = 0x00010000;
+			phy->nrssislope = 0x00010000;
 		else 
-			radio->nrssislope = 0x00400000 / (nrssi0 - nrssi1);
+			phy->nrssislope = 0x00400000 / (nrssi0 - nrssi1);
 
 		if (nrssi0 <= -4) {
-			radio->nrssi[0] = nrssi0;
-			radio->nrssi[1] = nrssi1;
+			phy->nrssi[0] = nrssi0;
+			phy->nrssi[1] = nrssi1;
 		}
 		break;
 	case BCM43xx_PHYTYPE_G:
-		if (radio->revision >= 9)
+		if (phy->radio_rev >= 9)
 			return;
-		if (radio->revision == 8)
+		if (phy->radio_rev == 8)
 			bcm43xx_calc_nrssi_offset(bcm);
 
 		bcm43xx_phy_write(bcm, BCM43xx_PHY_G_CRS,
@@ -714,7 +711,7 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		}
 
 		bcm43xx_set_all_gains(bcm, 3, 0, 1);
-		if (radio->revision == 8) {
+		if (phy->radio_rev == 8) {
 			bcm43xx_radio_write16(bcm, 0x0043, 0x001F);
 		} else {
 			tmp = bcm43xx_radio_read16(bcm, 0x0052) & 0xFF0F;
@@ -730,12 +727,12 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		if (nrssi1 >= 0x0020)
 			nrssi1 -= 0x0040;
 		if (nrssi0 == nrssi1)
-			radio->nrssislope = 0x00010000;
+			phy->nrssislope = 0x00010000;
 		else
-			radio->nrssislope = 0x00400000 / (nrssi0 - nrssi1);
+			phy->nrssislope = 0x00400000 / (nrssi0 - nrssi1);
 		if (nrssi0 >= -4) {
-			radio->nrssi[0] = nrssi1;
-			radio->nrssi[1] = nrssi0;
+			phy->nrssi[0] = nrssi1;
+			phy->nrssi[1] = nrssi0;
 		}
 		if (phy->rev >= 3) {
 			bcm43xx_phy_write(bcm, 0x002E, backup[10]);
@@ -760,7 +757,7 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 		bcm43xx_phy_write(bcm, 0x005A, backup[4]);
 		bcm43xx_phy_write(bcm, 0x0059, backup[5]);
 		bcm43xx_phy_write(bcm, 0x0058, backup[6]);
-		bcm43xx_synth_pu_workaround(bcm, radio->channel);
+		bcm43xx_synth_pu_workaround(bcm, phy->channel);
 		bcm43xx_phy_write(bcm, 0x0802,
 				  bcm43xx_phy_read(bcm, 0x0802) | (0x0001 | 0x0002));
 		bcm43xx_set_original_gains(bcm);
@@ -783,7 +780,6 @@ void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm)
 void bcm43xx_calc_nrssi_threshold(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	s32 threshold;
 	s32 a, b;
 	s16 tmp16;
@@ -791,23 +787,23 @@ void bcm43xx_calc_nrssi_threshold(struct bcm43xx_private *bcm)
 
 	switch (phy->type) {
 	case BCM43xx_PHYTYPE_B: {
-		if (radio->version != 0x2050)
+		if (phy->radio_ver != 0x2050)
 			return;
 		if (!(bcm->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI))
 			return;
 
-		if (radio->revision >= 6) {
-			threshold = (radio->nrssi[1] - radio->nrssi[0]) * 32;
-			threshold += 20 * (radio->nrssi[0] + 1);
+		if (phy->radio_rev >= 6) {
+			threshold = (phy->nrssi[1] - phy->nrssi[0]) * 32;
+			threshold += 20 * (phy->nrssi[0] + 1);
 			threshold /= 40;
 		} else
-			threshold = radio->nrssi[1] - 5;
+			threshold = phy->nrssi[1] - 5;
 
 		threshold = limit_value(threshold, 0, 0x3E);
 		bcm43xx_phy_read(bcm, 0x0020); /* dummy read */
 		bcm43xx_phy_write(bcm, 0x0020, (((u16)threshold) << 8) | 0x001C);
 
-		if (radio->revision >= 6) {
+		if (phy->radio_rev >= 6) {
 			bcm43xx_phy_write(bcm, 0x0087, 0x0E0D);
 			bcm43xx_phy_write(bcm, 0x0086, 0x0C0B);
 			bcm43xx_phy_write(bcm, 0x0085, 0x0A09);
@@ -835,10 +831,10 @@ void bcm43xx_calc_nrssi_threshold(struct bcm43xx_private *bcm)
 						   & 0xF000) | 0x0AED);
 			}
 		} else {
-			if (radio->interfmode == BCM43xx_RADIO_INTERFMODE_NONWLAN) {
+			if (phy->interfmode == BCM43xx_RADIO_INTERFMODE_NONWLAN) {
 				a = 0xE;
 				b = 0xA;
-			} else if (!radio->aci_wlan_automatic && radio->aci_enable) {
+			} else if (!phy->aci_wlan_automatic && phy->aci_enable) {
 				a = 0x13;
 				b = 0x12;
 			} else {
@@ -846,8 +842,8 @@ void bcm43xx_calc_nrssi_threshold(struct bcm43xx_private *bcm)
 				b = 0x11;
 			}
 
-			a = a * (radio->nrssi[1] - radio->nrssi[0]);
-			a += (radio->nrssi[0] << 6);
+			a = a * (phy->nrssi[1] - phy->nrssi[0]);
+			a += (phy->nrssi[0] << 6);
 			if (a < 32)
 				a += 31;
 			else
@@ -855,8 +851,8 @@ void bcm43xx_calc_nrssi_threshold(struct bcm43xx_private *bcm)
 			a = a >> 6;
 			a = limit_value(a, -31, 31);
 
-			b = b * (radio->nrssi[1] - radio->nrssi[0]);
-			b += (radio->nrssi[0] << 6);
+			b = b * (phy->nrssi[1] - phy->nrssi[0]);
+			b += (phy->nrssi[0] << 6);
 			if (b < 32)
 				b += 31;
 			else
@@ -951,11 +947,10 @@ bcm43xx_radio_interference_mitigation_enable(struct bcm43xx_private *bcm,
 					     int mode)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 tmp, flipped;
 	u32 tmp32;
 	size_t stackidx = 0;
-	u32 *stack = radio->interfstack;
+	u32 *stack = phy->interfstack;
 
 	switch (mode) {
 	case BCM43xx_RADIO_INTERFMODE_NONWLAN:
@@ -1020,7 +1015,7 @@ bcm43xx_radio_interference_mitigation_enable(struct bcm43xx_private *bcm,
 		if (bcm43xx_phy_read(bcm, 0x0033) & 0x0800)
 			break;
 
-		radio->aci_enable = 1;
+		phy->aci_enable = 1;
 
 		phy_stacksave(BCM43xx_PHY_RADIO_BITFIELD);
 		phy_stacksave(BCM43xx_PHY_G_CRS);
@@ -1189,9 +1184,8 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_private *bcm,
 					      int mode)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u32 tmp32;
-	u32 *stack = radio->interfstack;
+	u32 *stack = phy->interfstack;
 
 	switch (mode) {
 	case BCM43xx_RADIO_INTERFMODE_NONWLAN:
@@ -1230,7 +1224,7 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_private *bcm,
 		if (!(bcm43xx_phy_read(bcm, 0x0033) & 0x0800))
 			break;
 
-		radio->aci_enable = 0;
+		phy->aci_enable = 0;
 
 		phy_stackrestore(BCM43xx_PHY_RADIO_BITFIELD);
 		phy_stackrestore(BCM43xx_PHY_G_CRS);
@@ -1291,7 +1285,6 @@ int bcm43xx_radio_set_interference_mitigation(struct bcm43xx_private *bcm,
 					      int mode)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	int currentmode;
 
 	if ((phy->type != BCM43xx_PHYTYPE_G) ||
@@ -1299,11 +1292,11 @@ int bcm43xx_radio_set_interference_mitigation(struct bcm43xx_private *bcm,
 	    (!phy->connected))
 		return -ENODEV;
 
-	radio->aci_wlan_automatic = 0;
+	phy->aci_wlan_automatic = 0;
 	switch (mode) {
 	case BCM43xx_RADIO_INTERFMODE_AUTOWLAN:
-		radio->aci_wlan_automatic = 1;
-		if (radio->aci_enable)
+		phy->aci_wlan_automatic = 1;
+		if (phy->aci_enable)
 			mode = BCM43xx_RADIO_INTERFMODE_MANUALWLAN;
 		else
 			mode = BCM43xx_RADIO_INTERFMODE_NONE;
@@ -1316,18 +1309,18 @@ int bcm43xx_radio_set_interference_mitigation(struct bcm43xx_private *bcm,
 		return -EINVAL;
 	}
 
-	currentmode = radio->interfmode;
+	currentmode = phy->interfmode;
 	if (currentmode == mode)
 		return 0;
 	if (currentmode != BCM43xx_RADIO_INTERFMODE_NONE)
 		bcm43xx_radio_interference_mitigation_disable(bcm, currentmode);
 
 	if (mode == BCM43xx_RADIO_INTERFMODE_NONE) {
-		radio->aci_enable = 0;
-		radio->aci_hw_rssi = 0;
+		phy->aci_enable = 0;
+		phy->aci_hw_rssi = 0;
 	} else
 		bcm43xx_radio_interference_mitigation_enable(bcm, mode);
-	radio->interfmode = mode;
+	phy->interfmode = mode;
 
 	return 0;
 }
@@ -1348,7 +1341,6 @@ u16 bcm43xx_radio_calibrationvalue(struct bcm43xx_private *bcm)
 u16 bcm43xx_radio_init2050(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 backup[19] = { 0 };
 	u16 ret;
 	u16 i, j;
@@ -1493,7 +1485,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_private *bcm)
 	if (phy->version != 0)
 		bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT, backup[12]);
 	bcm43xx_phy_write(bcm, 0x0035, backup[10]);
-	bcm43xx_radio_selectchannel(bcm, radio->channel, 1);
+	bcm43xx_radio_selectchannel(bcm, phy->channel, 1);
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		bcm43xx_phy_write(bcm, 0x0030, backup[2]);
 		bcm43xx_write16(bcm->wlcore, 0x03EC, backup[3]);
@@ -1592,7 +1584,6 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm,
 				u8 channel,
 				int synthetic_pu_workaround)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 r8, tmp;
 	u16 freq;
@@ -1695,7 +1686,7 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm,
 		}
 	}
 
-	radio->channel = channel;
+	phy->channel = channel;
 	//XXX: Using the longer of 2 timeouts (8000 vs 2000 usecs). Specs states
 	//     that 2000 usecs might suffice.
 	udelay(8000);
@@ -1785,7 +1776,7 @@ static u16 bcm43xx_get_txgain_dac(u16 txpower)
 
 void bcm43xx_radio_set_txpower_a(struct bcm43xx_private *bcm, u16 txpower)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 pamp, base, dac, t;
 
 	txpower = limit_value(txpower, 0, 63);
@@ -1808,7 +1799,7 @@ void bcm43xx_radio_set_txpower_a(struct bcm43xx_private *bcm, u16 txpower)
 
 	bcm43xx_ofdmtab_write16(bcm, 0x3000, 1, dac);
 
-	radio->txpwr_offset = txpower;
+	phy->txpwr_offset = txpower;
 
 	TODO();
 	//TODO: FuncPlaceholder (Adjust BB loft cancel)
@@ -1819,19 +1810,18 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
 				  s16 radio_attenuation,
 				  s16 txctl1)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 txctl2 = phy->lo_control->txctl2;
 
 	if (baseband_attenuation < 0)
-		baseband_attenuation = radio->bbatt;
+		baseband_attenuation = phy->bbatt;
 	if (radio_attenuation < 0)
-		radio_attenuation = radio->rfatt;
+		radio_attenuation = phy->rfatt;
 	if (txctl1 < 0)
-		txctl1 = radio->txctl1;
-	radio->bbatt = baseband_attenuation;
-	radio->rfatt = radio_attenuation;
-	radio->txctl1 = txctl1;
+		txctl1 = phy->txctl1;
+	phy->bbatt = baseband_attenuation;
+	phy->rfatt = radio_attenuation;
+	phy->txctl1 = txctl1;
 
 	/* Set Baseband Attenuation on device. */
 	bcm43xx_phy_set_baseband_attenuation(bcm, baseband_attenuation);
@@ -1839,7 +1829,7 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
 	/* Set Radio Attenuation on device. */
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
 			    0x0064, radio_attenuation);
-	if (radio->version == 0x2050 && radio->revision == 8) {
+	if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
 		bcm43xx_phy_write(bcm, 0x0043, radio_attenuation);
 	} else {
 		bcm43xx_radio_write16(bcm, 0x0043,
@@ -1848,12 +1838,12 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
 	}
 
 	/* Set txctl values on device. */
-	if (radio->version == 0x2050) {
-		if (radio->revision < 6) {
+	if (phy->radio_ver == 0x2050) {
+		if (phy->radio_rev < 6) {
 			bcm43xx_radio_write16(bcm, 0x0043,
 					      (bcm43xx_radio_read16(bcm, 0x0043)
 					       & 0xFF8F) | (txctl1 << 4));
-		} else if (radio->revision != 8) {
+		} else if (phy->radio_rev != 8) {
 			bcm43xx_radio_write16(bcm, 0x0052,
 					      (bcm43xx_radio_read16(bcm, 0x0052)
 					       & 0xFF8F) | (txctl1 << 4));
@@ -1862,7 +1852,7 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
 					      (txctl1 << 4) | txctl2);
 		}
 	}
-	if (radio->revision != 8) {
+	if (phy->radio_rev != 8) {
 		bcm43xx_radio_write16(bcm, 0x0052,
 				      (bcm43xx_radio_read16(bcm, 0x0052)
 				       & 0xFFF0) | txctl2);
@@ -1873,9 +1863,9 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
 
 u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
-	if (radio->version == 0x2050 && radio->revision < 6)
+	if (phy->radio_ver == 0x2050 && phy->radio_rev < 6)
 		return 0;
 	return 2;
 }
@@ -1883,22 +1873,21 @@ u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_private *bcm)
 u16 bcm43xx_default_radio_attenuation(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 att = 0xFFFF;
 
 	if (phy->type == BCM43xx_PHYTYPE_A)
 		return 0x60;
 
-	switch (radio->version) {
+	switch (phy->radio_ver) {
 	case 0x2053:
-		switch (radio->revision) {
+		switch (phy->radio_rev) {
 		case 1:
 			att = 6;
 			break;
 		}
 		break;
 	case 0x2050:
-		switch (radio->revision) {
+		switch (phy->radio_rev) {
 		case 0:
 			att = 5;
 			break;
@@ -1972,15 +1961,15 @@ u16 bcm43xx_default_radio_attenuation(struct bcm43xx_private *bcm)
 
 u16 bcm43xx_default_txctl1(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
-	if (radio->version != 0x2050)
+	if (phy->radio_ver != 0x2050)
 		return 0;
-	if (radio->revision == 1)
+	if (phy->radio_rev == 1)
 		return 3;
-	if (radio->revision < 6)
+	if (phy->radio_rev < 6)
 		return 2;
-	if (radio->revision == 8)
+	if (phy->radio_rev == 8)
 		return 1;
 	return 0;
 }
@@ -1988,10 +1977,9 @@ u16 bcm43xx_default_txctl1(struct bcm43xx_private *bcm)
 void bcm43xx_radio_turn_on(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	int err;
 
-	if (radio->enabled)
+	if (phy->radio_on)
 		return;
 
 	switch (phy->type) {
@@ -2013,14 +2001,13 @@ void bcm43xx_radio_turn_on(struct bcm43xx_private *bcm)
 	default:
 		assert(0);
 	}
-	radio->enabled = 1;
+	phy->radio_on = 1;
 	dprintk(KERN_INFO PFX "Radio turned on\n");
 }
 	
 void bcm43xx_radio_turn_off(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	if (phy->type == BCM43xx_PHYTYPE_A) {
 		bcm43xx_radio_write16(bcm, 0x0004, 0x00FF);
@@ -2033,7 +2020,7 @@ void bcm43xx_radio_turn_off(struct bcm43xx_private *bcm)
 		bcm43xx_phy_write(bcm, 0x0812, bcm43xx_phy_read(bcm, 0x0812) & 0xFF73);
 	} else
 		bcm43xx_phy_write(bcm, 0x0015, 0xAA00);
-	radio->enabled = 0;
+	phy->radio_on = 0;
 	dprintk(KERN_INFO PFX "Radio turned off\n");
 }
 

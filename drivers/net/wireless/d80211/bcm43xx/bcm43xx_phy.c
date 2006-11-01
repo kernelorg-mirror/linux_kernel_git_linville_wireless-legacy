@@ -84,7 +84,6 @@ static void generate_rfatt_list(struct bcm43xx_private *bcm,
 				struct bcm43xx_rfatt_list *list)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	/* APHY.rev < 5 || GPHY.rev < 6 */
 	static const struct bcm43xx_rfatt rfatt_0[] = {
@@ -133,7 +132,7 @@ static void generate_rfatt_list(struct bcm43xx_private *bcm,
 		list->max_val = 9;
 		return;
 	}
-	if (radio->version == 0x2050 && radio->revision == 8) {
+	if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
 		/* Hardware pctl */
 		list->list = rfatt_1;
 		list->len = ARRAY_SIZE(rfatt_1);
@@ -325,7 +324,6 @@ static void bcm43xx_gphy_tssi_power_lt_init(struct bcm43xx_private *bcm)
 static void bcm43xx_gphy_gain_lt_init(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	u16 nr_written = 0;
 	u16 tmp;
@@ -342,7 +340,7 @@ static void bcm43xx_gphy_gain_lt_init(struct bcm43xx_private *bcm)
 				return;
 			tmp = lo->bbatt_list.list[bb].att;
 			tmp <<= 8;
-			if (radio->revision == 8)
+			if (phy->radio_rev == 8)
 				tmp |= 0x50;
 			else
 				tmp |= 0x40;
@@ -452,7 +450,6 @@ static void bcm43xx_hardware_pctl_init(struct bcm43xx_private *bcm)
 static void bcm43xx_phy_init_pctl(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	if ((bcm->board_vendor == PCI_VENDOR_ID_BROADCOM) &&
 	    (bcm->board_type == 0x0416))
@@ -474,7 +471,7 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_private *bcm)
 				  bcm43xx_phy_read(bcm, 0x047C) | 0x0002);
 		bcm43xx_phy_write(bcm, 0x047A,
 				  bcm43xx_phy_read(bcm, 0x047A) | 0xF000);
-		if (radio->version == 0x2050 && radio->revision == 8) {
+		if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
 			bcm43xx_phy_write(bcm, 0x047A,
 					  (bcm43xx_phy_read(bcm, 0x047A)
 					   & 0xFF0F) | 0x0010);
@@ -512,19 +509,19 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_private *bcm)
 	} else
 		bcm43xx_phy_write(bcm, 0x047A, 0xC111);
 	if (phy->savedpctlreg == 0xFFFF) {
-		if (radio->version == 0x2050 && phy->version == 0) {
+		if (phy->radio_ver == 0x2050 && phy->version == 0) {
 			bcm43xx_radio_write16(bcm, 0x0076,
 					      (bcm43xx_radio_read16(bcm, 0x0076)
 					       & 0x00F7) | 0x0084);
 		} else {
-			if (radio->revision == 8)
+			if (phy->radio_rev == 8)
 				bcm43xx_radio_set_txpower_bg(bcm, 0xB, 0x1F, 0);
 			else
 				bcm43xx_radio_set_txpower_bg(bcm, 0xB, 9, 0);
 		}
 		bcm43xx_dummy_transmission(bcm);
 		phy->savedpctlreg = bcm43xx_phy_read(bcm, 0x0029);
-		if (radio->version == 0x2050 && phy->version == 0) {
+		if (phy->radio_ver == 0x2050 && phy->version == 0) {
 			bcm43xx_radio_write16(bcm, 0x0076,
 					      bcm43xx_radio_read16(bcm, 0x0076)
 					       & 0xFF7B);
@@ -927,7 +924,6 @@ static void bcm43xx_phy_setupa(struct bcm43xx_private *bcm)
 static void bcm43xx_phy_inita(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 tval;
 
 	if (phy->type == BCM43xx_PHYTYPE_A) {
@@ -950,11 +946,11 @@ static void bcm43xx_phy_inita(struct bcm43xx_private *bcm)
 
 	if ((bcm->board_vendor == PCI_VENDOR_ID_BROADCOM)
 	    && ((bcm->board_type == 0x0416) || (bcm->board_type == 0x040A))) {
-		if (radio->lofcal == 0xFFFF) {
+		if (phy->lofcal == 0xFFFF) {
 			TODO();//TODO: LOF Cal
 			bcm43xx_radio_set_tx_iq(bcm);
 		} else
-			bcm43xx_radio_write16(bcm, 0x001E, radio->lofcal);
+			bcm43xx_radio_write16(bcm, 0x001E, phy->lofcal);
 	}
 
 	bcm43xx_phy_write(bcm, 0x007A, 0xF111);
@@ -984,7 +980,7 @@ static void bcm43xx_phy_inita(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_initb2(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 offset, val;
 
 	bcm43xx_write16(bcm->wlcore, 0x03EC, 0x3F22);
@@ -998,17 +994,17 @@ static void bcm43xx_phy_initb2(struct bcm43xx_private *bcm)
 		val -= 0x0202;
 	}
 	bcm43xx_phy_write(bcm, 0x03E4, 0x3000);
-	if (radio->channel == 0xFF)
+	if (phy->channel == 0xFF)
 		bcm43xx_radio_selectchannel(bcm, BCM43xx_RADIO_DEFAULT_CHANNEL_BG, 0);
 	else
-		bcm43xx_radio_selectchannel(bcm, radio->channel, 0);
-	if (radio->version != 0x2050) {
+		bcm43xx_radio_selectchannel(bcm, phy->channel, 0);
+	if (phy->radio_ver != 0x2050) {
 		bcm43xx_radio_write16(bcm, 0x0075, 0x0080);
 		bcm43xx_radio_write16(bcm, 0x0079, 0x0081);
 	}
 	bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
 	bcm43xx_radio_write16(bcm, 0x0050, 0x0023);
-	if (radio->version == 0x2050) {
+	if (phy->radio_ver == 0x2050) {
 		bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
 		bcm43xx_radio_write16(bcm, 0x005A, 0x0070);
 		bcm43xx_radio_write16(bcm, 0x005B, 0x007B);
@@ -1023,11 +1019,11 @@ static void bcm43xx_phy_initb2(struct bcm43xx_private *bcm)
 	bcm43xx_phy_write(bcm, 0x0035, 0x07C2);
 	bcm43xx_lo_b_measure(bcm);
 	bcm43xx_phy_write(bcm, 0x0026, 0xCC00);
-	if (radio->version != 0x2050)
+	if (phy->radio_ver != 0x2050)
 		bcm43xx_phy_write(bcm, 0x0026, 0xCE00);
 	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT, 0x1000);
 	bcm43xx_phy_write(bcm, 0x002A, 0x88A3);
-	if (radio->version != 0x2050)
+	if (phy->radio_ver != 0x2050)
 		bcm43xx_phy_write(bcm, 0x002A, 0x88C2);
 	bcm43xx_radio_set_txpower_bg(bcm, -1, -1, -1);
 	bcm43xx_phy_init_pctl(bcm);
@@ -1035,7 +1031,7 @@ static void bcm43xx_phy_initb2(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_initb4(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 offset, val;
 
 	bcm43xx_write16(bcm->wlcore, 0x03EC, 0x3F22);
@@ -1049,17 +1045,17 @@ static void bcm43xx_phy_initb4(struct bcm43xx_private *bcm)
 		val -= 0x0202;
 	}
 	bcm43xx_phy_write(bcm, 0x03E4, 0x3000);
-	if (radio->channel == 0xFF)
+	if (phy->channel == 0xFF)
 		bcm43xx_radio_selectchannel(bcm, BCM43xx_RADIO_DEFAULT_CHANNEL_BG, 0);
 	else
-		bcm43xx_radio_selectchannel(bcm, radio->channel, 0);
-	if (radio->version != 0x2050) {
+		bcm43xx_radio_selectchannel(bcm, phy->channel, 0);
+	if (phy->radio_ver != 0x2050) {
 		bcm43xx_radio_write16(bcm, 0x0075, 0x0080);
 		bcm43xx_radio_write16(bcm, 0x0079, 0x0081);
 	}
 	bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
 	bcm43xx_radio_write16(bcm, 0x0050, 0x0023);
-	if (radio->version == 0x2050) {
+	if (phy->radio_ver == 0x2050) {
 		bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
 		bcm43xx_radio_write16(bcm, 0x005A, 0x0070);
 		bcm43xx_radio_write16(bcm, 0x005B, 0x007B);
@@ -1070,18 +1066,18 @@ static void bcm43xx_phy_initb4(struct bcm43xx_private *bcm)
 	}
 	bcm43xx_phy_write(bcm, 0x0014, 0x0080);
 	bcm43xx_phy_write(bcm, 0x0032, 0x00CA);
-	if (radio->version == 0x2050)
+	if (phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(bcm, 0x0032, 0x00E0);
 	bcm43xx_phy_write(bcm, 0x0035, 0x07C2);
 
 	bcm43xx_lo_b_measure(bcm);
 
 	bcm43xx_phy_write(bcm, 0x0026, 0xCC00);
-	if (radio->version == 0x2050)
+	if (phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(bcm, 0x0026, 0xCE00);
 	bcm43xx_write16(bcm->wlcore, BCM43xx_MMIO_CHANNEL_EXT, 0x1100);
 	bcm43xx_phy_write(bcm, 0x002A, 0x88A3);
-	if (radio->version == 0x2050)
+	if (phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(bcm, 0x002A, 0x88C2);
 	bcm43xx_radio_set_txpower_bg(bcm, 0xFFFF, 0xFFFF, 0xFFFF);
 	if (bcm->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI) {
@@ -1094,11 +1090,10 @@ static void bcm43xx_phy_initb4(struct bcm43xx_private *bcm)
 static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 offset;
 
 	if (phy->version == 1 &&
-	    radio->version == 0x2050) {
+	    phy->radio_ver == 0x2050) {
 		bcm43xx_radio_write16(bcm, 0x007A,
 				      bcm43xx_radio_read16(bcm, 0x007A)
 				      | 0x0050);
@@ -1114,11 +1109,11 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 	bcm43xx_phy_write(bcm, 0x0035,
 			  (bcm43xx_phy_read(bcm, 0x0035) & 0xF0FF)
 			  | 0x0700);
-	if (radio->version == 0x2050)
+	if (phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(bcm, 0x0038, 0x0667);
 
 	if (phy->connected) {
-		if (radio->version == 0x2050) {
+		if (phy->radio_ver == 0x2050) {
 			bcm43xx_radio_write16(bcm, 0x007A,
 					      bcm43xx_radio_read16(bcm, 0x007A)
 					      | 0x0020);
@@ -1143,7 +1138,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 				  bcm43xx_phy_read(bcm, BCM43xx_PHY_RADIO_BITFIELD) | (1 << 11));
 	}
 
-	if (phy->version == 1 && radio->version == 0x2050) {
+	if (phy->version == 1 && phy->radio_ver == 0x2050) {
 		bcm43xx_phy_write(bcm, 0x0026, 0xCE00);
 		bcm43xx_phy_write(bcm, 0x0021, 0x3763);
 		bcm43xx_phy_write(bcm, 0x0022, 0x1BC3);
@@ -1154,7 +1149,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 	bcm43xx_phy_write(bcm, 0x0030, 0x00C6);
 	bcm43xx_write16(bcm->wlcore, 0x03EC, 0x3F22);
 
-	if (phy->version == 1 && radio->version == 0x2050)
+	if (phy->version == 1 && phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(bcm, 0x0020, 0x3E1C);
 	else
 		bcm43xx_phy_write(bcm, 0x0020, 0x301C);
@@ -1165,7 +1160,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 	/* Force to channel 7, even if not supported. */
 	bcm43xx_radio_selectchannel(bcm, 7, 0);
 
-	if (radio->version != 0x2050) {
+	if (phy->radio_ver != 0x2050) {
 		bcm43xx_radio_write16(bcm, 0x0075, 0x0080);
 		bcm43xx_radio_write16(bcm, 0x0079, 0x0081);
 	}
@@ -1173,7 +1168,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 	bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
 	bcm43xx_radio_write16(bcm, 0x0050, 0x0023);
 
-	if (radio->version == 0x2050) {
+	if (phy->radio_ver == 0x2050) {
 		bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
 		bcm43xx_radio_write16(bcm, 0x005A, 0x0070);
 	}
@@ -1191,7 +1186,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 
 	bcm43xx_radio_set_txpower_bg(bcm, -1, -1, -1);
 
-	if (radio->version == 0x2050)
+	if (phy->radio_ver == 0x2050)
 		bcm43xx_radio_write16(bcm, 0x005D, 0x000D);
 
 	bcm43xx_write16(bcm->wlcore, 0x03E4, (bcm43xx_read16(bcm->wlcore, 0x03E4) & 0xFFC0) | 0x0004);
@@ -1200,17 +1195,16 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 offset, val;
 
 	bcm43xx_phy_write(bcm, 0x003E, 0x817A);
 	bcm43xx_radio_write16(bcm, 0x007A,
 	                      (bcm43xx_radio_read16(bcm, 0x007A) | 0x0058));
-	if ((radio->manufact == 0x17F) &&
-	    (radio->version == 0x2050) &&
-	    (radio->revision == 3 ||
-	     radio->revision == 4 ||
-	     radio->revision == 5)) {
+	if ((phy->radio_manuf == 0x17F) &&
+	    (phy->radio_ver == 0x2050) &&
+	    (phy->radio_rev == 3 ||
+	     phy->radio_rev == 4 ||
+	     phy->radio_rev == 5)) {
 		bcm43xx_radio_write16(bcm, 0x0051, 0x001F);
 		bcm43xx_radio_write16(bcm, 0x0052, 0x0040);
 		bcm43xx_radio_write16(bcm, 0x0053, 0x005B);
@@ -1221,9 +1215,9 @@ static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 		bcm43xx_radio_write16(bcm, 0x005E, 0x0088);
 		bcm43xx_radio_write16(bcm, 0x007D, 0x0088);
 	}
-	if ((radio->manufact == 0x17F) &&
-	    (radio->version == 0x2050) &&
-	    (radio->revision == 6)) {
+	if ((phy->radio_manuf == 0x17F) &&
+	    (phy->radio_ver == 0x2050) &&
+	    (phy->radio_rev == 6)) {
 		bcm43xx_radio_write16(bcm, 0x0051, 0x0000);
 		bcm43xx_radio_write16(bcm, 0x0052, 0x0040);
 		bcm43xx_radio_write16(bcm, 0x0053, 0x00B7);
@@ -1237,9 +1231,9 @@ static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 		bcm43xx_radio_write16(bcm, 0x007C, 0x0001);
 		bcm43xx_radio_write16(bcm, 0x007E, 0x0008);
 	}
-	if ((radio->manufact == 0x17F) &&
-	    (radio->version == 0x2050) &&
-	    (radio->revision == 7)) {
+	if ((phy->radio_manuf == 0x17F) &&
+	    (phy->radio_ver == 0x2050) &&
+	    (phy->radio_rev == 7)) {
 		bcm43xx_radio_write16(bcm, 0x0051, 0x0000);
 		bcm43xx_radio_write16(bcm, 0x0052, 0x0040);
 		bcm43xx_radio_write16(bcm, 0x0053, 0x00B7);
@@ -1254,9 +1248,9 @@ static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 		bcm43xx_radio_write16(bcm, 0x007E, 0x0008);
 		bcm43xx_radio_write16(bcm, 0x007B, 0x0000);
 	}
-	if ((radio->manufact == 0x17F) &&
-	    (radio->version == 0x2050) &&
-	    (radio->revision == 8)) {
+	if ((phy->radio_manuf == 0x17F) &&
+	    (phy->radio_ver == 0x2050) &&
+	    (phy->radio_rev == 8)) {
 		bcm43xx_radio_write16(bcm, 0x0051, 0x0000);
 		bcm43xx_radio_write16(bcm, 0x0052, 0x0040);
 		bcm43xx_radio_write16(bcm, 0x0053, 0x00B7);
@@ -1310,9 +1304,9 @@ static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 	udelay(40);
 	bcm43xx_radio_write16(bcm, 0x007C, (bcm43xx_radio_read16(bcm, 0x007C) | 0x0002));
 	bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
-	if (radio->manufact == 0x17F &&
-	    radio->version == 0x2050 &&
-	    radio->revision <= 2) {
+	if (phy->radio_manuf == 0x17F &&
+	    phy->radio_ver == 0x2050 &&
+	    phy->radio_rev <= 2) {
 		bcm43xx_radio_write16(bcm, 0x0050, 0x0020);
 		bcm43xx_radio_write16(bcm, 0x005A, 0x0070);
 		bcm43xx_radio_write16(bcm, 0x005B, 0x007B);
@@ -1324,22 +1318,22 @@ static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 	bcm43xx_radio_selectchannel(bcm, BCM43xx_RADIO_DEFAULT_CHANNEL_BG, 0);
 
 	bcm43xx_phy_write(bcm, 0x0014, 0x0200);
-	if (radio->version == 0x2050){
-		if (radio->revision == 3 ||
-		    radio->revision == 4 ||
-		    radio->revision == 5)
+	if (phy->radio_ver == 0x2050){
+		if (phy->radio_rev == 3 ||
+		    phy->radio_rev == 4 ||
+		    phy->radio_rev == 5)
 			bcm43xx_phy_write(bcm, 0x002A, 0x8AC0);
 		else
 			bcm43xx_phy_write(bcm, 0x002A, 0x88C2);
 	}
 	bcm43xx_phy_write(bcm, 0x0038, 0x0668);
 	bcm43xx_radio_set_txpower_bg(bcm, -1, -1, -1);
-	if (radio->version == 0x2050) {
-		if (radio->revision == 3 ||
-		    radio->revision == 4 ||
-		    radio->revision == 5)
+	if (phy->radio_ver == 0x2050) {
+		if (phy->radio_rev == 3 ||
+		    phy->radio_rev == 4 ||
+		    phy->radio_rev == 5)
 			bcm43xx_phy_write(bcm, 0x005D, bcm43xx_phy_read(bcm, 0x005D) | 0x0003);
-		else if (radio->revision <= 2)
+		else if (phy->radio_rev <= 2)
 			bcm43xx_radio_write16(bcm, 0x005D, 0x000D);
 	}
 	
@@ -1366,7 +1360,6 @@ static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 static void bcm43xx_calc_loopback_gain(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 backup_phy[15];
 	u16 backup_radio[3];
 	u16 backup_bband;
@@ -1390,7 +1383,7 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_private *bcm)
 	backup_phy[13] = bcm43xx_phy_read(bcm, 0x002B);
 	backup_phy[14] = bcm43xx_phy_read(bcm, 0x0015);
 	bcm43xx_phy_read(bcm, 0x002D); /* dummy read */
-	backup_bband = radio->bbatt;
+	backup_bband = phy->bbatt;
 	backup_radio[0] = bcm43xx_radio_read16(bcm, 0x0052);
 	backup_radio[1] = bcm43xx_radio_read16(bcm, 0x0043);
 	backup_radio[2] = bcm43xx_radio_read16(bcm, 0x007A);
@@ -1444,13 +1437,13 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_private *bcm)
 	bcm43xx_phy_write(bcm, 0x0003,
 			  (bcm43xx_phy_read(bcm, 0x0003)
 			   & 0xFF9F) | 0x0040);
-	if (radio->version == 0x2050 && radio->revision == 2) {
+	if (phy->radio_ver == 0x2050 && phy->radio_rev == 2) {
 		bcm43xx_radio_write16(bcm, 0x0052, 0x0000);
 		bcm43xx_radio_write16(bcm, 0x0043,
 				      (bcm43xx_radio_read16(bcm, 0x0043)
 				       & 0xFFF0) | 0x0009);
 		loop1_cnt = 9;
-	} else if (radio->revision == 8) {
+	} else if (phy->radio_rev == 8) {
 		bcm43xx_radio_write16(bcm, 0x0043, 0x000F);
 		loop1_cnt = 15;
 	} else
@@ -1559,7 +1552,6 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_private *bcm)
 static void bcm43xx_phy_initg(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 tmp;
 
 	if (phy->rev == 1)
@@ -1598,23 +1590,23 @@ static void bcm43xx_phy_initg(struct bcm43xx_private *bcm)
 	}
 	if (phy->rev >= 2 && phy->connected)
 		bcm43xx_calc_loopback_gain(bcm);
-	if (radio->revision != 8) {
-		if (radio->initval == 0xFFFF)
-			radio->initval = bcm43xx_radio_init2050(bcm);
+	if (phy->radio_rev != 8) {
+		if (phy->initval == 0xFFFF)
+			phy->initval = bcm43xx_radio_init2050(bcm);
 		else
-			bcm43xx_radio_write16(bcm, 0x0078, radio->initval);
+			bcm43xx_radio_write16(bcm, 0x0078, phy->initval);
 	}
 	if (phy->lo_control->txctl2 == 0xFFFF) {
 		bcm43xx_lo_g_measure(bcm);
 	} else {
-		if (radio->version == 0x2050 && radio->revision == 8) {
+		if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
 			bcm43xx_radio_write16(bcm, 0x0052,
-					      (radio->txctl1 << 4)
+					      (phy->txctl1 << 4)
 					      | phy->lo_control->txctl2);
 		} else {
 			bcm43xx_radio_write16(bcm, 0x0052,
 					      (bcm43xx_radio_read16(bcm, 0x0052)
-					       & 0xFFF0) | radio->txctl1);
+					       & 0xFFF0) | phy->txctl1);
 		}
 		if (phy->rev >= 6) {
 			FIXME();
@@ -1648,15 +1640,15 @@ static void bcm43xx_phy_initg(struct bcm43xx_private *bcm)
 		bcm43xx_nrssi_hw_update(bcm, 0xFFFF);
 		bcm43xx_calc_nrssi_threshold(bcm);
 	} else if (phy->connected) {
-		if (radio->nrssi[0] == -1000) {
-			assert(radio->nrssi[1] == -1000);
+		if (phy->nrssi[0] == -1000) {
+			assert(phy->nrssi[1] == -1000);
 			bcm43xx_calc_nrssi_slope(bcm);
 		} else {
-			assert(radio->nrssi[1] != -1000);
+			assert(phy->nrssi[1] != -1000);
 			bcm43xx_calc_nrssi_threshold(bcm);
 		}
 	}
-	if (radio->revision == 8)
+	if (phy->radio_rev == 8)
 		bcm43xx_phy_write(bcm, 0x0805, 0x3230);
 	bcm43xx_phy_init_pctl(bcm);
 	if (bcm->ssb.chip_id == 0x4306 && bcm->ssb.chip_package == 2) {
@@ -1726,7 +1718,6 @@ static s8 bcm43xx_phy_estimate_power_out(struct bcm43xx_private *bcm, s8 tssi)
 /* http://bcm-specs.sipsolutions.net/RecalculateTransmissionPower */
 void bcm43xx_phy_xmitpower(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	
 	if (phy->savedpctlreg == 0xFFFF)
@@ -1797,7 +1788,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_private *bcm)
 			where REG is the max power as per the regulatory domain
 		*/
 
-		desired_pwr = radio->power_level;
+		desired_pwr = phy->power_level;
 		/* Convert the desired_pwr to Q5.2 and limit it. */
 		desired_pwr = limit_value((desired_pwr << 2), 0, max_pwr);
 
@@ -1810,9 +1801,9 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_private *bcm)
 		}
 
 		/* Calculate the new attenuation values. */
-		baseband_attenuation = radio->bbatt;
+		baseband_attenuation = phy->bbatt;
 		baseband_attenuation += baseband_att_delta;
-		radio_attenuation = radio->rfatt;
+		radio_attenuation = phy->rfatt;
 		radio_attenuation += radio_att_delta;
 
 		/* Get baseband and radio attenuation values into their permitted ranges.
@@ -1837,8 +1828,8 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_private *bcm)
 		}
 		baseband_attenuation = limit_value(baseband_attenuation, 0, 11);
 
-		txpower = radio->txctl1;
-		if ((radio->version == 0x2050) && (radio->revision == 2)) {
+		txpower = phy->txctl1;
+		if ((phy->radio_ver == 0x2050) && (phy->radio_rev == 2)) {
 			if (radio_attenuation <= 1) {
 				if (txpower == 0) {
 					txpower = 3;
@@ -1859,7 +1850,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_private *bcm)
 				}
 			}
 		}
-		radio->txctl1 = txpower;
+		phy->txctl1 = txpower;
 		baseband_attenuation = limit_value(baseband_attenuation, 0, 11);
 		radio_attenuation = limit_value(radio_attenuation, 0, 9);
 
@@ -1911,7 +1902,6 @@ s8 bcm43xx_tssi2dbm_entry(s8 entry [], u8 index, s16 pab0, s16 pab1, s16 pab2)
 int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	s16 pab0, pab1, pab2;
 	u8 idx;
 	s8 *dyn_tssi2dbm;
@@ -1926,7 +1916,7 @@ int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_private *bcm)
 		pab2 = (s16)(bcm->sprom.r1.pa0b2);
 	}
 
-	if ((bcm->ssb.chip_id == 0x4301) && (radio->version != 0x2050)) {
+	if ((bcm->ssb.chip_id == 0x4301) && (phy->radio_ver != 0x2050)) {
 		phy->idle_tssi = 0x34;
 		phy->tssi2dbm = bcm43xx_tssi2dbm_b_table;
 		return 0;

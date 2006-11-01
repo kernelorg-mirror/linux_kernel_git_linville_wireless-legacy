@@ -369,7 +369,6 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 			       u16 cookie)
 {
 	const struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	const struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	const struct ieee80211_hdr *wlhdr = (const struct ieee80211_hdr *)fragment_data;
 	int use_encryption = ((!txctl->do_not_encrypt) && (txctl->key_idx >= 0));
 	u16 fctl = le16_to_cpu(wlhdr->frame_control);
@@ -439,7 +438,7 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 	 * this value before comparing it to the value in SHM, if this
 	 * is a 5Ghz packet.
 	 */
-	txhdr->chan_radio_code = radio->channel;
+	txhdr->chan_radio_code = phy->channel;
 
 	/* PHY TX Control word */
 	if (rate_ofdm)
@@ -513,11 +512,10 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 				   u8 in_rssi, int ofdm,
 				   int adjust_2053, int adjust_2050)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	s32 tmp;
 
-	switch (radio->version) {
+	switch (phy->radio_ver) {
 	case 0x2050:
 		if (ofdm) {
 			tmp = in_rssi;
@@ -533,7 +531,7 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 			if (bcm->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI) {
 				if (in_rssi > 63)
 					in_rssi = 63;
-				tmp = radio->nrssi_lt[in_rssi];
+				tmp = phy->nrssi_lt[in_rssi];
 				tmp = 31 - tmp;
 				tmp *= -131;
 				tmp /= 128;

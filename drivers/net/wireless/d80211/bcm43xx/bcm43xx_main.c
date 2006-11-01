@@ -470,7 +470,7 @@ void bcm43xx_tsf_write(struct bcm43xx_private *bcm, u64 tsf)
 
 static void bcm43xx_measure_channel_change_time(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio;
+	struct bcm43xx_phy *phy;
 	u64 start, stop;
 	unsigned long flags;
 	u8 oldchan, testchan;
@@ -482,8 +482,8 @@ static void bcm43xx_measure_channel_change_time(struct bcm43xx_private *bcm)
 	 */
 
 	spin_lock_irqsave(&bcm->irq_lock, flags);
-	radio = bcm43xx_current_radio(bcm);
-	oldchan = radio->channel;
+	phy = bcm43xx_current_phy(bcm);
+	oldchan = phy->channel;
 	testchan = (oldchan == 6) ? 7 : 6;
 	bcm43xx_tsf_read(bcm, &start);
 	bcm43xx_radio_selectchannel(bcm, testchan, 0);
@@ -630,7 +630,6 @@ static int bcm43xx_disable_interrupts_sync(struct bcm43xx_private *bcm)
 
 static int bcm43xx_read_radioinfo(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u32 radio_id;
 	u16 manufact;
@@ -676,9 +675,9 @@ static int bcm43xx_read_radioinfo(struct bcm43xx_private *bcm)
 		break;
 	}
 
-	radio->manufact = manufact;
-	radio->version = version;
-	radio->revision = revision;
+	phy->radio_manuf = manufact;
+	phy->radio_ver = version;
+	phy->radio_rev = revision;
 
 	return 0;
 
@@ -776,7 +775,6 @@ out:
 void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	unsigned int i, max_loop;
 	u16 value;
 	u32 buffer[5] = {
@@ -819,7 +817,7 @@ void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm)
 	bcm43xx_write16(bcm->wlcore, 0x0500, 0x0000);
 	bcm43xx_write16(bcm->wlcore, 0x0502, 0x0030);
 
-	if (radio->version == 0x2050 && radio->revision <= 0x5)
+	if (phy->radio_ver == 0x2050 && phy->radio_rev <= 0x5)
 		bcm43xx_radio_write16(bcm, 0x0051, 0x0017);
 	for (i = 0x00; i < max_loop; i++) {
 		value = bcm43xx_read16(bcm->wlcore, 0x050E);
@@ -839,7 +837,7 @@ void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm)
 			break;
 		udelay(10);
 	}
-	if (radio->version == 0x2050 && radio->revision <= 0x5)
+	if (phy->radio_ver == 0x2050 && phy->radio_rev <= 0x5)
 		bcm43xx_radio_write16(bcm, 0x0051, 0x0037);
 }
 
@@ -1130,7 +1128,7 @@ static void bcm43xx_generate_noise_sample(struct bcm43xx_private *bcm)
 			bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS2_BITFIELD)
 			| (1 << 4));
 	assert(bcm->noisecalc.core_at_start == bcm->wlcore);
-	assert(bcm->noisecalc.channel_at_start == bcm43xx_current_radio(bcm)->channel);
+	assert(bcm->noisecalc.channel_at_start == bcm43xx_current_phy(bcm)->channel);
 }
 
 static void bcm43xx_calculate_link_quality(struct bcm43xx_private *bcm)
@@ -1140,7 +1138,7 @@ static void bcm43xx_calculate_link_quality(struct bcm43xx_private *bcm)
 	if (bcm->noisecalc.calculation_running)
 		return;
 	bcm->noisecalc.core_at_start = bcm->wlcore;
-	bcm->noisecalc.channel_at_start = bcm43xx_current_radio(bcm)->channel;
+	bcm->noisecalc.channel_at_start = bcm43xx_current_phy(bcm)->channel;
 	bcm->noisecalc.calculation_running = 1;
 	bcm->noisecalc.nr_samples = 0;
 
@@ -1149,7 +1147,7 @@ static void bcm43xx_calculate_link_quality(struct bcm43xx_private *bcm)
 
 static void handle_irq_noise(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 tmp;
 	u8 noise[4];
 	u8 i, j;
@@ -1159,7 +1157,7 @@ static void handle_irq_noise(struct bcm43xx_private *bcm)
 
 	assert(bcm->noisecalc.calculation_running);
 	if (bcm->noisecalc.core_at_start != bcm->wlcore ||
-	    bcm->noisecalc.channel_at_start != radio->channel)
+	    bcm->noisecalc.channel_at_start != phy->channel)
 		goto drop_calculation;
 	*((u32 *)noise) = cpu_to_le32(bcm43xx_jssi_read(bcm));
 	if (noise[0] == 0x7F || noise[1] == 0x7F ||
@@ -1169,14 +1167,14 @@ static void handle_irq_noise(struct bcm43xx_private *bcm)
 	/* Get the noise samples. */
 	assert(bcm->noisecalc.nr_samples < 8);
 	i = bcm->noisecalc.nr_samples;
-	noise[0] = limit_value(noise[0], 0, ARRAY_SIZE(radio->nrssi_lt) - 1);
-	noise[1] = limit_value(noise[1], 0, ARRAY_SIZE(radio->nrssi_lt) - 1);
-	noise[2] = limit_value(noise[2], 0, ARRAY_SIZE(radio->nrssi_lt) - 1);
-	noise[3] = limit_value(noise[3], 0, ARRAY_SIZE(radio->nrssi_lt) - 1);
-	bcm->noisecalc.samples[i][0] = radio->nrssi_lt[noise[0]];
-	bcm->noisecalc.samples[i][1] = radio->nrssi_lt[noise[1]];
-	bcm->noisecalc.samples[i][2] = radio->nrssi_lt[noise[2]];
-	bcm->noisecalc.samples[i][3] = radio->nrssi_lt[noise[3]];
+	noise[0] = limit_value(noise[0], 0, ARRAY_SIZE(phy->nrssi_lt) - 1);
+	noise[1] = limit_value(noise[1], 0, ARRAY_SIZE(phy->nrssi_lt) - 1);
+	noise[2] = limit_value(noise[2], 0, ARRAY_SIZE(phy->nrssi_lt) - 1);
+	noise[3] = limit_value(noise[3], 0, ARRAY_SIZE(phy->nrssi_lt) - 1);
+	bcm->noisecalc.samples[i][0] = phy->nrssi_lt[noise[0]];
+	bcm->noisecalc.samples[i][1] = phy->nrssi_lt[noise[1]];
+	bcm->noisecalc.samples[i][2] = phy->nrssi_lt[noise[2]];
+	bcm->noisecalc.samples[i][3] = phy->nrssi_lt[noise[3]];
 	bcm->noisecalc.nr_samples++;
 	if (bcm->noisecalc.nr_samples == 8) {
 		/* Calculate the Link Quality by the noise samples. */
@@ -2231,7 +2229,6 @@ static void bcm43xx_chip_cleanup(struct bcm43xx_private *bcm)
  */
 static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	int err, tmp;
 	u32 value32;
@@ -2262,8 +2259,8 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 		goto err_radio_off;
 
 	/* Select initial Interference Mitigation. */
-	tmp = radio->interfmode;
-	radio->interfmode = BCM43xx_RADIO_INTERFMODE_NONE;
+	tmp = phy->interfmode;
+	phy->interfmode = BCM43xx_RADIO_INTERFMODE_NONE;
 	bcm43xx_radio_set_interference_mitigation(bcm, tmp);
 
 	bcm43xx_phy_set_antenna_diversity(bcm);
@@ -2355,7 +2352,6 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 				      int active_wlcore)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u32 ucodeflags;
 	int err;
 	u32 sbimconfiglow;
@@ -2397,7 +2393,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 			ucodeflags |= BCM43xx_UCODEFLAG_UNKPACTRL;
 	} else if (phy->type == BCM43xx_PHYTYPE_B) {
 		ucodeflags |= BCM43xx_UCODEFLAG_UNKBGPHY;
-		if (phy->rev >= 2 && radio->version == 0x2050)
+		if (phy->rev >= 2 && phy->radio_ver == 0x2050)
 			ucodeflags &= ~BCM43xx_UCODEFLAG_UNKGPHY;
 	}
 
@@ -2454,8 +2450,8 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED, 0x0414, 0x01F4);
 
 	if (active_wlcore) {
-		if (radio->initial_channel != 0xFF)
-			bcm43xx_radio_selectchannel(bcm, radio->initial_channel, 0);
+		if (phy->initial_channel != 0xFF)
+			bcm43xx_radio_selectchannel(bcm, phy->initial_channel, 0);
 	}
 
 	/* Don't enable MAC/IRQ here, as it will race with the IRQ handler.
@@ -2501,13 +2497,12 @@ static void bcm43xx_periodic_every30sec(struct bcm43xx_private *bcm)
 static void bcm43xx_periodic_every15sec(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
-	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	if (phy->type == BCM43xx_PHYTYPE_G) {
 		//TODO: update_aci_moving_average
-		if (radio->aci_enable && radio->aci_wlan_automatic) {
+		if (phy->aci_enable && phy->aci_wlan_automatic) {
 			bcm43xx_mac_suspend(bcm);
-			if (!radio->aci_enable && 1 /*TODO: not scanning? */) {
+			if (!phy->aci_enable && 1 /*TODO: not scanning? */) {
 				if (0 /*TODO: bunch of conditions*/) {
 					bcm43xx_radio_set_interference_mitigation(bcm,
 										  BCM43xx_RADIO_INTERFMODE_MANUALWLAN);
@@ -2521,7 +2516,7 @@ static void bcm43xx_periodic_every15sec(struct bcm43xx_private *bcm)
 				*/
 			}
 			bcm43xx_mac_enable(bcm);
-		} else if (radio->interfmode == BCM43xx_RADIO_INTERFMODE_NONWLAN &&
+		} else if (phy->interfmode == BCM43xx_RADIO_INTERFMODE_NONWLAN &&
 			   phy->rev == 1) {
 			//TODO: implement rev1 workaround
 		}
@@ -2704,17 +2699,9 @@ static void bcm43xx_init_struct_phy(struct bcm43xx_phy *phy)
 	 */
 	phy->savedpctlreg = 0xFFFF;
 	spin_lock_init(&phy->lock);
-}
-
-static void bcm43xx_init_struct_radioinfo(struct bcm43xx_radioinfo *radio)
-{
-	/* Initialize a "radioinfo" structure. The structure is already
-	 * zeroed out.
-	 * This is called on insmod time to initialize members.
-	 */
-	radio->interfmode = BCM43xx_RADIO_INTERFMODE_NONE;
-	radio->channel = 0xFF;
-	radio->initial_channel = 0xFF;
+	phy->interfmode = BCM43xx_RADIO_INTERFMODE_NONE;
+	phy->channel = 0xFF;
+	phy->initial_channel = 0xFF;
 }
 
 static int bcm43xx_probe_cores(struct bcm43xx_private *bcm)
@@ -2814,7 +2801,6 @@ static int bcm43xx_probe_cores(struct bcm43xx_private *bcm)
 			}
 			core->priv = priv_80211;
 			bcm43xx_init_struct_phy(&priv_80211->phy);
-			bcm43xx_init_struct_radioinfo(&priv_80211->radio);
 			break;
 		case SSB_CC_CHIPCOMMON:
 			if (bcm->chipcommoncore) {
@@ -2989,8 +2975,11 @@ static void bcm43xx_security_init(struct bcm43xx_private *bcm)
 	bcm43xx_clear_keys(bcm);
 }
 
-static void prepare_phydata_for_init(struct bcm43xx_phy *phy)
+static void prepare_phydata_for_init(struct bcm43xx_private *bcm,
+				     struct bcm43xx_phy *phy)
 {
+	int i;
+
 	phy->antenna_diversity = 0xFFFF;
 	memset(phy->minlowsig, 0xFF, sizeof(phy->minlowsig));
 	memset(phy->minlowsigpos, 0, sizeof(phy->minlowsigpos));
@@ -2999,37 +2988,31 @@ static void prepare_phydata_for_init(struct bcm43xx_phy *phy)
 	phy->calibrated = 0;
 	phy->locked = 0;
 
+	phy->aci_enable = 0;
+	phy->aci_wlan_automatic = 0;
+	phy->aci_hw_rssi = 0;
+
 	if (phy->lo_control) {
 		memset(phy->lo_control, 0, sizeof(*(phy->lo_control)));
 		phy->lo_control->txctl2 = 0xFFFF;
 	}
 	memset(phy->loopback_gain, 0, sizeof(phy->loopback_gain));
-}
-
-static void prepare_radiodata_for_init(struct bcm43xx_private *bcm,
-				       struct bcm43xx_radioinfo *radio)
-{
-	int i;
 
 	/* Set default attenuation values. */
-	radio->bbatt = bcm43xx_default_baseband_attenuation(bcm);
-	radio->rfatt = bcm43xx_default_radio_attenuation(bcm);
-	radio->txctl1 = bcm43xx_default_txctl1(bcm);
-	radio->txpwr_offset = 0;
+	phy->bbatt = bcm43xx_default_baseband_attenuation(bcm);
+	phy->rfatt = bcm43xx_default_radio_attenuation(bcm);
+	phy->txctl1 = bcm43xx_default_txctl1(bcm);
+	phy->txpwr_offset = 0;
 
 	/* NRSSI */
-	radio->nrssislope = 0;
-	for (i = 0; i < ARRAY_SIZE(radio->nrssi); i++)
-		radio->nrssi[i] = -1000;
-	for (i = 0; i < ARRAY_SIZE(radio->nrssi_lt); i++)
-		radio->nrssi_lt[i] = i;
+	phy->nrssislope = 0;
+	for (i = 0; i < ARRAY_SIZE(phy->nrssi); i++)
+		phy->nrssi[i] = -1000;
+	for (i = 0; i < ARRAY_SIZE(phy->nrssi_lt); i++)
+		phy->nrssi_lt[i] = i;
 
-	radio->lofcal = 0xFFFF;
-	radio->initval = 0xFFFF;
-
-	radio->aci_enable = 0;
-	radio->aci_wlan_automatic = 0;
-	radio->aci_hw_rssi = 0;
+	phy->lofcal = 0xFFFF;
+	phy->initval = 0xFFFF;
 }
 
 static void prepare_priv_for_init(struct bcm43xx_private *bcm)
@@ -3053,8 +3036,7 @@ static void prepare_priv_for_init(struct bcm43xx_private *bcm)
 		wlpriv = core->priv;
 		assert(wlpriv == &(bcm->corepriv_80211[i]));
 
-		prepare_phydata_for_init(&wlpriv->phy);
-		prepare_radiodata_for_init(bcm, &wlpriv->radio);
+		prepare_phydata_for_init(bcm, &wlpriv->phy);
 	}
 
 	/* IRQ related flags */
@@ -3522,7 +3504,6 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 			      struct ieee80211_conf *conf)
 {
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
-	struct bcm43xx_radioinfo *radio;
 	struct bcm43xx_phy *phy;
 	unsigned long flags;
 	int new_phymode = -1;
@@ -3534,7 +3515,6 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 	if (bcm43xx_status(bcm) != BCM43xx_STAT_INITIALIZED)
 		goto out_unlock;
 	phy = bcm43xx_current_phy(bcm);
-	radio = bcm43xx_current_radio(bcm);
 
 	/* Switch the PHY mode (if necessary). */
 	switch (conf->phymode) {
@@ -3559,11 +3539,10 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 		bcm43xx_periodic_tasks_setup(bcm);
 		spin_lock_irqsave(&bcm->irq_lock, flags);
 		phy = bcm43xx_current_phy(bcm);
-		radio = bcm43xx_current_radio(bcm);
 	}
 
 	/* Switch to the requested channel. */
-	if (conf->channel_val != radio->channel)
+	if (conf->channel_val != phy->channel)
 		bcm43xx_radio_selectchannel(bcm, conf->channel_val, 0);
 
 	/* Enable/Disable ShortSlot timing. */
@@ -3577,7 +3556,7 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 
 	/* Adjust the desired TX power level. */
 	if (conf->power_level != 0) {
-		radio->power_level = conf->power_level;
+		phy->power_level = conf->power_level;
 		bcm43xx_phy_xmitpower(bcm);
 	}
 

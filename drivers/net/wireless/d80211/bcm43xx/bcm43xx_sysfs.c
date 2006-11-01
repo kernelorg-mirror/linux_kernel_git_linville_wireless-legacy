@@ -83,7 +83,7 @@ static ssize_t bcm43xx_attr_interfmode_show(struct device *dev,
 
 	mutex_lock(&bcm->mutex);
 
-	switch (bcm43xx_current_radio(bcm)->interfmode) {
+	switch (bcm43xx_current_phy(bcm)->interfmode) {
 	case BCM43xx_RADIO_INTERFMODE_NONE:
 		count = snprintf(buf, PAGE_SIZE, "0 (No Interference Mitigation)\n");
 		break;
