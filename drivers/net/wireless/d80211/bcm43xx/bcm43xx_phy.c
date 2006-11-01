@@ -83,7 +83,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_private *bcm);
 static void generate_rfatt_list(struct bcm43xx_private *bcm,
 				struct bcm43xx_rfatt_list *list)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	/* APHY.rev < 5 || GPHY.rev < 6 */
@@ -171,7 +171,7 @@ static void generate_bbatt_list(struct bcm43xx_private *bcm,
 
 void bcm43xx_raw_phy_lock(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	assert(irqs_disabled());
 	if (bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD) == 0) {
@@ -190,7 +190,7 @@ void bcm43xx_raw_phy_lock(struct bcm43xx_private *bcm)
 
 void bcm43xx_raw_phy_unlock(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	assert(irqs_disabled());
 	if (bcm->wlcore->rev < 3) {
@@ -207,7 +207,7 @@ void bcm43xx_raw_phy_unlock(struct bcm43xx_private *bcm)
 
 u16 bcm43xx_phy_read(struct bcm43xx_private *bcm, u16 offset)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	if (phy->type == BCM43xx_PHYTYPE_A) {
 		/* OFDM registers are base-registers for the A-PHY. */
@@ -228,7 +228,7 @@ u16 bcm43xx_phy_read(struct bcm43xx_private *bcm, u16 offset)
 
 void bcm43xx_phy_write(struct bcm43xx_private *bcm, u16 offset, u16 val)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	if (phy->type == BCM43xx_PHYTYPE_A) {
 		/* OFDM registers are base-registers for the A-PHY. */
@@ -250,7 +250,7 @@ void bcm43xx_phy_write(struct bcm43xx_private *bcm, u16 offset, u16 val)
 
 void bcm43xx_phy_calibrate(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 
 	bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD); /* Dummy read. */
@@ -273,7 +273,7 @@ void bcm43xx_phy_calibrate(struct bcm43xx_private *bcm)
  */
 int bcm43xx_phy_connect(struct bcm43xx_private *bcm, int connect)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u32 flags;
 
 	if (bcm->wlcore->rev < 5)
@@ -306,7 +306,7 @@ out:
 /* GPHY_TSSI_Power_Lookup_Table_Init */
 static void bcm43xx_gphy_tssi_power_lt_init(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	int i;
 	u16 value;
 
@@ -324,7 +324,7 @@ static void bcm43xx_gphy_tssi_power_lt_init(struct bcm43xx_private *bcm)
 /* GPHY_Gain_Lookup_Table_Init */
 static void bcm43xx_gphy_gain_lt_init(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	u16 nr_written = 0;
@@ -357,7 +357,7 @@ static void bcm43xx_gphy_gain_lt_init(struct bcm43xx_private *bcm)
 /* GPHY_DC_Lookup_Table */
 void bcm43xx_gphy_dc_lt_init(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	struct bcm43xx_loctl *loctl0;
 	struct bcm43xx_loctl *loctl1;
@@ -398,7 +398,7 @@ static void hardware_pctl_init_aphy(struct bcm43xx_private *bcm)
 
 static void hardware_pctl_init_gphy(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	bcm43xx_phy_write(bcm, 0x0036,
 			  (bcm43xx_phy_read(bcm, 0x0036) & 0xFFC0)
@@ -431,7 +431,7 @@ static void hardware_pctl_init_gphy(struct bcm43xx_private *bcm)
  */
 static void bcm43xx_hardware_pctl_init(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	if (!has_hardware_pctl(phy))
 		return;
@@ -451,7 +451,7 @@ static void bcm43xx_hardware_pctl_init(struct bcm43xx_private *bcm)
  */
 static void bcm43xx_phy_init_pctl(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	if ((bcm->board_vendor == PCI_VENDOR_ID_BROADCOM) &&
@@ -537,7 +537,7 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_agcsetup(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 offset = 0x0000;
 
 	if (phy->rev == 1)
@@ -676,7 +676,7 @@ static void bcm43xx_phy_agcsetup(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_setupg(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 i;
 
 	assert(phy->type == BCM43xx_PHYTYPE_G);
@@ -770,7 +770,7 @@ static void bcm43xx_phy_setupg(struct bcm43xx_private *bcm)
 /* Initialize the noisescaletable for APHY */
 static void bcm43xx_phy_init_noisescaletbl(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	int i;
 
 	for (i = 0; i < 12; i++) {
@@ -797,7 +797,7 @@ static void bcm43xx_phy_init_noisescaletbl(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_setupa(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 i;
 
 	assert(phy->type == BCM43xx_PHYTYPE_A);
@@ -926,7 +926,7 @@ static void bcm43xx_phy_setupa(struct bcm43xx_private *bcm)
 /* Initialize APHY. This is also called for the GPHY in some cases. */
 static void bcm43xx_phy_inita(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 tval;
 
@@ -1093,7 +1093,7 @@ static void bcm43xx_phy_initb4(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 offset;
 
@@ -1199,7 +1199,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 offset, val;
 
@@ -1365,7 +1365,7 @@ static void bcm43xx_phy_initb6(struct bcm43xx_private *bcm)
 
 static void bcm43xx_calc_loopback_gain(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 backup_phy[15];
 	u16 backup_radio[3];
@@ -1558,7 +1558,7 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_private *bcm)
 
 static void bcm43xx_phy_initg(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 tmp;
 
@@ -1671,7 +1671,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_private *bcm)
 void bcm43xx_phy_set_baseband_attenuation(struct bcm43xx_private *bcm,
 					  u16 baseband_attenuation)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 value;
 
 	if (phy->version == 0) {
@@ -1696,7 +1696,7 @@ void bcm43xx_phy_set_baseband_attenuation(struct bcm43xx_private *bcm,
  */
 static s8 bcm43xx_phy_estimate_power_out(struct bcm43xx_private *bcm, s8 tssi)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	s8 dbm = 0;
 	s32 tmp;
 
@@ -1727,7 +1727,7 @@ static s8 bcm43xx_phy_estimate_power_out(struct bcm43xx_private *bcm, s8 tssi)
 void bcm43xx_phy_xmitpower(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	
 	if (phy->savedpctlreg == 0xFFFF)
 		return;
@@ -1910,7 +1910,7 @@ s8 bcm43xx_tssi2dbm_entry(s8 entry [], u8 index, s16 pab0, s16 pab1, s16 pab2)
 /* http://bcm-specs.sipsolutions.net/TSSI_to_DBM_Table */
 int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	s16 pab0, pab1, pab2;
 	u8 idx;
@@ -1989,7 +1989,7 @@ int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_private *bcm)
 
 int bcm43xx_phy_init(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	int err = -ENODEV;
 
 	switch (phy->type) {
@@ -2032,7 +2032,7 @@ int bcm43xx_phy_init(struct bcm43xx_private *bcm)
 
 void bcm43xx_phy_set_antenna_diversity(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 antennadiv;
 	u16 offset;
 	u16 value;

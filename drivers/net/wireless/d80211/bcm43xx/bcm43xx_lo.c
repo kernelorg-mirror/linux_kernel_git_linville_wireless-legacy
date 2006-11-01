@@ -41,7 +41,7 @@
 static void bcm43xx_lo_write(struct bcm43xx_private *bcm,
 			     struct bcm43xx_loctl *control)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 value;
 	u16 reg;
 
@@ -67,7 +67,7 @@ struct bcm43xx_loctl * bcm43xx_get_loctl(struct bcm43xx_private *bcm,
 					 const struct bcm43xx_rfatt *rfatt,
 					 const struct bcm43xx_bbatt *bbatt)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *c = phy->lo_control;
 	struct bcm43xx_loctl *ret;
 
@@ -93,7 +93,7 @@ static int bcm43xx_call_for_each_loctl(struct bcm43xx_private *bcm,
 				       int (*func)(struct bcm43xx_private *,
 						   struct bcm43xx_loctl *))
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *ctl = phy->lo_control;
 	int i, j;
 	int err;
@@ -137,7 +137,7 @@ static u16 lo_b_r15_loop(struct bcm43xx_private *bcm)
 void bcm43xx_lo_b_measure(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 regstack[12] = { 0 };
 	u16 mls;
 	u16 fval;
@@ -231,7 +231,7 @@ void bcm43xx_lo_b_measure(struct bcm43xx_private *bcm)
 static u16 lo_measure_subvalue(struct bcm43xx_private *bcm,
 			       u16 ctl0, u16 ctl1, u16 ctl2)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 control;
 
 	if (phy->connected) {
@@ -283,7 +283,7 @@ static u32 lo_measure_deviation(struct bcm43xx_private *bcm,
 static u16 lo_txctl_register_table(struct bcm43xx_private *bcm,
 				   u16 *value, u16 *flag)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u16 reg, v, f;
 
@@ -317,7 +317,7 @@ static u16 lo_txctl_register_table(struct bcm43xx_private *bcm,
 
 static void lo_measure_txctl_values(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	u16 i, j;
@@ -423,7 +423,7 @@ static void lo_measure_txctl_values(struct bcm43xx_private *bcm)
 
 static void lo_evaluate_used_loctl_bitmap(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	u16 i;
 	u64 tmp;
@@ -466,7 +466,7 @@ static void lo_evaluate_used_loctl_bitmap(struct bcm43xx_private *bcm)
 static void lo_measure_gain_values(struct bcm43xx_private *bcm,
 				   s16 control)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 tmp;
 	u16 abs_ctl = abs(control);
 
@@ -520,7 +520,7 @@ static void lo_measure_gain_values(struct bcm43xx_private *bcm,
 static void lo_measure_setup(struct bcm43xx_private *bcm,
 			     struct bcm43xx_vstack *stack)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
 	const int hwpctl = has_hardware_pctl(phy);
@@ -651,7 +651,7 @@ static void lo_measure_restore(struct bcm43xx_private *bcm,
 			       struct bcm43xx_vstack *stack,
 			       u8 old_channel)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
 	const int hwpctl = has_hardware_pctl(phy);
@@ -748,7 +748,7 @@ static int lo_probe_possible_loctls(struct bcm43xx_private *bcm,
 		{ .v0 =  0,  .v1 =  1, },
 	};
 	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	int multiplier = 1; /* State Value Multiplier. */
 	struct bcm43xx_loctl orig_loctl;
 	struct bcm43xx_loctl test_loctl;
@@ -823,7 +823,7 @@ static void lo_probe_loctls_statemachine(struct bcm43xx_private *bcm,
 					 struct bcm43xx_loctl *loctl,
 					 s32 *lo_measure_gain_val)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
 	u16 tmp;
 	u16 lowest_result;
@@ -868,7 +868,7 @@ static void lo_do_measure(struct bcm43xx_private *bcm,
 			  struct bcm43xx_loctl *loctl,
 			  s32 *lo_measure_gain_val)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	int i;
 	int nr_loops = 1;
@@ -884,7 +884,7 @@ static void lo_do_measure(struct bcm43xx_private *bcm,
 
 static void lo_measure(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
 	struct bcm43xx_loctl loctl = {
@@ -968,7 +968,7 @@ static inline void validate_all_loctls(struct bcm43xx_private *bcm) { }
 
 void bcm43xx_lo_g_measure(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u8 old_channel;
 	struct bcm43xx_vstack *stack;
@@ -1021,7 +1021,7 @@ void bcm43xx_lo_adjust_to(struct bcm43xx_private *bcm,
 
 struct bcm43xx_loctl * bcm43xx_loctl_current(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	struct bcm43xx_rfatt rf;
 
@@ -1040,7 +1040,7 @@ static int do_mark_unused(struct bcm43xx_private *bcm,
 
 void bcm43xx_loctl_mark_all_unused(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 
 	bcm43xx_call_for_each_loctl(bcm, do_mark_unused);
@@ -1049,7 +1049,7 @@ void bcm43xx_loctl_mark_all_unused(struct bcm43xx_private *bcm)
 
 void bcm43xx_loctl_mark_cur_used(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 
 	bcm43xx_loctl_current(bcm)->used = 1;

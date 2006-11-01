@@ -80,7 +80,7 @@ static void tx_data(struct bcm43xx_pioqueue *queue,
 		    const u8 *packet,
 		    unsigned int octets)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(queue->bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(queue->bcm);
 	u16 data;
 	unsigned int i = 0;
 
@@ -237,7 +237,7 @@ static void free_txpacket(struct bcm43xx_pio_txpacket *packet,
 static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 {
 	struct bcm43xx_pioqueue *queue = packet->queue;
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(queue->bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(queue->bcm);
 	struct sk_buff *skb = packet->skb;
 	u16 octets;
 
@@ -490,7 +490,7 @@ int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
 void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
 				 const struct bcm43xx_txstatus *status)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_pioqueue *queue;
 	struct bcm43xx_pio_txpacket *packet;
 

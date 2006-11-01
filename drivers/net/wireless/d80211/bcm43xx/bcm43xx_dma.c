@@ -718,7 +718,7 @@ struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_private *bcm,
 					       int for_tx,
 					       int dma64)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_dmaring *ring;
 	int err;
 	int nr_slots;
@@ -1029,7 +1029,7 @@ static void dma_tx_fragment(struct bcm43xx_dmaring *ring,
 			    struct sk_buff *skb,
 			    struct ieee80211_tx_control *ctl)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(ring->bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(ring->bcm);
 	const struct bcm43xx_dma_ops *ops = ring->ops;
 	u8 *header;
 	int slot;
@@ -1102,7 +1102,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
 				 const struct bcm43xx_txstatus *status)
 {
 	const struct bcm43xx_dma_ops *ops;
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_dmaring *ring;
 	struct bcm43xx_dmadesc_generic *desc;
 	struct bcm43xx_dmadesc_meta *meta;

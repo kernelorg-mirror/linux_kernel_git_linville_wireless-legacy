@@ -631,7 +631,7 @@ static int bcm43xx_disable_interrupts_sync(struct bcm43xx_private *bcm)
 static int bcm43xx_read_radioinfo(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u32 radio_id;
 	u16 manufact;
 	u16 version;
@@ -775,7 +775,7 @@ out:
  */
 void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	unsigned int i, max_loop;
 	u16 value;
@@ -1732,7 +1732,7 @@ out:
 
 static void bcm43xx_release_firmware(struct bcm43xx_private *bcm, int force)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	if (bcm->firmware_norelease && !force)
 		return; /* Suspending or controller reset. */
@@ -1748,7 +1748,7 @@ static void bcm43xx_release_firmware(struct bcm43xx_private *bcm, int force)
 
 static int bcm43xx_request_firmware(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u8 rev = bcm->wlcore->rev;
 	int err = 0;
 	int nr;
@@ -1875,7 +1875,7 @@ err_noinitval:
 
 static int bcm43xx_upload_microcode(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	const u32 *data;
 	unsigned int i, len;
 	u16 fwrev, fwpatch, fwdate, fwtime;
@@ -1996,7 +1996,7 @@ err_format:
 
 static int bcm43xx_upload_initvals(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	int err;
 
 	err = bcm43xx_write_initvals(bcm, (struct bcm43xx_initval *)phy->initvals0->data,
@@ -2232,7 +2232,7 @@ static void bcm43xx_chip_cleanup(struct bcm43xx_private *bcm)
 static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	int err, tmp;
 	u32 value32;
 	u16 value16;
@@ -2354,7 +2354,7 @@ static void bcm43xx_wireless_core_cleanup(struct bcm43xx_private *bcm)
 static int bcm43xx_wireless_core_init(struct bcm43xx_private *bcm,
 				      int active_wlcore)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	u32 ucodeflags;
 	int err;
@@ -2472,7 +2472,7 @@ err_chip_cleanup:
 
 static void bcm43xx_periodic_every120sec(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	if (phy->type != BCM43xx_PHYTYPE_G || phy->rev < 2)
 		return;
@@ -2500,7 +2500,7 @@ static void bcm43xx_periodic_every30sec(struct bcm43xx_private *bcm)
 
 static void bcm43xx_periodic_every15sec(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 
 	if (phy->type == BCM43xx_PHYTYPE_G) {
@@ -2696,9 +2696,9 @@ error:
 	return -ENODEV;
 }
 
-static void bcm43xx_init_struct_phyinfo(struct bcm43xx_phyinfo *phy)
+static void bcm43xx_init_struct_phy(struct bcm43xx_phy *phy)
 {
-	/* Initialize a "phyinfo" structure. The structure is already
+	/* Initialize a "phy" structure. The structure is already
 	 * zeroed out.
 	 * This is called on insmod time to initialize members.
 	 */
@@ -2813,7 +2813,7 @@ static int bcm43xx_probe_cores(struct bcm43xx_private *bcm)
 				goto out;
 			}
 			core->priv = priv_80211;
-			bcm43xx_init_struct_phyinfo(&priv_80211->phy);
+			bcm43xx_init_struct_phy(&priv_80211->phy);
 			bcm43xx_init_struct_radioinfo(&priv_80211->radio);
 			break;
 		case SSB_CC_CHIPCOMMON:
@@ -2989,7 +2989,7 @@ static void bcm43xx_security_init(struct bcm43xx_private *bcm)
 	bcm43xx_clear_keys(bcm);
 }
 
-static void prepare_phydata_for_init(struct bcm43xx_phyinfo *phy)
+static void prepare_phydata_for_init(struct bcm43xx_phy *phy)
 {
 	phy->antenna_diversity = 0xFFFF;
 	memset(phy->minlowsig, 0xFF, sizeof(phy->minlowsig));
@@ -3276,9 +3276,9 @@ static void bcm43xx_detach_board(struct bcm43xx_private *bcm)
 	bcm43xx_free_modes(bcm);
 }
 
-static int bcm43xx_read_phyinfo(struct bcm43xx_private *bcm)
+static int bcm43xx_read_phy(struct bcm43xx_private *bcm)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	u16 value;
 	u8 phy_version;
 	u8 phy_type;
@@ -3432,7 +3432,7 @@ bcm->wlcore = bcm->wlcores[i];
 		 */
 		bcm43xx_wireless_core_reset(bcm, (i == 0));
 
-		err = bcm43xx_read_phyinfo(bcm);
+		err = bcm43xx_read_phy(bcm);
 		if (err && (i == 0))
 			goto err_80211_unwind;
 
@@ -3523,7 +3523,7 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 {
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
 	struct bcm43xx_radioinfo *radio;
-	struct bcm43xx_phyinfo *phy;
+	struct bcm43xx_phy *phy;
 	unsigned long flags;
 	int new_phymode = -1;
 	int new_antennadiv = 0;
@@ -4066,7 +4066,7 @@ static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 static void bcm43xx_chip_reset(void *_bcm)
 {
 	struct bcm43xx_private *bcm = _bcm;
-	struct bcm43xx_phyinfo *phy;
+	struct bcm43xx_phy *phy;
 	int err = -ENODEV;
 
 	mutex_lock(&bcm->mutex);

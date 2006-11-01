@@ -204,7 +204,7 @@ u16 ceiling_div(u16 dividend, u16 divisor)
 	return ((dividend + divisor - 1) / divisor);
 }
 
-static void bcm43xx_generate_rts(const struct bcm43xx_phyinfo *phy,
+static void bcm43xx_generate_rts(const struct bcm43xx_phy *phy,
 				 struct bcm43xx_txhdr_fw3 *txhdr,
 				 u16 *flags,
 				 u8 bitrate,
@@ -281,7 +281,7 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 			       const struct ieee80211_tx_control *txctl,
 			       u16 cookie)
 {
-	const struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	const struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	const struct ieee80211_hdr *wireless_header = (const struct ieee80211_hdr *)fragment_data;
 	u16 fctl = le16_to_cpu(wireless_header->frame_control);
 	u8 bitrate;
@@ -368,7 +368,7 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 			       const struct ieee80211_tx_control *txctl,
 			       u16 cookie)
 {
-	const struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	const struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	const struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
 	const struct ieee80211_hdr *wlhdr = (const struct ieee80211_hdr *)fragment_data;
 	int use_encryption = ((!txctl->do_not_encrypt) && (txctl->key_idx >= 0));
@@ -491,7 +491,7 @@ void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
 			    const struct ieee80211_tx_control *txctl,
 			    u16 cookie)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 
 	switch (phy->fw) {
 	case BCM43xx_FW_3:
@@ -514,7 +514,7 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 				   int adjust_2053, int adjust_2050)
 {
 	struct bcm43xx_radioinfo *radio = bcm43xx_current_radio(bcm);
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	s32 tmp;
 
 	switch (radio->version) {
@@ -575,7 +575,7 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 static s8 bcm43xx_rssinoise_postprocess(struct bcm43xx_private *bcm,
 					u8 in_rssi)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
 	s8 ret;
 
 	if (phy->type == BCM43xx_PHYTYPE_A) {

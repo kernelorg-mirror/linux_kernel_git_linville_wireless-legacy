@@ -462,7 +462,7 @@ enum bcm43xx_firmware_compat {
 	BCM43xx_FW_4, /* Firmware from v4.x drivers */
 };
 
-struct bcm43xx_phyinfo {
+struct bcm43xx_phy {
 	/* PHY version number. */
 	u8 version;
 	/* BCM43xx_PHYTYPE_ */
@@ -588,7 +588,7 @@ struct bcm43xx_pio {
 struct bcm43xx_corepriv_80211 {
 	u8 initialized:1;
 	/* PHY device. */
-	struct bcm43xx_phyinfo phy;
+	struct bcm43xx_phy phy;
 	/* Radio device. */
 	struct bcm43xx_radioinfo radio;
 	union {
@@ -833,7 +833,7 @@ struct bcm43xx_dma * bcm43xx_current_dma(struct bcm43xx_private *bcm)
 	return &(bcm43xx_current_80211_priv(bcm)->dma);
 }
 static inline
-struct bcm43xx_phyinfo * bcm43xx_current_phy(struct bcm43xx_private *bcm)
+struct bcm43xx_phy * bcm43xx_current_phy(struct bcm43xx_private *bcm)
 {
 	return &(bcm43xx_current_80211_priv(bcm)->phy);
 }
