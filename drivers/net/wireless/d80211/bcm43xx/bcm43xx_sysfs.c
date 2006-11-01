@@ -26,7 +26,7 @@
 #include "bcm43xx_sysfs.h"
 #include "bcm43xx.h"
 #include "bcm43xx_main.h"
-#include "bcm43xx_radio.h"
+#include "bcm43xx_phy.h"
 
 #include <linux/capability.h>
 
@@ -84,13 +84,13 @@ static ssize_t bcm43xx_attr_interfmode_show(struct device *dev,
 	mutex_lock(&bcm->mutex);
 
 	switch (bcm43xx_current_phy(bcm)->interfmode) {
-	case BCM43xx_RADIO_INTERFMODE_NONE:
+	case BCM43xx_INTERFMODE_NONE:
 		count = snprintf(buf, PAGE_SIZE, "0 (No Interference Mitigation)\n");
 		break;
-	case BCM43xx_RADIO_INTERFMODE_NONWLAN:
+	case BCM43xx_INTERFMODE_NONWLAN:
 		count = snprintf(buf, PAGE_SIZE, "1 (Non-WLAN Interference Mitigation)\n");
 		break;
-	case BCM43xx_RADIO_INTERFMODE_MANUALWLAN:
+	case BCM43xx_INTERFMODE_MANUALWLAN:
 		count = snprintf(buf, PAGE_SIZE, "2 (WLAN Interference Mitigation)\n");
 		break;
 	default:
@@ -117,16 +117,16 @@ static ssize_t bcm43xx_attr_interfmode_store(struct device *dev,
 	mode = get_integer(buf, count);
 	switch (mode) {
 	case 0:
-		mode = BCM43xx_RADIO_INTERFMODE_NONE;
+		mode = BCM43xx_INTERFMODE_NONE;
 		break;
 	case 1:
-		mode = BCM43xx_RADIO_INTERFMODE_NONWLAN;
+		mode = BCM43xx_INTERFMODE_NONWLAN;
 		break;
 	case 2:
-		mode = BCM43xx_RADIO_INTERFMODE_MANUALWLAN;
+		mode = BCM43xx_INTERFMODE_MANUALWLAN;
 		break;
 	case 3:
-		mode = BCM43xx_RADIO_INTERFMODE_AUTOWLAN;
+		mode = BCM43xx_INTERFMODE_AUTOWLAN;
 		break;
 	default:
 		return -EINVAL;

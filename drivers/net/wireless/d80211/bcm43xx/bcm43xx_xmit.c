@@ -28,7 +28,7 @@
 */
 
 #include "bcm43xx_xmit.h"
-#include "bcm43xx_radio.h"
+#include "bcm43xx_phy.h"
 #include "bcm43xx_dma.h"
 #include "bcm43xx_pio.h"
 

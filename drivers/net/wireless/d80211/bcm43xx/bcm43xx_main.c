@@ -44,7 +44,6 @@
 #include "bcm43xx.h"
 #include "bcm43xx_main.h"
 #include "bcm43xx_debugfs.h"
-#include "bcm43xx_radio.h"
 #include "bcm43xx_phy.h"
 #include "bcm43xx_dma.h"
 #include "bcm43xx_pio.h"
@@ -2260,11 +2259,11 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 
 	/* Select initial Interference Mitigation. */
 	tmp = phy->interfmode;
-	phy->interfmode = BCM43xx_RADIO_INTERFMODE_NONE;
+	phy->interfmode = BCM43xx_INTERFMODE_NONE;
 	bcm43xx_radio_set_interference_mitigation(bcm, tmp);
 
 	bcm43xx_phy_set_antenna_diversity(bcm);
-	bcm43xx_radio_set_txantenna(bcm, BCM43xx_RADIO_TXANTENNA_DEFAULT);
+	bcm43xx_radio_set_txantenna(bcm, BCM43xx_ANTENNA_DEFAULT);
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		value16 = bcm43xx_read16(bcm->wlcore, 0x005E);
 		value16 |= 0x0004;
@@ -2505,18 +2504,18 @@ static void bcm43xx_periodic_every15sec(struct bcm43xx_private *bcm)
 			if (!phy->aci_enable && 1 /*TODO: not scanning? */) {
 				if (0 /*TODO: bunch of conditions*/) {
 					bcm43xx_radio_set_interference_mitigation(bcm,
-										  BCM43xx_RADIO_INTERFMODE_MANUALWLAN);
+										  BCM43xx_INTERFMODE_MANUALWLAN);
 				}
 			} else if (1/*TODO*/) {
 				/*
 				if ((aci_average > 1000) && !(bcm43xx_radio_aci_scan(bcm))) {
 					bcm43xx_radio_set_interference_mitigation(bcm,
-										  BCM43xx_RADIO_INTERFMODE_NONE);
+										  BCM43xx_INTERFMODE_NONE);
 				}
 				*/
 			}
 			bcm43xx_mac_enable(bcm);
-		} else if (phy->interfmode == BCM43xx_RADIO_INTERFMODE_NONWLAN &&
+		} else if (phy->interfmode == BCM43xx_INTERFMODE_NONWLAN &&
 			   phy->rev == 1) {
 			//TODO: implement rev1 workaround
 		}
@@ -2699,7 +2698,7 @@ static void bcm43xx_init_struct_phy(struct bcm43xx_phy *phy)
 	 */
 	phy->savedpctlreg = 0xFFFF;
 	spin_lock_init(&phy->lock);
-	phy->interfmode = BCM43xx_RADIO_INTERFMODE_NONE;
+	phy->interfmode = BCM43xx_INTERFMODE_NONE;
 	phy->channel = 0xFF;
 	phy->initial_channel = 0xFF;
 }
@@ -3574,13 +3573,13 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 	/* Select the TX Antenna. */
 	switch (conf->antenna_sel) {
 	case 0: /* default/diversity */
-		new_antennadiv = BCM43xx_RADIO_TXANTENNA_DEFAULT;
+		new_antennadiv = BCM43xx_ANTENNA_DEFAULT;
 		break;
 	case 1: /* Antenna 0 */
-		new_antennadiv = BCM43xx_RADIO_TXANTENNA_0;
+		new_antennadiv = BCM43xx_ANTENNA0;
 		break;
 	case 2: /* Antenna 1 */
-		new_antennadiv = BCM43xx_RADIO_TXANTENNA_1;
+		new_antennadiv = BCM43xx_ANTENNA1;
 		break;
 	default:
 		assert(0);

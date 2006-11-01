@@ -25,9 +25,8 @@
 
 */
 
+#include "bcm43xx.h"
 #include "bcm43xx_vstack.h"
-#include "bcm43xx_phy.h"
-#include "bcm43xx_radio.h"
 #include "bcm43xx_phy.h"
 #include "bcm43xx_tables.h"
 
