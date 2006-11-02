@@ -4,11 +4,11 @@
 
   Transmission (TX/RX) related functions.
 
-  Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>,
-                     Stefano Brivio <st3@riseup.net>
-                     Michael Buesch <mbuesch@freenet.de>
-                     Danny van Dyk <kugelfang@gentoo.org>
-                     Andreas Jaggi <andreas.jaggi@waterwave.ch>
+  Copyright (C) 2005 Martin Langer <martin-langer@gmx.de>
+  Copyright (C) 2005 Stefano Brivio <st3@riseup.net>
+  Copyright (C) 2005, 2006 Michael Buesch <mbuesch@freenet.de>
+  Copyright (C) 2005 Danny van Dyk <kugelfang@gentoo.org>
+  Copyright (C) 2005 Andreas Jaggi <andreas.jaggi@waterwave.ch>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -283,7 +283,6 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 {
 	const struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	const struct ieee80211_hdr *wireless_header = (const struct ieee80211_hdr *)fragment_data;
-	const int use_encryption = (!txctl->do_not_encrypt && txctl->key_idx >= 0);
 	u16 fctl = le16_to_cpu(wireless_header->frame_control);
 	u8 bitrate;
 	u8 fallback_bitrate;
@@ -293,6 +292,9 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 	u16 flags = 0;
 	u16 control = 0;
 	u16 wsec_rate = 0;
+
+	/* No support for HW encryption with v3 firmware. */
+	assert(txctl->do_not_encrypt || txctl->key_idx < 0);
 
 	/* Now construct the TX header. */
 	memset(txhdr, 0, sizeof(*txhdr));
@@ -314,21 +316,6 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 
 	/* Hardware appends FCS. */
 	plcp_fragment_len += FCS_LEN;
-	if (use_encryption) {
-		u16 key_idx = (u16)(txctl->key_idx);
-		struct bcm43xx_key *key = &(bcm->key[key_idx]);
-		int wlhdr_len;
-
-		if (key->enabled) {
-			/* Hardware appends ICV. */
-			plcp_fragment_len += txctl->icv_len;
-
-			wsec_rate |= ((key_idx & 0x000F) << 4);
-			wsec_rate |= key->algorithm;
-			wlhdr_len = ieee80211_get_hdrlen(fctl);
-			memcpy(txhdr->wep_iv, ((u8 *)wireless_header) + wlhdr_len, 4);
-		}
-	}
 	/* Generate the PLCP header and the fallback PLCP header. */
 	bcm43xx_generate_plcp_hdr((struct bcm43xx_plcp_hdr4 *)(&txhdr->plcp),
 				  plcp_fragment_len, bitrate);
@@ -414,19 +401,29 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 		u8 key_idx = (u16)(txctl->key_idx);
 		struct bcm43xx_key *key;
 		int wlhdr_len;
+		size_t iv_len;
 
-		assert(key_idx < ARRAY_SIZE(bcm->key));
+		assert(key_idx < bcm->max_nr_keys);
 		key = &(bcm->key[key_idx]);
+		assert(key->used);
+
 		if (key->enabled) {
 			/* Hardware appends ICV. */
 			plcp_fragment_len += txctl->icv_len;
 
+			/* We must adjust the key index here. We got the "physical"
+			 * key index, but the ucode uses it slightly different.
+			 */
+			if (key_idx >= 4)
+				key_idx -= 4;
 			mac_ctl |= (key_idx << BCM43xx_TX4_MAC_KEYIDX_SHIFT) &
 				   BCM43xx_TX4_MAC_KEYIDX;
 			mac_ctl |= (key->algorithm << BCM43xx_TX4_MAC_KEYALG_SHIFT) &
 				   BCM43xx_TX4_MAC_KEYALG;
 			wlhdr_len = ieee80211_get_hdrlen(fctl);
-			memcpy(txhdr->iv, ((u8 *)wlhdr) + wlhdr_len, 4);
+			iv_len = min((size_t)txctl->iv_len,
+				     ARRAY_SIZE(txhdr->iv));
+			memcpy(txhdr->iv, ((u8 *)wlhdr) + wlhdr_len, iv_len);
 		}
 	}
 	bcm43xx_generate_plcp_hdr((struct bcm43xx_plcp_hdr4 *)(&txhdr->plcp),
@@ -597,11 +594,15 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 {
 	struct ieee80211_rx_status status;
 	struct bcm43xx_plcp_hdr6 *plcp;
+	struct ieee80211_hdr *wlhdr;
+	u16 fctl;
 	u16 phystat0, phystat3, chanstat, mactime;
 	u32 macstat;
 	u16 chanid;
 	u8 jssi;
 	int padding;
+
+	memset(&status, 0, sizeof(status));
 
 	/* Get metadata about the frame from the header. */
 	switch (bcm43xx_current_phy(bcm)->fw) {
@@ -632,13 +633,51 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 		return;
 	}
 
+	if (macstat & BCM43xx_RX_MAC_FCSERR)
+		bcm->ieee_stats.dot11FCSErrorCount++;
+
 	/* Skip PLCP and padding */
 	padding = (macstat & BCM43xx_RX_MAC_PADDING) ? 2 : 0;
 	plcp = (struct bcm43xx_plcp_hdr6 *)(skb->data + padding);
 	skb_pull(skb, sizeof(struct bcm43xx_plcp_hdr6) + padding);
 	/* The skb contains the Wireless Header + payload data now */
+	wlhdr = (struct ieee80211_hdr *)(skb->data);
+	fctl = le16_to_cpu(wlhdr->frame_control);
 
-	memset(&status, 0, sizeof(status));
+	skb_trim(skb, skb->len - FCS_LEN);
+
+	if ((macstat & BCM43xx_RX_MAC_DEC) &&
+	    !(macstat & BCM43xx_RX_MAC_DECERR)) {
+		int wlhdr_len;
+		int iv_len;
+		int icv_len;
+
+		/* Remove PROTECTED flag to mark it as decrypted. */
+		assert(fctl & IEEE80211_FCTL_PROTECTED);
+		fctl &= ~IEEE80211_FCTL_PROTECTED;
+		wlhdr->frame_control = cpu_to_le16(fctl);
+
+		wlhdr_len = ieee80211_get_hdrlen(fctl);
+		if (skb->data[wlhdr_len + 3] & (1 << 5)) {
+			/* The Ext-IV Bit is set in the "KeyID"
+			 * octet of the IV.
+			 */
+			iv_len = 8;
+			icv_len = 8;
+		} else {
+			iv_len = 4;
+			icv_len = 4;
+		}
+
+		/* Remove the IV */
+		memmove(skb->data + iv_len, skb->data, wlhdr_len);
+		skb_pull(skb, iv_len);
+		/* Remove the ICV */
+		skb_trim(skb, skb->len - icv_len);
+
+		status.flag |= RX_FLAG_DECRYPTED;
+	}
+
 	status.ssi = bcm43xx_rssi_postprocess(bcm, jssi,
 					      (phystat0 & BCM43xx_RX_PHYST0_OFDM),
 					      (phystat0 & BCM43xx_RX_PHYST0_GAINCTL),
@@ -684,6 +723,12 @@ void bcm43xx_handle_txstatus(struct bcm43xx_private *bcm,
 		return;
 	if (!status->acked)
 		bcm->ieee_stats.dot11ACKFailureCount++;
+	if (status->rts_count) {
+		if (status->rts_count == 0xF) //FIXME
+			bcm->ieee_stats.dot11RTSFailureCount++;
+		else
+			bcm->ieee_stats.dot11RTSSuccessCount++;
+	}
 
 	if (bcm43xx_using_pio(bcm))
 		bcm43xx_pio_handle_txstatus(bcm, status);
