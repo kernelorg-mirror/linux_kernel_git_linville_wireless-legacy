@@ -48,7 +48,7 @@ static ssize_t show_sta_##name(const struct sta_info *sta, char *buf)	\
 
 #define __STA_ATTR(name)						\
 static struct sta_attribute sta_attr_##name =				\
-	__ATTR(name, S_IRUSR, show_sta_##name, NULL)
+	__ATTR(name, S_IRUGO, show_sta_##name, NULL)
 
 #define STA_ATTR(name, field, format)					\
 		STA_SHOW_##format(name, field)				\
@@ -72,6 +72,8 @@ STA_ATTR(last_txrate, last_txrate, RATE);
 STA_ATTR(tx_retry_failed, tx_retry_failed, LU);
 STA_ATTR(tx_retry_count, tx_retry_count, LU);
 STA_ATTR(last_rssi, last_rssi, D);
+STA_ATTR(last_signal, last_signal, D);
+STA_ATTR(last_noise, last_noise, D);
 STA_ATTR(channel_use, channel_use, D);
 STA_ATTR(wep_weak_iv_count, wep_weak_iv_count, D);
 
@@ -174,6 +176,8 @@ static struct attribute *sta_ktype_attrs[] = {
 	&sta_attr_tx_retry_failed.attr,
 	&sta_attr_tx_retry_count.attr,
 	&sta_attr_last_rssi.attr,
+	&sta_attr_last_signal.attr,
+	&sta_attr_last_noise.attr,
 	&sta_attr_channel_use.attr,
 	&sta_attr_wep_weak_iv_count.attr,
 

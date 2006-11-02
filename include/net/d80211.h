@@ -195,6 +195,8 @@ struct ieee80211_rx_status {
         int channel;
         int phymode;
         int ssi;
+	int signal;
+	int noise;
         int antenna;
         int rate;
         int flag;
@@ -478,6 +480,8 @@ struct ieee80211_hw {
         /* This is the time in us to change channels
          */
         int channel_change_time;
+	/* This is maximum value for rssi reported by this device */
+	int maxssi;
 
 	int num_modes;
 	struct ieee80211_hw_modes *modes;

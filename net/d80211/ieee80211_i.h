@@ -336,6 +336,7 @@ struct ieee80211_local {
 	struct net_device *apdev; /* wlan#ap - management frames (hostapd) */
 	int open_count;
 	int monitors;
+	struct iw_statistics wstats;
 	struct ieee80211_conf conf;
 
 	int dev_index;
