@@ -255,6 +255,9 @@ source "net/netlabel/Kconfig"
 config FIB_RULES
 	bool
 
+config CFG80211
+	tristate
+
 endif   # if NET
 endmenu # Networking
 
