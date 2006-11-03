@@ -2137,26 +2137,31 @@ static void __devexit adm8211_remove(struct pci_dev *pdev)
 static int adm8211_suspend(struct pci_dev *pdev, pm_message_t state)
 {
 	struct net_device *dev = pci_get_drvdata(pdev);
-	netif_device_detach(dev);
+	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
 
-	if (dev->flags & IFF_UP)
-		dev->stop(dev);
+	if (priv->mode != IEEE80211_IF_TYPE_MGMT) {
+		ieee80211_stop_queues(dev);
+		adm8211_stop(dev);
+	}
 
 	pci_save_state(pdev);
-	pci_set_power_state(pdev, PCI_D3hot);
+	pci_set_power_state(pdev, pci_choose_state(pdev, state));
 	return 0;
 }
 
 static int adm8211_resume(struct pci_dev *pdev)
 {
 	struct net_device *dev = pci_get_drvdata(pdev);
+	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+
 	pci_set_power_state(pdev, PCI_D0);
 	pci_restore_state(pdev);
 
-	if (dev->flags & IFF_UP)
-		dev->open(dev);
+	if (priv->mode != IEEE80211_IF_TYPE_MGMT) {
+		adm8211_open(dev);
+		ieee80211_start_queues(dev);
+	}
 
-	netif_device_attach(dev);
 	return 0;
 }
 #endif /* CONFIG_PM */
