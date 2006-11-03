@@ -256,7 +256,7 @@ config FIB_RULES
 	bool
 
 config CFG80211
-	tristate
+	tristate "Improved wireless configuration API"
 
 config CFG80211_WEXT_COMPAT
 	bool "cfg80211 Wireless Extensions compatibility"
