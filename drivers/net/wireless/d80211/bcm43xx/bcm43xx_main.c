@@ -2222,6 +2222,49 @@ static void bcm43xx_rate_memory_init(struct bcm43xx_private *bcm)
 	}
 }
 
+/* Set the TX-Antenna for management frames sent by firmware. */
+static void bcm43xx_mgmtframe_txantenna(struct bcm43xx_private *bcm,
+					int antenna)
+{
+	u16 ant = 0;
+	u16 tmp;
+
+	switch (antenna) {
+	case BCM43xx_ANTENNA0:
+		ant |= BCM43xx_TX4_PHY_ANT0;
+		break;
+	case BCM43xx_ANTENNA1:
+		ant |= BCM43xx_TX4_PHY_ANT1;
+		break;
+	case BCM43xx_ANTENNA_AUTO:
+		ant |= BCM43xx_TX4_PHY_ANTLAST;
+		break;
+	default:
+		assert(0);
+	}
+
+	/* FIXME We also need to set the other flags of the PHY control field somewhere. */
+
+	/* For Beacons */
+	tmp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				 BCM43xx_SHM_SH_BEACPHYCTL);
+	tmp = (tmp & ~BCM43xx_TX4_PHY_ANT) | ant;
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_BEACPHYCTL, tmp);
+	/* For ACK/CTS */
+	tmp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				 BCM43xx_SHM_SH_ACKCTSPHYCTL);
+	tmp = (tmp & ~BCM43xx_TX4_PHY_ANT) | ant;
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_ACKCTSPHYCTL, tmp);
+	/* For Probe Resposes */
+	tmp = bcm43xx_shm_read16(bcm, BCM43xx_SHM_SHARED,
+				 BCM43xx_SHM_SH_PRPHYCTL);
+	tmp = (tmp & ~BCM43xx_TX4_PHY_ANT) | ant;
+	bcm43xx_shm_write16(bcm, BCM43xx_SHM_SHARED,
+			    BCM43xx_SHM_SH_PRPHYCTL, tmp);
+}
+
 /* This is the opposite of bcm43xx_chip_init() */
 static void bcm43xx_chip_cleanup(struct bcm43xx_private *bcm)
 {
@@ -2271,8 +2314,9 @@ static int bcm43xx_chip_init(struct bcm43xx_private *bcm)
 	phy->interfmode = BCM43xx_INTERFMODE_NONE;
 	bcm43xx_radio_set_interference_mitigation(bcm, tmp);
 
-	bcm43xx_phy_set_antenna_diversity(bcm);
-	bcm43xx_radio_set_txantenna(bcm, BCM43xx_ANTENNA_DEFAULT);
+	bcm43xx_set_rx_antenna(bcm, BCM43xx_ANTENNA_DEFAULT);
+	bcm43xx_mgmtframe_txantenna(bcm, BCM43xx_ANTENNA_DEFAULT);
+
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		value16 = bcm43xx_read16(bcm->wlcore, 0x005E);
 		value16 |= 0x0004;
@@ -2988,7 +3032,6 @@ static void prepare_phydata_for_init(struct bcm43xx_private *bcm,
 {
 	int i;
 
-	phy->antenna_diversity = 0xFFFF;
 	memset(phy->minlowsig, 0xFF, sizeof(phy->minlowsig));
 	memset(phy->minlowsigpos, 0, sizeof(phy->minlowsigpos));
 
@@ -3516,8 +3559,23 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 	struct bcm43xx_phy *phy;
 	unsigned long flags;
 	int new_phymode = -1;
-	int new_antennadiv = 0;
+	int antenna = -1;
 	int err = 0;
+
+	switch (conf->antenna_sel) {
+	case 0: /* default/diversity */
+		antenna = BCM43xx_ANTENNA_DEFAULT;
+		break;
+	case 1: /* Antenna 0 */
+		antenna = BCM43xx_ANTENNA0;
+		break;
+	case 2: /* Antenna 1 */
+		antenna = BCM43xx_ANTENNA1;
+		break;
+	default:
+		assert(0);
+	}
+
 
 	mutex_lock(&bcm->mutex);
 	spin_lock_irqsave(&bcm->irq_lock, flags);
@@ -3580,29 +3638,13 @@ static int bcm43xx_net_config(struct net_device *net_dev,
 				& ~BCM43xx_SBF_NO_SSID_BCAST);
 	}
 
-	/* Select the TX Antenna. */
-	switch (conf->antenna_sel) {
-	case 0: /* default/diversity */
-		new_antennadiv = BCM43xx_ANTENNA_DEFAULT;
-		break;
-	case 1: /* Antenna 0 */
-		new_antennadiv = BCM43xx_ANTENNA0;
-		break;
-	case 2: /* Antenna 1 */
-		new_antennadiv = BCM43xx_ANTENNA1;
-		break;
-	default:
-		assert(0);
-	}
-	if (new_antennadiv != phy->antenna_diversity) {
-		phy->antenna_diversity = new_antennadiv;
-		bcm43xx_phy_set_antenna_diversity(bcm);
-	}
+	/* Antennas for RX and management frame TX. */
+	bcm43xx_mgmtframe_txantenna(bcm, antenna);
+	bcm43xx_set_rx_antenna(bcm, antenna);
 
 	/* Update templates for AP mode. */
-	if (bcm43xx_is_mode(bcm, IEEE80211_IF_TYPE_AP)) {
+	if (bcm43xx_is_mode(bcm, IEEE80211_IF_TYPE_AP))
 		bcm43xx_set_beacon_int(bcm, conf->beacon_int);
-	}
 
 out_unlock:
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);

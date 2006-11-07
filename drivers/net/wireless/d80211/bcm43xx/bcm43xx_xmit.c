@@ -327,8 +327,19 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 		control |= BCM43xx_TXHDRCTL_OFDM;
 	if (bcm->short_preamble)
 		control |= BCM43xx_TXHDRCTL_SHORT_PREAMBLE;
-	control |= (phy->antenna_diversity << BCM43xx_TXHDRCTL_ANTENNADIV_SHIFT)
-		   & BCM43xx_TXHDRCTL_ANTENNADIV_MASK;
+	switch (txctl->antenna_sel) {
+	case 0:
+		control |= BCM43xx_TX4_PHY_ANTLAST;
+		break;
+	case 1:
+		control |= BCM43xx_TX4_PHY_ANT0;
+		break;
+	case 2:
+		control |= BCM43xx_TX4_PHY_ANT1;
+		break;
+	default:
+		assert(0);
+	}
 
 	/* Set the FLAGS field */
 	if (!txctl->no_ack)

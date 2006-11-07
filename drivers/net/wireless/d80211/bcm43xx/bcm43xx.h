@@ -490,7 +490,6 @@ struct bcm43xx_phy {
 	u8 aci_wlan_automatic:1;
 	u8 aci_hw_rssi:1;
 
-	u16 antenna_diversity;
 	u16 savedpctlreg;
 	u16 minlowsig[2];
 	u16 minlowsigpos[2];

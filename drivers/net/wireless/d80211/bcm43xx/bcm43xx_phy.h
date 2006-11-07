@@ -20,14 +20,20 @@
 
 /* OFDM (A) PHY Registers */
 #define BCM43xx_PHY_BBANDCFG		BCM43xx_PHY_OFDM(0x01)	/* Baseband config */
+#define  BCM43xx_PHY_BBANDCFG_RXANT	0x180			/* RX Antenna selection */
+#define  BCM43xx_PHY_BBANDCFG_RXANT_SHIFT	7
 #define BCM43xx_PHY_PWRDOWN		BCM43xx_PHY_OFDM(0x03)	/* Powerdown */
 #define BCM43xx_PHY_CRSTHRES1		BCM43xx_PHY_OFDM(0x06)	/* CRS Threshold 1 */
 #define BCM43xx_PHY_LNAHPFCTL		BCM43xx_PHY_OFDM(0x1C)	/* LNA/HPF control */
+#define BCM43xx_PHY_ADIVRELATED		BCM43xx_PHY_OFDM(0x27)	/* FIXME rename */
 #define BCM43xx_PHY_CRS0		BCM43xx_PHY_OFDM(0x29)
 #define BCM43xx_PHY_ANTDWELL		BCM43xx_PHY_OFDM(0x2B)	/* Antenna dwell */
+#define  BCM43xx_PHY_ANTDWELL_AUTODIV1	0x0100			/* Automatic RX diversity start antenna */
 #define BCM43xx_PHY_ENCORE		BCM43xx_PHY_OFDM(0x49)	/* "Encore" (RangeMax / BroadRange) */
 #define  BCM43xx_PHY_ENCORE_EN		0x0200			/* Encore enable */
 #define BCM43xx_PHY_LMS			BCM43xx_PHY_OFDM(0x55)
+#define BCM43xx_PHY_OFDM61		BCM43xx_PHY_OFDM(0x61)	/* FIXME rename */
+#define  BCM43xx_PHY_OFDM61_10		0x0010			/* FIXME rename */
 #define BCM43xx_PHY_IQBAL		BCM43xx_PHY_OFDM(0x69)	/* I/Q balance */
 #define BCM43xx_PHY_OTABLECTL		BCM43xx_PHY_OFDM(0x72)	/* OFDM table control (see below) */
 #define  BCM43xx_PHY_OTABLEOFF		0x03FF			/* OFDM table offset (see below) */
@@ -40,6 +46,7 @@
 #define BCM43xx_PHY_ANTWRSETT		BCM43xx_PHY_OFDM(0x8C)	/* Antenna WR settle */
 #define  BCM43xx_PHY_ANTWRSETT_ARXDIV	0x2000			/* Automatic RX diversity enabled */
 #define BCM43xx_PHY_CLIPPWRDOWNT	BCM43xx_PHY_OFDM(0x93)	/* Clip powerdown threshold */
+#define BCM43xx_PHY_OFDM9B		BCM43xx_PHY_OFDM(0x9B)	/* FIXME rename */
 #define BCM43xx_PHY_N1P1GAIN		BCM43xx_PHY_OFDM(0xA0)
 #define BCM43xx_PHY_P1P2GAIN		BCM43xx_PHY_OFDM(0xA1)
 #define BCM43xx_PHY_N1N2GAIN		BCM43xx_PHY_OFDM(0xA2)
@@ -58,6 +65,7 @@
 #define BCM43xx_PHY_GAIN_LTBASE		BCM43xx_PHY_OFDM(0x3C0)	/* Gain lookup table base */
 
 /* CCK (B) PHY Registers */
+#define BCM43xx_PHY_CCKBBANDCFG		BCM43xx_PHY_BASE(0x01)	/* Contains antenna 0/1 control bit */
 #define BCM43xx_PHY_PGACTL		BCM43xx_PHY_BASE(0x15)	/* PGA control */
 #define  BCM43xx_PHY_PGACTL_LPF		0x1000			/* Low pass filter (?) */
 #define  BCM43xx_PHY_PGACTL_LOWBANDW	0x0040			/* Low bandwidth flag */
@@ -152,7 +160,8 @@ enum {
 	BCM43xx_ANTENNA_AUTO1,	/* Automatic, starting with antenna 1 */
 	BCM43xx_ANTENNA_AUTO0,	/* Automatic, starting with antenna 0 */
 
-	BCM43xx_ANTENNA_DEFAULT = BCM43xx_ANTENNA_AUTO0,
+	BCM43xx_ANTENNA_AUTO	= BCM43xx_ANTENNA_AUTO0,
+	BCM43xx_ANTENNA_DEFAULT = BCM43xx_ANTENNA_AUTO,
 };
 
 enum {
@@ -184,7 +193,8 @@ void bcm43xx_phy_write(struct bcm43xx_private *bcm, u16 offset, u16 val);
 int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_private *bcm);
 int bcm43xx_phy_init(struct bcm43xx_private *bcm);
 
-void bcm43xx_phy_set_antenna_diversity(struct bcm43xx_private *bcm);
+void bcm43xx_set_rx_antenna(struct bcm43xx_private *bcm, int antenna);
+
 void bcm43xx_phy_calibrate(struct bcm43xx_private *bcm);
 int bcm43xx_phy_connect(struct bcm43xx_private *bcm, int connect);
 
@@ -255,8 +265,6 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
 u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_private *bcm);
 u16 bcm43xx_default_radio_attenuation(struct bcm43xx_private *bcm);
 u16 bcm43xx_default_txctl1(struct bcm43xx_private *bcm);
-
-void bcm43xx_radio_set_txantenna(struct bcm43xx_private *bcm, u32 val);
 
 void bcm43xx_radio_clear_tssi(struct bcm43xx_private *bcm);
 
