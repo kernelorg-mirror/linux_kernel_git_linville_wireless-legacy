@@ -529,7 +529,7 @@ static int cfg80211_wx_set_essid(struct net_device *net_dev,
 		goto out;
 	}
 
-	err = -EINVAL;
+	err = -ENOSYS;
 	if (!drv->ops->configure || !drv->ops->get_config_valid)
 		goto out;
 	if (!(drv->ops->get_config_valid(drv->priv, net_dev)
