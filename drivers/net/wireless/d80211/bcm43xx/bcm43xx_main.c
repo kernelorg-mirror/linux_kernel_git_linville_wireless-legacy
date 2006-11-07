@@ -49,7 +49,6 @@
 #include "bcm43xx_pio.h"
 #include "bcm43xx_power.h"
 #include "bcm43xx_sysfs.h"
-#include "bcm43xx_ethtool.h"
 #include "bcm43xx_xmit.h"
 #include "bcm43xx_sysfs.h"
 #include "bcm43xx_lo.h"
@@ -3816,19 +3815,6 @@ static int bcm43xx_net_get_stats(struct net_device *net_dev,
 	return 0;
 }
 
-#ifdef CONFIG_NET_POLL_CONTROLLER
-static void bcm43xx_net_poll_controller(struct net_device *net_dev)
-{
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
-	unsigned long flags;
-
-	local_irq_save(flags);
-	if (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZED)
-		bcm43xx_interrupt_handler(bcm->irq, bcm);
-	local_irq_restore(flags);
-}
-#endif /* CONFIG_NET_POLL_CONTROLLER */
-
 static int bcm43xx_net_open(struct net_device *net_dev)
 {
 	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
@@ -3957,15 +3943,6 @@ static void bcm43xx_set_multicast_list(struct net_device *net_dev,
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
 }
 
-/* Initialization of struct net_device, just after allocation. */
-static void bcm43xx_netdev_setup(struct net_device *net_dev)
-{
-#ifdef CONFIG_NET_POLL_CONTROLLER
-	net_dev->poll_controller = bcm43xx_net_poll_controller;
-#endif
-	SET_ETHTOOL_OPS(net_dev, &bcm43xx_ethtool_ops);
-}
-
 static int bcm43xx_init_private(struct bcm43xx_private *bcm,
 				struct net_device *net_dev,
 				struct pci_dev *pci_dev,
@@ -4026,7 +4003,7 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 	ieee->conf_tx = bcm43xx_net_conf_tx;
 	ieee->wep_include_iv = 1;
 
-	net_dev = ieee80211_alloc_hw(sizeof(*bcm), bcm43xx_netdev_setup);
+	net_dev = ieee80211_alloc_hw(sizeof(*bcm), NULL);
 	if (!net_dev) {
 		printk(KERN_ERR PFX
 		       "could not allocate ieee80211 device %s\n",
