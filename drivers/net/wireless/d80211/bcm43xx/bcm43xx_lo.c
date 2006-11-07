@@ -943,9 +943,11 @@ static void lo_measure(struct bcm43xx_private *bcm)
 static int do_validate_loctl(struct bcm43xx_private *bcm,
 			     struct bcm43xx_loctl *control)
 {
+	const int is_initializing = (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZING);
+
 	if (unlikely(abs(control->v0) > 16 ||
 		     abs(control->v1) > 16 ||
-		     control->used)) {
+		     (is_initializing && control->used))) {
 		printk(KERN_ERR PFX "ERROR: LO control pair validation failed "
 				    "(first: %d, second: %d, used %u)\n",
 		       control->v0, control->v1, control->used);
