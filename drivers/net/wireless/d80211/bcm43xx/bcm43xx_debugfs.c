@@ -285,7 +285,7 @@ void bcm43xx_debugfs_add_device(struct bcm43xx_private *bcm)
 {
 	struct bcm43xx_dfsentry *e;
 	struct bcm43xx_txstatus_log *log;
-	char devdir[IFNAMSIZ];
+	char devdir[16];
 
 	assert(bcm);
 	e = kzalloc(sizeof(*e), GFP_KERNEL);
@@ -308,7 +308,7 @@ void bcm43xx_debugfs_add_device(struct bcm43xx_private *bcm)
 
 	bcm->dfsentry = e;
 
-	strncpy(devdir, bcm->net_dev->name, ARRAY_SIZE(devdir));
+	snprintf(devdir, sizeof(devdir), "wiphy%d", bcm->ieee->index);
 	e->subdir = debugfs_create_dir(devdir, fs.root);
 	e->dentry_tsf = debugfs_create_file("tsf", 0666, e->subdir,
 	                                    bcm, &tsf_fops);

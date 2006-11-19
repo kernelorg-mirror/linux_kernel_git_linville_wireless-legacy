@@ -50,7 +50,6 @@
 #include "bcm43xx_pio.h"
 #include "bcm43xx_power.h"
 #include "bcm43xx_sysfs.h"
-#include "bcm43xx_ethtool.h"
 #include "bcm43xx_xmit.h"
 #include "bcm43xx_sysfs.h"
 
@@ -114,8 +113,8 @@ MODULE_PARM_DESC(fwpostfix, "Postfix for the .fw files to load.");
 //#define DEBUG_ENABLE_PCILOG
 
 
-static int bcm43xx_net_stop(struct net_device *net_dev);
-static int bcm43xx_net_open(struct net_device *net_dev);
+static int bcm43xx_net_stop(struct ieee80211_hw *hw);
+static int bcm43xx_net_open(struct ieee80211_hw *hw);
 
 /* Detailed list maintained at:
  * http://openfacts.berlios.de/index-en.phtml?title=Bcm43xxDevices
@@ -2571,7 +2570,7 @@ static void bcm43xx_periodic_work_handler(void *d)
 		/* Periodic work will take a long time, so we want it to
 		 * be preemtible.
 		 */
-		ieee80211_stop_queues(bcm->net_dev);
+		ieee80211_stop_queues(bcm->ieee);
 		spin_lock_irqsave(&bcm->irq_lock, flags);
 		bcm43xx_mac_suspend(bcm);
 		if (bcm43xx_using_pio(bcm))
@@ -2595,7 +2594,7 @@ static void bcm43xx_periodic_work_handler(void *d)
 		if (bcm43xx_using_pio(bcm))
 			bcm43xx_pio_thaw_txqueues(bcm);
 		bcm43xx_mac_enable(bcm);
-		ieee80211_start_queues(bcm->net_dev);
+		ieee80211_start_queues(bcm->ieee);
 	}
 	mmiowb();
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
@@ -2846,19 +2845,19 @@ static void bcm43xx_chipset_detach(struct bcm43xx_private *bcm)
 
 static void bcm43xx_free_modes(struct bcm43xx_private *bcm)
 {
-	struct ieee80211_hw *ieee = bcm->ieee;
+	struct ieee80211_hw *hw = bcm->ieee;
 	int i;
 
-	for (i = 0; i < ieee->num_modes; i++) {
-		kfree(ieee->modes[i].channels);
-		kfree(ieee->modes[i].rates);
+	for (i = 0; i < hw->num_modes; i++) {
+		kfree(hw->modes[i].channels);
+		kfree(hw->modes[i].rates);
 	}
-	kfree(ieee->modes);
-	ieee->modes = NULL;
-	ieee->num_modes = 0;
+	kfree(hw->modes);
+	hw->modes = NULL;
+	hw->num_modes = 0;
 }
 
-static int bcm43xx_append_mode(struct ieee80211_hw *ieee,
+static int bcm43xx_append_mode(struct ieee80211_hw *hw,
 			       int mode_id,
 			       int nr_channels,
 			       const struct ieee80211_channel *channels,
@@ -2870,7 +2869,7 @@ static int bcm43xx_append_mode(struct ieee80211_hw *ieee,
 	struct ieee80211_hw_modes *mode;
 	int err = -ENOMEM;
 
-	mode = &(ieee->modes[ieee->num_modes]);
+	mode = &(hw->modes[hw->num_modes]);
 
 	mode->mode = mode_id;
 	mode->num_channels = nr_channels;
@@ -2891,7 +2890,7 @@ static int bcm43xx_append_mode(struct ieee80211_hw *ieee,
 		       sizeof(*rates2) * nr_rates2);
 	}
 
-	ieee->num_modes++;
+	hw->num_modes++;
 	err = 0;
 out:
 	return err;
@@ -2904,17 +2903,17 @@ err_free_channels:
 static int bcm43xx_setup_modes(struct bcm43xx_private *bcm)
 {
 	int err = -ENOMEM;
-	struct ieee80211_hw *ieee = bcm->ieee;
+	struct ieee80211_hw *hw = bcm->ieee;
 	struct ssb_core *core;
 	struct bcm43xx_corepriv_80211 *wlpriv;
 	int i, nr_modes;
 
 	nr_modes = bcm->nr_80211_available;
-	ieee->modes = kzalloc(sizeof(*(ieee->modes)) * nr_modes,
+	hw->modes = kzalloc(sizeof(*(hw->modes)) * nr_modes,
 			      GFP_KERNEL);
-	if (!ieee->modes)
+	if (!hw->modes)
 		goto out;
-	ieee->num_modes = 0;
+	hw->num_modes = 0;
 
 	for (i = 0; i < bcm->nr_80211_available; i++) {
 		core = bcm->wlcores[i];
@@ -3115,7 +3114,7 @@ int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
 		return -ESRCH; /* No such PHYTYPE on this board. */
 
 	/* Disable all network traffic. */
-	ieee80211_stop_queues(bcm->net_dev);
+	ieee80211_stop_queues(bcm->ieee);
 
 	if (bcm->wlcore) {
 		/* We already selected a wl core in the past.
@@ -3178,11 +3177,11 @@ bcm->wlcore = active_core;
 		goto error;
 
 	bcm43xx_macfilter_clear(bcm, BCM43xx_MACFILTER_ASSOC);
-	bcm43xx_macfilter_set(bcm, BCM43xx_MACFILTER_SELF, (u8 *)(bcm->net_dev->dev_addr));
+	bcm43xx_macfilter_set(bcm, BCM43xx_MACFILTER_SELF, (u8 *)(bcm->ieee->perm_addr));
 	bcm43xx_security_init(bcm);
 	bcm43xx_measure_channel_change_time(bcm);
-	ieee80211_update_hw(bcm->net_dev, bcm->ieee);
-	ieee80211_start_queues(bcm->net_dev);
+	ieee80211_update_hw(bcm->ieee);
+	ieee80211_start_queues(bcm->ieee);
 
 	/* Let's go! Be careful after enabling the IRQs.
 	 * Don't switch cores, for example.
@@ -3327,9 +3326,9 @@ static int bcm43xx_ssb_suspend(struct ssb *ssb)
 	int err;
 	struct bcm43xx_private *bcm = ssb_to_bcm43xx(ssb);
 
-	ieee80211_stop_queues(bcm->net_dev);
+	ieee80211_stop_queues(bcm->ieee);
 
-	err = bcm43xx_net_stop(bcm->net_dev);
+	err = bcm43xx_net_stop(bcm->ieee);
 	if (!err)
 		mutex_lock(&bcm->mutex);
 
@@ -3342,7 +3341,7 @@ static int bcm43xx_ssb_resume(struct ssb *ssb)
 	struct bcm43xx_private *bcm = ssb_to_bcm43xx(ssb);
 
 	mutex_unlock(&bcm->mutex);
-	err = bcm43xx_net_open(bcm->net_dev);
+	err = bcm43xx_net_open(bcm->ieee);
 
 	return err;
 }
@@ -3350,7 +3349,6 @@ static int bcm43xx_ssb_resume(struct ssb *ssb)
 static int bcm43xx_attach_board(struct bcm43xx_private *bcm,
 				struct pci_dev *pci_dev)
 {
-	struct net_device *net_dev = bcm->net_dev;
 	int err;
 	int i;
 	u32 coremask;
@@ -3374,7 +3372,6 @@ static int bcm43xx_attach_board(struct bcm43xx_private *bcm,
 		err = -EIO;
 		goto err_pci_release;
 	}
-	net_dev->base_addr = (unsigned long)mmio;
 
 	err = ssb_init(&bcm->ssb, pci_dev, mmio,
 		       bcm43xx_ssb_suspend,
@@ -3447,9 +3444,9 @@ bcm->wlcore = bcm->wlcores[i];
 
 	/* Set the MAC address in the networking subsystem */
 	if (is_valid_ether_addr(bcm->sprom.r1.et1mac))
-		memcpy(bcm->net_dev->dev_addr, bcm->sprom.r1.et1mac, 6);
+		memcpy(bcm->ieee->perm_addr, bcm->sprom.r1.et1mac, 6);
 	else
-		memcpy(bcm->net_dev->dev_addr, bcm->sprom.r1.il0mac, 6);
+		memcpy(bcm->ieee->perm_addr, bcm->sprom.r1.il0mac, 6);
 	bcm43xx_setup_modes(bcm);
 
 	assert(err == 0);
@@ -3476,12 +3473,12 @@ err_pci_disable:
 	goto out;
 }
 
-/* hard_start_xmit() callback in struct ieee80211_device */
-static int bcm43xx_net_hard_start_xmit(struct net_device *net_dev,
+/* hard_start_xmit() callback in struct ieee80211_ops */
+static int bcm43xx_net_hard_start_xmit(struct ieee80211_hw *hw,
 				       struct sk_buff *skb,
 				       struct ieee80211_tx_control *ctl)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	int err = -ENODEV;
 	unsigned long flags;
 
@@ -3499,9 +3496,9 @@ static int bcm43xx_net_hard_start_xmit(struct net_device *net_dev,
 	return NETDEV_TX_OK;
 }
 
-static int bcm43xx_net_reset(struct net_device *net_dev)
+static int bcm43xx_net_reset(struct ieee80211_hw *hw)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 
 	spin_lock_irqsave(&bcm->irq_lock, flags);
@@ -3511,10 +3508,10 @@ static int bcm43xx_net_reset(struct net_device *net_dev)
 	return 0;
 }
 
-static int bcm43xx_net_config(struct net_device *net_dev,
+static int bcm43xx_net_config(struct ieee80211_hw *hw,
 			      struct ieee80211_conf *conf)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	struct bcm43xx_radioinfo *radio;
 	struct bcm43xx_phyinfo *phy;
 	unsigned long flags;
@@ -3617,13 +3614,13 @@ out_unlock_mutex:
 	return err;
 }
 
-static int bcm43xx_net_set_key(struct net_device *net_dev,
+static int bcm43xx_net_set_key(struct ieee80211_hw *hw,
 			       set_key_cmd cmd,
 			       u8 *addr,
 			       struct ieee80211_key_conf *key,
 			       int aid)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 	u8 algorithm;
 	u8 index;
@@ -3736,17 +3733,17 @@ out:
 	return err;
 }
 
-static int bcm43xx_net_conf_tx(struct net_device *net_dev,
+static int bcm43xx_net_conf_tx(struct ieee80211_hw *hw,
 			       int queue,
 			       const struct ieee80211_tx_queue_params *params)
 {
 	return 0;
 }
 
-static int bcm43xx_net_get_tx_stats(struct net_device *net_dev,
+static int bcm43xx_net_get_tx_stats(struct ieee80211_hw *hw,
 				    struct ieee80211_tx_queue_stats *stats)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 	int err = -ENODEV;
 
@@ -3763,10 +3760,10 @@ static int bcm43xx_net_get_tx_stats(struct net_device *net_dev,
 	return err;
 }
 
-static int bcm43xx_net_get_stats(struct net_device *net_dev,
+static int bcm43xx_net_get_stats(struct ieee80211_hw *hw,
 				 struct ieee80211_low_level_stats *stats)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 
 	spin_lock_irqsave(&bcm->irq_lock, flags);
@@ -3776,29 +3773,16 @@ static int bcm43xx_net_get_stats(struct net_device *net_dev,
 	return 0;
 }
 
-#ifdef CONFIG_NET_POLL_CONTROLLER
-static void bcm43xx_net_poll_controller(struct net_device *net_dev)
+static int bcm43xx_net_open(struct ieee80211_hw *hw)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
-	unsigned long flags;
-
-	local_irq_save(flags);
-	if (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZED)
-		bcm43xx_interrupt_handler(bcm->irq, bcm);
-	local_irq_restore(flags);
-}
-#endif /* CONFIG_NET_POLL_CONTROLLER */
-
-static int bcm43xx_net_open(struct net_device *net_dev)
-{
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 
 	return bcm43xx_init_board(bcm);
 }
 
-static int bcm43xx_net_stop(struct net_device *net_dev)
+static int bcm43xx_net_stop(struct ieee80211_hw *hw)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	int err;
 
 	if (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZED) {
@@ -3811,10 +3795,10 @@ static int bcm43xx_net_stop(struct net_device *net_dev)
 	return 0;
 }
 
-static int bcm43xx_add_interface(struct net_device *net_dev,
+static int bcm43xx_add_interface(struct ieee80211_hw *hw,
 				 struct ieee80211_if_init_conf *conf)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 	int err = -EOPNOTSUPP;
 
@@ -3851,10 +3835,10 @@ out_unlock:
 	return err;
 }
 
-static void bcm43xx_remove_interface(struct net_device *net_dev,
+static void bcm43xx_remove_interface(struct ieee80211_hw *hw,
 				     struct ieee80211_if_init_conf *conf)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 
 	mutex_lock(&bcm->mutex);
@@ -3876,11 +3860,11 @@ static void bcm43xx_remove_interface(struct net_device *net_dev,
 		MAC_ARG(conf->mac_addr));
 }
 
-static int bcm43xx_config_interface(struct net_device *net_dev,
+static int bcm43xx_config_interface(struct ieee80211_hw *hw,
 				    int if_id,
 				    struct ieee80211_if_conf *conf)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 
 	mutex_lock(&bcm->mutex);
@@ -3901,11 +3885,11 @@ static int bcm43xx_config_interface(struct net_device *net_dev,
 	return 0;
 }
 
-static void bcm43xx_set_multicast_list(struct net_device *net_dev,
+static void bcm43xx_set_multicast_list(struct ieee80211_hw *hw,
 				       unsigned short netflags,
 				       int mc_count)
 {
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = bcm43xx_priv(hw);
 	unsigned long flags;
 
 	spin_lock_irqsave(&bcm->irq_lock, flags);
@@ -3917,22 +3901,11 @@ static void bcm43xx_set_multicast_list(struct net_device *net_dev,
 	spin_unlock_irqrestore(&bcm->irq_lock, flags);
 }
 
-/* Initialization of struct net_device, just after allocation. */
-static void bcm43xx_netdev_setup(struct net_device *net_dev)
-{
-#ifdef CONFIG_NET_POLL_CONTROLLER
-	net_dev->poll_controller = bcm43xx_net_poll_controller;
-#endif
-	SET_ETHTOOL_OPS(net_dev, &bcm43xx_ethtool_ops);
-}
-
 static int bcm43xx_init_private(struct bcm43xx_private *bcm,
-				struct net_device *net_dev,
-				struct pci_dev *pci_dev,
-				struct ieee80211_hw *ieee)
+				struct ieee80211_hw *hw,
+				struct pci_dev *pci_dev)
 {
-	bcm->ieee = ieee;
-	bcm->net_dev = net_dev;
+	bcm->ieee = hw;
 	bcm->bad_frames_preempt = modparam_bad_frames_preempt;
 	spin_lock_init(&bcm->irq_lock);
 	spin_lock_init(&bcm->leds_lock);
@@ -3947,12 +3920,27 @@ static int bcm43xx_init_private(struct bcm43xx_private *bcm,
 	return 0;
 }
 
+static struct ieee80211_ops bcm43xx_hw_ops = {
+	.tx = bcm43xx_net_hard_start_xmit,
+	.open = bcm43xx_net_open,
+	.stop = bcm43xx_net_stop,
+	.add_interface = bcm43xx_add_interface,
+	.remove_interface = bcm43xx_remove_interface,
+	.reset = bcm43xx_net_reset,
+	.config = bcm43xx_net_config,
+	.config_interface = bcm43xx_config_interface,
+	.set_multicast_list = bcm43xx_set_multicast_list,
+	.set_key = bcm43xx_net_set_key,
+	.get_stats = bcm43xx_net_get_stats,
+	.get_tx_stats = bcm43xx_net_get_tx_stats,
+	.conf_tx = bcm43xx_net_conf_tx,
+};
+
 static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 				      const struct pci_device_id *ent)
 {
-	struct net_device *net_dev;
+	struct ieee80211_hw *hw;
 	struct bcm43xx_private *bcm;
-	struct ieee80211_hw *ieee;
 	int err = -ENOMEM;
 
 #ifdef DEBUG_SINGLE_DEVICE_ONLY
@@ -3960,52 +3948,36 @@ static int __devinit bcm43xx_init_one(struct pci_dev *pdev,
 		return -ENODEV;
 #endif
 
-	ieee = kzalloc(sizeof(*ieee), GFP_KERNEL);
-	if (!ieee)
-		goto out;
-	ieee->version = IEEE80211_VERSION;
-	ieee->name = KBUILD_MODNAME;
-	ieee->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
-		      IEEE80211_HW_MONITOR_DURING_OPER |
-		      IEEE80211_HW_DEVICE_HIDES_WEP |
-		      IEEE80211_HW_WEP_INCLUDE_IV;
-	ieee->maxssi = BCM43xx_RX_MAX_SSI;
-	ieee->tx = bcm43xx_net_hard_start_xmit;
-	ieee->open = bcm43xx_net_open;
-	ieee->stop = bcm43xx_net_stop;
-	ieee->add_interface = bcm43xx_add_interface;
-	ieee->remove_interface = bcm43xx_remove_interface;
-	ieee->reset = bcm43xx_net_reset;
-	ieee->config = bcm43xx_net_config;
-	ieee->config_interface = bcm43xx_config_interface;
-	ieee->set_multicast_list = bcm43xx_set_multicast_list;
-	ieee->set_key = bcm43xx_net_set_key;
-	ieee->get_stats = bcm43xx_net_get_stats;
-	ieee->queues = 1;
-	ieee->get_tx_stats = bcm43xx_net_get_tx_stats;
-	ieee->conf_tx = bcm43xx_net_conf_tx;
-
-	net_dev = ieee80211_alloc_hw(sizeof(*bcm), bcm43xx_netdev_setup);
-	if (!net_dev) {
+	hw = ieee80211_alloc_hw(sizeof(*bcm), &bcm43xx_hw_ops);
+	if (!hw) {
 		printk(KERN_ERR PFX
 		       "could not allocate ieee80211 device %s\n",
 		       pci_name(pdev));
-		goto err_free_ieee;
+		return -ENOMEM;
 	}
-	/* initialize the bcm43xx_private struct */
-	bcm = bcm43xx_priv(net_dev);
-	memset(bcm, 0, sizeof(*bcm));
-	err = bcm43xx_init_private(bcm, net_dev, pdev, ieee);
-	if (err)
-		goto err_free_netdev;
 
-	pci_set_drvdata(pdev, net_dev);
-	SET_NETDEV_DEV(net_dev, &pdev->dev);
+	/* fill hw info */
+	hw->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
+		       IEEE80211_HW_MONITOR_DURING_OPER |
+		       IEEE80211_HW_DEVICE_HIDES_WEP |
+		       IEEE80211_HW_WEP_INCLUDE_IV;
+	hw->maxssi = BCM43xx_RX_MAX_SSI;
+	hw->queues = 1;
+	hw->dev = &pdev->dev;
+
+	/* initialize the bcm43xx_private struct */
+	bcm = bcm43xx_priv(hw);
+	memset(bcm, 0, sizeof(*bcm));
+	err = bcm43xx_init_private(bcm, hw, pdev);
+	if (err)
+		goto err_free_hw;
+
+	pci_set_drvdata(pdev, bcm);
 
 	err = bcm43xx_attach_board(bcm, pdev);
 	if (err)
-		goto err_free_netdev;
-	err = ieee80211_register_hw(net_dev, ieee);
+		goto err_free_hw;
+	err = ieee80211_register_hw(hw);
 	if (err)
 		goto err_detach_board;
 
@@ -4017,28 +3989,24 @@ out:
 
 err_detach_board:
 	bcm43xx_detach_board(bcm);
-err_free_netdev:
-	ieee80211_free_hw(net_dev);
-err_free_ieee:
-	kfree(ieee);
+err_free_hw:
+	ieee80211_free_hw(hw);
 	goto out;
 }
 
 static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 {
-	struct net_device *net_dev = pci_get_drvdata(pdev);
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
-	struct ieee80211_hw *ieee = bcm->ieee;
+	struct bcm43xx_private *bcm = pci_get_drvdata(pdev);
+	struct ieee80211_hw *hw = bcm->ieee;
 
 	bcm43xx_debugfs_remove_device(bcm);
 
-	ieee80211_unregister_hw(net_dev);
+	ieee80211_unregister_hw(hw);
 	bcm43xx_detach_board(bcm);
 	if (bcm->cached_beacon)
 		kfree_skb(bcm->cached_beacon);
 	bcm->cached_beacon = NULL;
-	ieee80211_free_hw(net_dev);
-	kfree(ieee);
+	ieee80211_free_hw(hw);
 }
 
 /* Hard-reset the chip. Do not call this directly.
@@ -4082,13 +4050,12 @@ void bcm43xx_controller_restart(struct bcm43xx_private *bcm, const char *reason)
 
 static int bcm43xx_suspend(struct pci_dev *pdev, pm_message_t state)
 {
-	struct net_device *net_dev = pci_get_drvdata(pdev);
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = pci_get_drvdata(pdev);
 	int err;
 
 	dprintk(KERN_INFO PFX "Suspending...\n");
 
-	ieee80211_stop_queues(bcm->net_dev);
+	ieee80211_stop_queues(bcm->ieee);
 	bcm->was_initialized = 0;
 	if (bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZED) {
 		bcm->was_initialized = 1;
@@ -4114,8 +4081,7 @@ static int bcm43xx_suspend(struct pci_dev *pdev, pm_message_t state)
 
 static int bcm43xx_resume(struct pci_dev *pdev)
 {
-	struct net_device *net_dev = pci_get_drvdata(pdev);
-	struct bcm43xx_private *bcm = bcm43xx_priv(net_dev);
+	struct bcm43xx_private *bcm = pci_get_drvdata(pdev);
 	int err;
 
 	dprintk(KERN_INFO PFX "Resuming...\n");
@@ -4133,7 +4099,7 @@ static int bcm43xx_resume(struct pci_dev *pdev)
 		printk(KERN_ERR PFX "Resume failed!\n");
 		return err;
 	}
-	ieee80211_start_queues(bcm->net_dev);
+	ieee80211_start_queues(bcm->ieee);
 
 	dprintk(KERN_INFO PFX "Device resumed.\n");
 

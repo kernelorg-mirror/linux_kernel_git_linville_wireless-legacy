@@ -724,7 +724,7 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 	}
 
 	bcm->stats.last_rx = jiffies;
-	ieee80211_rx_irqsafe(bcm->net_dev, skb, &status);
+	ieee80211_rx_irqsafe(bcm->ieee, skb, &status);
 }
 
 void bcm43xx_handle_txstatus(struct bcm43xx_private *bcm,

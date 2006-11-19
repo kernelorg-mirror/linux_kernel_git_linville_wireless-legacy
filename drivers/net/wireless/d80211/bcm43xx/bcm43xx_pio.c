@@ -503,7 +503,7 @@ void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
 	if (status->acked)
 		packet->txstat.flags |= IEEE80211_TX_STATUS_ACK;
 	packet->txstat.retry_count = status->frame_count - 1;
-	ieee80211_tx_status_irqsafe(bcm->net_dev, packet->skb,
+	ieee80211_tx_status_irqsafe(bcm->ieee, packet->skb,
 				    &(packet->txstat));
 	packet->skb = NULL;
 

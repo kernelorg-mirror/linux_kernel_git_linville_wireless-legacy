@@ -525,7 +525,6 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 				 ring->rx_buffersize, 0);
 	meta->skb = skb;
 	meta->dmaaddr = dmaaddr;
-	skb->dev = ring->bcm->net_dev;
 
 	ring->ops->fill_descriptor(ring, desc, dmaaddr,
 				   ring->rx_buffersize, 0, 0, 0);
@@ -1091,7 +1090,7 @@ int bcm43xx_dma_tx(struct bcm43xx_private *bcm,
 	ring->nr_tx_packets++;
 	if (free_slots(ring) < SLOTS_PER_PACKET) {
 		/* FIXME: we currently only have one queue */
-		ieee80211_stop_queue(bcm->net_dev, 0);
+		ieee80211_stop_queue(bcm->ieee, 0);
 		ring->stopped = 1;
 	}
 
@@ -1130,7 +1129,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
 			if (status->acked)
 				meta->txstat.flags |= IEEE80211_TX_STATUS_ACK;
 			meta->txstat.retry_count = status->frame_count - 1;
-			ieee80211_tx_status_irqsafe(bcm->net_dev, meta->skb, &(meta->txstat));
+			ieee80211_tx_status_irqsafe(bcm->ieee, meta->skb, &(meta->txstat));
 			/* skb is freed by ieee80211_tx_status_irqsafe() */
 		} else {
 			/* No need to call free_descriptor_buffer here, as
@@ -1151,7 +1150,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
 	if (ring->stopped) {
 		assert(free_slots(ring) >= SLOTS_PER_PACKET);
 		/* FIXME: we currently only have one queue */
-		ieee80211_wake_queue(bcm->net_dev, 0);
+		ieee80211_wake_queue(bcm->ieee, 0);
 		ring->stopped = 0;
 	}
 }
