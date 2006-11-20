@@ -11,6 +11,7 @@
 #define D80211_H
 
 #include <linux/kernel.h>
+#include <linux/if_ether.h>
 #include <linux/skbuff.h>
 #include <linux/wireless.h>
 #include <linux/device.h>
@@ -438,6 +439,9 @@ struct ieee80211_hw {
 	/* The rest is information about your hardware */
 
 	struct device *dev;
+
+	/* permanent mac address */
+	u8 perm_addr[ETH_ALEN];
 
 	/* TODO: frame_type 802.11/802.3, sw_encryption requirements */
 
