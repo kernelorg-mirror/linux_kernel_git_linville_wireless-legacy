@@ -593,8 +593,8 @@ int ieee80211_set_hw_encryption(struct net_device *dev,
 				struct ieee80211_key *key);
 
 /* ieee80211_scan.c */
-void ieee80211_init_scan(struct net_device *dev);
-void ieee80211_stop_scan(struct net_device *dev);
+void ieee80211_init_scan(struct ieee80211_local *local);
+void ieee80211_stop_scan(struct ieee80211_local *local);
 
 
 

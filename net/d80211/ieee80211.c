@@ -2266,7 +2266,7 @@ static int ieee80211_open(struct net_device *dev)
 				local->hw->remove_interface(dev, &conf);
 			return res;
 		}
-		ieee80211_init_scan(local->mdev);
+		ieee80211_init_scan(local);
 	}
         local->open_count++;
 
@@ -2303,7 +2303,7 @@ static int ieee80211_stop(struct net_device *dev)
 
 	local->open_count--;
         if (local->open_count == 0) {
-		ieee80211_stop_scan(local->mdev);
+		ieee80211_stop_scan(local);
 		dev_close(local->mdev);
 		if (local->apdev)
 			dev_close(local->apdev);
