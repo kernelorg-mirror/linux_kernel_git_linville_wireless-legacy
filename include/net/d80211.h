@@ -528,9 +528,6 @@ struct ieee80211_hw {
  * about supported hardware features and to pass function pointers to callback
  * functions. */
 struct ieee80211_ops {
-	/* Driver name */
-	char *name;
-
 	/* Handler that 802.11 module calls for each transmitted frame.
 	 * skb contains the buffer starting from the IEEE 802.11 header.
 	 * The low-level driver should send the frame out based on
