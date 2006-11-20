@@ -11,10 +11,9 @@
 #define D80211_H
 
 #include <linux/kernel.h>
-#include <linux/if_ether.h>
-#include <linux/netdevice.h>
 #include <linux/skbuff.h>
 #include <linux/wireless.h>
+#include <linux/device.h>
 #include "d80211_shared.h"
 
 /* Note! Only ieee80211_tx_status_irqsafe() and ieee80211_rx_irqsafe() can be
@@ -424,14 +423,21 @@ typedef enum {
 	SET_KEY, DISABLE_KEY, REMOVE_ALL_KEYS,
 } set_key_cmd;
 
-/* Configuration block used by the low-level driver to tell the 802.11 code
- * about supported hardware features and to pass function pointers to callback
- * functions. */
+/* This is driver-visible part of the per-hw state the stack keeps.
+ * If you change something in here, call ieee80211_update_hw() to
+ * notify the stack about the change. */
 struct ieee80211_hw {
-	int version; /* IEEE80211_VERSION */
+	/* these are assigned by d80211, don't write */
+	int index;
+	struct ieee80211_conf conf;
 
-	/* Driver name */
-	char *name;
+	/* Pointer to the private area that was
+	 * allocated with this struct for you. */
+	void *priv;
+
+	/* The rest is information about your hardware */
+
+	struct device *dev;
 
 	/* TODO: frame_type 802.11/802.3, sw_encryption requirements */
 
@@ -509,25 +515,37 @@ struct ieee80211_hw {
 	int num_modes;
 	struct ieee80211_hw_modes *modes;
 
+	/* Number of available hardware TX queues for data packets.
+	 * WMM requires at least four queues. */
+	int queues;
+};
+
+/* Configuration block used by the low-level driver to tell the 802.11 code
+ * about supported hardware features and to pass function pointers to callback
+ * functions. */
+struct ieee80211_ops {
+	/* Driver name */
+	char *name;
+
 	/* Handler that 802.11 module calls for each transmitted frame.
 	 * skb contains the buffer starting from the IEEE 802.11 header.
 	 * The low-level driver should send the frame out based on
 	 * configuration in the TX control data. */
-	int (*tx)(struct net_device *dev, struct sk_buff *skb,
+	int (*tx)(struct ieee80211_hw *hw, struct sk_buff *skb,
 		  struct ieee80211_tx_control *control);
 
 	/* Handler for performing hardware reset. */
-	int (*reset)(struct net_device *dev);
+	int (*reset)(struct ieee80211_hw *hw);
 
 	/* Handler that is called when any netdevice attached to the hardware
 	 * device is set UP for the first time. This can be used, e.g., to
 	 * enable interrupts and beacon sending. */
-	int (*open)(struct net_device *dev);
+	int (*open)(struct ieee80211_hw *hw);
 
 	/* Handler that is called when the last netdevice attached to the
 	 * hardware device is set DOWN. This can be used, e.g., to disable
 	 * interrupts and beacon sending. */
-	int (*stop)(struct net_device *dev);
+	int (*stop)(struct ieee80211_hw *hw);
 
 	/* Handler for asking a driver if a new interface can be added (or,
 	 * more exactly, set UP). If the handler returns zero, the interface
@@ -539,28 +557,30 @@ struct ieee80211_hw {
 	 * if this is the first device added. At least one of the open()
 	 * open() and add_interface() callbacks has to be assigned. If
 	 * add_interface() is NULL, one STA interface is permitted only. */
-	int (*add_interface)(struct net_device *dev,
+	int (*add_interface)(struct ieee80211_hw *hw,
 			     struct ieee80211_if_init_conf *conf);
 
 	/* Notify a driver that an interface is going down. The stop() handler
 	 * is called prior to this if this is a last interface. */
-	void (*remove_interface)(struct net_device *dev,
+	void (*remove_interface)(struct ieee80211_hw *hw,
 				 struct ieee80211_if_init_conf *conf);
 
 	/* Handler for configuration requests. IEEE 802.11 code calls this
 	 * function to change hardware configuration, e.g., channel. */
-	int (*config)(struct net_device *dev, struct ieee80211_conf *conf);
+	int (*config)(struct ieee80211_hw *hw, struct ieee80211_conf *conf);
 
 	/* Handler for configuration requests related to interfaces (e.g.
 	 * BSSID). */
-	int (*config_interface)(struct net_device *dev, int if_id,
-				struct ieee80211_if_conf *conf);
+	int (*config_interface)(struct ieee80211_hw *hw,
+				int if_id, struct ieee80211_if_conf *conf);
 
-	/* ieee80211 drivers must assign this instead of the callback in
-	 * &struct net_device. dev->flags, dev->mc_count and dev->mc_list must
-	 * not be used; use passed parameters and ieee80211_get_mc_list_item()
-	 * instead. */
-	void (*set_multicast_list)(struct net_device *dev,
+	/* ieee80211 drivers do not have access to the &struct net_device
+	 * that is (are) connected with their device. Hence (and because
+	 * we need to combine the multicast lists and flags for multiple
+	 * virtual interfaces), they cannot assign set_multicast_list.
+	 * The parameters here replace dev->flags and dev->mc_count,
+	 * dev->mc_list is replaced by calling ieee80211_get_mc_list_item. */
+	void (*set_multicast_list)(struct ieee80211_hw *hw,
 				   unsigned short flags, int mc_count);
 
 	/* Set TIM bit handler. If the hardware/firmware takes care of beacon
@@ -568,7 +588,7 @@ struct ieee80211_hw {
 	 * low-level to set (or clear if set==0) TIM bit for the given aid. If
 	 * host system is used to generate beacons, this handler is not used
 	 * and low-level driver should set it to NULL. */
-	int (*set_tim)(struct net_device *dev, int aid, int set);
+	int (*set_tim)(struct ieee80211_hw *hw, int aid, int set);
 
 	/* Set encryption key. IEEE 802.11 module calls this function to set
 	 * encryption keys. addr is ff:ff:ff:ff:ff:ff for default keys and
@@ -576,21 +596,21 @@ struct ieee80211_hw {
 	 * to help low-level driver in selecting which key->hw_key_idx to use
 	 * for this key. TX control data will use the hw_key_idx selected by
 	 * the low-level driver. */
-	int (*set_key)(struct net_device *dev, set_key_cmd cmd, u8 *addr,
-                       struct ieee80211_key_conf *key, int aid);
+	int (*set_key)(struct ieee80211_hw *hw, set_key_cmd cmd,
+		       u8 *addr, struct ieee80211_key_conf *key, int aid);
 
 	/* Set TX key index for default/broadcast keys. This is needed in cases
 	 * where wlan card is doing full WEP/TKIP encapsulation (wep_include_iv
 	 * is not set), in other cases, this function pointer can be set to
 	 * NULL since the IEEE 802. 11 module takes care of selecting the key
 	 * index for each TX frame. */
-	int (*set_key_idx)(struct net_device *dev, int idx);
+	int (*set_key_idx)(struct ieee80211_hw *hw, int idx);
 
 	/* Enable/disable IEEE 802.1X. This item requests wlan card to pass
 	 * unencrypted EAPOL-Key frames even when encryption is configured.
 	 * If the wlan card does not require such a configuration, this
 	 * function pointer can be set to NULL. */
-	int (*set_ieee8021x)(struct net_device *dev, int use_ieee8021x);
+	int (*set_ieee8021x)(struct ieee80211_hw *hw, int use_ieee8021x);
 
 	/* Set port authorization state (IEEE 802.1X PAE) to be authorized
 	 * (authorized=1) or unauthorized (authorized=0). This function can be
@@ -598,57 +618,62 @@ struct ieee80211_hw {
 	 * 80211.o module will anyway filter frames based on authorization
 	 * state, so this function pointer can be NULL if low-level driver does
 	 * not require event notification about port state changes. */
-	int (*set_port_auth)(struct net_device *dev, u8 *addr, int authorized);
+	int (*set_port_auth)(struct ieee80211_hw *hw, u8 *addr,
+			     int authorized);
 
         /* Ask the hardware to do a passive scan on a new channel. The hardware
          * will do what ever is required to nicely leave the current channel
          * including transmit any CTS packets, etc. */
-        int (*passive_scan)(struct net_device *dev, int state,
+	int (*passive_scan)(struct ieee80211_hw *hw, int state,
                             struct ieee80211_scan_conf *conf);
 
 	/* Ask the hardware to service the scan request, no need to start
 	 * the scan state machine in stack. */
-	int (*hw_scan)(struct net_device *dev, u8 *ssid, size_t len);
+	int (*hw_scan)(struct ieee80211_hw *hw, u8 *ssid, size_t len);
 
         /* return low-level statistics */
-	int (*get_stats)(struct net_device *dev,
+	int (*get_stats)(struct ieee80211_hw *hw,
 			 struct ieee80211_low_level_stats *stats);
 
         /* Enable/disable test modes; mode = IEEE80211_TEST_* */
-	int (*test_mode)(struct net_device *dev, int mode);
+	int (*test_mode)(struct ieee80211_hw *hw, int mode);
 
 	/* Configuration of test parameters */
-	int (*test_param)(struct net_device *dev, int param, int value);
+	int (*test_param)(struct ieee80211_hw *hw, int param, int value);
 
         /* For devices that generate their own beacons and probe response
          * or association responses this updates the state of privacy_invoked
          * returns 0 for success or an error number */
-        int (*set_privacy_invoked)(struct net_device *dev,
-                                   int privacy_invoked);
+	int (*set_privacy_invoked)(struct ieee80211_hw *hw,
+				   int privacy_invoked);
 
 	/* For devices that have internal sequence counters, allow 802.11
 	 * code to access the current value of a counter */
-	int (*get_sequence_counter)(struct net_device *dev,
+	int (*get_sequence_counter)(struct ieee80211_hw *hw,
 	                            u8* addr, u8 keyidx, u8 txrx,
 				    u32* iv32, u16* iv16);
 
 	/* Configuration of RTS threshold (if device needs it) */
-	int (*set_rts_threshold)(struct net_device *dev, u32 value);
+	int (*set_rts_threshold)(struct ieee80211_hw *hw, u32 value);
 
-	/* Configuration of fragmentation threshold (if device needs it) */
-	int (*set_frag_threshold)(struct net_device *dev, u32 value);
+	/* Configuration of fragmentation threshold.
+	 * Assign this if the device does fragmentation by itself,
+	 * if this method is assigned then the stack will not do
+	 * fragmentation. */
+	int (*set_frag_threshold)(struct ieee80211_hw *hw, u32 value);
 
 	/* Configuration of retry limits (if device needs it) */
-	int (*set_retry_limit)(struct net_device *dev, u32 short_retry,
-			       u32 long_retr);
+	int (*set_retry_limit)(struct ieee80211_hw *hw,
+			       u32 short_retry, u32 long_retr);
 
 	/* Number of STAs in STA table notification (NULL = disabled) */
-	void (*sta_table_notification)(struct net_device *dev, int num_sta);
+	void (*sta_table_notification)(struct ieee80211_hw *hw,
+				       int num_sta);
 
 	/* Configure TX queue parameters (EDCF (aifs, cw_min, cw_max),
 	 * bursting) for a hardware TX queue.
 	 * queue = IEEE80211_TX_QUEUE_*. */
-	int (*conf_tx)(struct net_device *dev, int queue,
+	int (*conf_tx)(struct ieee80211_hw *hw, int queue,
 		       const struct ieee80211_tx_queue_params *params);
 
 	/* Get statistics of the current TX queue status. This is used to get
@@ -657,54 +682,46 @@ struct ieee80211_hw {
 	 * (count). This information is used for WMM to find out which TX
 	 * queues have room for more packets and by hostapd to provide
 	 * statistics about the current queueing state to external programs. */
-	int (*get_tx_stats)(struct net_device *dev,
+	int (*get_tx_stats)(struct ieee80211_hw *hw,
 			    struct ieee80211_tx_queue_stats *stats);
-
-	/* Number of available hardware TX queues for data packets.
-	 * WMM requires at least four queues. */
-	int queues;
 
 	/* Get the current TSF timer value from firmware/hardware. Currently,
 	 * this is only used for IBSS mode debugging and, as such, is not a
 	 * required function. */
-	u64 (*get_tsf)(struct net_device *dev);
+	u64 (*get_tsf)(struct ieee80211_hw *hw);
 
 	/* Reset the TSF timer and allow firmware/hardware to synchronize with
 	 * other STAs in the IBSS. This is only used in IBSS mode. This
 	 * function is optional if the firmware/hardware takes full care of
 	 * TSF synchronization. */
-	void (*reset_tsf)(struct net_device *dev);
+	void (*reset_tsf)(struct ieee80211_hw *hw);
 
 	/* Setup beacon data for IBSS beacons. Unlike access point (Master),
 	 * IBSS uses a fixed beacon frame which is configured using this
 	 * function. This handler is required only for IBSS mode. */
-	int (*beacon_update)(struct net_device *dev, struct sk_buff *skb,
+	int (*beacon_update)(struct ieee80211_hw *hw,
+			     struct sk_buff *skb,
 			     struct ieee80211_tx_control *control);
 
 	/* Determine whether the last IBSS beacon was sent by us. This is
 	 * needed only for IBSS mode and the result of this function is used to
 	 * determine whether to reply to Probe Requests. */
-	int (*tx_last_beacon)(struct net_device *dev);
+	int (*tx_last_beacon)(struct ieee80211_hw *hw);
 };
 
 /* Allocate a new hardware device. This must be called once for each
  * hardware device. The returned pointer must be used to refer to this
  * device when calling other functions. 802.11 code allocates a private data
  * area for the low-level driver. The size of this area is given as
- * priv_data_len. ieee80211_dev_hw_data() is used to get a pointer to the
- * private data area.
- *
- * Note: in this version of the interface the returned pointer is struct
- * net_device *. This may change in the future and low-level driver should
- * not refer the device data directly to remain compatible with the future
- * versions of the interface. */
-struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
-				      void (*setup)(struct net_device *));
+ * priv_data_len.
+ */
+struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
+					struct ieee80211_ops *ops);
 
 /* Register hardware device to the IEEE 802.11 code and kernel. Low-level
  * drivers must call this function before using any other IEEE 802.11
  * function. */
-int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw);
+int ieee80211_register_hw(struct ieee80211_hw *hw);
 
 /* driver can use this and ieee80211_get_rx_led_name to get the
  * name of the registered LEDs after ieee80211_register_hw
@@ -715,44 +732,45 @@ int ieee80211_register_hw(struct net_device *dev, struct ieee80211_hw *hw);
  * the user can still change it/turn off the LED etc.
  */
 #ifdef CONFIG_D80211_LEDS
-extern char *__ieee80211_get_tx_led_name(struct net_device *dev);
-extern char *__ieee80211_get_rx_led_name(struct net_device *dev);
+extern char *__ieee80211_get_tx_led_name(struct ieee80211_hw *hw);
+extern char *__ieee80211_get_rx_led_name(struct ieee80211_hw *hw);
 #endif
-static inline char *ieee80211_get_tx_led_name(struct net_device *dev)
+static inline char *ieee80211_get_tx_led_name(struct ieee80211_hw *hw)
 {
 #ifdef CONFIG_D80211_LEDS
-	return __ieee80211_get_tx_led_name(dev);
+	return __ieee80211_get_tx_led_name(hw);
 #else
 	return NULL;
 #endif
 }
 
-static inline char *ieee80211_get_rx_led_name(struct net_device *dev)
+static inline char *ieee80211_get_rx_led_name(struct ieee80211_hw *hw)
 {
 #ifdef CONFIG_D80211_LEDS
-	return __ieee80211_get_rx_led_name(dev);
+	return __ieee80211_get_rx_led_name(hw);
 #else
 	return NULL;
 #endif
 }
 
-/* This function is allowed to update hardware configuration (e.g., list of
- * supported operation modes and rates). */
-int ieee80211_update_hw(struct net_device *dev, struct ieee80211_hw *hw);
+/* Call this function if you changed the hardware description after
+ * ieee80211_register_hw */
+int ieee80211_update_hw(struct ieee80211_hw *hw);
 
 /* Unregister a hardware device. This function instructs 802.11 code to free
  * allocated resources and unregister netdevices from the kernel. */
-void ieee80211_unregister_hw(struct net_device *dev);
+void ieee80211_unregister_hw(struct ieee80211_hw *hw);
 
-/* Free allocated net_device including private data of a driver. */
-void ieee80211_free_hw(struct net_device *dev);
+/* Free everything that was allocated including private data of a driver. */
+void ieee80211_free_hw(struct ieee80211_hw *hw);
 
 /* Receive frame callback function. The low-level driver uses this function to
  * send received frames to the IEEE 802.11 code. Receive buffer (skb) must
  * start with IEEE 802.11 header. */
-void __ieee80211_rx(struct net_device *dev, struct sk_buff *skb,
+void __ieee80211_rx(struct ieee80211_hw *hw, struct sk_buff *skb,
 		    struct ieee80211_rx_status *status);
-void ieee80211_rx_irqsafe(struct net_device *dev, struct sk_buff *skb,
+void ieee80211_rx_irqsafe(struct ieee80211_hw *hw,
+			  struct sk_buff *skb,
 			  struct ieee80211_rx_status *status);
 
 /* Transmit status callback function. The low-level driver must call this
@@ -762,15 +780,16 @@ void ieee80211_rx_irqsafe(struct net_device *dev, struct sk_buff *skb,
  * control algorithm. In order to maintain all statistics, this function is
  * recommended to be called after each frame, including multicast/broadcast, is
  * sent. */
-void ieee80211_tx_status(struct net_device *dev, struct sk_buff *skb,
+void ieee80211_tx_status(struct ieee80211_hw *hw,
+			 struct sk_buff *skb,
 			 struct ieee80211_tx_status *status);
-void ieee80211_tx_status_irqsafe(struct net_device *dev, struct sk_buff *skb,
+void ieee80211_tx_status_irqsafe(struct ieee80211_hw *hw,
+				 struct sk_buff *skb,
 				 struct ieee80211_tx_status *status);
 
 /**
  * ieee80211_beacon_get - beacon generation function
- * @dev: pointer to &struct net_device as obtained from
- *	ieee80211_alloc_hw().
+ * @hw: pointer obtained from ieee80211_alloc_hw().
  * @if_id: interface ID from &struct ieee80211_if_init_conf.
  * @control: will be filled with information needed to send this beacon.
  *
@@ -781,13 +800,13 @@ void ieee80211_tx_status_irqsafe(struct net_device *dev, struct sk_buff *skb,
  * hardware interrupt). Returned skb is used only once and low-level driver
  * is responsible of freeing it.
  */
-struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int if_id,
-				      struct ieee80211_tx_control *control);
+struct sk_buff *ieee80211_beacon_get(struct ieee80211_hw *hw,
+				     int if_id,
+				     struct ieee80211_tx_control *control);
 
 /**
  * ieee80211_get_buffered_bc - accessing buffered broadcast and multicast frames
- * @dev: pointer to &struct net_device as obtained from
- *	ieee80211_alloc_hw().
+ * @hw: pointer as obtained from ieee80211_alloc_hw().
  * @if_id: interface ID from &struct ieee80211_if_init_conf.
  * @control: will be filled with information needed to send returned frame.
  *
@@ -807,13 +826,13 @@ struct sk_buff * ieee80211_beacon_get(struct net_device *dev, int if_id,
  * use common code for all beacons.
  */
 struct sk_buff *
-ieee80211_get_buffered_bc(struct net_device *dev, int if_id,
+ieee80211_get_buffered_bc(struct ieee80211_hw *hw, int if_id,
 			  struct ieee80211_tx_control *control);
 
 /* Low level drivers that have their own MLME and MAC indicate
  * the aid for an associating station with this call */
-int ieee80211_set_aid_for_sta(struct net_device *dev, u8 *peer_address,
-			      u16 aid);
+int ieee80211_set_aid_for_sta(struct ieee80211_hw *hw,
+			      u8 *peer_address, u16 aid);
 
 
 /* Given an sk_buff with a raw 802.11 header at the data pointer this function
@@ -835,50 +854,45 @@ typedef enum {
 	NETIF_ATTACH, NETIF_DETACH, NETIF_START, NETIF_STOP, NETIF_WAKE,
 	NETIF_IS_STOPPED, NETIF_UPDATE_TX_START
 } Netif_Oper;
-int ieee80211_netif_oper(struct net_device *dev, Netif_Oper op);
+int ieee80211_netif_oper(struct ieee80211_hw *hw, Netif_Oper op);
 
 /**
  * ieee80211_wake_queue - wake specific queue
- * @dev: pointer to &struct net_device as obtained from
- *	ieee80211_alloc_hw().
+ * @hw: pointer as obtained from ieee80211_alloc_hw().
  * @queue: queue number (counted from zero).
  *
  * Drivers should use this function instead of netif_wake_queue.
  */
-void ieee80211_wake_queue(struct net_device *dev, int queue);
+void ieee80211_wake_queue(struct ieee80211_hw *hw, int queue);
 
 /**
  * ieee80211_stop_queue - stop specific queue
- * @dev: pointer to &struct net_device as obtained from
- *	ieee80211_alloc_hw().
+ * @hw: pointer as obtained from ieee80211_alloc_hw().
  * @queue: queue number (counted from zero).
  *
  * Drivers should use this function instead of netif_stop_queue.
  */
-void ieee80211_stop_queue(struct net_device *dev, int queue);
+void ieee80211_stop_queue(struct ieee80211_hw *hw, int queue);
 
 /**
  * ieee80211_start_queues - start all queues
- * @dev: pointer to &struct net_device as obtained from
- *	ieee80211_alloc_hw().
+ * @hw: pointer to as obtained from ieee80211_alloc_hw().
  *
  * Drivers should use this function instead of netif_start_queue.
  */
-void ieee80211_start_queues(struct net_device *dev);
+void ieee80211_start_queues(struct ieee80211_hw *hw);
 
 /**
  * ieee80211_stop_queues - stop all queues
- * @dev: pointer to $struct net_device as obtained from
- *       ieee80211_alloc_hw().
+ * @hw: pointer as obtained from ieee80211_alloc_hw().
  *
  * Drivers should use this function instead of netif_stop_queue.
  */
-void ieee80211_stop_queues(struct net_device *dev);
+void ieee80211_stop_queues(struct ieee80211_hw *hw);
 
 /**
  * ieee80211_get_mc_list_item - iteration over items in multicast list
- * @dev: pointer to &struct net_device as obtained from
- *	ieee80211_alloc_hw().
+ * @hw: pointer as obtained from ieee80211_alloc_hw().
  * @prev: value returned by previous call to ieee80211_get_mc_list_item() or
  *	NULL to start a new iteration.
  * @ptr: pointer to buffer of void * type for internal usage of
@@ -889,30 +903,19 @@ void ieee80211_stop_queues(struct net_device *dev);
  * value returned by previous call in @prev. Don't alter *@ptr during
  * iteration. When there are no more items, NULL is returned.
  */
-struct dev_mc_list *ieee80211_get_mc_list_item(struct net_device *dev,
-					       struct dev_mc_list *prev,
-					       void **ptr);
-
-/*
- * Function to get hardware configuration information
- * by the low level driver should it need it.
- */
-struct ieee80211_conf *
-ieee80211_get_hw_conf(struct net_device *dev);
+struct dev_mc_list *
+ieee80211_get_mc_list_item(struct ieee80211_hw *hw,
+			   struct dev_mc_list *prev,
+			   void **ptr);
 
 /* called by driver to notify scan status completed */
-void ieee80211_scan_completed(struct net_device *dev);
-
-/* Return a pointer to the low-level private data area for the given device. */
-void * ieee80211_dev_hw_data(struct net_device *dev);
-/* Return a pointer to network statistics data area for the given device. */
-void * ieee80211_dev_stats(struct net_device *dev);
+void ieee80211_scan_completed(struct ieee80211_hw *hw);
 
 /* Function to indicate Radar Detection. The low level driver must call this
  * function to indicate the presence of radar in the current channel.
  * Additionally the radar type also could be sent */
-int  ieee80211_radar_status(struct net_device *dev, int channel, int radar,
-			    int radar_type);
+int  ieee80211_radar_status(struct ieee80211_hw *hw, int channel,
+			    int radar, int radar_type);
 
 /* Test modes */
 enum {

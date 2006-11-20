@@ -70,7 +70,7 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 		snprintf(ndev->name, IFNAMSIZ, "%s", name);
 	}
 
-	memcpy(ndev->dev_addr, dev->dev_addr, ETH_ALEN);
+	memcpy(ndev->dev_addr, local->mdev->dev_addr, ETH_ALEN);
 	ndev->base_addr = dev->base_addr;
 	ndev->irq = dev->irq;
 	ndev->mem_start = dev->mem_start;
@@ -224,8 +224,8 @@ void ieee80211_if_reinit(struct net_device *dev)
 		/* The interface is down at the moment, so there is not
 		 * really much point in disabling the keys at this point. */
 		memset(addr, 0xff, ETH_ALEN);
-		if (local->hw->set_key)
-			local->hw->set_key(dev, DISABLE_KEY, addr,
+		if (local->ops->set_key)
+			local->ops->set_key(dev, DISABLE_KEY, addr,
 					   local->keys[i], 0);
 #endif
 		ieee80211_key_free(sdata->keys[i]);

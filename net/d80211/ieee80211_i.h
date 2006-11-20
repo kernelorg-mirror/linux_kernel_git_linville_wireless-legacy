@@ -329,16 +329,19 @@ struct ieee80211_sub_if_data {
 #define IEEE80211_DEV_TO_SUB_IF(dev) netdev_priv(dev)
 
 struct ieee80211_local {
-	struct ieee80211_hw *hw;
-	void *hw_priv;
+	/* embed the driver visible part.
+	 * don't cast (use the static inlines below), but we keep
+	 * it first anyway so they become a no-op */
+	struct ieee80211_hw hw;
+
+	struct ieee80211_ops *ops;
+
 	struct net_device *mdev; /* wmaster# - "master" 802.11 device */
 	struct net_device *apdev; /* wlan#ap - management frames (hostapd) */
 	int open_count;
 	int monitors;
 	struct iw_statistics wstats;
-	struct ieee80211_conf conf;
 
-	int dev_index;
 	struct class_device class_dev;
 
 	enum {
@@ -532,6 +535,18 @@ struct ieee80211_local {
 	int user_space_mlme;
 };
 
+static inline struct ieee80211_local *hw_to_local(
+	struct ieee80211_hw *hw)
+{
+	return container_of(hw, struct ieee80211_local, hw);
+}
+
+static inline struct ieee80211_hw *local_to_hw(
+	struct ieee80211_local *local)
+{
+	return &local->hw;
+}
+
 enum ieee80211_link_state_t {
 	IEEE80211_LINK_STATE_XOFF = 0,
 	IEEE80211_LINK_STATE_PENDING,
@@ -581,6 +596,7 @@ void ieee80211_if_mgmt_setup(struct net_device *dev);
 void ieee80211_if_shutdown(struct net_device *dev);
 int ieee80211_init_rate_ctrl_alg(struct ieee80211_local *local,
 				 const char *name);
+struct net_device_stats *ieee80211_dev_stats(struct net_device *dev);
 
 /* ieee80211_ioctl.c */
 int ieee80211_ioctl(struct net_device *dev, struct ifreq *rq, int cmd);

@@ -166,8 +166,9 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 	local->num_sta++;
         sta_info_hash_add(local, sta);
 	spin_unlock_bh(&local->sta_lock);
-	if (local->hw->sta_table_notification)
-		local->hw->sta_table_notification(local->mdev, local->num_sta);
+	if (local->ops->sta_table_notification)
+		local->ops->sta_table_notification(local_to_hw(local),
+						  local->num_sta);
 	sta->key_idx_compression = HW_KEY_IDX_INVALID;
 
 #ifdef CONFIG_D80211_VERBOSE_DEBUG
@@ -229,8 +230,9 @@ void sta_info_free(struct sta_info *sta, int locked)
 	sta_info_remove_aid_ptr(sta);
 	if (!locked)
 		spin_unlock_bh(&local->sta_lock);
-	if (local->hw->sta_table_notification)
-		local->hw->sta_table_notification(local->mdev, local->num_sta);
+	if (local->ops->sta_table_notification)
+		local->ops->sta_table_notification(local_to_hw(local),
+						  local->num_sta);
 
 	while ((skb = skb_dequeue(&sta->ps_tx_buf)) != NULL) {
 		local->total_ps_buffered--;
@@ -241,11 +243,12 @@ void sta_info_free(struct sta_info *sta, int locked)
 	}
 
 	if (sta->key) {
-		if (local->hw->set_key) {
+		if (local->ops->set_key) {
 			struct ieee80211_key_conf *key;
 			key = ieee80211_key_data2conf(local, sta->key);
 			if (key) {
-				local->hw->set_key(local->mdev, DISABLE_KEY,
+				local->ops->set_key(local_to_hw(local),
+						   DISABLE_KEY,
 						   sta->addr, key, sta->aid);
 				kfree(key);
 			}
@@ -256,8 +259,8 @@ void sta_info_free(struct sta_info *sta, int locked)
 		conf.hw_key_idx = sta->key_idx_compression;
 		conf.alg = ALG_NULL;
 		conf.flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
-		local->hw->set_key(local->mdev, DISABLE_KEY, sta->addr, &conf,
-				   sta->aid);
+		local->ops->set_key(local_to_hw(local), DISABLE_KEY,
+				   sta->addr, &conf, sta->aid);
 		sta->key_idx_compression = HW_KEY_IDX_INVALID;
 	}
 
@@ -282,7 +285,7 @@ static inline int sta_info_buffer_expired(struct ieee80211_local *local,
         pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
 
 	/* Timeout: (2 * listen_interval * beacon_int * 1024 / 1000000) sec */
-	timeout = (sta->listen_interval * local->conf.beacon_int * 32 /
+	timeout = (sta->listen_interval * local->hw.conf.beacon_int * 32 /
 		   15625) * HZ;
 	if (timeout < STA_TX_BUFFER_EXPIRE)
 		timeout = STA_TX_BUFFER_EXPIRE;
@@ -432,8 +435,9 @@ void sta_info_remove_aid_ptr(struct sta_info *sta)
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(sta->dev);
 
-	if (sdata->local->hw->set_tim)
-		sdata->local->hw->set_tim(sta->dev, sta->aid, 0);
+	if (sdata->local->ops->set_tim)
+		sdata->local->ops->set_tim(local_to_hw(sdata->local),
+					  sta->aid, 0);
 	if (sdata->bss)
 		bss_tim_clear(sdata->local, sdata->bss, sta->aid);
 }

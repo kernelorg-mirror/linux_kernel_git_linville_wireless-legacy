@@ -39,7 +39,7 @@ void ieee80211_led_init(struct ieee80211_local *local)
 	if (!local->rx_led)
 		return;
 	snprintf(local->rx_led_name, sizeof(local->rx_led_name),
-		 "wiphy%drx", local->dev_index);
+		 "wiphy%drx", local->hw.index);
 	local->rx_led->name = local->rx_led_name;
 	if (led_trigger_register(local->rx_led)) {
 		kfree(local->rx_led);
@@ -50,7 +50,7 @@ void ieee80211_led_init(struct ieee80211_local *local)
 	if (!local->tx_led)
 		return;
 	snprintf(local->tx_led_name, sizeof(local->tx_led_name),
-		 "wiphy%dtx", local->dev_index);
+		 "wiphy%dtx", local->hw.index);
 	local->tx_led->name = local->tx_led_name;
 	if (led_trigger_register(local->tx_led)) {
 		kfree(local->tx_led);
@@ -70,9 +70,9 @@ void ieee80211_led_exit(struct ieee80211_local *local)
 	}
 }
 
-char *__ieee80211_get_tx_led_name(struct net_device *dev)
+char *__ieee80211_get_tx_led_name(struct ieee80211_hw *hw)
 {
-	struct ieee80211_local *local = dev->ieee80211_ptr;
+	struct ieee80211_local *local = hw_to_local(hw);
 
 	if (local->tx_led)
 		return local->tx_led_name;
@@ -80,9 +80,9 @@ char *__ieee80211_get_tx_led_name(struct net_device *dev)
 }
 EXPORT_SYMBOL(__ieee80211_get_tx_led_name);
 
-char *__ieee80211_get_rx_led_name(struct net_device *dev)
+char *__ieee80211_get_rx_led_name(struct ieee80211_hw *hw)
 {
-	struct ieee80211_local *local = dev->ieee80211_ptr;
+	struct ieee80211_local *local = hw_to_local(hw);
 
 	if (local->rx_led)
 		return local->rx_led_name;

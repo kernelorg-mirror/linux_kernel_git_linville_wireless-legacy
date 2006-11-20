@@ -29,9 +29,9 @@ static void get_channel_params(struct ieee80211_local *local, int channel,
 {
 	int m;
 
-	for (m = 0; m < local->hw->num_modes; m++) {
-		*mode = &local->hw->modes[m];
-		if ((*mode)->mode == local->conf.phymode)
+	for (m = 0; m < local->hw.num_modes; m++) {
+		*mode = &local->hw.modes[m];
+		if ((*mode)->mode == local->hw.conf.phymode)
 			break;
 	}
 	local->scan.mode_idx = m;
@@ -53,9 +53,9 @@ static void next_chan_same_mode(struct ieee80211_local *local,
 {
 	int m, prev;
 
-	for (m = 0; m < local->hw->num_modes; m++) {
-		*mode = &local->hw->modes[m];
-		if ((*mode)->mode == local->conf.phymode)
+	for (m = 0; m < local->hw.num_modes; m++) {
+		*mode = &local->hw.modes[m];
+		if ((*mode)->mode == local->hw.conf.phymode)
 			break;
 	}
 	local->scan.mode_idx = m;
@@ -79,7 +79,7 @@ static void next_chan_all_modes(struct ieee80211_local *local,
 {
 	int prev, prev_m;
 
-	if (local->scan.mode_idx >= local->hw->num_modes) {
+	if (local->scan.mode_idx >= local->hw.num_modes) {
 		local->scan.mode_idx = 0;
 		local->scan.chan_idx = 0;
 	}
@@ -88,14 +88,14 @@ static void next_chan_all_modes(struct ieee80211_local *local,
 	prev = local->scan.chan_idx;
 	prev_m = local->scan.mode_idx;
 	do {
-		*mode = &local->hw->modes[local->scan.mode_idx];
+		*mode = &local->hw.modes[local->scan.mode_idx];
 		local->scan.chan_idx++;
 		if (local->scan.chan_idx >= (*mode)->num_channels) {
 			local->scan.chan_idx = 0;
 			local->scan.mode_idx++;
-			if (local->scan.mode_idx >= local->hw->num_modes)
+			if (local->scan.mode_idx >= local->hw.num_modes)
 				local->scan.mode_idx = 0;
-			*mode = &local->hw->modes[local->scan.mode_idx];
+			*mode = &local->hw.modes[local->scan.mode_idx];
 		}
 		*chan = &(*mode)->channels[local->scan.chan_idx];
 		if ((*chan)->flag & IEEE80211_CHAN_W_SCAN)
@@ -114,7 +114,7 @@ static void ieee80211_scan_start(struct ieee80211_local *local,
 	struct ieee80211_channel *chan = NULL;
 	int ret;
 
-	if (!local->hw->passive_scan) {
+	if (!local->ops->passive_scan) {
 		printk(KERN_DEBUG "%s: Scan handler called, yet the hardware "
 		       "does not support passive scanning. Disabled.\n",
 		       local->mdev->name);
@@ -154,7 +154,7 @@ static void ieee80211_scan_start(struct ieee80211_local *local,
 	conf->scan_phymode = mode->mode;
 	conf->scan_power_level = chan->power_level;
 	conf->scan_antenna_max = chan->antenna_max;
-	conf->scan_time = 2 * local->hw->channel_change_time +
+	conf->scan_time = 2 * local->hw.channel_change_time +
 		local->scan.time; /* 10ms scan time+hardware changes */
 	conf->skb = local->scan.skb ?
 		skb_clone(local->scan.skb, GFP_ATOMIC) : NULL;
@@ -170,12 +170,13 @@ static void ieee80211_scan_start(struct ieee80211_local *local,
 	local->scan.freq = chan->freq;
 	local->scan.in_scan = 1;
 
-	ieee80211_netif_oper(local->mdev, NETIF_STOP);
+	ieee80211_netif_oper(local_to_hw(local), NETIF_STOP);
 
-	ret = local->hw->passive_scan(local->mdev, IEEE80211_SCAN_START, conf);
+	ret = local->ops->passive_scan(local_to_hw(local),
+				      IEEE80211_SCAN_START, conf);
 
 	if (ret == 0) {
-		long usec = local->hw->channel_change_time +
+		long usec = local->hw.channel_change_time +
 			local->scan.time;
 		usec += 1000000L / HZ - 1;
 		usec /= 1000000L / HZ;
@@ -184,7 +185,7 @@ static void ieee80211_scan_start(struct ieee80211_local *local,
 		local->scan.in_scan = 0;
 		if (conf->skb)
 			dev_kfree_skb(conf->skb);
-		ieee80211_netif_oper(local->mdev, NETIF_WAKE);
+		ieee80211_netif_oper(local_to_hw(local), NETIF_WAKE);
 		if (ret == -EAGAIN) {
 			local->scan.timer.expires = jiffies +
 				(local->scan.interval * HZ / 100);
@@ -210,15 +211,15 @@ static void ieee80211_scan_stop(struct ieee80211_local *local,
 	struct ieee80211_channel *chan;
 	int wait;
 
-	if (!local->hw->passive_scan)
+	if (!local->ops->passive_scan)
 		return;
 
-	if (local->scan.mode_idx >= local->hw->num_modes) {
+	if (local->scan.mode_idx >= local->hw.num_modes) {
 		local->scan.mode_idx = 0;
 		local->scan.chan_idx = 0;
 	}
 
-	mode = &local->hw->modes[local->scan.mode_idx];
+	mode = &local->hw.modes[local->scan.mode_idx];
 
 	if (local->scan.chan_idx >= mode->num_channels) {
 		local->scan.chan_idx = 0;
@@ -226,7 +227,8 @@ static void ieee80211_scan_stop(struct ieee80211_local *local,
 
 	chan = &mode->channels[local->scan.chan_idx];
 
-	local->hw->passive_scan(local->mdev, IEEE80211_SCAN_END, conf);
+	local->ops->passive_scan(local_to_hw(local), IEEE80211_SCAN_END,
+				conf);
 
 #ifdef CONFIG_D80211_VERBOSE_DEBUG
 	printk(KERN_DEBUG "%s: Did scan on mode: %d freq: %d chan: %d "
@@ -239,7 +241,7 @@ static void ieee80211_scan_stop(struct ieee80211_local *local,
 	local->scan.num_scans++;
 
 	local->scan.in_scan = 0;
-	ieee80211_netif_oper(local->mdev, NETIF_WAKE);
+	ieee80211_netif_oper(local_to_hw(local), NETIF_WAKE);
 
 	local->scan.tries = 0;
 	/* Use random interval of scan.interval .. 2 * scan.interval */
@@ -265,12 +267,12 @@ static void ieee80211_scan_handler(unsigned long ullocal)
 	}
 
 	memset(&conf, 0, sizeof(struct ieee80211_scan_conf));
-	conf.running_freq = local->conf.freq;
-	conf.running_channel = local->conf.channel;
-        conf.running_phymode = local->conf.phymode;
-	conf.running_channel_val = local->conf.channel_val;
-        conf.running_power_level = local->conf.power_level;
-        conf.running_antenna_max = local->conf.antenna_max;
+	conf.running_freq = local->hw.conf.freq;
+	conf.running_channel = local->hw.conf.channel;
+        conf.running_phymode = local->hw.conf.phymode;
+	conf.running_channel_val = local->hw.conf.channel_val;
+        conf.running_power_level = local->hw.conf.power_level;
+        conf.running_antenna_max = local->hw.conf.antenna_max;
 
 	if (local->scan.in_scan == 0)
 		ieee80211_scan_start(local, &conf);
@@ -287,7 +289,7 @@ void ieee80211_init_scan(struct ieee80211_local *local)
 	struct rate_control_extra extra;
 
 	/* Only initialize passive scanning if the hardware supports it */
-	if (!local->hw->passive_scan) {
+	if (!local->ops->passive_scan) {
 		local->scan.skb = NULL;
 		memset(&local->scan.tx_control, 0,
 		       sizeof(local->scan.tx_control));
@@ -316,7 +318,7 @@ void ieee80211_init_scan(struct ieee80211_local *local)
 	fc = IEEE80211_FTYPE_CTL | IEEE80211_STYPE_CTS;
 	hdr.frame_control = cpu_to_le16(fc);
 	hdr.duration_id =
-		cpu_to_le16(2 * local->hw->channel_change_time +
+		cpu_to_le16(2 * local->hw.channel_change_time +
 			    local->scan.time);
 	memcpy(hdr.addr1, local->mdev->dev_addr, ETH_ALEN); /* DA */
 	hdr.seq_ctrl = 0;
@@ -337,7 +339,7 @@ void ieee80211_init_scan(struct ieee80211_local *local)
 
 void ieee80211_stop_scan(struct ieee80211_local *local)
 {
-	if (local->hw->passive_scan) {
+	if (local->ops->passive_scan) {
 		del_timer_sync(&local->scan.timer);
 		dev_kfree_skb(local->scan.skb);
 		local->scan.skb = NULL;
