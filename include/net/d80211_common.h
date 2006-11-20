@@ -50,7 +50,7 @@ enum ieee80211_msg_type {
 	ieee80211_msg_passive_scan = 3,
 	ieee80211_msg_wep_frame_unknown_key = 4,
 	ieee80211_msg_michael_mic_failure = 5,
-	ieee80211_msg_monitor = 6,
+	/* hole at 6, was monitor but never sent to userspace */
 	ieee80211_msg_sta_not_assoc = 7,
 	ieee80211_msg_set_aid_for_sta = 8 /* used by Intersil MVC driver */,
 	ieee80211_msg_key_threshold_notification = 9,
