@@ -2480,12 +2480,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 			ret = -EINVAL;
 		break;
 
-	case PRISM2_PARAM_CALIB_INT:
-		local->hw.conf.calib_int = value;
-		if (ieee80211_hw_config(local))
-			ret = -EINVAL;
-		break;
-
 	case PRISM2_PARAM_ANTENNA_MODE:
 		local->hw.conf.antenna_mode = value;
 		if (ieee80211_hw_config(local))
@@ -2685,10 +2679,6 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 
 	case PRISM2_PARAM_ANTENNA_SEL:
 		*param = local->hw.conf.antenna_sel;
-		break;
-
-	case PRISM2_PARAM_CALIB_INT:
-		*param = local->hw.conf.calib_int;
 		break;
 
 	case PRISM2_PARAM_ANTENNA_MODE:
