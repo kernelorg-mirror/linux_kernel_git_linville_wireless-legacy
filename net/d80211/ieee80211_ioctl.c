@@ -411,7 +411,7 @@ static int ieee80211_ioctl_get_info_sta(struct net_device *dev,
 		struct net_device_stats *stats;
 
 		sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-		stats = ieee80211_dev_stats(sdata->master);
+		stats = ieee80211_dev_stats(local->mdev);
 		param->u.get_info_sta.rx_bytes = stats->rx_bytes;
 		param->u.get_info_sta.tx_bytes = stats->tx_bytes;
 		/* go through all STAs and get STA with lowest max. rate */
@@ -992,7 +992,7 @@ static int ieee80211_ioctl_set_rate_sets(struct net_device *dev,
 		/* TODO: should update STA TX rates and remove STAs if they
 		 * do not have any remaining supported rates after the change
 		 */
-		ieee80211_prepare_rates(dev);
+		ieee80211_prepare_rates(local);
 	}
 
 	return 0;
@@ -1298,7 +1298,7 @@ static int ieee80211_ioctl_set_radio_enabled(struct net_device *dev,
 {
         struct ieee80211_conf *conf = ieee80211_get_hw_conf(dev);
 	conf->radio_enabled = val;
-        return ieee80211_hw_config(dev);
+	return ieee80211_hw_config(dev->ieee80211_ptr);
 }
 
 static int
@@ -1841,7 +1841,7 @@ int ieee80211_ioctl_siwfreq(struct net_device *dev,
 
 	if (set) {
 		local->sta_scanning = 0; /* Abort possible scan */
-		return ieee80211_hw_config(dev);
+		return ieee80211_hw_config(local);
 	}
 
 	return -EINVAL;
@@ -2378,7 +2378,7 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 
 	case PRISM2_PARAM_BEACON_INT:
 		local->conf.beacon_int = value;
-		if (ieee80211_hw_config(dev))
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
@@ -2437,7 +2437,7 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 			local->conf.flags |= IEEE80211_CONF_SHORT_SLOT_TIME;
 		else
 			local->conf.flags &= ~IEEE80211_CONF_SHORT_SLOT_TIME;
-		if (ieee80211_hw_config(dev))
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
@@ -2464,19 +2464,19 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 
 	case PRISM2_PARAM_ANTENNA_SEL:
 		local->conf.antenna_sel = value;
-		if (ieee80211_hw_config(dev))
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
 	case PRISM2_PARAM_CALIB_INT:
 		local->conf.calib_int = value;
-		if (ieee80211_hw_config(dev))
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
 	case PRISM2_PARAM_ANTENNA_MODE:
 		local->conf.antenna_mode = value;
-		if (ieee80211_hw_config(dev))
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
@@ -2590,10 +2590,10 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 	case PRISM2_PARAM_MGMT_IF:
 		if (value == 1) {
 			if (!local->apdev)
-				ret = ieee80211_if_add_mgmt(local->mdev);
+				ret = ieee80211_if_add_mgmt(local);
 		} else if (value == 0) {
 			if (local->apdev)
-				ieee80211_if_del_mgmt(local->mdev);
+				ieee80211_if_del_mgmt(local);
 		} else
 			ret = -EINVAL;
 		break;

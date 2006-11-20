@@ -2372,7 +2372,7 @@ static int ieee80211_sta_restore_oper_chan(struct net_device *dev)
 	local->conf.freq = local->scan_oper_freq;
 	local->conf.phymode = local->scan_oper_phymode;
 	local->conf.antenna_max = local->scan_oper_antenna_max;
-	return ieee80211_hw_config(dev);
+	return ieee80211_hw_config(local);
 }
 
 
@@ -2471,7 +2471,7 @@ static void ieee80211_sta_scan_work(void *ptr)
 			local->conf.freq = chan->freq;
 			local->conf.phymode = mode->mode;
 			local->conf.antenna_max = chan->antenna_max;
-			if (ieee80211_hw_config(dev)) {
+			if (ieee80211_hw_config(local)) {
 				printk(KERN_DEBUG "%s: failed to set channel "
 				       "%d (%d MHz) for scan\n", dev->name,
 				       chan->chan, chan->freq);
