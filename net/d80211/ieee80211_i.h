@@ -289,7 +289,6 @@ struct ieee80211_sub_if_data {
         unsigned int type;
 
         struct net_device *dev;
-        struct net_device *master;
         struct ieee80211_local *local;
 
 	int mc_count;

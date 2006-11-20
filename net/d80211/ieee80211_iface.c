@@ -80,7 +80,6 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(ndev);
 	sdata->type = IEEE80211_IF_TYPE_AP;
-	sdata->master = local->mdev;
 	sdata->dev = ndev;
 	sdata->local = local;
 	sdata_parent = IEEE80211_DEV_TO_SUB_IF(dev);
@@ -129,7 +128,6 @@ int ieee80211_if_add_mgmt(struct ieee80211_local *local)
 
 	nsdata = IEEE80211_DEV_TO_SUB_IF(ndev);
 	nsdata->type = IEEE80211_IF_TYPE_MGMT;
-	nsdata->master = local->mdev;
 	nsdata->dev = ndev;
 	nsdata->local = local;
 	ieee80211_if_sdata_init(nsdata);
@@ -195,7 +193,7 @@ void ieee80211_if_set_type(struct net_device *dev, int type)
 		ifsta->create_ibss = 1;
 		ifsta->wmm_enabled = 1;
 
-		msdata = IEEE80211_DEV_TO_SUB_IF(sdata->master);
+		msdata = IEEE80211_DEV_TO_SUB_IF(sdata->local->mdev);
 		sdata->bss = &msdata->u.ap;
 		break;
 	}
@@ -325,9 +323,6 @@ int ieee80211_if_remove(struct net_device *dev, const char *name, int id)
 	struct ieee80211_sub_if_data *sdata, *n;
 
 	ASSERT_RTNL();
-
-	/* Make sure not to touch sdata->master since it may
-	 * have already been deleted, etc. */
 
 	list_for_each_entry_safe(sdata, n, &local->sub_if_list, list) {
 		if ((sdata->type == id || id == -1) &&

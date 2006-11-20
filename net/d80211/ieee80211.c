@@ -1569,7 +1569,7 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 	pkt_data->mgmt_iface = (sdata->type == IEEE80211_IF_TYPE_MGMT);
 	pkt_data->do_not_encrypt = no_encrypt;
 
-	skb->dev = sdata->master;
+	skb->dev = local->mdev;
 	sdata->stats.tx_packets++;
 	sdata->stats.tx_bytes += skb->len;
 
@@ -1625,7 +1625,7 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 		pkt_data->pkt_probe_resp = 1;
 
 	skb->priority = 20; /* use hardcoded priority for mgmt TX queue */
-	skb->dev = sdata->master;
+	skb->dev = sdata->local->mdev;
 
 	/*
 	 * We're using the protocol field of the the frame control header
@@ -2031,12 +2031,12 @@ static void ieee80211_set_multicast_list(struct net_device *dev)
 		sdata->mc_count = dev->mc_count;
 	}
 	if (local->hw->set_multicast_list) {
-		flags = sdata->master->flags;
+		flags = local->mdev->flags;
 		if (local->iff_allmultis)
 			flags |= IFF_ALLMULTI;
 		if (local->iff_promiscs)
 			flags |= IFF_PROMISC;
-		local->hw->set_multicast_list(sdata->master, flags,
+		local->hw->set_multicast_list(local->mdev, flags,
 					      local->mc_count);
 	}
 }
@@ -2229,7 +2229,7 @@ static int ieee80211_open(struct net_device *dev)
 		conf.if_id = dev->ifindex;
 		conf.type = sdata->type;
 		conf.mac_addr = dev->dev_addr;
-		res = local->hw->add_interface(sdata->master, &conf);
+		res = local->hw->add_interface(local->mdev, &conf);
 		if (res) {
 			if (sdata->type == IEEE80211_IF_TYPE_MNTR)
 				ieee80211_start_hard_monitor(local);
@@ -2245,12 +2245,12 @@ static int ieee80211_open(struct net_device *dev)
         if (local->open_count == 0) {
 		res = 0;
 		if (local->hw->open)
-			res = local->hw->open(sdata->master);
+			res = local->hw->open(local->mdev);
 		if (res == 0) {
-			res = dev_open(sdata->master);
+			res = dev_open(local->mdev);
 			if (res) {
 				if (local->hw->stop)
-					local->hw->stop(sdata->master);
+					local->hw->stop(local->mdev);
 			} else if (local->apdev)
 				dev_open(local->apdev);
 		}
@@ -2259,7 +2259,7 @@ static int ieee80211_open(struct net_device *dev)
 				local->hw->remove_interface(dev, &conf);
 			return res;
 		}
-		ieee80211_init_scan(sdata->master);
+		ieee80211_init_scan(local->mdev);
 	}
         local->open_count++;
 
@@ -2296,12 +2296,12 @@ static int ieee80211_stop(struct net_device *dev)
 
 	local->open_count--;
         if (local->open_count == 0) {
-		ieee80211_stop_scan(sdata->master);
-		dev_close(sdata->master);
+		ieee80211_stop_scan(local->mdev);
+		dev_close(local->mdev);
 		if (local->apdev)
 			dev_close(local->apdev);
 		if (local->hw->stop)
-			local->hw->stop(sdata->master);
+			local->hw->stop(local->mdev);
         }
 	if (local->hw->remove_interface) {
 		struct ieee80211_if_init_conf conf;
@@ -2309,7 +2309,7 @@ static int ieee80211_stop(struct net_device *dev)
 		conf.if_id = dev->ifindex;
 		conf.type = sdata->type;
 		conf.mac_addr = dev->dev_addr;
-		local->hw->remove_interface(sdata->master, &conf);
+		local->hw->remove_interface(local->mdev, &conf);
 	}
 	ieee80211_if_shutdown(dev);
 
@@ -3660,7 +3660,7 @@ void __ieee80211_rx(struct net_device *dev, struct sk_buff *skb,
 						continue;
 					rx.u.rx.ra_match = 0;
 				}
-				if (sdata->dev == sdata->master &&
+				if (sdata->dev == local->mdev &&
 				    !rx.u.rx.in_scan)
 					/* do not receive anything via
 					 * master device when not scanning */
@@ -4438,7 +4438,6 @@ struct net_device *ieee80211_alloc_hw(size_t priv_data_len,
 	sdata = IEEE80211_DEV_TO_SUB_IF(mdev);
 	sdata->type = IEEE80211_IF_TYPE_AP;
         sdata->dev = mdev;
-        sdata->master = mdev;
         sdata->local = local;
 	sdata->u.ap.force_unicast_rateidx = -1;
 	sdata->u.ap.max_ratectrl_rateidx = -1;
@@ -4676,8 +4675,7 @@ void ieee80211_release_hw(struct ieee80211_local *local)
 int ieee80211_netif_oper(struct net_device *sdev, Netif_Oper op)
 {
 	struct ieee80211_local *local = sdev->ieee80211_ptr;
-        struct ieee80211_sub_if_data *sdata =  IEEE80211_DEV_TO_SUB_IF(sdev);
-        struct net_device *dev = sdata->master;
+	struct net_device *dev = local->mdev;
 
 	switch (op) {
 	case NETIF_ATTACH:

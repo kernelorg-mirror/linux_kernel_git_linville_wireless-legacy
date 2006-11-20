@@ -390,7 +390,7 @@ static void ieee80211_sta_tx(struct net_device *dev, struct sk_buff *skb,
 	struct ieee80211_tx_packet_data *pkt_data;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-	skb->dev = sdata->master;
+	skb->dev = sdata->local->mdev;
 	skb->mac.raw = skb->nh.raw = skb->h.raw = skb->data;
 
 	pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
