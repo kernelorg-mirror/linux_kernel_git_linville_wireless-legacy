@@ -422,7 +422,6 @@ struct ieee80211_scan_conf {
 
 typedef enum {
 	SET_KEY, DISABLE_KEY, REMOVE_ALL_KEYS,
-	ENABLE_COMPRESSION, DISABLE_COMPRESSION
 } set_key_cmd;
 
 /* Configuration block used by the low-level driver to tell the 802.11 code
