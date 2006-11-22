@@ -4561,7 +4561,10 @@ int ieee80211_register_hw(struct ieee80211_hw *hw)
 		rtnl_unlock();
 		goto fail_dev;
 	}
+
 	memcpy(local->mdev->dev_addr, local->hw.perm_addr, ETH_ALEN);
+	SET_NETDEV_DEV(local->mdev, local->hw.dev);
+
 	result = register_netdevice(local->mdev);
 	if (result < 0) {
 		rtnl_unlock();
