@@ -363,12 +363,6 @@ static void adm8211_clear_sram(struct net_device *dev)
 	ADM8211_CSR_WRITE(WEPCTL, reg);
 }
 
-static struct net_device_stats *adm8211_get_stats(struct net_device *dev)
-{
-	struct ieee80211_device *ieee = netdev_priv(dev);
-	return &ieee->stats;
-}
-
 static void adm8211_set_rx_mode(struct net_device *dev)
 {
 	struct adm8211_priv *priv = ieee80211_priv(dev);
@@ -2531,7 +2525,6 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 	dev->features |= NETIF_F_LLTX;
 	dev->open = adm8211_open;
 	dev->stop = adm8211_stop;
-	dev->get_stats = adm8211_get_stats;
 	dev->set_multicast_list = adm8211_set_rx_mode;
 	dev->set_mac_address = adm8211_set_mac_address;
 
