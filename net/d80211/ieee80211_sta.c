@@ -248,7 +248,7 @@ static void ieee80211_sta_wmm_params(struct net_device *dev,
 
 	memset(&params, 0, sizeof(params));
 
-	if (!local->hw->conf_tx)
+	if (!local->ops->conf_tx)
 		return;
 
 	local->wmm_acm = 0;
@@ -296,7 +296,7 @@ static void ieee80211_sta_wmm_params(struct net_device *dev,
 		       params.cw_max, params.burst_time);
 		/* TODO: handle ACM (block TX, fallback to next lowest allowed
 		 * AC for now) */
-		if (local->hw->conf_tx(local->mdev, queue, &params)) {
+		if (local->ops->conf_tx(local_to_hw(local), queue, &params)) {
 			printk(KERN_DEBUG "%s: failed to set TX queue "
 			       "parameters for queue %d\n", dev->name, queue);
 		}
@@ -390,7 +390,7 @@ static void ieee80211_sta_tx(struct net_device *dev, struct sk_buff *skb,
 	struct ieee80211_tx_packet_data *pkt_data;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-	skb->dev = sdata->master;
+	skb->dev = sdata->local->mdev;
 	skb->mac.raw = skb->nh.raw = skb->h.raw = skb->data;
 
 	pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
@@ -482,7 +482,7 @@ static void ieee80211_send_assoc(struct net_device *dev,
 	}
 
 	capab = ifsta->capab;
-	if (local->conf.phymode == MODE_IEEE80211G) {
+	if (local->hw.conf.phymode == MODE_IEEE80211G) {
 		capab |= WLAN_CAPABILITY_SHORT_SLOT_TIME |
 			WLAN_CAPABILITY_SHORT_PREAMBLE;
 	}
@@ -532,7 +532,7 @@ static void ieee80211_send_assoc(struct net_device *dev,
 	*pos++ = len;
 	for (i = 0; i < len; i++) {
 		int rate = local->curr_rates[i].rate;
-		if (local->conf.phymode == MODE_ATHEROS_TURBO)
+		if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
 			rate /= 2;
 		*pos++ = (u8) (rate / 5);
 	}
@@ -543,7 +543,7 @@ static void ieee80211_send_assoc(struct net_device *dev,
 		*pos++ = local->num_curr_rates - len;
 		for (i = len; i < local->num_curr_rates; i++) {
 			int rate = local->curr_rates[i].rate;
-			if (local->conf.phymode == MODE_ATHEROS_TURBO)
+			if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
 				rate /= 2;
 			*pos++ = (u8) (rate / 5);
 		}
@@ -796,7 +796,7 @@ static void ieee80211_send_probe_req(struct net_device *dev, u8 *dst,
 			pos = skb_put(skb, 1);
 			supp_rates[1]++;
 		}
-		if (local->conf.phymode == MODE_ATHEROS_TURBO)
+		if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
 			*pos = rate->rate / 10;
 		else
 			*pos = rate->rate / 5;
@@ -1173,7 +1173,7 @@ static void ieee80211_rx_mgmt_assoc_resp(struct net_device *dev,
 	rates = 0;
 	for (i = 0; i < elems.supp_rates_len; i++) {
 		int rate = (elems.supp_rates[i] & 0x7f) * 5;
-		if (local->conf.phymode == MODE_ATHEROS_TURBO)
+		if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
 			rate *= 2;
 		for (j = 0; j < local->num_curr_rates; j++)
 			if (local->curr_rates[j].rate == rate)
@@ -1181,7 +1181,7 @@ static void ieee80211_rx_mgmt_assoc_resp(struct net_device *dev,
 	}
 	for (i = 0; i < elems.ext_supp_rates_len; i++) {
 		int rate = (elems.ext_supp_rates[i] & 0x7f) * 5;
-		if (local->conf.phymode == MODE_ATHEROS_TURBO)
+		if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
 			rate *= 2;
 		for (j = 0; j < local->num_curr_rates; j++)
 			if (local->curr_rates[j].rate == rate)
@@ -1314,16 +1314,10 @@ void ieee80211_rx_bss_list_init(struct net_device *dev)
 void ieee80211_rx_bss_list_deinit(struct net_device *dev)
 {
 	struct ieee80211_local *local = dev->ieee80211_ptr;
-	struct ieee80211_sta_bss *bss;
-	struct list_head *ptr;
+	struct ieee80211_sta_bss *bss, *tmp;
 
-	for (;;) {
-		ptr = local->sta_bss_list.next;
-		if (!ptr || ptr == &local->sta_bss_list)
-			break;
-		bss = list_entry(ptr, struct ieee80211_sta_bss, list);
+	list_for_each_entry_safe(bss, tmp, &local->sta_bss_list, list)
 		ieee80211_rx_bss_put(dev, bss);
-	}
 }
 
 
@@ -1362,8 +1356,8 @@ static void ieee80211_rx_bss_info(struct net_device *dev,
 #ifdef CONFIG_D80211_IBSS_DEBUG
 		static unsigned long last_tsf_debug = 0;
 		u64 tsf;
-		if (local->hw->get_tsf)
-			tsf = local->hw->get_tsf(local->mdev);
+		if (local->ops->get_tsf)
+			tsf = local->ops->get_tsf(local->mdev);
 		else
 			tsf = -1LLU;
 		if (time_after(jiffies, last_tsf_debug + 5 * HZ)) {
@@ -1392,9 +1386,9 @@ static void ieee80211_rx_bss_info(struct net_device *dev,
 		rates = local->curr_rates;
 		num_rates = local->num_curr_rates;
 		oper_mode = local->sta_scanning ? local->scan_oper_phymode :
-			local->conf.phymode;
-		for (i = 0; i < local->hw->num_modes; i++) {
-			struct ieee80211_hw_modes *mode = &local->hw->modes[i];
+			local->hw.conf.phymode;
+		for (i = 0; i < local->hw.num_modes; i++) {
+			struct ieee80211_hw_modes *mode = &local->hw.modes[i];
 			if (oper_mode == mode->mode) {
 				rates = mode->rates;
 				num_rates = mode->num_rates;
@@ -1649,8 +1643,8 @@ static void ieee80211_rx_mgmt_probe_req(struct net_device *dev,
 	    len < 24 + 2 || !ifsta->probe_resp)
 		return;
 
-	if (local->hw->tx_last_beacon)
-		tx_last_beacon = local->hw->tx_last_beacon(local->mdev);
+	if (local->ops->tx_last_beacon)
+		tx_last_beacon = local->ops->tx_last_beacon(local_to_hw(local));
 	else
 		tx_last_beacon = 1;
 
@@ -1902,9 +1896,9 @@ static void ieee80211_sta_new_auth(struct net_device *dev,
 	if (sdata->type != IEEE80211_IF_TYPE_STA)
 		return;
 
-	if (local->hw->reset_tsf) {
+	if (local->ops->reset_tsf) {
 		/* Reset own TSF to allow time synchronization work. */
-		local->hw->reset_tsf(local->mdev);
+		local->ops->reset_tsf(local_to_hw(local));
 	}
 
 	ifsta->wmm_last_param_set = -1; /* allow any WMM update */
@@ -1930,14 +1924,14 @@ static int ieee80211_ibss_allowed(struct ieee80211_local *local)
 {
 	int m, c;
 
-	for (m = 0; m < local->hw->num_modes; m++) {
-		struct ieee80211_hw_modes *mode = &local->hw->modes[m];
-		if (mode->mode != local->conf.phymode)
+	for (m = 0; m < local->hw.num_modes; m++) {
+		struct ieee80211_hw_modes *mode = &local->hw.modes[m];
+		if (mode->mode != local->hw.conf.phymode)
 			continue;
 		for (c = 0; c < mode->num_channels; c++) {
 			struct ieee80211_channel *chan = &mode->channels[c];
 			if (chan->flag & IEEE80211_CHAN_W_SCAN &&
-			    chan->chan == local->conf.channel) {
+			    chan->chan == local->hw.conf.channel) {
 				if (chan->flag & IEEE80211_CHAN_W_IBSS)
 					return 1;
 				break;
@@ -1971,16 +1965,16 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 	/* Remove possible STA entries from other IBSS networks. */
 	sta_info_flush(local, NULL);
 
-	if (local->hw->reset_tsf) {
+	if (local->ops->reset_tsf) {
 		/* Reset own TSF to allow time synchronization work. */
-		local->hw->reset_tsf(local->mdev);
+		local->ops->reset_tsf(local_to_hw(local));
 	}
 	memcpy(ifsta->bssid, bss->bssid, ETH_ALEN);
 	res = ieee80211_if_config(dev);
 	if (res)
 		return res;
 
-	local->conf.beacon_int = bss->beacon_int >= 10 ? bss->beacon_int : 10;
+	local->hw.conf.beacon_int = bss->beacon_int >= 10 ? bss->beacon_int : 10;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	sdata->drop_unencrypted = bss->capability &
@@ -1993,8 +1987,8 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 
 	if (!ieee80211_ibss_allowed(local)) {
 		printk(KERN_DEBUG "%s: IBSS not allowed on channel %d "
-		       "(%d MHz)\n", dev->name, local->conf.channel,
-		       local->conf.freq);
+		       "(%d MHz)\n", dev->name, local->hw.conf.channel,
+		       local->hw.conf.freq);
 		return -1;
 	}
 
@@ -2013,7 +2007,7 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 		memcpy(mgmt->sa, dev->dev_addr, ETH_ALEN);
 		memcpy(mgmt->bssid, ifsta->bssid, ETH_ALEN);
 		mgmt->u.beacon.beacon_int =
-			cpu_to_le16(local->conf.beacon_int);
+			cpu_to_le16(local->hw.conf.beacon_int);
 		mgmt->u.beacon.capab_info = cpu_to_le16(bss->capability);
 
 		pos = skb_put(skb, 2 + ifsta->ssid_len);
@@ -2062,8 +2056,8 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 		control.tx_rate = (local->short_preamble &&
 				   (rate->flags & IEEE80211_RATE_PREAMBLE2)) ?
 			rate->val2 : rate->val;
-		control.antenna_sel = local->conf.antenna_sel;
-		control.power_level = local->conf.power_level;
+		control.antenna_sel = local->hw.conf.antenna_sel;
+		control.power_level = local->hw.conf.power_level;
 		control.flags |= IEEE80211_TXCTL_NO_ACK;
 		control.retry_limit = 1;
 		control.rts_cts_duration = 0;
@@ -2080,8 +2074,9 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 			       "template for IBSS\n", dev->name);
 		}
 
-		if (local->hw->beacon_update &&
-		    local->hw->beacon_update(dev, skb, &control) == 0) {
+		if (local->ops->beacon_update &&
+		    local->ops->beacon_update(local_to_hw(local),
+		    			     skb, &control) == 0) {
 			printk(KERN_DEBUG "%s: Configured IBSS beacon "
 			       "template based on scan results\n", dev->name);
 			skb = NULL;
@@ -2090,7 +2085,7 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 		rates = 0;
 		for (i = 0; i < bss->supp_rates_len; i++) {
 			int rate = (bss->supp_rates[i] & 0x7f) * 5;
-			if (local->conf.phymode == MODE_ATHEROS_TURBO)
+			if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
 				rate *= 2;
 			for (j = 0; j < local->num_curr_rates; j++)
 				if (local->curr_rates[j].rate == rate)
@@ -2146,12 +2141,12 @@ static int ieee80211_sta_create_ibss(struct net_device *dev,
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
-	if (local->conf.beacon_int == 0)
-		local->conf.beacon_int = 100;
-	bss->beacon_int = local->conf.beacon_int;
-	bss->hw_mode = local->conf.phymode;
-	bss->channel = local->conf.channel;
-	bss->freq = local->conf.freq;
+	if (local->hw.conf.beacon_int == 0)
+		local->hw.conf.beacon_int = 100;
+	bss->beacon_int = local->hw.conf.beacon_int;
+	bss->hw_mode = local->hw.conf.phymode;
+	bss->channel = local->hw.conf.channel;
+	bss->freq = local->hw.conf.freq;
 	bss->last_update = jiffies;
 	bss->capability = WLAN_CAPABILITY_IBSS;
 	if (sdata->default_key) {
@@ -2162,7 +2157,7 @@ static int ieee80211_sta_create_ibss(struct net_device *dev,
 	pos = bss->supp_rates;
 	for (i = 0; i < local->num_curr_rates; i++) {
 		int rate = local->curr_rates[i].rate;
-		if (local->conf.phymode == MODE_ATHEROS_TURBO)
+		if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
 			rate /= 2;
 		*pos++ = (u8) (rate / 5);
 	}
@@ -2242,8 +2237,8 @@ static int ieee80211_sta_find_ibss(struct net_device *dev,
 			if (ifsta->create_ibss) {
 				printk(KERN_DEBUG "%s: IBSS not allowed on the"
 				       " configured channel %d (%d MHz)\n",
-				       dev->name, local->conf.channel,
-				       local->conf.freq);
+				       dev->name, local->hw.conf.channel,
+				       local->hw.conf.freq);
 			}
 
 			/* No IBSS found - decrease scan interval and continue
@@ -2271,7 +2266,7 @@ int ieee80211_sta_set_ssid(struct net_device *dev, char *ssid, size_t len)
 
 	/* TODO: This should always be done for IBSS, even if IEEE80211_QOS is
 	 * not defined. */
-	if (local->hw->conf_tx) {
+	if (local->ops->conf_tx) {
 		struct ieee80211_tx_queue_params qparam;
 		int i;
 
@@ -2279,19 +2274,21 @@ int ieee80211_sta_set_ssid(struct net_device *dev, char *ssid, size_t len)
 		/* TODO: are these ok defaults for all hw_modes? */
 		qparam.aifs = 2;
 		qparam.cw_min =
-			local->conf.phymode == MODE_IEEE80211B ? 31 : 15;
+			local->hw.conf.phymode == MODE_IEEE80211B ? 31 : 15;
 		qparam.cw_max = 1023;
 		qparam.burst_time = 0;
 		for (i = IEEE80211_TX_QUEUE_DATA0; i < NUM_TX_DATA_QUEUES; i++)
 		{
-			local->hw->conf_tx(dev, i + IEEE80211_TX_QUEUE_DATA0,
+			local->ops->conf_tx(local_to_hw(local),
+					   i + IEEE80211_TX_QUEUE_DATA0,
 					   &qparam);
 		}
 		/* IBSS uses different parameters for Beacon sending */
 		qparam.cw_min++;
 		qparam.cw_min *= 2;
 		qparam.cw_min--;
-		local->hw->conf_tx(dev, IEEE80211_TX_QUEUE_BEACON, &qparam);
+		local->ops->conf_tx(local_to_hw(local),
+				   IEEE80211_TX_QUEUE_BEACON, &qparam);
 	}
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
@@ -2360,25 +2357,25 @@ int ieee80211_sta_set_bssid(struct net_device *dev, u8 *bssid)
 static void ieee80211_sta_save_oper_chan(struct net_device *dev)
 {
 	struct ieee80211_local *local = dev->ieee80211_ptr;
-	local->scan_oper_channel = local->conf.channel;
-	local->scan_oper_channel_val = local->conf.channel_val;
-	local->scan_oper_power_level = local->conf.power_level;
-	local->scan_oper_freq = local->conf.freq;
-	local->scan_oper_phymode = local->conf.phymode;
-	local->scan_oper_antenna_max = local->conf.antenna_max;
+	local->scan_oper_channel = local->hw.conf.channel;
+	local->scan_oper_channel_val = local->hw.conf.channel_val;
+	local->scan_oper_power_level = local->hw.conf.power_level;
+	local->scan_oper_freq = local->hw.conf.freq;
+	local->scan_oper_phymode = local->hw.conf.phymode;
+	local->scan_oper_antenna_max = local->hw.conf.antenna_max;
 }
 
 
 static int ieee80211_sta_restore_oper_chan(struct net_device *dev)
 {
 	struct ieee80211_local *local = dev->ieee80211_ptr;
-	local->conf.channel = local->scan_oper_channel;
-	local->conf.channel_val = local->scan_oper_channel_val;
-	local->conf.power_level = local->scan_oper_power_level;
-	local->conf.freq = local->scan_oper_freq;
-	local->conf.phymode = local->scan_oper_phymode;
-	local->conf.antenna_max = local->scan_oper_antenna_max;
-	return ieee80211_hw_config(dev);
+	local->hw.conf.channel = local->scan_oper_channel;
+	local->hw.conf.channel_val = local->scan_oper_channel_val;
+	local->hw.conf.power_level = local->scan_oper_power_level;
+	local->hw.conf.freq = local->scan_oper_freq;
+	local->hw.conf.phymode = local->scan_oper_phymode;
+	local->hw.conf.antenna_max = local->scan_oper_antenna_max;
+	return ieee80211_hw_config(local);
 }
 
 
@@ -2386,14 +2383,14 @@ static int ieee80211_active_scan(struct ieee80211_local *local)
 {
 	int m, c;
 
-	for (m = 0; m < local->hw->num_modes; m++) {
-		struct ieee80211_hw_modes *mode = &local->hw->modes[m];
-		if (mode->mode != local->conf.phymode)
+	for (m = 0; m < local->hw.num_modes; m++) {
+		struct ieee80211_hw_modes *mode = &local->hw.modes[m];
+		if (mode->mode != local->hw.conf.phymode)
 			continue;
 		for (c = 0; c < mode->num_channels; c++) {
 			struct ieee80211_channel *chan = &mode->channels[c];
 			if (chan->flag & IEEE80211_CHAN_W_SCAN &&
-			    chan->chan == local->conf.channel) {
+			    chan->chan == local->hw.conf.channel) {
 				if (chan->flag & IEEE80211_CHAN_W_ACTIVE_SCAN)
 					return 1;
 				break;
@@ -2405,9 +2402,10 @@ static int ieee80211_active_scan(struct ieee80211_local *local)
 }
 
 
-void ieee80211_scan_completed(struct net_device *dev)
+void ieee80211_scan_completed(struct ieee80211_hw *hw)
 {
-	struct ieee80211_local *local = dev->ieee80211_ptr;
+	struct ieee80211_local *local = hw_to_local(hw);
+	struct net_device *dev = local->scan_work.data;
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	union iwreq_data wrqu;
 
@@ -2443,9 +2441,9 @@ static void ieee80211_sta_scan_work(void *ptr)
 
 	switch (local->scan_state) {
 	case SCAN_SET_CHANNEL:
-		mode = &local->hw->modes[local->scan_hw_mode_idx];
-		if (local->scan_hw_mode_idx >= local->hw->num_modes ||
-		    (local->scan_hw_mode_idx + 1 == local->hw->num_modes &&
+		mode = &local->hw.modes[local->scan_hw_mode_idx];
+		if (local->scan_hw_mode_idx >= local->hw.num_modes ||
+		    (local->scan_hw_mode_idx + 1 == local->hw.num_modes &&
 		     local->scan_channel_idx >= mode->num_channels)) {
 			if (ieee80211_sta_restore_oper_chan(dev)) {
 				printk(KERN_DEBUG "%s: failed to restore "
@@ -2453,7 +2451,7 @@ static void ieee80211_sta_scan_work(void *ptr)
 				       dev->name);
 			}
 
-			ieee80211_scan_completed(dev);
+			ieee80211_scan_completed(local_to_hw(local));
 			return;
 		}
 		skip = !(local->enabled_modes & (1 << mode->mode));
@@ -2471,13 +2469,13 @@ static void ieee80211_sta_scan_work(void *ptr)
 			       dev->name, chan->chan, chan->freq);
 #endif
 
-			local->conf.channel = chan->chan;
-			local->conf.channel_val = chan->val;
-			local->conf.power_level = chan->power_level;
-			local->conf.freq = chan->freq;
-			local->conf.phymode = mode->mode;
-			local->conf.antenna_max = chan->antenna_max;
-			if (ieee80211_hw_config(dev)) {
+			local->hw.conf.channel = chan->chan;
+			local->hw.conf.channel_val = chan->val;
+			local->hw.conf.power_level = chan->power_level;
+			local->hw.conf.freq = chan->freq;
+			local->hw.conf.phymode = mode->mode;
+			local->hw.conf.antenna_max = chan->antenna_max;
+			if (ieee80211_hw_config(local)) {
 				printk(KERN_DEBUG "%s: failed to set channel "
 				       "%d (%d MHz) for scan\n", dev->name,
 				       chan->chan, chan->freq);
@@ -2487,7 +2485,7 @@ static void ieee80211_sta_scan_work(void *ptr)
 
 		local->scan_channel_idx++;
 		if (local->scan_channel_idx >=
-		    local->hw->modes[local->scan_hw_mode_idx].num_channels) {
+		    local->hw.modes[local->scan_hw_mode_idx].num_channels) {
 			local->scan_hw_mode_idx++;
 			local->scan_channel_idx = 0;
 		}
@@ -2496,7 +2494,7 @@ static void ieee80211_sta_scan_work(void *ptr)
 			break;
 
 		next_delay = IEEE80211_PROBE_DELAY +
-			     usecs_to_jiffies(local->hw->channel_change_time);
+			     usecs_to_jiffies(local->hw.channel_change_time);
 		local->scan_state = SCAN_SEND_PROBE;
 		break;
 	case SCAN_SEND_PROBE:
@@ -2554,10 +2552,13 @@ int ieee80211_sta_req_scan(struct net_device *dev, u8 *ssid, size_t ssid_len)
 
 	printk(KERN_DEBUG "%s: starting scan\n", dev->name);
 
-	if (local->hw->hw_scan) {
-		int rc = local->hw->hw_scan(dev, ssid, ssid_len);
-		if (!rc)
+	if (local->ops->hw_scan) {
+		int rc = local->ops->hw_scan(local_to_hw(local),
+					    ssid, ssid_len);
+		if (!rc) {
 			local->sta_scanning = 1;
+			local->scan_work.data = dev;
+		}
 		return rc;
 	}
 

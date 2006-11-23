@@ -3721,10 +3721,6 @@ static int bcm43xx_net_set_key(struct net_device *net_dev,
 		bcm43xx_clear_keys(bcm);
 		err = 0;
 		break;
-	case ENABLE_COMPRESSION:
-	case DISABLE_COMPRESSION:
-		err = 0;
-		break;
 	default:
 		assert(0);
 	}

@@ -126,13 +126,13 @@ static int ieee80211_ioctl_get_hw_features(struct net_device *dev,
 	struct ieee80211_channel_data *chan;
 
 	param->u.hw_features.flags = 0;
-	if (local->hw->flags & IEEE80211_HW_DATA_NULLFUNC_ACK)
+	if (local->hw.flags & IEEE80211_HW_DATA_NULLFUNC_ACK)
 		param->u.hw_features.flags |= HOSTAP_HW_FLAG_NULLFUNC_OK;
 
-	param->u.hw_features.num_modes = local->hw->num_modes;
-	for (mode = 0; mode < local->hw->num_modes; mode++) {
+	param->u.hw_features.num_modes = local->hw.num_modes;
+	for (mode = 0; mode < local->hw.num_modes; mode++) {
 		int clen, rlen;
-		struct ieee80211_hw_modes *m = &local->hw->modes[mode];
+		struct ieee80211_hw_modes *m = &local->hw.modes[mode];
 		clen = m->num_channels * sizeof(struct ieee80211_channel_data);
 		rlen = m->num_rates * sizeof(struct ieee80211_rate_data);
 		if (left < sizeof(*hdr) + clen + rlen)
@@ -170,7 +170,7 @@ static int ieee80211_ioctl_scan(struct net_device *dev,
 {
 	struct ieee80211_local *local = dev->ieee80211_ptr;
 
-	if (!local->hw->passive_scan)
+	if (!local->ops->passive_scan)
 		return -EOPNOTSUPP;
 
 	if ((param->u.scan.now == 1) && (local->scan.in_scan == 1))
@@ -198,7 +198,7 @@ static int ieee80211_ioctl_scan(struct net_device *dev,
 		param->u.scan.last_rx = local->scan.rx_packets;
 		local->scan.rx_packets = -1;
 	}
-        param->u.scan.channel = local->hw->modes[local->scan.mode_idx].
+	param->u.scan.channel = local->hw.modes[local->scan.mode_idx].
 		channels[local->scan.chan_idx].chan;
 
 	return 0;
@@ -305,8 +305,8 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 	rates = 0;
 	for (i = 0; i < sizeof(param->u.add_sta.supp_rates); i++) {
 		int rate = (param->u.add_sta.supp_rates[i] & 0x7f) * 5;
-		if (local->conf.phymode == MODE_ATHEROS_TURBO ||
-		    local->conf.phymode == MODE_ATHEROS_TURBOG)
+		if (local->hw.conf.phymode == MODE_ATHEROS_TURBO ||
+		    local->hw.conf.phymode == MODE_ATHEROS_TURBOG)
 			rate *= 2;
 		for (j = 0; j < local->num_curr_rates; j++) {
 			if (local->curr_rates[j].rate == rate)
@@ -324,7 +324,7 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 		sta->flags &= ~WLAN_STA_WDS;
 
 	if (add_key_entry && !sta->key && !sdata->default_key &&
-	    local->hw->set_key) {
+	    local->ops->set_key) {
 		struct ieee80211_key_conf conf;
 		/* Add key cache entry with NULL key type because this may used
 		 * for TX filtering. */
@@ -332,8 +332,8 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 		conf.hw_key_idx = HW_KEY_IDX_INVALID;
 		conf.alg = ALG_NULL;
 		conf.flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
-		if (local->hw->set_key(dev, SET_KEY, sta->addr, &conf,
-				       sta->aid)) {
+		if (local->ops->set_key(local_to_hw(local), SET_KEY,
+				       sta->addr, &conf, sta->aid)) {
 			sta->key_idx_compression = HW_KEY_IDX_INVALID;
 		} else {
 			sta->key_idx_compression = conf.hw_key_idx;
@@ -373,8 +373,8 @@ static int ieee80211_ioctl_get_dot11counterstable(struct net_device *dev,
         struct ieee80211_low_level_stats stats;
 
 	memset(&stats, 0, sizeof(stats));
-	if (local->hw->get_stats)
-		local->hw->get_stats(dev, &stats);
+	if (local->ops->get_stats)
+		local->ops->get_stats(local_to_hw(local), &stats);
         param->u.dot11CountersTable.dot11TransmittedFragmentCount =
                 local->dot11TransmittedFragmentCount;
         param->u.dot11CountersTable.dot11MulticastTransmittedFrameCount =
@@ -411,7 +411,7 @@ static int ieee80211_ioctl_get_info_sta(struct net_device *dev,
 		struct net_device_stats *stats;
 
 		sdata = IEEE80211_DEV_TO_SUB_IF(dev);
-		stats = ieee80211_dev_stats(sdata->master);
+		stats = ieee80211_dev_stats(local->mdev);
 		param->u.get_info_sta.rx_bytes = stats->rx_bytes;
 		param->u.get_info_sta.tx_bytes = stats->tx_bytes;
 		/* go through all STAs and get STA with lowest max. rate */
@@ -459,15 +459,15 @@ static int ieee80211_ioctl_set_flags_sta(struct net_device *dev,
 	if (sta) {
 		sta->flags |= param->u.set_flags_sta.flags_or;
 		sta->flags &= param->u.set_flags_sta.flags_and;
-		if (local->hw->set_port_auth &&
+		if (local->ops->set_port_auth &&
 		    (param->u.set_flags_sta.flags_or & WLAN_STA_AUTHORIZED) &&
-		    local->hw->set_port_auth(local->mdev, sta->addr, 1))
+		    local->ops->set_port_auth(local_to_hw(local), sta->addr, 1))
 			printk(KERN_DEBUG "%s: failed to set low-level driver "
 			       "PAE state (authorized) for " MAC_FMT "\n",
 			       dev->name, MAC_ARG(sta->addr));
-		if (local->hw->set_port_auth &&
-		    !(param->u.set_flags_sta.flags_and & WLAN_STA_AUTHORIZED)
-		    && local->hw->set_port_auth(local->mdev, sta->addr, 0))
+		if (local->ops->set_port_auth &&
+		    !(param->u.set_flags_sta.flags_and & WLAN_STA_AUTHORIZED) &&
+		    local->ops->set_port_auth(local_to_hw(local), sta->addr, 0))
 			printk(KERN_DEBUG "%s: failed to set low-level driver "
 			       "PAE state (unauthorized) for " MAC_FMT "\n",
 			       dev->name, MAC_ARG(sta->addr));
@@ -491,11 +491,9 @@ int ieee80211_set_hw_encryption(struct net_device *dev,
 	if (key)
 		key->force_sw_encrypt = 1;
 
-	if (key && local->hw->set_key &&
-	    (!(local->conf.flags & IEEE80211_CONF_SW_ENCRYPT) ||
-	     !(local->conf.flags & IEEE80211_CONF_SW_DECRYPT)) &&
-	    (keyconf = ieee80211_key_data2conf(local, key)) != NULL) {
-		if (local->hw->set_key(dev, SET_KEY, addr,
+	if (key && local->ops->set_key &&
+	    (keyconf = ieee80211_key_data2conf(local, key))) {
+		if (local->ops->set_key(local_to_hw(local), SET_KEY, addr,
 				       keyconf, sta ? sta->aid : 0)) {
 			rc = HOSTAP_CRYPT_ERR_KEY_SET_FAILED;
 			key->force_sw_encrypt = 1;
@@ -595,14 +593,14 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 		try_hwaccel = 0;
 	}
 
-	if (local->hw->flags & IEEE80211_HW_DEVICE_HIDES_WEP) {
+	if (local->hw.flags & IEEE80211_HW_DEVICE_HIDES_WEP) {
 		/* Software encryption cannot be used with devices that hide
 		 * encryption from the host system, so always try to use
 		 * hardware acceleration with such devices. */
 		try_hwaccel = 1;
 	}
 
-	if ((local->hw->flags & IEEE80211_HW_NO_TKIP_WMM_HWACCEL) &&
+	if ((local->hw.flags & IEEE80211_HW_NO_TKIP_WMM_HWACCEL) &&
 	    alg == ALG_TKIP) {
 		if (sta && (sta->flags & WLAN_STA_WME)) {
 		/* Hardware does not support hwaccel with TKIP when using WMM.
@@ -623,10 +621,10 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 
 	if (alg == ALG_NONE) {
 		keyconf = NULL;
-		if (try_hwaccel && key && local->hw->set_key &&
+		if (try_hwaccel && key && local->ops->set_key &&
 		    (keyconf = ieee80211_key_data2conf(local, key)) != NULL &&
-		    local->hw->set_key(dev, DISABLE_KEY, sta_addr,
-				       keyconf, sta ? sta->aid : 0)) {
+		    local->ops->set_key(local_to_hw(local), DISABLE_KEY,
+				       sta_addr, keyconf, sta ? sta->aid : 0)) {
 			if (err)
 				*err = HOSTAP_CRYPT_ERR_KEY_SET_FAILED;
 			printk(KERN_DEBUG "%s: set_encrypt - low-level disable"
@@ -709,8 +707,8 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 		if (ieee80211_key_sysfs_add_default(sdata))
 			printk(KERN_WARNING "%s: cannot create symlink to "
 			       "default key\n", dev->name);
-		if (local->hw->set_key_idx &&
-		    local->hw->set_key_idx(dev, idx))
+		if (local->ops->set_key_idx &&
+		    local->ops->set_key_idx(local_to_hw(local), idx))
 			printk(KERN_DEBUG "%s: failed to set TX key idx for "
 			       "low-level driver\n", dev->name);
 	}
@@ -844,9 +842,10 @@ static int ieee80211_ioctl_get_encryption(struct net_device *dev,
 			u16 iv16;
 
 			memcpy(param->u.crypt.alg, "TKIP", 5);
-			if (local->hw->get_sequence_counter) {
+			if (local->ops->get_sequence_counter) {
 			/* Get transmit counter from low level driver */
-				if (local->hw->get_sequence_counter(dev,
+				if (local->ops->get_sequence_counter(
+						local_to_hw(local),
 						param->sta_addr,
 						(*key)->keyidx,
 						IEEE80211_SEQ_COUNTER_TX,
@@ -988,11 +987,11 @@ static int ieee80211_ioctl_set_rate_sets(struct net_device *dev,
 	local->basic_rates[mode] = basic;
 	kfree(prev);
 
-	if (mode == local->conf.phymode) {
+	if (mode == local->hw.conf.phymode) {
 		/* TODO: should update STA TX rates and remove STAs if they
 		 * do not have any remaining supported rates after the change
 		 */
-		ieee80211_prepare_rates(dev);
+		ieee80211_prepare_rates(local);
 	}
 
 	return 0;
@@ -1287,7 +1286,8 @@ ieee80211_ioctl_set_generic_info_elem(struct net_device *dev,
 static int ieee80211_ioctl_set_regulatory_domain(struct net_device *dev,
 					    struct prism2_hostapd_param *param)
 {
-        struct ieee80211_conf *conf = ieee80211_get_hw_conf(dev);
+	struct ieee80211_local *local = dev->ieee80211_ptr;
+	struct ieee80211_conf *conf = &local->hw.conf;
         conf->regulatory_domain = param->u.set_regulatory_domain.rd;
         return 0;
 }
@@ -1296,9 +1296,11 @@ static int ieee80211_ioctl_set_regulatory_domain(struct net_device *dev,
 static int ieee80211_ioctl_set_radio_enabled(struct net_device *dev,
 					     int val)
 {
-        struct ieee80211_conf *conf = ieee80211_get_hw_conf(dev);
+	struct ieee80211_local *local = dev->ieee80211_ptr;
+	struct ieee80211_conf *conf = &local->hw.conf;
+
 	conf->radio_enabled = val;
-        return ieee80211_hw_config(dev);
+	return ieee80211_hw_config(dev->ieee80211_ptr);
 }
 
 static int
@@ -1308,7 +1310,7 @@ ieee80211_ioctl_set_tx_queue_params(struct net_device *dev,
 	struct ieee80211_local *local = dev->ieee80211_ptr;
 	struct ieee80211_tx_queue_params qparam;
 
-	if (!local->hw->conf_tx) {
+	if (!local->ops->conf_tx) {
 		printk(KERN_DEBUG "%s: low-level driver does not support TX "
 		       "queue configuration\n", dev->name);
 		return -EOPNOTSUPP;
@@ -1320,7 +1322,8 @@ ieee80211_ioctl_set_tx_queue_params(struct net_device *dev,
 	qparam.cw_max = param->u.tx_queue_params.cw_max;
 	qparam.burst_time = param->u.tx_queue_params.burst_time;
 
-	return local->hw->conf_tx(dev, param->u.tx_queue_params.queue,
+	return local->ops->conf_tx(local_to_hw(local),
+				  param->u.tx_queue_params.queue,
 				  &qparam);
 }
 
@@ -1332,11 +1335,11 @@ static int ieee80211_ioctl_get_tx_stats(struct net_device *dev,
 	struct ieee80211_tx_queue_stats stats;
 	int ret, i;
 
-	if (!local->hw->get_tx_stats)
+	if (!local->ops->get_tx_stats)
 		return -EOPNOTSUPP;
 
 	memset(&stats, 0, sizeof(stats));
-	ret = local->hw->get_tx_stats(dev, &stats);
+	ret = local->ops->get_tx_stats(local_to_hw(local), &stats);
 	if (ret)
 		return ret;
 
@@ -1358,8 +1361,8 @@ static int ieee80211_ioctl_set_channel_flag(struct net_device *dev,
 	struct ieee80211_channel *chan = NULL;
 	int i;
 
-	for (i = 0; i < local->hw->num_modes; i++) {
-		mode = &local->hw->modes[i];
+	for (i = 0; i < local->hw.num_modes; i++) {
+		mode = &local->hw.modes[i];
 		if (mode->mode == param->u.set_channel_flag.mode)
 			break;
 		mode = NULL;
@@ -1389,7 +1392,9 @@ static int ieee80211_ioctl_set_channel_flag(struct net_device *dev,
 static int ieee80211_ioctl_set_quiet_params(struct net_device *dev,
 					    struct prism2_hostapd_param *param)
 {
-	struct ieee80211_conf *conf = ieee80211_get_hw_conf(dev);
+	struct ieee80211_local *local = dev->ieee80211_ptr;
+	struct ieee80211_conf *conf = &local->hw.conf;
+
 	conf->quiet_duration = param->u.quiet.duration;
 	conf->quiet_offset = param->u.quiet.offset;
 	conf->quiet_period = param->u.quiet.period;
@@ -1400,7 +1405,9 @@ static int ieee80211_ioctl_set_quiet_params(struct net_device *dev,
 static int ieee80211_ioctl_set_radar_params(struct net_device *dev,
 					    struct prism2_hostapd_param *param)
 {
-	struct ieee80211_conf *conf = ieee80211_get_hw_conf(dev);
+	struct ieee80211_local *local = dev->ieee80211_ptr;
+	struct ieee80211_conf *conf = &local->hw.conf;
+
 	conf->radar_firpwr_threshold = param->u.radar.radar_firpwr_threshold;
 	conf->radar_rssi_threshold = param->u.radar.radar_rssi_threshold;
 	conf->pulse_height_threshold = param->u.radar.pulse_height_threshold;
@@ -1546,7 +1553,7 @@ static int ieee80211_ioctl_giwname(struct net_device *dev,
 {
 	struct ieee80211_local *local = dev->ieee80211_ptr;
 
-	switch (local->conf.phymode) {
+	switch (local->hw.conf.phymode) {
 	case MODE_IEEE80211A:
 		strcpy(name, "IEEE 802.11a");
 		break;
@@ -1701,8 +1708,8 @@ static int ieee80211_unmask_channels(struct net_device *dev)
 	struct ieee80211_local *local = dev->ieee80211_ptr;
 	int m, c;
 
-	for (m = 0; m < local->hw->num_modes; m++) {
-		struct ieee80211_hw_modes *mode = &local->hw->modes[m];
+	for (m = 0; m < local->hw.num_modes; m++) {
+		struct ieee80211_hw_modes *mode = &local->hw.modes[m];
 		for (c = 0; c < mode->num_channels; c++) {
 			ieee80211_unmask_channel(dev, mode->mode,
 						 &mode->channels[c]);
@@ -1815,8 +1822,8 @@ int ieee80211_ioctl_siwfreq(struct net_device *dev,
 			return -EINVAL;
 	}
 
-	for (m = 0; m < local->hw->num_modes; m++) {
-		struct ieee80211_hw_modes *mode = &local->hw->modes[m];
+	for (m = 0; m < local->hw.num_modes; m++) {
+		struct ieee80211_hw_modes *mode = &local->hw.modes[m];
 		for (c = 0; c < mode->num_channels; c++) {
 			struct ieee80211_channel *chan = &mode->channels[c];
 			if (chan->flag & IEEE80211_CHAN_W_SCAN &&
@@ -1828,12 +1835,12 @@ int ieee80211_ioctl_siwfreq(struct net_device *dev,
 				if (set && mode->mode != local->next_mode)
 					continue;
 
-				local->conf.channel = chan->chan;
-				local->conf.channel_val = chan->val;
-                                local->conf.power_level = chan->power_level;
-				local->conf.freq = chan->freq;
-				local->conf.phymode = mode->mode;
-                                local->conf.antenna_max = chan->antenna_max;
+				local->hw.conf.channel = chan->chan;
+				local->hw.conf.channel_val = chan->val;
+                                local->hw.conf.power_level = chan->power_level;
+				local->hw.conf.freq = chan->freq;
+				local->hw.conf.phymode = mode->mode;
+                                local->hw.conf.antenna_max = chan->antenna_max;
 				set++;
 			}
 		}
@@ -1841,7 +1848,7 @@ int ieee80211_ioctl_siwfreq(struct net_device *dev,
 
 	if (set) {
 		local->sta_scanning = 0; /* Abort possible scan */
-		return ieee80211_hw_config(dev);
+		return ieee80211_hw_config(local);
 	}
 
 	return -EINVAL;
@@ -1857,7 +1864,7 @@ static int ieee80211_ioctl_giwfreq(struct net_device *dev,
 	/* TODO: in station mode (Managed/Ad-hoc) might need to poll low-level
 	 * driver for the current channel with firmware-based management */
 
-	freq->m = local->conf.freq;
+	freq->m = local->hw.conf.freq;
 	freq->e = 6;
 
 	return 0;
@@ -2042,9 +2049,9 @@ static int ieee80211_ioctl_siwrts(struct net_device *dev,
 	/* If the wlan card performs RTS/CTS in hardware/firmware,
 	 * configure it here */
 
-	if (local->hw->set_rts_threshold) {
-		local->hw->set_rts_threshold(dev, local->rts_threshold);
-	}
+	if (local->ops->set_rts_threshold)
+		local->ops->set_rts_threshold(local_to_hw(local),
+					     local->rts_threshold);
 
 	return 0;
 }
@@ -2082,10 +2089,10 @@ static int ieee80211_ioctl_siwfrag(struct net_device *dev,
 	/* If the wlan card performs fragmentation in hardware/firmware,
 	 * configure it here */
 
-	if (local->hw->set_frag_threshold) {
-		local->hw->set_frag_threshold(
-			dev, local->fragmentation_threshold);
-	}
+	if (local->ops->set_frag_threshold)
+		local->ops->set_frag_threshold(
+			local_to_hw(local),
+			local->fragmentation_threshold);
 
 	return 0;
 }
@@ -2123,9 +2130,10 @@ static int ieee80211_ioctl_siwretry(struct net_device *dev,
 		local->short_retry_limit = retry->value;
 	}
 
-	if (local->hw->set_retry_limit) {
-		return local->hw->set_retry_limit(
-			dev, local->short_retry_limit,
+	if (local->ops->set_retry_limit) {
+		return local->ops->set_retry_limit(
+			local_to_hw(local),
+			local->short_retry_limit,
 			local->long_retry_limit);
 	}
 
@@ -2160,8 +2168,8 @@ static void ieee80211_ioctl_unmask_channels(struct ieee80211_local *local)
 {
 	int m, c;
 
-	for (m = 0; m < local->hw->num_modes; m++) {
-		struct ieee80211_hw_modes *mode = &local->hw->modes[m];
+	for (m = 0; m < local->hw.num_modes; m++) {
+		struct ieee80211_hw_modes *mode = &local->hw.modes[m];
 		for (c = 0; c < mode->num_channels; c++) {
 			struct ieee80211_channel *chan = &mode->channels[c];
 			chan->flag |= IEEE80211_CHAN_W_SCAN;
@@ -2180,8 +2188,8 @@ static int ieee80211_ioctl_test_mode(struct net_device *dev, int mode)
 		ret = 0;
 	}
 
-	if (local->hw->test_mode)
-		ret = local->hw->test_mode(dev, mode);
+	if (local->ops->test_mode)
+		ret = local->ops->test_mode(local_to_hw(local), mode);
 
 	return ret;
 }
@@ -2203,10 +2211,11 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 			keyconf = NULL;
 			if (sdata->keys[i] &&
 			    !sdata->keys[i]->force_sw_encrypt &&
-			    local->hw->set_key &&
+			    local->ops->set_key &&
 			    (keyconf = ieee80211_key_data2conf(local,
 							       sdata->keys[i])))
-				local->hw->set_key(dev, DISABLE_KEY, addr,
+				local->ops->set_key(local_to_hw(local),
+						   DISABLE_KEY, addr,
 						   keyconf, 0);
 			kfree(keyconf);
 			ieee80211_key_free(sdata->keys[i]);
@@ -2219,10 +2228,10 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 	list_for_each_entry(sta, &local->sta_list, list) {
 		keyconf = NULL;
 		if (sta->key && !sta->key->force_sw_encrypt &&
-		    local->hw->set_key &&
+		    local->ops->set_key &&
 		    (keyconf = ieee80211_key_data2conf(local, sta->key)))
-			local->hw->set_key(dev, DISABLE_KEY, sta->addr,
-					   keyconf, sta->aid);
+			local->ops->set_key(local_to_hw(local), DISABLE_KEY,
+					   sta->addr, keyconf, sta->aid);
 		kfree(keyconf);
 		ieee80211_key_free(sta->key);
 		sta->key = NULL;
@@ -2230,9 +2239,9 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 	spin_unlock_bh(&local->sta_lock);
 
 	memset(&key, 0, sizeof(key));
-	if (local->hw->set_key &&
-		    local->hw->set_key(dev, REMOVE_ALL_KEYS, NULL,
-				       &key, 0))
+	if (local->ops->set_key &&
+		    local->ops->set_key(local_to_hw(local), REMOVE_ALL_KEYS,
+				       NULL, &key, 0))
 		printk(KERN_DEBUG "%s: failed to remove hwaccel keys\n",
 		       dev->name);
 
@@ -2299,13 +2308,14 @@ static void ieee80211_key_enable_hwaccel(struct ieee80211_local *local,
 	u8 addr[ETH_ALEN];
 
 	if (!key || key->alg != ALG_WEP || !key->force_sw_encrypt ||
-	    (local->hw->flags & IEEE80211_HW_DEVICE_HIDES_WEP))
+	    (local->hw.flags & IEEE80211_HW_DEVICE_HIDES_WEP))
 		return;
 
 	memset(addr, 0xff, ETH_ALEN);
 	keyconf = ieee80211_key_data2conf(local, key);
-	if (keyconf && local->hw->set_key &&
-	    local->hw->set_key(local->mdev, SET_KEY, addr, keyconf, 0) == 0) {
+	if (keyconf && local->ops->set_key &&
+	    local->ops->set_key(local_to_hw(local),
+	    		       SET_KEY, addr, keyconf, 0) == 0) {
 		key->force_sw_encrypt =
 			!!(keyconf->flags & IEEE80211_KEY_FORCE_SW_ENCRYPT);
 		key->hw_key_idx = keyconf->hw_key_idx;
@@ -2321,13 +2331,14 @@ static void ieee80211_key_disable_hwaccel(struct ieee80211_local *local,
 	u8 addr[ETH_ALEN];
 
 	if (!key || key->alg != ALG_WEP || key->force_sw_encrypt ||
-	    (local->hw->flags & IEEE80211_HW_DEVICE_HIDES_WEP))
+	    (local->hw.flags & IEEE80211_HW_DEVICE_HIDES_WEP))
 		return;
 
 	memset(addr, 0xff, ETH_ALEN);
 	keyconf = ieee80211_key_data2conf(local, key);
-	if (keyconf && local->hw->set_key)
-		local->hw->set_key(local->mdev, DISABLE_KEY, addr, keyconf, 0);
+	if (keyconf && local->ops->set_key)
+		local->ops->set_key(local_to_hw(local), DISABLE_KEY,
+				   addr, keyconf, 0);
 	kfree(keyconf);
 	key->force_sw_encrypt = 1;
 }
@@ -2377,8 +2388,8 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		break;
 
 	case PRISM2_PARAM_BEACON_INT:
-		local->conf.beacon_int = value;
-		if (ieee80211_hw_config(dev))
+		local->hw.conf.beacon_int = value;
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
@@ -2405,8 +2416,8 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 
 	case PRISM2_PARAM_IEEE_802_1X:
 		sdata->ieee802_1x = value;
-		if (local->hw->set_ieee8021x &&
-		    local->hw->set_ieee8021x(dev, value))
+		if (local->ops->set_ieee8021x &&
+		    local->ops->set_ieee8021x(local_to_hw(local), value))
 			printk(KERN_DEBUG "%s: failed to set IEEE 802.1X (%d) "
 			       "for low-level driver\n", dev->name, value);
 		break;
@@ -2434,16 +2445,17 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
                 break;
 	case PRISM2_PARAM_SHORT_SLOT_TIME:
 		if (value)
-			local->conf.flags |= IEEE80211_CONF_SHORT_SLOT_TIME;
+			local->hw.conf.flags |= IEEE80211_CONF_SHORT_SLOT_TIME;
 		else
-			local->conf.flags &= ~IEEE80211_CONF_SHORT_SLOT_TIME;
-		if (ieee80211_hw_config(dev))
+			local->hw.conf.flags &= ~IEEE80211_CONF_SHORT_SLOT_TIME;
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
         case PRISM2_PARAM_PRIVACY_INVOKED:
-		if (local->hw->set_privacy_invoked)
-			ret = local->hw->set_privacy_invoked(dev, value);
+		if (local->ops->set_privacy_invoked)
+			ret = local->ops->set_privacy_invoked(
+					local_to_hw(local), value);
 		break;
 
 	case PRISM2_PARAM_TEST_MODE:
@@ -2463,20 +2475,14 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		break;
 
 	case PRISM2_PARAM_ANTENNA_SEL:
-		local->conf.antenna_sel = value;
-		if (ieee80211_hw_config(dev))
-			ret = -EINVAL;
-		break;
-
-	case PRISM2_PARAM_CALIB_INT:
-		local->conf.calib_int = value;
-		if (ieee80211_hw_config(dev))
+		local->hw.conf.antenna_sel = value;
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
 	case PRISM2_PARAM_ANTENNA_MODE:
-		local->conf.antenna_mode = value;
-		if (ieee80211_hw_config(dev))
+		local->hw.conf.antenna_mode = value;
+		if (ieee80211_hw_config(local))
 			ret = -EINVAL;
 		break;
 
@@ -2484,9 +2490,9 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		if ((value < 0) || (value > 1))
 			ret = -EINVAL;
 		else if (value)
-			local->conf.flags |= IEEE80211_CONF_SSID_HIDDEN;
+			local->hw.conf.flags |= IEEE80211_CONF_SSID_HIDDEN;
 		else
-			local->conf.flags &= ~IEEE80211_CONF_SSID_HIDDEN;
+			local->hw.conf.flags &= ~IEEE80211_CONF_SSID_HIDDEN;
 		break;
 
 	case PRISM2_PARAM_STA_ANTENNA_SEL:
@@ -2513,7 +2519,7 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		if (value < 0)
 			ret = -EINVAL;
 		else
-			local->conf.tx_power_reduction = value;
+			local->hw.conf.tx_power_reduction = value;
 		break;
 
 	case PRISM2_PARAM_EAPOL:
@@ -2582,18 +2588,18 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 			sdata->u.sta.wmm_enabled = !!value;
 		break;
 	case PRISM2_PARAM_RADAR_DETECT:
-		local->conf.radar_detect = value;
+		local->hw.conf.radar_detect = value;
 		break;
 	case PRISM2_PARAM_SPECTRUM_MGMT:
-		local->conf.spect_mgmt = value;
+		local->hw.conf.spect_mgmt = value;
 		break;
 	case PRISM2_PARAM_MGMT_IF:
 		if (value == 1) {
 			if (!local->apdev)
-				ret = ieee80211_if_add_mgmt(local->mdev);
+				ret = ieee80211_if_add_mgmt(local);
 		} else if (value == 0) {
 			if (local->apdev)
-				ieee80211_if_del_mgmt(local->mdev);
+				ieee80211_if_del_mgmt(local);
 		} else
 			ret = -EINVAL;
 		break;
@@ -2622,7 +2628,7 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 
 	switch (*param) {
 	case PRISM2_PARAM_BEACON_INT:
-		*param = local->conf.beacon_int;
+		*param = local->hw.conf.beacon_int;
 		break;
 
 	case PRISM2_PARAM_AP_BRIDGE_PACKETS:
@@ -2664,7 +2670,7 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
                 *param = local->stat_time;
                 break;
 	case PRISM2_PARAM_SHORT_SLOT_TIME:
-		*param = !!(local->conf.flags & IEEE80211_CONF_SHORT_SLOT_TIME);
+		*param = !!(local->hw.conf.flags & IEEE80211_CONF_SHORT_SLOT_TIME);
 		break;
 
 	case PRISM2_PARAM_NEXT_MODE:
@@ -2672,19 +2678,15 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 		break;
 
 	case PRISM2_PARAM_ANTENNA_SEL:
-		*param = local->conf.antenna_sel;
-		break;
-
-	case PRISM2_PARAM_CALIB_INT:
-		*param = local->conf.calib_int;
+		*param = local->hw.conf.antenna_sel;
 		break;
 
 	case PRISM2_PARAM_ANTENNA_MODE:
-		*param = local->conf.antenna_mode;
+		*param = local->hw.conf.antenna_mode;
 		break;
 
 	case PRISM2_PARAM_BROADCAST_SSID:
-		*param = !!(local->conf.flags & IEEE80211_CONF_SSID_HIDDEN);
+		*param = !!(local->hw.conf.flags & IEEE80211_CONF_SSID_HIDDEN);
 		break;
 
 	case PRISM2_PARAM_STA_ANTENNA_SEL:
@@ -2700,7 +2702,7 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 		break;
 
 	case PRISM2_PARAM_TX_POWER_REDUCTION:
-		*param = local->conf.tx_power_reduction;
+		*param = local->hw.conf.tx_power_reduction;
 		break;
 
 	case PRISM2_PARAM_EAPOL:
@@ -2805,8 +2807,9 @@ static int ieee80211_ioctl_test_param(struct net_device *dev,
 	if (!capable(CAP_NET_ADMIN))
 		return -EPERM;
 
-	if (local->hw->test_param)
-		return local->hw->test_param(local->mdev, param, value);
+	if (local->ops->test_param)
+		return local->ops->test_param(local_to_hw(local),
+					     param, value);
 
 	return -EOPNOTSUPP;
 }
@@ -2981,8 +2984,9 @@ static int ieee80211_ioctl_siwauth(struct net_device *dev,
 			ret = -EOPNOTSUPP;
 		break;
 	case IW_AUTH_PRIVACY_INVOKED:
-		if (local->hw->set_privacy_invoked)
-			ret = local->hw->set_privacy_invoked(dev, data->value);
+		if (local->ops->set_privacy_invoked)
+			ret = local->ops->set_privacy_invoked(
+					local_to_hw(local), data->value);
 		break;
 	default:
 		ret = -EOPNOTSUPP;
@@ -3018,7 +3022,7 @@ static struct iw_statistics *ieee80211_get_wireless_stats(struct net_device *net
 			tmp_qual = (15 * tmp_qual + sta->last_rssi)/16;
 		}
 		wstats->qual.level = tmp_level;
-		wstats->qual.qual = 100*tmp_qual/local->hw->maxssi;
+		wstats->qual.qual = 100*tmp_qual/local->hw.maxssi;
 		wstats->qual.noise = sta->last_noise;
 		wstats->qual.updated = IW_QUAL_ALL_UPDATED | IW_QUAL_DBM;
 	}

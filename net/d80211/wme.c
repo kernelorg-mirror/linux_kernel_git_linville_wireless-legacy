@@ -211,8 +211,7 @@ static inline int classify80211(struct sk_buff *skb, struct Qdisc *qd)
 	skb->priority = classify_1d(skb, qd);
 
 	/* incase we are a client verify acm is not set for this ac */
-	for (; unlikely(local->wmm_acm & BIT(skb->priority)); )
-	{
+	while (unlikely(local->wmm_acm & BIT(skb->priority))) {
 		if (wme_downgrade_ac(skb)) {
 			/* No AC with lower priority has acm=0,
 			* drop packet. */
@@ -257,15 +256,15 @@ static int wme_qdiscop_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 		*p = 0;
 	}
 
-	if (unlikely(queue >= local->hw->queues)) {
+	if (unlikely(queue >= local->hw.queues)) {
 #if 0
 		if (net_ratelimit()) {
 			printk(KERN_DEBUG "%s - queue=%d (hw does not "
 			       "support) -> %d\n",
-			       __func__, queue, local->hw->queues - 1);
+			       __func__, queue, local->hw.queues - 1);
 		}
 #endif
-		queue = local->hw->queues - 1;
+		queue = local->hw.queues - 1;
 	}
 
 	if (unlikely(queue < 0)) {
@@ -315,7 +314,7 @@ static struct sk_buff *wme_qdiscop_dequeue(struct Qdisc* qd)
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct net_device *dev = qd->dev;
 	struct ieee80211_local *local = dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	struct sk_buff *skb;
 	struct Qdisc *qdisc;
 	int queue;
@@ -351,7 +350,7 @@ static void wme_qdiscop_reset(struct Qdisc* qd)
 {
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	int queue;
 
 	/* QUESTION: should we have some hardware flush functionality here? */
@@ -368,7 +367,7 @@ static void wme_qdiscop_destroy(struct Qdisc* qd)
 {
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	struct tcf_proto *tp;
 	int queue;
 
@@ -409,7 +408,7 @@ static int wme_qdiscop_init(struct Qdisc *qd, struct rtattr *opt)
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct net_device *dev = qd->dev;
 	struct ieee80211_local *local = dev->ieee80211_ptr;
-	int queues = local->hw->queues;
+	int queues = local->hw.queues;
 	int err = 0, i;
 
 	/* check this device is an ieee80211 master type device */
@@ -464,7 +463,7 @@ static int wme_classop_graft(struct Qdisc *qd, unsigned long arg,
 {
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	unsigned long queue = arg - 1;
 
 	if (queue >= hw->queues)
@@ -488,7 +487,7 @@ wme_classop_leaf(struct Qdisc *qd, unsigned long arg)
 {
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	unsigned long queue = arg - 1;
 
 	if (queue >= hw->queues)
@@ -501,7 +500,7 @@ wme_classop_leaf(struct Qdisc *qd, unsigned long arg)
 static unsigned long wme_classop_get(struct Qdisc *qd, u32 classid)
 {
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	unsigned long queue = TC_H_MIN(classid);
 
 	if (queue - 1 >= hw->queues)
@@ -529,7 +528,7 @@ static int wme_classop_change(struct Qdisc *qd, u32 handle, u32 parent,
 {
 	unsigned long cl = *arg;
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 
 	if (cl - 1 > hw->queues)
@@ -547,7 +546,7 @@ static int wme_classop_change(struct Qdisc *qd, u32 handle, u32 parent,
 static int wme_classop_delete(struct Qdisc *qd, unsigned long cl)
 {
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 
 	if (cl - 1 > hw->queues)
@@ -561,7 +560,7 @@ static int wme_classop_dump_class(struct Qdisc *qd, unsigned long cl,
 {
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 
 	if (cl - 1 > hw->queues)
@@ -576,7 +575,7 @@ static int wme_classop_dump_class(struct Qdisc *qd, unsigned long cl,
 static void wme_classop_walk(struct Qdisc *qd, struct qdisc_walker *arg)
 {
 	struct ieee80211_local *local = qd->dev->ieee80211_ptr;
-	struct ieee80211_hw *hw = local->hw;
+	struct ieee80211_hw *hw = &local->hw;
 	int queue;
 	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 

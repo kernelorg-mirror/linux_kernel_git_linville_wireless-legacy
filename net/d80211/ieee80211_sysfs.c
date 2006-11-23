@@ -16,8 +16,10 @@
 #include "ieee80211_i.h"
 #include "ieee80211_rate.h"
 
-#define to_ieee80211_local(class)	container_of(class, struct ieee80211_local, class_dev)
-#define to_net_dev(class)		container_of(class, struct net_device, class_dev)
+#define to_ieee80211_local(class) \
+	container_of(class, struct ieee80211_local, class_dev)
+#define to_net_dev(class) \
+	container_of(class, struct net_device, class_dev)
 
 static inline int rtnl_lock_local(struct ieee80211_local *local)
 {
@@ -148,11 +150,10 @@ static ssize_t ieee80211_local_show_##name(struct class_device *cd,	\
 		IEEE80211_LOCAL_FMT(name, field, format "\n")		\
 		__IEEE80211_LOCAL_SHOW(name)
 
-IEEE80211_LOCAL_SHOW(channel, conf.channel, "%d");
-IEEE80211_LOCAL_SHOW(frequency, conf.freq, "%d");
-IEEE80211_LOCAL_SHOW(radar_detect, conf.radar_detect, "%d");
-IEEE80211_LOCAL_SHOW(antenna_sel, conf.antenna_sel, "%d");
-IEEE80211_LOCAL_SHOW(calib_int, conf.calib_int, "%d");
+IEEE80211_LOCAL_SHOW(channel, hw.conf.channel, "%d");
+IEEE80211_LOCAL_SHOW(frequency, hw.conf.freq, "%d");
+IEEE80211_LOCAL_SHOW(radar_detect, hw.conf.radar_detect, "%d");
+IEEE80211_LOCAL_SHOW(antenna_sel, hw.conf.antenna_sel, "%d");
 IEEE80211_LOCAL_SHOW(bridge_packets, bridge_packets, "%d");
 IEEE80211_LOCAL_SHOW(key_tx_rx_threshold, key_tx_rx_threshold, "%d");
 IEEE80211_LOCAL_SHOW(rts_threshold, rts_threshold, "%d");
@@ -164,7 +165,7 @@ IEEE80211_LOCAL_SHOW(total_ps_buffered, total_ps_buffered, "%d");
 static ssize_t ieee80211_local_fmt_mode(struct ieee80211_local *local,
 					char *buf)
 {
-	return sprintf(buf, "%s\n", ieee80211_mode_str(local->conf.phymode));
+	return sprintf(buf, "%s\n", ieee80211_mode_str(local->hw.conf.phymode));
 }
 __IEEE80211_LOCAL_SHOW(mode);
 
@@ -178,7 +179,7 @@ __IEEE80211_LOCAL_SHOW(wep_iv);
 static ssize_t ieee80211_local_fmt_tx_power_reduction(struct ieee80211_local
 						      *local, char *buf)
 {
-	short tx_power_reduction = local->conf.tx_power_reduction;
+	short tx_power_reduction = local->hw.conf.tx_power_reduction;
 
 	return sprintf(buf, "%d.%d dBm\n", tx_power_reduction / 10,
 		       tx_power_reduction % 10);
@@ -193,8 +194,8 @@ static ssize_t ieee80211_local_fmt_modes(struct ieee80211_local *local,
 	char *p = buf;
 
 	/* FIXME: locking against ieee80211_update_hw? */
-	for (i = 0; i < local->hw->num_modes; i++) {
-		mode = &local->hw->modes[i];
+	for (i = 0; i < local->hw.num_modes; i++) {
+		mode = &local->hw.modes[i];
 		p += sprintf(p, "%s\n", ieee80211_mode_str_short(mode->mode));
 	}
 	return (p - buf);
@@ -218,7 +219,6 @@ static struct class_device_attribute ieee80211_class_dev_attrs[] = {
 	__ATTR(frequency, S_IRUGO, ieee80211_local_show_frequency, NULL),
 	__ATTR(radar_detect, S_IRUGO, ieee80211_local_show_radar_detect, NULL),
 	__ATTR(antenna_sel, S_IRUGO, ieee80211_local_show_antenna_sel, NULL),
-	__ATTR(calib_int, S_IRUGO, ieee80211_local_show_calib_int, NULL),
 	__ATTR(bridge_packets, S_IRUGO, ieee80211_local_show_bridge_packets, NULL),
 	__ATTR(key_tx_rx_threshold, S_IRUGO, ieee80211_local_show_key_tx_rx_threshold, NULL),
 	__ATTR(rts_threshold, S_IRUGO, ieee80211_local_show_rts_threshold, NULL),
@@ -309,12 +309,12 @@ static ssize_t ieee80211_stats_show(struct class_device *dev, char *buf,
 	struct ieee80211_low_level_stats stats;
 	ssize_t ret = -EINVAL;
 
-	if (!local->hw->get_stats)
+	if (!local->ops->get_stats)
 		return -EOPNOTSUPP;
 	ret = rtnl_lock_local(local);
 	if (ret)
 		return ret;
-	ret = local->hw->get_stats(local->mdev, &stats);
+	ret = local->ops->get_stats(local_to_hw(local), &stats);
 	rtnl_unlock();
 	if (!ret)
 		ret = (*format)(&stats, buf);
@@ -531,7 +531,7 @@ static ssize_t ieee80211_if_fmt_mode(const struct
 	struct ieee80211_local *local = sdata->local;
 
 	return sprintf(buf, "%s\n",
-		       ((local->hw->flags & IEEE80211_HW_MONITOR_DURING_OPER) ||
+		       ((local->hw.flags & IEEE80211_HW_MONITOR_DURING_OPER) ||
 			local->open_count == local->monitors) ?
 		       "hard" : "soft");
 }
@@ -641,7 +641,7 @@ static int ieee80211_uevent(struct class_device *cd, char **envp,
 		return -ENOMEM;
 	envp[0] = buf;
 	if (snprintf(buf, size, "IEEE80211_DEV=phy%d",
-		     local->dev_index) + 1 >= size)
+		     local->hw.index) + 1 >= size)
 		return -ENOMEM;
 	envp[1] = NULL;
 	return 0;
@@ -674,7 +674,7 @@ int ieee80211_dev_sysfs_add(struct ieee80211_local *local)
 	int res;
 
 	snprintf(local->class_dev.class_id, BUS_ID_SIZE,
-		 "phy%d", local->dev_index);
+		 "phy%d", local->hw.index);
 	res = class_device_add(&local->class_dev);
 	if (res)
 		return res;
@@ -752,7 +752,7 @@ int ieee80211_sysfs_add_netdevice(struct net_device *dev)
 	int res;
 
 	res = sysfs_create_link(&dev->class_dev.kobj, &local->class_dev.kobj,
-				"wiphy");
+				"hw");
 	if (res)
 		goto err_out;
 	res = ieee80211_add_if_group(&dev->class_dev.kobj, dev);
@@ -762,7 +762,7 @@ int ieee80211_sysfs_add_netdevice(struct net_device *dev)
 	return res;
 
 err_link:
-	sysfs_remove_link(&dev->class_dev.kobj, "wiphy");
+	sysfs_remove_link(&dev->class_dev.kobj, "hw");
 err_out:
 	return res;
 }
@@ -771,7 +771,7 @@ void ieee80211_sysfs_remove_netdevice(struct net_device *dev)
 {
 	ieee80211_key_kset_sysfs_unregister(IEEE80211_DEV_TO_SUB_IF(dev));
 	ieee80211_remove_if_group(&dev->class_dev.kobj, dev);
-	sysfs_remove_link(&dev->class_dev.kobj, "wiphy");
+	sysfs_remove_link(&dev->class_dev.kobj, "hw");
 }
 
 /* general module functions */
