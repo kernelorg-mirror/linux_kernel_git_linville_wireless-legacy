@@ -39,6 +39,11 @@ enum p54u_pipe_addr {
         P54U_PIPE_INT = 0x0f
 };
 
+struct p54u_rx_info {
+	struct urb *urb;
+	struct ieee80211_hw *dev;
+};
+
 struct p54u_priv {
 	struct p54_common common;
 	struct usb_device *udev;

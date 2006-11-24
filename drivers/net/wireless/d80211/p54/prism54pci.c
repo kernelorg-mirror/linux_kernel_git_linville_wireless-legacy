@@ -43,9 +43,9 @@ static struct pci_device_id p54p_table[] __devinitdata = {
 
 MODULE_DEVICE_TABLE(pci, p54p_table);
 
-static int p54p_upload_firmware(struct net_device *dev)
+static int p54p_upload_firmware(struct ieee80211_hw *dev)
 {
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54p_priv *priv = dev->priv;
 	const struct firmware *fw_entry = NULL;
 	__le32 reg;
 	int err;
@@ -74,7 +74,7 @@ static int p54p_upload_firmware(struct net_device *dev)
 
 	mdelay(50);
 
-	err = request_firmware(&fw_entry, "isl3886", &priv->pdev->dev);
+	err = request_firmware(&fw_entry, "isl3886", dev->dev);
 	if (err) {
 		printk(KERN_ERR "%s (p54pci): cannot find firmware (isl3886)\n",
 		       pci_name(priv->pdev));
@@ -139,9 +139,9 @@ static irqreturn_t p54p_simple_interrupt(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
-static int p54p_read_eeprom(struct net_device *dev)
+static int p54p_read_eeprom(struct ieee80211_hw *dev)
 {
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54p_priv *priv = dev->priv;
 	int err;
 	struct p54_control_hdr *hdr;
 	void *eeprom;
@@ -235,9 +235,9 @@ static int p54p_read_eeprom(struct net_device *dev)
 	return err;
 }
 
-static void p54p_refill_rx_ring(struct net_device *dev)
+static void p54p_refill_rx_ring(struct ieee80211_hw *dev)
 {
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54p_priv *priv = dev->priv;
 	u32 limit, host_idx, idx;
 
 	host_idx = le32_to_cpu(priv->ring_control->host_idx[0]);
@@ -252,7 +252,7 @@ static void p54p_refill_rx_ring(struct net_device *dev)
 		if (!desc->host_addr) {
 			struct sk_buff *skb;
 			dma_addr_t mapping;
-			skb = netdev_alloc_skb(dev, MAX_RX_SIZE);
+			skb = dev_alloc_skb(MAX_RX_SIZE);
 			if (!skb)
 				break;
 
@@ -277,8 +277,8 @@ static void p54p_refill_rx_ring(struct net_device *dev)
 
 static irqreturn_t p54p_interrupt(int irq, void *dev_id)
 {
-	struct net_device *dev = dev_id;
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct ieee80211_hw *dev = dev_id;
+	struct p54p_priv *priv = dev->priv;
 	__le32 reg;
 
 	spin_lock(&priv->lock);
@@ -332,7 +332,7 @@ static irqreturn_t p54p_interrupt(int irq, void *dev_id)
 
 			skb_put(skb, len);
 
-			if (p54_rx(skb)) {
+			if (p54_rx(dev, skb)) {
 				pci_unmap_single(priv->pdev,
 						 le32_to_cpu(desc->host_addr),
 						 MAX_RX_SIZE, PCI_DMA_FROMDEVICE);
@@ -360,10 +360,10 @@ static irqreturn_t p54p_interrupt(int irq, void *dev_id)
 	return reg ? IRQ_HANDLED : IRQ_NONE;
 }
 
-static void p54p_tx(struct net_device *dev, struct p54_control_hdr *data,
+static void p54p_tx(struct ieee80211_hw *dev, struct p54_control_hdr *data,
 		    size_t len, int free_on_tx)
 {
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54p_priv *priv = dev->priv;
 	unsigned long flags;
 	struct p54p_desc *desc;
 	dma_addr_t mapping;
@@ -397,9 +397,9 @@ static void p54p_tx(struct net_device *dev, struct p54_control_hdr *data,
 		printk(KERN_INFO "p54p: tx overflow.\n");
 }
 
-static int p54p_open(struct net_device *dev)
+static int p54p_open(struct ieee80211_hw *dev)
 {
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54p_priv *priv = dev->priv;
 	struct p54_control_hdr *startup_packet;
 	int err;
 
@@ -411,8 +411,8 @@ static int p54p_open(struct net_device *dev)
 	err = request_irq(priv->pdev->irq, &p54p_interrupt,
 			  IRQF_SHARED, "prism54pci", dev);
 	if (err) {
-		printk(KERN_ERR "%s: failed to register IRQ handler\n",
-		       dev->name);
+		printk(KERN_ERR "wiphy%d: failed to register IRQ handler\n",
+		       dev->index);
 		kfree(startup_packet);
 		return err;
 	}
@@ -437,7 +437,7 @@ static int p54p_open(struct net_device *dev)
 	P54P_READ(dev_int);
 
 	if (!wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ)) {
-		printk(KERN_ERR "%s: Cannot boot firmware!\n", dev->name);
+		printk(KERN_ERR "wiphy%d: Cannot boot firmware!\n", dev->index);
 		kfree(startup_packet);
 		free_irq(priv->pdev->irq, dev);
 		return -ETIMEDOUT;
@@ -461,9 +461,9 @@ static int p54p_open(struct net_device *dev)
 	return 0;
 }
 
-static void p54p_stop(struct net_device *dev)
+static void p54p_stop(struct ieee80211_hw *dev)
 {
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54p_priv *priv = dev->priv;
 	unsigned int i;
 	struct p54p_desc *desc;
 
@@ -501,7 +501,7 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 				const struct pci_device_id *id)
 {
 	struct p54p_priv *priv;
-	struct net_device *dev;
+	struct ieee80211_hw *dev;
 	unsigned long mem_addr, mem_len;
 	int err;
 
@@ -541,7 +541,7 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 	pci_write_config_byte(pdev, 0x40, 0);
 	pci_write_config_byte(pdev, 0x41, 0);
 
-	dev = ieee80211_alloc_hw(sizeof(*priv), NULL);
+	dev = p54_init_common(sizeof(*priv));
 	if (!dev) {
 		printk(KERN_ERR "%s (prism54pci): ieee80211 alloc failed\n",
 		       pci_name(pdev));
@@ -549,11 +549,11 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 		goto err_free_reg;
 	}
 
-	priv = ieee80211_dev_hw_data(dev);
+	priv = dev->priv;
 	priv->pdev = pdev;
 
 	SET_MODULE_OWNER(dev);
-	SET_NETDEV_DEV(dev, &pdev->dev);
+	dev->dev = &pdev->dev;
 	pci_set_drvdata(pdev, dev);
 
 	priv->map = ioremap(mem_addr, mem_len);
@@ -563,9 +563,6 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 		err = -EINVAL;	// TODO: use a better error code?
 		goto err_free_dev;
 	}
-	dev->mem_start = mem_addr;
-	dev->mem_end = mem_addr + mem_len;
-	dev->irq = pdev->irq;
 
 	priv->ring_control = pci_alloc_consistent(pdev, sizeof(*priv->ring_control),
 						  &priv->ring_control_dma);
@@ -585,15 +582,13 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 	if (err)
 		goto err_iounmap;
 
-	p54_init_common(dev);
-	priv->common.hw.name = "prism54pci";
 	priv->common.open = p54p_open;
 	priv->common.stop = p54p_stop;
 	priv->common.tx = p54p_tx;
 
 	spin_lock_init(&priv->lock);
 
-	err = ieee80211_register_hw(dev, &priv->common.hw);
+	err = ieee80211_register_hw(dev);
 	if (err) {
 		printk(KERN_ERR "%s (prism54pci): Cannot register netdevice\n",
 		       pci_name(pdev));
@@ -622,14 +617,14 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 
 static void __devexit p54p_remove(struct pci_dev *pdev)
 {
-	struct net_device *dev = pci_get_drvdata(pdev);
+	struct ieee80211_hw *dev = pci_get_drvdata(pdev);
 	struct p54p_priv *priv;
 
 	if (!dev)
 		return;
 
 	ieee80211_unregister_hw(dev);
-	priv = ieee80211_dev_hw_data(dev);
+	priv = dev->priv;
 	pci_free_consistent(pdev, sizeof(*priv->ring_control),
 			    priv->ring_control, priv->ring_control_dma);
 	p54_free_common(dev);
@@ -642,8 +637,8 @@ static void __devexit p54p_remove(struct pci_dev *pdev)
 #ifdef CONFIG_PM
 static int p54p_suspend(struct pci_dev *pdev, pm_message_t state)
 {
-	struct net_device *dev = pci_get_drvdata(pdev);
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct ieee80211_hw *dev = pci_get_drvdata(pdev);
+	struct p54p_priv *priv = dev->priv;
 
 	if (priv->common.mode != IEEE80211_IF_TYPE_MGMT) {
 		ieee80211_stop_queues(dev);
@@ -657,8 +652,8 @@ static int p54p_suspend(struct pci_dev *pdev, pm_message_t state)
 
 static int p54p_resume(struct pci_dev *pdev)
 {
-	struct net_device *dev = pci_get_drvdata(pdev);
-	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
+	struct ieee80211_hw *dev = pci_get_drvdata(pdev);
+	struct p54p_priv *priv = dev->priv;
 
 	pci_set_power_state(pdev, PCI_D0);
 	pci_restore_state(pdev);
