@@ -33,6 +33,9 @@ void p54_parse_firmware(struct net_device *dev, const struct firmware *fw)
 	u32 *data = (u32 *)fw->data;
 	u32 *end_data = (u32 *)fw->data + (fw->size >> 2);
 
+	if (priv->rx_start)
+		return;
+
 	while (data < end_data && *data)
 		data++;
 
@@ -88,6 +91,52 @@ void p54_parse_firmware(struct net_device *dev, const struct firmware *fw)
 }
 EXPORT_SYMBOL_GPL(p54_parse_firmware);
 
+static int p54_convert_rev0_to_rev1(struct net_device *dev,
+				    struct pda_pa_curve_data *curve_data)
+{
+	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct pda_pa_curve_data_sample_rev1 *rev1;
+	struct pda_pa_curve_data_sample_rev0 *rev0;
+	size_t cd_len = sizeof(*curve_data) +
+		(curve_data->points_per_channel*sizeof(*rev1) + 2) *
+		 curve_data->channels;
+	unsigned int i, j;
+	void *source, *target;
+
+	priv->curve_data = kmalloc(cd_len, GFP_KERNEL);
+	if (!priv->curve_data)
+		return -ENOMEM;
+
+	memcpy(priv->curve_data, curve_data, sizeof(*curve_data));
+	source = curve_data->data;
+	target = priv->curve_data->data;
+	for (i = 0; i < curve_data->channels; i++) {
+		__le16 *freq = source;
+		source += sizeof(__le16);
+		*((__le16 *)target) = *freq;
+		target += sizeof(__le16);
+		for (j = 0; j < curve_data->points_per_channel; j++) {
+			rev1 = target;
+			rev0 = source;
+
+			rev1->rf_power = rev0->rf_power;
+			rev1->pa_detector = rev0->pa_detector;
+			rev1->data_64qam = rev0->pcv;
+			/* "invent" the points for the other modulations */
+#define SUB(x,y) (u8)((x) - (y)) > (x) ? 0 : (x) - (y)
+			rev1->data_16qam = SUB(rev0->pcv, 12);
+			rev1->data_qpsk  = SUB(rev1->data_16qam, 12);
+			rev1->data_bpsk  = SUB(rev1->data_qpsk, 12);
+			rev1->data_barker= SUB(rev1->data_bpsk, 14);
+#undef SUB
+			target += sizeof(*rev1);
+			source += sizeof(*rev0);
+		}
+	}
+
+	return 0;
+}
+
 int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 {
 	struct p54_common *priv = ieee80211_dev_hw_data(dev);
@@ -137,13 +186,20 @@ int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 				goto err;
 			}
 
-			priv->curve_data = kmalloc(data_len, GFP_KERNEL);
-			if (!priv->curve_data) {
-				err = -ENOMEM;
-				goto err;
+			if (((struct pda_pa_curve_data *)entry->data)->cal_method_rev) {
+				priv->curve_data = kmalloc(data_len, GFP_KERNEL);
+				if (!priv->curve_data) {
+					err = -ENOMEM;
+					goto err;
+				}
+
+				memcpy(priv->curve_data, entry->data, data_len);
+			} else {
+				err = p54_convert_rev0_to_rev1(dev, (struct pda_pa_curve_data *)entry->data);
+				if (err)
+					goto err;
 			}
 
-			memcpy(priv->curve_data, entry->data, data_len);
 			break;
 		case PDR_PRISM_ZIF_TX_IQ_CALIBRATION:
 			priv->iq_autocal = kmalloc(data_len, GFP_KERNEL);
@@ -163,6 +219,9 @@ int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 					priv->rxhw = exp_if->variant & __constant_cpu_to_le16(0x07);
 				tmp += sizeof(struct bootrec_exp_if);
 			}
+			break;
+		case PDR_HARDWARE_PLATFORM_COMPONENT_ID:
+			priv->version = *(u8 *)(entry->data + 1);
 			break;
 		case PDR_END:
 			i = len;
@@ -377,10 +436,10 @@ static int p54_tx(struct net_device *dev, struct sk_buff *skb,
 	struct p54_control_hdr *hdr;
 	struct p54_tx_control_allocdata *txhdr;
 	struct ieee80211_tx_control *control_copy;
-	/* FIXME: PCI may need header to be 32 bit aligned */
+	size_t padding;
 
-	if (skb_headroom(skb) < sizeof(*hdr) + sizeof(*txhdr)) {
-		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr), 0, GFP_ATOMIC)) {
+	if (skb_headroom(skb) < sizeof(*hdr) + sizeof(*txhdr) + 3) {
+		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr) + 4, 0, GFP_ATOMIC)) {
 			printk(KERN_DEBUG "%s: failed to allocate room for TX "
 			       "header\n", dev->name);
 			kfree_skb(skb);
@@ -388,14 +447,20 @@ static int p54_tx(struct net_device *dev, struct sk_buff *skb,
 		}
 	}
 
+	padding = (unsigned long)(skb->data - (sizeof(*hdr) + sizeof(*txhdr))) & 3;
+
 	control_copy = kmalloc(sizeof(*control), GFP_ATOMIC);
 	if (control_copy)
 		memcpy(control_copy, control, sizeof(*control));
 
-	txhdr = (struct p54_tx_control_allocdata *) skb_push(skb, sizeof(*txhdr));
+	txhdr = (struct p54_tx_control_allocdata *)
+			skb_push(skb, sizeof(*txhdr) + padding);
 	hdr = (struct p54_control_hdr *) skb_push(skb, sizeof(*hdr));
 
-	hdr->magic1 = __constant_cpu_to_le16(0x0010);
+	if (padding)
+		hdr->magic1 = __constant_cpu_to_le16(0x4010);
+	else
+		hdr->magic1 = __constant_cpu_to_le16(0x0010);
 	hdr->len = skb->len - sizeof(*hdr);
 	hdr->type = (control->flags & IEEE80211_TXCTL_NO_ACK) ? 0 : 1;
 	hdr->retry1 = hdr->retry2 = control->retry_limit;
@@ -410,6 +475,8 @@ static int p54_tx(struct net_device *dev, struct sk_buff *skb,
 			 0 : __constant_cpu_to_le32(0x7f020000);
 	txhdr->magic5 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
 			 0 : __constant_cpu_to_le32(0x23);
+	if (padding)
+		txhdr->align[0] = padding;
 
 	priv->tx(dev, hdr, skb->len, 0);
 	return 0;
@@ -517,8 +584,6 @@ static int p54_set_freq(struct net_device *dev, __le16 freq)
 		break;
 	}
 		
-	/* FIXME: add support for rev0 curve data */
-
 	memcpy(hdr->data + payload_len - 4, &chan->val_bpsk, 4);
 
 	priv->tx(dev, hdr, sizeof(*hdr) + payload_len, 1);
@@ -653,6 +718,8 @@ void p54_init_common(struct net_device *dev)
 	hw->get_stats = p54_get_stats;
 	hw->get_tx_stats = p54_get_tx_stats;
 	hw->queues = 1;
+	hw->extra_tx_headroom = sizeof(struct p54_control_hdr) + 4 +
+				sizeof(struct p54_tx_control_allocdata);
 }
 EXPORT_SYMBOL_GPL(p54_init_common);
 

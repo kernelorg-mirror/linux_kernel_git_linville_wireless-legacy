@@ -1,10 +1,6 @@
 #ifndef PRISM54USB_H
 #define PRISM54USB_H
 
-#define MAX_RX_SIZE (IEEE80211_MAX_RTS_THRESHOLD + sizeof(struct p54_control_hdr) + 20 /* length of struct p54_rx_hdr */)
-
-#define ISL38XX_DEV_FIRMWARE_ADDR 0x20000
-
 #define P54U_FW_BLOCK 2048
 
 #define X2_SIGNATURE "x2  "
