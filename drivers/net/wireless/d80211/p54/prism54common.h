@@ -1,6 +1,19 @@
 #ifndef PRISM54COMMON_H
 #define PRISM54COMMON_H
 
+/*
+ * Common code specific definitions for d80211 Prism54 drivers
+ *
+ * Copyright (c) 2006, Michael Wu <flamingice@sourmilk.net>
+ *
+ * Based on the islsm (softmac prism54) driver, which is:
+ * Copyright 2004-2006 Jean-Baptiste Note <jbnote@gmail.com>, et al.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
 struct bootrec {
 	u32 code;
 	u32 len;

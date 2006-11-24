@@ -1,6 +1,19 @@
 #ifndef PRISM54USB_H
 #define PRISM54USB_H
 
+/*
+ * Defines for USB based d80211 Prism54 driver
+ *
+ * Copyright (c) 2006, Michael Wu <flamingice@sourmilk.net>
+ *
+ * Based on the islsm (softmac prism54) driver, which is:
+ * Copyright 2004-2006 Jean-Baptiste Note <jbnote@gmail.com>, et al.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
 #define P54U_FW_BLOCK 2048
 
 #define X2_SIGNATURE "x2  "

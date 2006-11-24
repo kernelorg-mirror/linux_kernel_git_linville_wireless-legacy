@@ -1,6 +1,19 @@
 #ifndef PRISM54MAGIC_H
 #define PRISM54MAGIC_H
 
+/*
+ * Magic packets for softmac Prism54 hardware
+ *
+ * Copyright (c) 2006, Michael Wu <flamingice@sourmilk.net>
+ *
+ * Based on the islsm (softmac prism54) driver, which is:
+ * Copyright 2004-2006 Jean-Baptiste Note <jbnote@gmail.com>, et al.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
 /* usb version 2 packet */
 static const char p54u_3887_magic_packet[86] = {
 	0x01, 0x80, 0x4a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00,

@@ -1,6 +1,19 @@
 #ifndef PRISM54PCI_H
 #define PRISM54PCI_H
 
+/*
+ * Defines for PCI based d80211 Prism54 driver
+ *
+ * Copyright (c) 2006, Michael Wu <flamingice@sourmilk.net>
+ *
+ * Based on the islsm (softmac prism54) driver, which is:
+ * Copyright 2004-2006 Jean-Baptiste Note <jbnote@gmail.com>, et al.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
 /* Device Interrupt register bits */
 #define ISL38XX_DEV_INT_RESET                   0x0001
 #define ISL38XX_DEV_INT_UPDATE                  0x0002
