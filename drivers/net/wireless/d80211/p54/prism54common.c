@@ -640,6 +640,7 @@ void p54_init_common(struct net_device *dev)
 		    IEEE80211_HW_DATA_NULLFUNC_ACK; /* TODO: check */
 		    /* IEEE80211_HW_MONITOR_DURING_OPER FIXME: check */
 	hw->channel_change_time = 1000;	/* TODO: find actual value */
+	hw->maxssi = 100; // just to avoid dividing by zero
 
 	hw->num_modes = 2;
 	hw->modes = priv->modes;
