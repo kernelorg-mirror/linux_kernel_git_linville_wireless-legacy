@@ -1370,7 +1370,7 @@ static int adm8211_hw_reset(struct net_device *dev)
 	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
 	u32 reg;
 	__le32 tmp;
-	int timeout = 50;
+	int timeout = 100;
 
 	/* Power-on issue */
 	/* TODO: check if this is necessary */
@@ -1381,7 +1381,7 @@ static int adm8211_hw_reset(struct net_device *dev)
 	ADM8211_CSR_WRITE(PAR, ADM8211_PAR_SWR);
 
 	while ((ADM8211_CSR_READ(PAR) & __constant_cpu_to_le32(ADM8211_PAR_SWR)) && timeout--)
-		mdelay(100);
+		mdelay(50);
 
 	if (timeout <= 0)
 		return -ETIMEDOUT;
@@ -1671,8 +1671,6 @@ static int adm8211_stop(struct net_device *dev)
 	free_irq(dev->irq, dev);
 
 	adm8211_free_rings(dev);
-
-	adm8211_hw_reset(dev);
 	return 0;
 }
 
