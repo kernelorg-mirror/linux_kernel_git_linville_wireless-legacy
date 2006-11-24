@@ -154,6 +154,12 @@ struct memrecord {
 	struct ieee80211_tx_control *control;
 };
 
+struct p54_eeprom_lm86 {
+	__le16 offset;
+	__le16 len;
+	u8 data[0];
+} __attribute__ ((packed));
+
 struct p54_rx_hdr {
 	__le16 magic;
 	__le16 len;

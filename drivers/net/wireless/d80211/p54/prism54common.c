@@ -262,6 +262,20 @@ int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 }
 EXPORT_SYMBOL_GPL(p54_parse_eeprom);
 
+void p54_fill_eeprom_readback(struct p54_control_hdr *hdr)
+{
+	struct p54_eeprom_lm86 *eeprom_hdr;
+
+	hdr->magic1 = __constant_cpu_to_le16(0x8000);
+	hdr->len = sizeof(*eeprom_hdr) + 0x2000;
+	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
+	hdr->retry1 = hdr->retry2 = 0;
+	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
+	eeprom_hdr->offset = 0x0;
+	eeprom_hdr->len = 0x2000;
+}
+EXPORT_SYMBOL_GPL(p54_fill_eeprom_readback);
+
 static void p54_rx_data(struct net_device *dev, struct sk_buff *skb)
 {
 	struct p54_common *priv = ieee80211_dev_hw_data(skb->dev);

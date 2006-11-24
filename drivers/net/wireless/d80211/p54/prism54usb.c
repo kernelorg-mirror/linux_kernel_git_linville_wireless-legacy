@@ -202,7 +202,6 @@ static int p54u_read_eeprom(struct net_device *dev)
 	struct p54u_priv *priv = ieee80211_dev_hw_data(dev);
 	void *eeprom;
 	struct p54_control_hdr *hdr;
-	struct p54_eeprom_lm86 *eeprom_hdr;
 	int err, alen;
 
 	eeprom = kmalloc(0x2010, GFP_KERNEL);
@@ -219,17 +218,11 @@ static int p54u_read_eeprom(struct net_device *dev)
 	}
 
 	hdr = eeprom;
-	hdr->magic1 = __constant_cpu_to_le16(0x8000);
-	hdr->len = sizeof(*eeprom_hdr) + 0x2000;
+	p54_fill_eeprom_readback(hdr);
 	hdr->req_id = priv->common.rx_start;
-	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
-	hdr->retry1 = hdr->retry2 = 0;
-	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
-	eeprom_hdr->offset = 0x0;
-	eeprom_hdr->len = 0x2000;
 
 	/* we can just pretend to send 0x2000 bytes of nothing in the headers */
-	err = p54u_bulk_msg(priv, P54U_PIPE_DATA, eeprom, sizeof(*hdr) + sizeof(*eeprom_hdr));
+	err = p54u_bulk_msg(priv, P54U_PIPE_DATA, eeprom, EEPROM_READBACK_LEN);
 	if (err) {
 		printk(KERN_ERR "prism54usb: eeprom req send failed\n");
 		goto fail;

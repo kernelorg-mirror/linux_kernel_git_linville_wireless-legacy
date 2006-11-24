@@ -144,7 +144,6 @@ static int p54p_read_eeprom(struct net_device *dev)
 	struct p54p_priv *priv = ieee80211_dev_hw_data(dev);
 	int err;
 	struct p54_control_hdr *hdr;
-	struct p54_eeprom_lm86 *eeprom_hdr;
 	void *eeprom;
 	dma_addr_t rx_mapping, tx_mapping;
 	u16 alen;
@@ -158,7 +157,7 @@ static int p54p_read_eeprom(struct net_device *dev)
 		return err;
 	}
 
-	eeprom = kmalloc(0x2010 + sizeof(*hdr) + sizeof(*eeprom_hdr), GFP_KERNEL);
+	eeprom = kmalloc(0x2010 + EEPROM_READBACK_LEN, GFP_KERNEL);
 	if (!eeprom) {
 		printk(KERN_ERR "%s (prism54pci): no memory for eeprom!\n",
 		       pci_name(priv->pdev));
@@ -188,26 +187,19 @@ static int p54p_read_eeprom(struct net_device *dev)
 	P54P_READ(int_enable);
 
 	hdr = eeprom + 0x2010;
-	hdr->magic1 = __constant_cpu_to_le16(0x8000);
-	hdr->len = sizeof(*eeprom_hdr) + 0x2000;
+	p54_fill_eeprom_readback(hdr);
 	hdr->req_id = priv->common.rx_start;
-	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
-	hdr->retry1 = hdr->retry2 = 0;
-	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
-	eeprom_hdr->offset = 0x0;
-	eeprom_hdr->len = 0x2000;
 
 	rx_mapping = pci_map_single(priv->pdev, eeprom,
 				    0x2010, PCI_DMA_FROMDEVICE);
 	tx_mapping = pci_map_single(priv->pdev, (void *)hdr,
-				    sizeof(*hdr) + sizeof(*eeprom_hdr),
-				    PCI_DMA_TODEVICE);
+				    EEPROM_READBACK_LEN, PCI_DMA_TODEVICE);
 
 	priv->ring_control->rx_mgmt[0].host_addr = cpu_to_le32(rx_mapping);
 	priv->ring_control->rx_mgmt[0].len = __constant_cpu_to_le16(0x2010);
 	priv->ring_control->tx_data[0].host_addr = cpu_to_le32(tx_mapping);
 	priv->ring_control->tx_data[0].device_addr = hdr->req_id;
-	priv->ring_control->tx_data[0].len = sizeof(*hdr) + sizeof(*eeprom_hdr);
+	priv->ring_control->tx_data[0].len = __constant_cpu_to_le16(EEPROM_READBACK_LEN);
 
 	priv->ring_control->host_idx[2] = __constant_cpu_to_le32(1);
 	priv->ring_control->host_idx[1] = __constant_cpu_to_le32(1);
@@ -219,7 +211,7 @@ static int p54p_read_eeprom(struct net_device *dev)
 	wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ);
 
 	pci_unmap_single(priv->pdev, tx_mapping,
-			 sizeof(*hdr) + sizeof(*eeprom_hdr), PCI_DMA_TODEVICE);
+			 EEPROM_READBACK_LEN, PCI_DMA_TODEVICE);
 	pci_unmap_single(priv->pdev, rx_mapping,
 			 0x2010, PCI_DMA_FROMDEVICE);
 

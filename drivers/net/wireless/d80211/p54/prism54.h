@@ -38,12 +38,7 @@ struct p54_control_hdr {
 	u8 data[0];
 } __attribute__ ((packed));
 
-struct p54_eeprom_lm86 {
-	__le16 offset;
-	__le16 len;
-	u8 data[0];
-} __attribute__ ((packed));
-
+#define EEPROM_READBACK_LEN (sizeof(struct p54_control_hdr) + 4 /* p54_eeprom_lm86 */)
 #define MAX_RX_SIZE (IEEE80211_MAX_RTS_THRESHOLD + sizeof(struct p54_control_hdr) + 20 /* length of struct p54_rx_hdr */)
 
 #define ISL38XX_DEV_FIRMWARE_ADDR 0x20000
@@ -75,6 +70,7 @@ struct p54_common {
 int p54_rx(struct sk_buff *skb);
 void p54_parse_firmware(struct net_device *dev, const struct firmware *fw);
 int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len);
+void p54_fill_eeprom_readback(struct p54_control_hdr *hdr);
 void p54_init_common(struct net_device *dev);
 void p54_free_common(struct net_device *dev);
 
