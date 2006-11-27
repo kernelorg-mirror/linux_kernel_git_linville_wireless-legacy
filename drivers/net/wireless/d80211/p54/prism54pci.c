@@ -76,8 +76,8 @@ static int p54p_upload_firmware(struct ieee80211_hw *dev)
 
 	err = request_firmware(&fw_entry, "isl3886", dev->dev);
 	if (err) {
-		printk(KERN_ERR "%s (p54pci): cannot find firmware (isl3886)\n",
-		       pci_name(priv->pdev));
+		printk(KERN_ERR "%s (prism54pci): cannot find firmware "
+		       "(isl3886)\n", pci_name(priv->pdev));
 		return err;
 	}
 
@@ -393,8 +393,10 @@ static void p54p_tx(struct ieee80211_hw *dev, struct p54_control_hdr *data,
 	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
 	P54P_READ(dev_int);
 
+	/* FIXME: unlikely to happen because the device usually runs out of
+	   memory before we fill the ring up, but we can make it impossible */
 	if (idx - device_idx > ARRAY_SIZE(priv->ring_control->tx_data) - 2)
-		printk(KERN_INFO "p54p: tx overflow.\n");
+		printk(KERN_INFO "wiphy%d: tx overflow.\n", dev->index);
 }
 
 static int p54p_open(struct ieee80211_hw *dev)
@@ -594,6 +596,9 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 		       pci_name(pdev));
 		goto err_free_desc;
 	}
+
+	printk(KERN_INFO "wiphy%d: hwaddr " MAC_FMT ", isl38%02x\n",
+	       dev->index, MAC_ARG(dev->perm_addr), priv->common.version);
 
 	return 0;
 
