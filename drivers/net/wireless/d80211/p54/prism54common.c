@@ -267,7 +267,7 @@ void p54_fill_eeprom_readback(struct p54_control_hdr *hdr)
 	struct p54_eeprom_lm86 *eeprom_hdr;
 
 	hdr->magic1 = __constant_cpu_to_le16(0x8000);
-	hdr->len = sizeof(*eeprom_hdr) + 0x2000;
+	hdr->len = __constant_cpu_to_le16(sizeof(*eeprom_hdr) + 0x2000);
 	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
 	hdr->retry1 = hdr->retry2 = 0;
 	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
@@ -452,7 +452,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	struct ieee80211_tx_control *control_copy;
 	size_t padding;
 
-	if (skb_headroom(skb) < sizeof(*hdr) + sizeof(*txhdr) + 3) {
+	if (skb_headroom(skb) < dev->extra_tx_headroom) {
 		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr) + 4, 0, GFP_ATOMIC)) {
 			printk(KERN_DEBUG "wiphy%d: failed to allocate room for TX "
 			       "header\n", dev->index);
@@ -475,7 +475,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 		hdr->magic1 = __constant_cpu_to_le16(0x4010);
 	else
 		hdr->magic1 = __constant_cpu_to_le16(0x0010);
-	hdr->len = skb->len - sizeof(*hdr);
+	hdr->len = cpu_to_le16(skb->len - sizeof(*hdr));
 	hdr->type = (control->flags & IEEE80211_TXCTL_NO_ACK) ? 0 : 1;
 	hdr->retry1 = hdr->retry2 = control->retry_limit;
 	p54_assign_address(dev, skb, hdr, skb->len, control_copy);
@@ -504,9 +504,12 @@ static int p54_set_filter(struct ieee80211_hw *dev, u16 filter_type,
 	struct p54_control_hdr *hdr;
 	struct p54_tx_control_filter *filter;
 
-	hdr = kzalloc(sizeof(*hdr) + sizeof(*filter), GFP_KERNEL);
+	hdr = kzalloc(sizeof(*hdr) + sizeof(*filter) +
+		      priv->tx_hdr_len, GFP_KERNEL);
 	if (!hdr)
 		return -ENOMEM;
+
+	hdr = (void *)hdr + priv->tx_hdr_len;
 
 	filter = (struct p54_tx_control_filter *) hdr->data;
 	hdr->magic1 = __constant_cpu_to_le16(0x8001);
@@ -543,9 +546,12 @@ static int p54_set_freq(struct ieee80211_hw *dev, __le16 freq)
 			     priv->curve_data->points_per_channel;
 	void *entry;
 
-	hdr = kzalloc(sizeof(*hdr) + payload_len, GFP_KERNEL);
+	hdr = kzalloc(sizeof(*hdr) + payload_len +
+		      priv->tx_hdr_len, GFP_KERNEL);
 	if (!hdr)
 		return -ENOMEM;
+
+	hdr = (void *)hdr + priv->tx_hdr_len;
 
 	chan = (struct p54_tx_control_channel *) hdr->data;
 
@@ -572,6 +578,7 @@ static int p54_set_freq(struct ieee80211_hw *dev, __le16 freq)
 		if (priv->output_limit[i].freq != freq)
 			continue;
 
+		chan->val_barker = 0x38;
 		chan->val_bpsk = priv->output_limit[i].val_bpsk;
 		chan->val_qpsk = priv->output_limit[i].val_qpsk;
 		chan->val_16qam = priv->output_limit[i].val_16qam;

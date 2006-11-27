@@ -43,6 +43,32 @@
 #define ISL38XX_CTRL_STAT_STARTHALTED		0x40000000
 #define ISL38XX_CTRL_STAT_HOST_OVERRIDE		0x80000000
 
+struct p54p_csr {
+	__le32 dev_int;
+	u8 unused_1[12];
+	__le32 int_ident;
+	__le32 int_ack;
+	__le32 int_enable;
+	u8 unused_2[4];
+	union {
+		__le32 ring_control_base;
+		__le32 gen_purp_com[2];
+	};
+	u8 unused_3[8];
+	__le32 direct_mem_base;
+	u8 unused_4[44];
+	__le32 dma_addr;
+	__le32 dma_len;
+	__le32 dma_ctrl;
+	u8 unused_5[12];
+	__le32 ctrl_stat;
+	u8 unused_6[1924];
+	u8 cardbus_cis[0x800];
+	u8 direct_mem_win[0x1000];
+} __attribute__ ((packed));
+
+/* usb backend only needs the register defines above */
+#ifndef PRISM54USB_H
 struct p54p_desc {
 	__le32 host_addr;
 	__le32 device_addr;
@@ -62,26 +88,6 @@ struct p54p_ring_control {
 #define P54P_READ(r) readl(&priv->map->r)
 #define P54P_WRITE(r, val) writel((__force u32)(val), &priv->map->r)
 
-struct p54p_csr {
-	__le32 dev_int;
-	u8 unused_1[12];
-	__le32 int_ident;
-	__le32 int_ack;
-	__le32 int_enable;
-	u8 unused_2[4];
-	union {
-		__le32 ring_control_base;
-		__le32 gen_purp_com[2];
-	};
-	u8 unused_3[8];
-	__le32 direct_mem_base;
-	u8 unused_4[68];
-	__le32 ctrl_stat;
-	u8 unused_5[1924];
-	u8 cardbus_cis[0x800];
-	u8 direct_mem_win[0x1000];
-} __attribute__ ((packed));
-
 struct p54p_priv {
 	struct p54_common common;
 	struct pci_dev *pdev;
@@ -96,4 +102,5 @@ struct p54p_priv {
 	struct completion boot_comp;
 };
 
+#endif /* PRISM54USB_H */
 #endif /* PRISM54PCI_H */
