@@ -1,6 +1,19 @@
 #ifndef PRISM54COMMON_H
 #define PRISM54COMMON_H
 
+/*
+ * Common code specific definitions for d80211 Prism54 drivers
+ *
+ * Copyright (c) 2006, Michael Wu <flamingice@sourmilk.net>
+ *
+ * Based on the islsm (softmac prism54) driver, which is:
+ * Copyright 2004-2006 Jean-Baptiste Note <jbnote@gmail.com>, et al.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
 struct bootrec {
 	u32 code;
 	u32 len;
@@ -140,6 +153,12 @@ struct memrecord {
 	u32 end_addr;
 	struct ieee80211_tx_control *control;
 };
+
+struct p54_eeprom_lm86 {
+	__le16 offset;
+	__le16 len;
+	u8 data[0];
+} __attribute__ ((packed));
 
 struct p54_rx_hdr {
 	__le16 magic;

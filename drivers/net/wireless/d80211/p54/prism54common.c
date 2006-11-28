@@ -5,7 +5,7 @@
  * Copyright (c) 2006, Michael Wu <flamingice@sourmilk.net>
  *
  * Based on the islsm (softmac prism54) driver, which is:
- * Copyright 2004-2006 Jean-Baptiste Note <jean-baptiste.note@m4x.org>, et al.
+ * Copyright 2004-2006 Jean-Baptiste Note <jbnote@gmail.com>, et al.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -26,12 +26,15 @@ MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_DESCRIPTION("Softmac Prism54 common code");
 MODULE_LICENSE("GPL");
 
-void p54_parse_firmware(struct net_device *dev, const struct firmware *fw)
+void p54_parse_firmware(struct ieee80211_hw *dev, const struct firmware *fw)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	struct bootrec *bootrec;
 	u32 *data = (u32 *)fw->data;
 	u32 *end_data = (u32 *)fw->data + (fw->size >> 2);
+
+	if (priv->rx_start)
+		return;
 
 	while (data < end_data && *data)
 		data++;
@@ -88,9 +91,55 @@ void p54_parse_firmware(struct net_device *dev, const struct firmware *fw)
 }
 EXPORT_SYMBOL_GPL(p54_parse_firmware);
 
-int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
+static int p54_convert_rev0_to_rev1(struct ieee80211_hw *dev,
+				    struct pda_pa_curve_data *curve_data)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
+	struct pda_pa_curve_data_sample_rev1 *rev1;
+	struct pda_pa_curve_data_sample_rev0 *rev0;
+	size_t cd_len = sizeof(*curve_data) +
+		(curve_data->points_per_channel*sizeof(*rev1) + 2) *
+		 curve_data->channels;
+	unsigned int i, j;
+	void *source, *target;
+
+	priv->curve_data = kmalloc(cd_len, GFP_KERNEL);
+	if (!priv->curve_data)
+		return -ENOMEM;
+
+	memcpy(priv->curve_data, curve_data, sizeof(*curve_data));
+	source = curve_data->data;
+	target = priv->curve_data->data;
+	for (i = 0; i < curve_data->channels; i++) {
+		__le16 *freq = source;
+		source += sizeof(__le16);
+		*((__le16 *)target) = *freq;
+		target += sizeof(__le16);
+		for (j = 0; j < curve_data->points_per_channel; j++) {
+			rev1 = target;
+			rev0 = source;
+
+			rev1->rf_power = rev0->rf_power;
+			rev1->pa_detector = rev0->pa_detector;
+			rev1->data_64qam = rev0->pcv;
+			/* "invent" the points for the other modulations */
+#define SUB(x,y) (u8)((x) - (y)) > (x) ? 0 : (x) - (y)
+			rev1->data_16qam = SUB(rev0->pcv, 12);
+			rev1->data_qpsk  = SUB(rev1->data_16qam, 12);
+			rev1->data_bpsk  = SUB(rev1->data_qpsk, 12);
+			rev1->data_barker= SUB(rev1->data_bpsk, 14);
+#undef SUB
+			target += sizeof(*rev1);
+			source += sizeof(*rev0);
+		}
+	}
+
+	return 0;
+}
+
+int p54_parse_eeprom(struct ieee80211_hw *dev, void *eeprom, int len)
+{
+	struct p54_common *priv = dev->priv;
 	struct eeprom_pda_wrap *wrap = NULL;
 	struct pda_entry *entry;
 	int i = 0;
@@ -106,7 +155,7 @@ int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 		data_len = ((le16_to_cpu(entry->len) - 1) << 1);
 		switch (le16_to_cpu(entry->code)) {
 		case PDR_MAC_ADDRESS:
-			memcpy(dev->dev_addr, entry->data, ETH_ALEN);
+			memcpy(dev->perm_addr, entry->data, ETH_ALEN);
 			break;
 		case PDR_PRISM_PA_CAL_OUTPUT_POWER_LIMITS:
 			if (data_len < 2) {
@@ -137,13 +186,20 @@ int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 				goto err;
 			}
 
-			priv->curve_data = kmalloc(data_len, GFP_KERNEL);
-			if (!priv->curve_data) {
-				err = -ENOMEM;
-				goto err;
+			if (((struct pda_pa_curve_data *)entry->data)->cal_method_rev) {
+				priv->curve_data = kmalloc(data_len, GFP_KERNEL);
+				if (!priv->curve_data) {
+					err = -ENOMEM;
+					goto err;
+				}
+
+				memcpy(priv->curve_data, entry->data, data_len);
+			} else {
+				err = p54_convert_rev0_to_rev1(dev, (struct pda_pa_curve_data *)entry->data);
+				if (err)
+					goto err;
 			}
 
-			memcpy(priv->curve_data, entry->data, data_len);
 			break;
 		case PDR_PRISM_ZIF_TX_IQ_CALIBRATION:
 			priv->iq_autocal = kmalloc(data_len, GFP_KERNEL);
@@ -163,6 +219,9 @@ int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 					priv->rxhw = exp_if->variant & __constant_cpu_to_le16(0x07);
 				tmp += sizeof(struct bootrec_exp_if);
 			}
+			break;
+		case PDR_HARDWARE_PLATFORM_COMPONENT_ID:
+			priv->version = *(u8 *)(entry->data + 1);
 			break;
 		case PDR_END:
 			i = len;
@@ -203,9 +262,23 @@ int p54_parse_eeprom(struct net_device *dev, void *eeprom, int len)
 }
 EXPORT_SYMBOL_GPL(p54_parse_eeprom);
 
-static void p54_rx_data(struct net_device *dev, struct sk_buff *skb)
+void p54_fill_eeprom_readback(struct p54_control_hdr *hdr)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(skb->dev);
+	struct p54_eeprom_lm86 *eeprom_hdr;
+
+	hdr->magic1 = __constant_cpu_to_le16(0x8000);
+	hdr->len = __constant_cpu_to_le16(sizeof(*eeprom_hdr) + 0x2000);
+	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
+	hdr->retry1 = hdr->retry2 = 0;
+	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
+	eeprom_hdr->offset = 0x0;
+	eeprom_hdr->len = 0x2000;
+}
+EXPORT_SYMBOL_GPL(p54_fill_eeprom_readback);
+
+static void p54_rx_data(struct ieee80211_hw *dev, struct sk_buff *skb)
+{
+	struct p54_common *priv = dev->priv;
 	struct p54_rx_hdr *hdr = (struct p54_rx_hdr *) skb->data;
 	struct ieee80211_rx_status rx_status = {0};
 
@@ -220,9 +293,9 @@ static void p54_rx_data(struct net_device *dev, struct sk_buff *skb)
 	ieee80211_rx_irqsafe(dev, skb, &rx_status);
 }
 
-static void p54_rx_frame_sent(struct net_device *dev, struct sk_buff *skb)
+static void p54_rx_frame_sent(struct ieee80211_hw *dev, struct sk_buff *skb)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(skb->dev);
+	struct p54_common *priv = dev->priv;
 	struct p54_control_hdr *hdr = (struct p54_control_hdr *) skb->data;
 	struct p54_frame_sent_hdr *payload = (struct p54_frame_sent_hdr *) hdr->data;
 	struct sk_buff *entry = (struct sk_buff *) priv->tx_queue.next;
@@ -265,7 +338,7 @@ static void p54_rx_frame_sent(struct net_device *dev, struct sk_buff *skb)
 		ieee80211_wake_queue(dev, 0);
 }
 
-static void p54_rx_control(struct net_device *dev, struct sk_buff *skb)
+static void p54_rx_control(struct ieee80211_hw *dev, struct sk_buff *skb)
 {
 	struct p54_control_hdr *hdr = (struct p54_control_hdr *) skb->data;
 
@@ -276,29 +349,29 @@ static void p54_rx_control(struct net_device *dev, struct sk_buff *skb)
 	case P54_CONTROL_TYPE_BBP:
 		break;
 	default:
-		printk(KERN_DEBUG "%s: not handling 0x%02x type control frame\n", dev->name, le16_to_cpu(hdr->type));
+		printk(KERN_DEBUG "wiphy%d: not handling 0x%02x type control frame\n", dev->index, le16_to_cpu(hdr->type));
 		break;
 	}
 }
 
 /* returns zero if skb can be reused */
-int p54_rx(struct sk_buff *skb)
+int p54_rx(struct ieee80211_hw *dev, struct sk_buff *skb)
 {
 	u8 type = le16_to_cpu(*((u16 *)skb->data)) >> 8;
 	switch (type) {
 	case 0x00:
 	case 0x01:
-		p54_rx_data(skb->dev, skb);
+		p54_rx_data(dev, skb);
 		return -1;
 	case 0x4d:
 		/* TODO: do something better... but then again, I've never seen this happen */
-		printk(KERN_ERR "%s: Received fault. Probably need to restart hardware now..\n", skb->dev->name);
+		printk(KERN_ERR "wiphy%d: Received fault. Probably need to restart hardware now..\n", dev->index);
 		break;
 	case 0x80:
-		p54_rx_control(skb->dev, skb);
+		p54_rx_control(dev, skb);
 		break;
 	default:
-		printk(KERN_ERR "%s: unknown frame RXed (0x%02x)\n", skb->dev->name, type);
+		printk(KERN_ERR "wiphy%d: unknown frame RXed (0x%02x)\n", dev->index, type);
 		break;
 	}
 	return 0;
@@ -314,11 +387,11 @@ EXPORT_SYMBOL_GPL(p54_rx);
  * marks allocated areas as reserved if necessary. p54_rx_frame_sent frees
  * allocated areas.
  */
-static void p54_assign_address(struct net_device *dev, struct sk_buff *skb,
+static void p54_assign_address(struct ieee80211_hw *dev, struct sk_buff *skb,
 			       struct p54_control_hdr *data, size_t len,
 			       struct ieee80211_tx_control *control)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	struct sk_buff *entry = priv->tx_queue.next;
 	struct sk_buff *target_skb = NULL;
 	struct memrecord *range;
@@ -370,33 +443,39 @@ static void p54_assign_address(struct net_device *dev, struct sk_buff *skb,
 	data->req_id = cpu_to_le32(target_addr + 0x70);
 }
 
-static int p54_tx(struct net_device *dev, struct sk_buff *skb,
+static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 		  struct ieee80211_tx_control *control)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(skb->dev);
+	struct p54_common *priv = dev->priv;
 	struct p54_control_hdr *hdr;
 	struct p54_tx_control_allocdata *txhdr;
 	struct ieee80211_tx_control *control_copy;
-	/* FIXME: PCI may need header to be 32 bit aligned */
+	size_t padding;
 
-	if (skb_headroom(skb) < sizeof(*hdr) + sizeof(*txhdr)) {
-		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr), 0, GFP_ATOMIC)) {
-			printk(KERN_DEBUG "%s: failed to allocate room for TX "
-			       "header\n", dev->name);
+	if (skb_headroom(skb) < dev->extra_tx_headroom) {
+		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr) + 4, 0, GFP_ATOMIC)) {
+			printk(KERN_DEBUG "wiphy%d: failed to allocate room for TX "
+			       "header\n", dev->index);
 			kfree_skb(skb);
 			return 0;
 		}
 	}
 
+	padding = (unsigned long)(skb->data - (sizeof(*hdr) + sizeof(*txhdr))) & 3;
+
 	control_copy = kmalloc(sizeof(*control), GFP_ATOMIC);
 	if (control_copy)
 		memcpy(control_copy, control, sizeof(*control));
 
-	txhdr = (struct p54_tx_control_allocdata *) skb_push(skb, sizeof(*txhdr));
+	txhdr = (struct p54_tx_control_allocdata *)
+			skb_push(skb, sizeof(*txhdr) + padding);
 	hdr = (struct p54_control_hdr *) skb_push(skb, sizeof(*hdr));
 
-	hdr->magic1 = __constant_cpu_to_le16(0x0010);
-	hdr->len = skb->len - sizeof(*hdr);
+	if (padding)
+		hdr->magic1 = __constant_cpu_to_le16(0x4010);
+	else
+		hdr->magic1 = __constant_cpu_to_le16(0x0010);
+	hdr->len = cpu_to_le16(skb->len - sizeof(*hdr));
 	hdr->type = (control->flags & IEEE80211_TXCTL_NO_ACK) ? 0 : 1;
 	hdr->retry1 = hdr->retry2 = control->retry_limit;
 	p54_assign_address(dev, skb, hdr, skb->len, control_copy);
@@ -410,22 +489,27 @@ static int p54_tx(struct net_device *dev, struct sk_buff *skb,
 			 0 : __constant_cpu_to_le32(0x7f020000);
 	txhdr->magic5 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
 			 0 : __constant_cpu_to_le32(0x23);
+	if (padding)
+		txhdr->align[0] = padding;
 
 	priv->tx(dev, hdr, skb->len, 0);
 	return 0;
 }
 
-static int p54_set_filter(struct net_device *dev, u16 filter_type,
+static int p54_set_filter(struct ieee80211_hw *dev, u16 filter_type,
 			  const u8 *dst, const u8 *src, u8 antenna,
 			  u32 magic3, u32 magic8, u32 magic9)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	struct p54_control_hdr *hdr;
 	struct p54_tx_control_filter *filter;
 
-	hdr = kzalloc(sizeof(*hdr) + sizeof(*filter), GFP_KERNEL);
+	hdr = kzalloc(sizeof(*hdr) + sizeof(*filter) +
+		      priv->tx_hdr_len, GFP_KERNEL);
 	if (!hdr)
 		return -ENOMEM;
+
+	hdr = (void *)hdr + priv->tx_hdr_len;
 
 	filter = (struct p54_tx_control_filter *) hdr->data;
 	hdr->magic1 = __constant_cpu_to_le16(0x8001);
@@ -451,9 +535,9 @@ static int p54_set_filter(struct net_device *dev, u16 filter_type,
 	return 0;
 }
 
-static int p54_set_freq(struct net_device *dev, __le16 freq)
+static int p54_set_freq(struct ieee80211_hw *dev, __le16 freq)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	struct p54_control_hdr *hdr;
 	struct p54_tx_control_channel *chan;
 	unsigned int i;
@@ -462,9 +546,12 @@ static int p54_set_freq(struct net_device *dev, __le16 freq)
 			     priv->curve_data->points_per_channel;
 	void *entry;
 
-	hdr = kzalloc(sizeof(*hdr) + payload_len, GFP_KERNEL);
+	hdr = kzalloc(sizeof(*hdr) + payload_len +
+		      priv->tx_hdr_len, GFP_KERNEL);
 	if (!hdr)
 		return -ENOMEM;
+
+	hdr = (void *)hdr + priv->tx_hdr_len;
 
 	chan = (struct p54_tx_control_channel *) hdr->data;
 
@@ -491,6 +578,7 @@ static int p54_set_freq(struct net_device *dev, __le16 freq)
 		if (priv->output_limit[i].freq != freq)
 			continue;
 
+		chan->val_barker = 0x38;
 		chan->val_bpsk = priv->output_limit[i].val_bpsk;
 		chan->val_qpsk = priv->output_limit[i].val_qpsk;
 		chan->val_16qam = priv->output_limit[i].val_16qam;
@@ -517,23 +605,21 @@ static int p54_set_freq(struct net_device *dev, __le16 freq)
 		break;
 	}
 		
-	/* FIXME: add support for rev0 curve data */
-
 	memcpy(hdr->data + payload_len - 4, &chan->val_bpsk, 4);
 
 	priv->tx(dev, hdr, sizeof(*hdr) + payload_len, 1);
 	return 0;
 
  err:
-	printk(KERN_ERR "%s: frequency change failed\n", dev->name);
+	printk(KERN_ERR "wiphy%d: frequency change failed\n", dev->index);
 	kfree(hdr);
 	return -EINVAL;
 }
 
-static int p54_add_interface(struct net_device *dev,
+static int p54_add_interface(struct ieee80211_hw *dev,
 			     struct ieee80211_if_init_conf *conf)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	int err;
 
 	/* NOTE: using IEEE80211_IF_TYPE_MGMT to indicate no mode selected */
@@ -555,22 +641,22 @@ static int p54_add_interface(struct net_device *dev,
 		return -1;
 	}
 
-	p54_set_filter(dev, 0, dev->dev_addr, NULL, 0, 1, 0, 0xF642);
-	p54_set_filter(dev, 0, dev->dev_addr, NULL, 1, 0, 0, 0xF642);
+	p54_set_filter(dev, 0, dev->perm_addr, NULL, 0, 1, 0, 0xF642);
+	p54_set_filter(dev, 0, dev->perm_addr, NULL, 1, 0, 0, 0xF642);
 
 	switch (conf->type) {
 	case IEEE80211_IF_TYPE_STA:
-		p54_set_filter(dev, 1, dev->dev_addr, NULL, 0, 0x15F, 0x1F4, 0);
+		p54_set_filter(dev, 1, dev->perm_addr, NULL, 0, 0x15F, 0x1F4, 0);
 		break;
 	}
 
 	return 0;
 }
 
-static void p54_remove_interface(struct net_device *dev,
+static void p54_remove_interface(struct ieee80211_hw *dev,
 				 struct ieee80211_if_init_conf *conf)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	struct sk_buff *skb;
 	while ((skb = skb_dequeue(&priv->tx_queue))) {
 		struct memrecord *range = (struct memrecord *)&skb->cb;
@@ -582,41 +668,56 @@ static void p54_remove_interface(struct net_device *dev,
 	priv->stop(dev);
 }
 
-static int p54_config(struct net_device *dev, struct ieee80211_conf *conf)
+static int p54_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	priv->channel = conf->channel;
 	p54_set_freq(dev, cpu_to_le16(conf->freq));
 	return 0;
 }
 
-static int p54_config_interface(struct net_device *dev, int if_id,
+static int p54_config_interface(struct ieee80211_hw *dev, int if_id,
 				struct ieee80211_if_conf *conf)
 {
-	p54_set_filter(dev, 0, dev->dev_addr, conf->bssid, 0, 1, 0, 0xF642);
-	p54_set_filter(dev, 0, dev->dev_addr, conf->bssid, 2, 0, 0, 0);
+	p54_set_filter(dev, 0, dev->perm_addr, conf->bssid, 0, 1, 0, 0xF642);
+	p54_set_filter(dev, 0, dev->perm_addr, conf->bssid, 2, 0, 0, 0);
 	return 0;
 }
 
-static int p54_get_stats(struct net_device *dev,
+static int p54_get_stats(struct ieee80211_hw *dev,
 			 struct ieee80211_low_level_stats *stats)
 {
 	/* TODO */
 	return 0;
 }
 
-static int p54_get_tx_stats(struct net_device *dev,
+static int p54_get_tx_stats(struct ieee80211_hw *dev,
 			    struct ieee80211_tx_queue_stats *stats)
 {
 	/* TODO.. probably should let lower level deal with this */
 	return 0;
 }
 
-void p54_init_common(struct net_device *dev)
-{
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
-	struct ieee80211_hw *hw = &priv->hw;
+static struct ieee80211_ops p54_ops = {
+	.tx			= p54_tx,
+	.add_interface		= p54_add_interface,
+	.remove_interface	= p54_remove_interface,
+	.config			= p54_config,
+	.config_interface	= p54_config_interface,
+	.get_stats		= p54_get_stats,
+	.get_tx_stats		= p54_get_tx_stats
+};
 
+struct ieee80211_hw *p54_init_common(size_t priv_data_len)
+{
+	struct ieee80211_hw *dev;
+	struct p54_common *priv;
+
+	dev = ieee80211_alloc_hw(priv_data_len, &p54_ops);
+	if (!dev)
+		return NULL;
+
+	priv = dev->priv;
 	priv->mode = IEEE80211_IF_TYPE_MGMT;
 	priv->channel = 1;
 	skb_queue_head_init(&priv->tx_queue);
@@ -632,32 +733,29 @@ void p54_init_common(struct net_device *dev)
 	priv->modes[0].rates = priv->rates;
 	priv->modes[0].num_channels = ARRAY_SIZE(p54_channels);
 	priv->modes[0].channels = priv->channels;
-	hw->version = 2;
-	hw->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
+	dev->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
 		    IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING | /* not sure */
 		    IEEE80211_HW_RX_INCLUDES_FCS |
 		    IEEE80211_HW_WEP_INCLUDE_IV |
 		    IEEE80211_HW_DATA_NULLFUNC_ACK; /* TODO: check */
 		    /* IEEE80211_HW_MONITOR_DURING_OPER FIXME: check */
-	hw->channel_change_time = 1000;	/* TODO: find actual value */
+	dev->channel_change_time = 1000;	/* TODO: find actual value */
+	dev->maxssi = 100; // just to avoid dividing by zero
 
-	hw->num_modes = 2;
-	hw->modes = priv->modes;
+	dev->num_modes = 2;
+	dev->modes = priv->modes;
 
-	hw->tx = p54_tx;
-	hw->add_interface = p54_add_interface;
-	hw->remove_interface = p54_remove_interface;
-	hw->config = p54_config;
-	hw->config_interface = p54_config_interface;
-	hw->get_stats = p54_get_stats;
-	hw->get_tx_stats = p54_get_tx_stats;
-	hw->queues = 1;
+	dev->queues = 1;
+	dev->extra_tx_headroom = sizeof(struct p54_control_hdr) + 4 +
+				 sizeof(struct p54_tx_control_allocdata);
+
+	return dev;
 }
 EXPORT_SYMBOL_GPL(p54_init_common);
 
-void p54_free_common(struct net_device *dev)
+void p54_free_common(struct ieee80211_hw *dev)
 {
-	struct p54_common *priv = ieee80211_dev_hw_data(dev);
+	struct p54_common *priv = dev->priv;
 	kfree(priv->iq_autocal);
 	kfree(priv->output_limit);
 	kfree(priv->curve_data);
