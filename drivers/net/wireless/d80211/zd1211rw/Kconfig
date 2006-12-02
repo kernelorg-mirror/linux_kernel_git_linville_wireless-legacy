@@ -1,6 +1,6 @@
-config ZD1211RW
-	tristate "ZyDAS ZD1211/ZD1211B USB-wireless support"
-	depends on USB && IEEE80211 && IEEE80211_SOFTMAC && NET_RADIO && EXPERIMENTAL
+config ZD1211RW_D80211
+	tristate "ZyDAS ZD1211/ZD1211B USB-wireless support (DeviceScape stack)"
+	depends on USB && D80211 && NET_RADIO && EXPERIMENTAL
 	select FW_LOADER
 	---help---
 	  This is an experimental driver for the ZyDAS ZD1211/ZD1211B wireless
@@ -9,9 +9,9 @@ config ZD1211RW
 	  Device firmware is required alongside this driver. You can download the
 	  firmware distribution from http://zd1211.ath.cx/get-firmware
 
-config ZD1211RW_DEBUG
+config ZD1211RW_D80211_DEBUG
 	bool "ZyDAS ZD1211 debugging"
-	depends on ZD1211RW
+	depends on ZD1211RW_D80211
 	---help---
 	  ZD1211 debugging messages. Choosing Y will result in additional debug
 	  messages being saved to your kernel logs, which may help debug any
