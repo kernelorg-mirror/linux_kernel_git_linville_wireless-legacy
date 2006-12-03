@@ -1613,13 +1613,7 @@ static void rt2400pci_txdone(void *data)
 	u32 word;
 	int tx_status;
 	int ack;
-	int ring_full;
 	int rts;
-
-	/*
-	 * Store the current status of the ring.
-	 */
-	ring_full = rt2x00_ring_full(ring);
 
 	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
@@ -1687,7 +1681,7 @@ static void rt2400pci_txdone(void *data)
 	 * is reenabled when the txdone handler has finished.
 	 */
 	entry = ring->entry;
-	if (ring_full && !rt2x00_ring_full(ring))
+	if (!rt2x00_ring_full(ring))
 		ieee80211_wake_queue(rt2x00dev->hw,
 			entry->tx_status.control.queue);
 }
