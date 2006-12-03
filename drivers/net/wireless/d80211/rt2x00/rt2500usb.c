@@ -2888,6 +2888,8 @@ static struct usb_device_id rt2500usb_device_table[] = {
 	{ USB_DEVICE(0x148f, 0x2570) },
 	{ USB_DEVICE(0x148f, 0x2573) },
 	{ USB_DEVICE(0x148f, 0x9020) },
+	/* Siemens */
+	{ USB_DEVICE(0x0681, 0x3c06) },
 	/* SMC */
 	{ USB_DEVICE(0x0707, 0xee13) },
 	/* Spairon */
