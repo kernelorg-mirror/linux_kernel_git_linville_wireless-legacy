@@ -40,6 +40,7 @@ config RT2500PCI_DEBUG
 config RT61PCI
 	tristate "Ralink rt61 pci/pcmcia support"
 	depends on RT2X00 && FW_LOADER && PCI
+	select CRC_ITU_T
 	select EEPROM_93CX6
 	---help---
 	This is an experimental driver for the Ralink rt61 wireless chip.
@@ -69,6 +70,7 @@ config RT2500USB_DEBUG
 config RT73USB
 	tristate "Ralink rt73 usb support"
 	depends on RT2X00 && FW_LOADER && USB
+	select CRC_ITU_T
 	---help---
 	This is an experimental driver for the Ralink rt73 wireless chip.
 
@@ -88,3 +90,11 @@ config EEPROM_93CX6
 	These chipsets are found inside the Ralink wireless cards.
 
 	When compiled as a module, this driver will be called "eeprom_93c6.ko".
+
+config CRC_ITU_T
+	tristate "CRC ITU-T V.41 functions"
+	help
+	  This option is provided for the case where no in-kernel-tree
+	  modules require CRC ITU-T V.41 functions, but a module built outside
+	  the kernel tree does. Such modules that use library CRC ITU-T V.41
+	  functions require M here.

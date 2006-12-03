@@ -52,6 +52,7 @@
 #include "rt2x00usb.h"
 #include "rt2x00crc.h"
 #include "rt73usb.h"
+#include "crc-itu-t.h"
 
 /*
  * Register access.
@@ -1081,8 +1082,8 @@ static void rt73usb_init_firmware_cont(const struct firmware *fw,
 	 * and set those 2 bytes to 0 when calculating CRC.
 	 */
 	reg = 0;
-	crc = rt2x00crc(0, fw->data, fw->size - 2);
-	crc = rt2x00crc(crc, (u8*)&reg, 2);
+	crc = crc_itu_t(0, fw->data, fw->size - 2);
+	crc = crc_itu_t(crc, (u8*)&reg, 2);
 
 	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
 		ERROR("Firmware CRC error.\n");
