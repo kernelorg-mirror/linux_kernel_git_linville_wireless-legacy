@@ -1597,6 +1597,11 @@ static void rt2400pci_rxdone(void *data)
 		rt2x00_desc_write(rxd, 0, word0);
 		rt2x00_ring_index_inc(ring);
 	}
+
+	/*
+	 * Update LED.
+	 */
+	rt2400pci_activity_led(rt2x00dev, 0);
 }
 
 static void rt2400pci_txdone(void *data)

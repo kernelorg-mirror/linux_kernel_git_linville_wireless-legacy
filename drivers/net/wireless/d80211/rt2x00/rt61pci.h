@@ -1375,6 +1375,13 @@ static int rt61pci_beacon_update(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
 
 /*
+ * LED control functions.
+ */
+static void rt61pci_enable_led(struct rt2x00_dev *rt2x00dev);
+static void rt61pci_disable_led(struct rt2x00_dev *rt2x00dev);
+static void rt61pci_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
+
+/*
  * Radio control functions.
  */
 static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev);

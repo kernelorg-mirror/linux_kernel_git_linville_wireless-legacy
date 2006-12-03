@@ -1737,6 +1737,11 @@ static void rt2500usb_rxdone(void *data)
 
 		rt2x00_ring_index_inc(ring);
 	}
+
+	/*
+	 * Update LED.
+	 */
+	rt2500usb_activity_led(rt2x00dev, 0);
 }
 
 static void rt2500usb_txdone(void *data)

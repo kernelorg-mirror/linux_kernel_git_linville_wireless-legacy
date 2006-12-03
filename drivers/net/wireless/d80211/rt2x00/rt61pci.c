@@ -940,7 +940,6 @@ static void rt61pci_link_tuner(void *data)
 	if (!rssi)
 		goto exit;
 
-
 	/*
 	 * Update LED.
 	 */

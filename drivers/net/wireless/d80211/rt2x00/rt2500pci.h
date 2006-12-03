@@ -1210,6 +1210,14 @@ static int rt2500pci_beacon_update(struct ieee80211_hw *hw,
 static int rt2500pci_tx_last_beacon(struct ieee80211_hw *hw);
 
 /*
+ * LED control functions.
+ */
+static void rt2500pci_enable_led(struct rt2x00_dev *rt2x00dev);
+static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev);
+static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev,
+	char activity);
+
+/*
  * Radio control functions.
  */
 static int rt2500pci_enable_radio(struct rt2x00_dev *rt2x00dev);
