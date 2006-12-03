@@ -1571,6 +1571,11 @@ static void rt2400pci_rxdone(void *data)
 			memcpy(skb_put(skb, size), rt2x00_data_addr(entry),
 				size);
 
+			rt2x00dev->rx_params.rate = device_signal_to_rate(
+				&rt2x00dev->hw->modes[0],
+				rt2x00_get_field32(word2, RXD_W2_SIGNAL),
+				0);
+
 			rt2x00dev->rx_params.ssi =
 				rt2x00_get_field32(word2, RXD_W2_RSSI);
 

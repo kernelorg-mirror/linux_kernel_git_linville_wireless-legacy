@@ -1964,6 +1964,11 @@ static void rt73usb_rxdone(void *data)
 			memcpy(skb_put(skb, size),
 				rt2x00_data_addr(entry), size);
 
+			rt2x00dev->rx_params.rate = device_signal_to_rate(
+				&rt2x00dev->hw->modes[0],
+				rt2x00_get_field32(word1, RXD_W1_SIGNAL),
+				rt2x00_get_field32(word0, RXD_W0_OFDM));
+
 			rt2x00dev->rx_params.ssi =
 				rt2x00_get_field32(word1, RXD_W1_RSSI);
 
