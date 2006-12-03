@@ -709,13 +709,11 @@ static void rt2500usb_config_mac_address(struct rt2x00_dev *rt2x00dev,
 {
 	u16 reg[3] = { 0, 0, 0 };
 
-	rt2x00_set_field16(&reg[0], MAC_CSR2_BYTE0, ((u8*)addr)[0]);
-	rt2x00_set_field16(&reg[0], MAC_CSR2_BYTE1, ((u8*)addr)[1]);
-	rt2x00_set_field16(&reg[1], MAC_CSR3_BYTE2, ((u8*)addr)[2]);
-	rt2x00_set_field16(&reg[1], MAC_CSR3_BYTE3, ((u8*)addr)[3]);
-	rt2x00_set_field16(&reg[2], MAC_CSR4_BYTE4, ((u8*)addr)[4]);
-	rt2x00_set_field16(&reg[2], MAC_CSR4_BYTE5, ((u8*)addr)[5]);
-
+	/*
+	 * The MAC address is passed to us as an array of bytes,
+	 * that array is little endian, so no need for byte ordering.
+	 */
+	memcpy(&reg, addr, ETH_ALEN);
 	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR2, &reg[0], sizeof(reg));
 }
 
