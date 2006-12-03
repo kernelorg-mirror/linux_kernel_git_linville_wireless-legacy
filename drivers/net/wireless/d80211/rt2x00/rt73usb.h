@@ -648,13 +648,13 @@ struct hw_pairwise_ta_entry {
 /*
  * HW MAC address.
  */
-#define EEPROM_MAC_ADDR_0		0x0004
+#define EEPROM_MAC_ADDR_0		0x0002
 #define EEPROM_MAC_ADDR_BYTE0		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE1		FIELD16(0xff00)
-#define EEPROM_MAC_ADDR1		0x0006
+#define EEPROM_MAC_ADDR1		0x0003
 #define EEPROM_MAC_ADDR_BYTE2		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE3		FIELD16(0xff00)
-#define EEPROM_MAC_ADDR_2		0x0008
+#define EEPROM_MAC_ADDR_2		0x0004
 #define EEPROM_MAC_ADDR_BYTE4		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE5		FIELD16(0xff00)
 
@@ -668,7 +668,7 @@ struct hw_pairwise_ta_entry {
  * HARDWARE_RADIO: 1: Hardware controlled radio. Read GPIO0.
  * RF_TYPE: Rf_type of this adapter.
  */
-#define EEPROM_ANTENNA			0x0020
+#define EEPROM_ANTENNA			0x0010
 #define EEPROM_ANTENNA_NUM		FIELD16(0x0003)
 #define EEPROM_ANTENNA_TX_DEFAULT	FIELD16(0x000c)
 #define EEPROM_ANTENNA_RX_DEFAULT	FIELD16(0x0030)
@@ -681,7 +681,7 @@ struct hw_pairwise_ta_entry {
  * EEPROM NIC config.
  * EXTERNAL_LNA: External LNA.
  */
-#define EEPROM_NIC			0x0022
+#define EEPROM_NIC			0x0011
 #define EEPROM_NIC_EXTERNAL_LNA		FIELD16(0x0010)
 
 /*
@@ -689,14 +689,14 @@ struct hw_pairwise_ta_entry {
  * GEO_A: Default geographical setting for 5GHz band
  * GEO: Default geographical setting.
  */
-#define EEPROM_GEOGRAPHY		0x0024
+#define EEPROM_GEOGRAPHY		0x0012
 #define EEPROM_GEOGRAPHY_GEO_A		FIELD16(0x00ff)
 #define EEPROM_GEOGRAPHY_GEO		FIELD16(0xff00)
 
 /*
  * EEPROM BBP.
  */
-#define EEPROM_BBP_START		0x0026
+#define EEPROM_BBP_START		0x0013
 #define EEPROM_BBP_SIZE			16
 #define EEPROM_BBP_VALUE		FIELD16(0x00ff)
 #define EEPROM_BBP_REG_ID		FIELD16(0xff00)
@@ -704,7 +704,7 @@ struct hw_pairwise_ta_entry {
 /*
  * EEPROM TXPOWER 802.11G
  */
-#define EEPROM_TXPOWER_G_START		0x0046
+#define EEPROM_TXPOWER_G_START		0x0023
 #define EEPROM_TXPOWER_G_SIZE		7
 #define EEPROM_TXPOWER_G_1		FIELD16(0x00ff)
 #define EEPROM_TXPOWER_G_2		FIELD16(0xff00)
@@ -712,7 +712,7 @@ struct hw_pairwise_ta_entry {
 /*
  * EEPROM Frequency
  */
-#define EEPROM_FREQ			0x005e
+#define EEPROM_FREQ			0x002f
 #define EEPROM_FREQ_OFFSET		FIELD16(0x00ff)
 #define EEPROM_FREQ_SEQ_MASK		FIELD16(0xff00)
 #define EEPROM_FREQ_SEQ			FIELD16(0x0300)
@@ -729,7 +729,7 @@ struct hw_pairwise_ta_entry {
  * POLARITY_GPIO_4: Polarity GPIO4 setting.
  * LED_MODE: Led mode.
  */
-#define EEPROM_LED			0x0060
+#define EEPROM_LED			0x0030
 #define EEPROM_LED_POLARITY_RDY_G	FIELD16(0x0001)
 #define EEPROM_LED_POLARITY_RDY_A	FIELD16(0x0002)
 #define EEPROM_LED_POLARITY_ACT		FIELD16(0x0004)
@@ -743,7 +743,7 @@ struct hw_pairwise_ta_entry {
 /*
  * EEPROM TXPOWER 802.11A
  */
-#define EEPROM_TXPOWER_A_START		0x0062
+#define EEPROM_TXPOWER_A_START		0x0031
 #define EEPROM_TXPOWER_A_SIZE		12
 #define EEPROM_TXPOWER_A_1		FIELD16(0x00ff)
 #define EEPROM_TXPOWER_A_2		FIELD16(0xff00)
