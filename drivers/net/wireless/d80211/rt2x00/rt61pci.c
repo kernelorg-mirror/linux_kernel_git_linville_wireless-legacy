@@ -2238,11 +2238,6 @@ static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 	ack = rt2x00_get_field32(word, TXD_W0_ACK);
 
 	entry->tx_status.flags = 0;
-	/*
-	 * TODO: How can the IEEE80211_TX_STATUS_TX_FILTERED bit of
-	 * entry->tx_status.flags be set correctly?
-	 */
-
 	entry->tx_status.queue_length = entry->ring->stats.limit;
 	entry->tx_status.queue_number = entry->tx_status.control.queue;
 
@@ -2252,15 +2247,11 @@ static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 	 * ACK response when ACK was requested and status
 	 * was succesfull.
 	 */
+	ack = rt2x00_get_field32(word, TXD_W0_ACK);
+	rts = GET_FLAG(entry, ENTRY_RTS_FRAME);
 	tx_status = rt2x00_get_field32(sta_csr4, STA_CSR4_TX_RESULT);
-	entry->tx_status.excessive_retries = 0;
-	if (ack && (tx_status == TX_SUCCESS ||
-	    tx_status == TX_SUCCESS_RETRY))
-		entry->tx_status.flags |= IEEE80211_TX_STATUS_ACK;
-	else if (ack && tx_status == TX_FAIL_RETRY) {
-		rt2x00dev->low_level_stats.dot11ACKFailureCount++;
-		entry->tx_status.excessive_retries = 1;
-	}
+	rt2x00_update_tx_stats(rt2x00dev, &entry->tx_status, tx_status,
+		ack, rts);
 
 	rt2x00_bbp_read(rt2x00dev, 32,
 		(u8*)&entry->tx_status.ack_signal);
@@ -2825,14 +2816,17 @@ static int rt61pci_get_stats(struct ieee80211_hw *hw,
 	struct ieee80211_low_level_stats *stats)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
+	u32 reg;
 
 	/*
-	 * The dot11ACKFailureCount is updated in interrupt time.
-	 * TODO: dot11FCSErrorCount, dot11RTSFailureCount and
-	 * dot11RTSSuccessCount are never updated,
-	 * we need to find a method to see where we can update
-	 * those statistics from.
+	 * Update FCS error count from register.
+	 * The dot11ACKFailureCount, dot11RTSFailureCount and
+	 * dot11RTSSuccessCount are updated in interrupt time.
 	 */
+	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
+	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
+		rt2x00_get_field32(reg, STA_CSR0_FCS_ERROR);
+
 	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
 
 	return 0;

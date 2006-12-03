@@ -1624,14 +1624,7 @@ static void rt2400pci_txdone(void *data)
 		    !rt2x00_get_field32(word, TXD_W0_VALID))
 			break;
 
-		ack = rt2x00_get_field32(word, TXD_W0_ACK);
-
-		entry->tx_status.flags  = 0;
-		/*
-		 * TODO: How can bit IEEE80211_TX_STATUS_TX_FILTERED of
-		 * entry->tx_status.flags be set correctly?
-		 */
-
+		entry->tx_status.flags = 0;
 		entry->tx_status.queue_length = ring->stats.limit;
 		entry->tx_status.queue_number = entry->tx_status.control.queue;
 
@@ -1641,15 +1634,11 @@ static void rt2400pci_txdone(void *data)
 		 * ACK response when ACK was requested and status
 		 * was succesfull.
 		 */
+		ack = rt2x00_get_field32(word, TXD_W0_ACK);
+		rts = GET_FLAG(entry, ENTRY_RTS_FRAME);
 		tx_status = rt2x00_get_field32(word, TXD_W0_RESULT);
-		entry->tx_status.excessive_retries = 0;
-		if (ack && (tx_status == TX_SUCCESS ||
-		    tx_status == TX_SUCCESS_RETRY))
-			entry->tx_status.flags |= IEEE80211_TX_STATUS_ACK;
-		else if (ack && tx_status == TX_FAIL_RETRY) {
-			rt2x00dev->low_level_stats.dot11ACKFailureCount++;
-			entry->tx_status.excessive_retries = 1;
-		}
+		rt2x00_update_tx_stats(rt2x00dev, &entry->tx_status, tx_status,
+			ack, rts);
 
 		rt2x00_bbp_read(rt2x00dev, 32,
 			(u8*)&entry->tx_status.ack_signal);
@@ -2183,10 +2172,8 @@ static int rt2400pci_get_stats(struct ieee80211_hw *hw,
 
 	/*
 	 * Update FCS error count from register.
-	 * The dot11ACKFailureCount is updated in interrupt time.
-	 * TODO: dot11RTSFailureCount and dot11RTSSuccessCount
-	 * are never updated, we need to find a method to see
-	 * where we can update those statistics from.
+	 * The dot11ACKFailureCount, dot11RTSFailureCount and
+	 * dot11RTSSuccessCount are updated in interrupt time.
 	 */
 	rt2x00_register_read(rt2x00dev, CNT0, &reg);
 	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
