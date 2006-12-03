@@ -771,7 +771,7 @@ static int rt2400pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Allocate all ring entries.
 	 */
-	ring->entry = kmalloc(ring->stats.limit * sizeof(struct data_entry),
+	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
 		GFP_KERNEL);
 	if (!ring->entry)
 		return -ENOMEM;
@@ -791,6 +791,7 @@ static int rt2400pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	 * addresses.
 	 */
 	for (i = 0; i < ring->stats.limit; i++) {
+		ring->entry[i].flags = 0;
 		ring->entry[i].ring = ring;
 		ring->entry[i].skb = NULL;
 		ring->entry[i].priv = ring->data_addr
@@ -1170,16 +1171,6 @@ static int rt2400pci_initialize(struct rt2x00_dev *rt2x00dev)
 	 */
 	if (rt2400pci_allocate_dma_rings(rt2x00dev)) {
 		ERROR("DMA allocation failed.\n");
-		goto exit_fail;
-	}
-
-	/*
-	 * Initialize all registers.
-	 */
-	if (rt2400pci_init_rings(rt2x00dev) ||
-	    rt2400pci_init_registers(rt2x00dev) ||
-	    rt2400pci_init_bbp(rt2x00dev)) {
-		ERROR("Register initialization failed.\n");
 		goto exit_fail;
 	}
 
@@ -2677,6 +2668,14 @@ static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
 static void rt2400pci_free_dev(struct rt2x00_dev *rt2x00dev)
 {
 	/*
+	 * Free workqueue.
+	 */
+	if (likely(rt2x00dev->workqueue)) {
+		destroy_workqueue(rt2x00dev->workqueue);
+		rt2x00dev->workqueue = NULL;
+	}
+
+	/*
 	 * Free ring structures.
 	 */
 	kfree(rt2x00dev->ring);
@@ -2693,14 +2692,6 @@ static void rt2400pci_free_dev(struct rt2x00_dev *rt2x00dev)
 	if (likely(rt2x00dev->csr_addr)) {
 		iounmap(rt2x00dev->csr_addr);
 		rt2x00dev->csr_addr = NULL;
-	}
-
-	/*
-	 * Free workqueue.
-	 */
-	if (likely(rt2x00dev->workqueue)) {
-		destroy_workqueue(rt2x00dev->workqueue);
-		rt2x00dev->workqueue = NULL;
 	}
 
 	/*
