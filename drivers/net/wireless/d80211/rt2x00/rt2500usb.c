@@ -34,7 +34,6 @@
 #include <linux/netdevice.h>
 #include <linux/etherdevice.h>
 #include <linux/wireless.h>
-#include <linux/ethtool.h>
 
 #include <net/iw_handler.h>
 #include <net/d80211.h>
@@ -213,81 +212,6 @@ static void rt2x00_eeprom_multiread(const struct rt2x00_dev *rt2x00dev,
 		rt2x00dev, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
 		word, 0x00, data, length);
 }
-
-/*
- * Ethtool handlers.
- */
-static void rt2500usb_get_drvinfo(struct net_device *net_dev,
-	struct ethtool_drvinfo *drvinfo)
-{
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
-
-	strcpy(drvinfo->driver, DRV_NAME);
-	strcpy(drvinfo->version, DRV_VERSION);
-	strcpy(drvinfo->fw_version, "N/A");
-	strcpy(drvinfo->bus_info, rt2x00dev_usb(rt2x00dev)->dev.bus_id);
-	drvinfo->eedump_len = EEPROM_SIZE;
-	drvinfo->regdump_len = CSR_REG_SIZE;
-}
-
-static int rt2500usb_get_regs_len(struct net_device *net_dev)
-{
-	return CSR_REG_SIZE;
-}
-
-static void rt2500usb_get_regs(struct net_device *net_dev,
-	struct ethtool_regs *regs, void *data)
-{
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
-
-	rt2x00_register_multiread(rt2x00dev, CSR_REG_BASE, data, CSR_REG_SIZE);
-	regs->version = rt2x00_rev(&rt2x00dev->chip);
-	regs->len = CSR_REG_SIZE;
-}
-
-#ifdef CONFIG_RT2500USB_DEBUG
-static u32 rt2500usb_get_msglevel(struct net_device *net_dev)
-{
-	return rt2x00_debug_level;
-}
-
-static void rt2500usb_set_msglevel(struct net_device *net_dev, u32 msg)
-{
-	rt2x00_debug_level = !!msg;
-}
-#endif /* CONFIG_RT2500USB_DEBUG */
-
-static int rt2500usb_get_eeprom_len(struct net_device *net_dev)
-{
-	return EEPROM_SIZE;
-}
-
-static int rt2500usb_get_eeprom(struct net_device *net_dev,
-	struct ethtool_eeprom *eeprom, u8 *data)
-{
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
-
-	eeprom->magic = 0xbad;
-
-	rt2x00_eeprom_multiread(rt2x00dev,
-		eeprom->offset, (void*)data, eeprom->len);
-
-	return 0;
-}
-
-static struct ethtool_ops rt2500usb_ethtool_ops = {
-	.get_drvinfo	= rt2500usb_get_drvinfo,
-	.get_regs_len	= rt2500usb_get_regs_len,
-	.get_regs	= rt2500usb_get_regs,
-#ifdef CONFIG_RT2500USB_DEBUG
-	.get_msglevel	= rt2500usb_get_msglevel,
-	.set_msglevel	= rt2500usb_set_msglevel,
-#endif /* CONFIG_RT2500USB_DEBUG */
-	.get_link	= ethtool_op_get_link,
-	.get_eeprom_len	= rt2500usb_get_eeprom_len,
-	.get_eeprom	= rt2500usb_get_eeprom,
-	.get_perm_addr	= ethtool_op_get_perm_addr,
-};
 
 /*
  * Configuration handlers.
@@ -2803,7 +2727,6 @@ static int rt2500usb_probe(struct usb_interface *usb_intf,
 		goto exit_put_device;
 	}
 
-	SET_ETHTOOL_OPS(net_dev, &rt2500usb_ethtool_ops);
 	SET_NETDEV_DEV(net_dev, &usb_intf->dev);
 
 	usb_set_intfdata(usb_intf, net_dev);
