@@ -1846,6 +1846,7 @@ static int rt2500usb_tx(struct ieee80211_hw *hw,
 	struct sk_buff *skb_rts;
 	u16 frame_control;
 	int res;
+	int length;
 
 	/*
 	 * Determine which ring to put packet on.
@@ -1903,13 +1904,21 @@ static int rt2500usb_tx(struct ieee80211_hw *hw,
 		SET_FLAG(entry, ENTRY_RTS_FRAME);
 	entry->skb = skb;
 
+	/*
+	 * Length passed to usb_fill_urb cannot be an odd number,
+	 * so add 1 byte to make it even.
+	 */
+	length = skb->len + ring->desc_size;
+	if (length % 2)
+		length++;
+
 	SET_FLAG(entry, ENTRY_OWNER_NIC);
 	usb_fill_bulk_urb(
 		rt2x00_urb(entry),
 		usb_dev,
 		usb_sndbulkpipe(usb_dev, 1),
 		entry->data_addr,
-		skb->len + ring->desc_size,
+		length,
 		rt2500usb_interrupt,
 		entry);
 	usb_submit_urb(rt2x00_urb(entry), GFP_ATOMIC);
@@ -2138,9 +2147,11 @@ static void rt2500usb_set_multicast_list(struct ieee80211_hw *hw,
 	 * Monitor mode works with PROMISC mode forced on,
 	 * so there is nothing to be done here.
 	 */
-	if (update && !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->interface.work);
+	if (update && !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
+		NOTICE("For the moment promisc mode is ignored");
+	/*	queue_work(rt2x00dev->workqueue,
+			&rt2x00dev->interface.work);*/
+	}
 }
 
 static void rt2500usb_scan(void *data)
