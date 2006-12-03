@@ -2018,6 +2018,7 @@ static void rt73usb_txdone(void *data)
 	struct data_desc *txd;
 	struct urb *urb;
 	u32 word;
+	int tx_status;
 	int ack;
 	int rts;
 
@@ -2974,7 +2975,7 @@ static void rt73usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
-		for (; i < EEPROM_TXPOWER_A_SIZE; i++) {
+		for (i = 0; i < EEPROM_TXPOWER_A_SIZE; i++) {
 			rt2x00_eeprom_read(rt2x00dev,
 				EEPROM_TXPOWER_A_START + i, &eeprom);
 

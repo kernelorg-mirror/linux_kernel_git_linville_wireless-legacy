@@ -2281,8 +2281,7 @@ static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 	 * we must make sure the packet queue in the d80211 stack
 	 * is reenabled when the txdone handler has finished.
 	 */
-	entry = ring->entry;
-	if (!rt2x00_ring_full(ring))
+	if (!rt2x00_ring_full(entry->ring))
 		ieee80211_wake_queue(rt2x00dev->hw,
 			entry->tx_status.control.queue);
 }
@@ -2456,6 +2455,7 @@ static int rt61pci_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 
 	entry = rt2x00_get_data_entry(ring);
 	txd = rt2x00_desc_addr(entry);
+	rt2x00_desc_read(txd, 0, &word);
 
 	if (rt2x00_get_field32(word, TXD_W0_OWNER_NIC) ||
 	    rt2x00_get_field32(word, TXD_W0_VALID)) {
@@ -3329,7 +3329,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-		for (; i < EEPROM_TXPOWER_A_SIZE; i++) {
+		for (i = 0; i < EEPROM_TXPOWER_A_SIZE; i++) {
 			rt2x00_eeprom_read(rt2x00dev,
 				EEPROM_TXPOWER_A_START + i, &eeprom);
 

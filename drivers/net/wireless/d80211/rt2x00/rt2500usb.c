@@ -1746,6 +1746,7 @@ static void rt2500usb_txdone(void *data)
 	struct data_desc *txd;
 	struct urb *urb;
 	u32 word;
+	int tx_status;
 	int ack;
 	int rts;
 
