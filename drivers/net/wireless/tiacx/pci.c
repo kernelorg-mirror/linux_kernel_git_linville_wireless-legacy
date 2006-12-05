@@ -98,7 +98,7 @@
 /***********************************************************************
 */
 static void acxpci_i_tx_timeout(struct net_device *ndev);
-static irqreturn_t acxpci_i_interrupt(int irq, void *dev_id, struct pt_regs *regs);
+static irqreturn_t acxpci_i_interrupt(int irq, void *dev_id);
 static void acxpci_i_set_multicast_list(struct net_device *ndev);
 
 static int acxpci_e_open(struct net_device *ndev);
@@ -2539,7 +2539,7 @@ update_link_quality_led(acx_device_t *adev)
 #define MAX_IRQLOOPS_PER_JIFFY  (20000/HZ) /* a la orinoco.c */
 
 static irqreturn_t
-acxpci_i_interrupt(int irq, void *dev_id, struct pt_regs *regs)
+acxpci_i_interrupt(int irq, void *dev_id)
 {
 	acx_device_t *adev;
 	unsigned long flags;

@@ -112,8 +112,8 @@
 */
 static int acxusb_e_probe(struct usb_interface *, const struct usb_device_id *);
 static void acxusb_e_disconnect(struct usb_interface *);
-static void acxusb_i_complete_tx(struct urb *, struct pt_regs *);
-static void acxusb_i_complete_rx(struct urb *, struct pt_regs *);
+static void acxusb_i_complete_tx(struct urb *);
+static void acxusb_i_complete_rx(struct urb *);
 static int acxusb_e_open(struct net_device *);
 static int acxusb_e_close(struct net_device *);
 static void acxusb_i_set_rx_mode(struct net_device *);
@@ -1332,7 +1332,7 @@ end:
 ** USB receive is triggered.
 */
 static void
-acxusb_i_complete_rx(struct urb *urb, struct pt_regs *regs)
+acxusb_i_complete_rx(struct urb *urb)
 {
 	acx_device_t *adev;
 	rxbuffer_t *ptr;
@@ -1552,7 +1552,7 @@ end_unlock:
 ** This function is invoked upon termination of a USB transfer.
 */
 static void
-acxusb_i_complete_tx(struct urb *urb, struct pt_regs *regs)
+acxusb_i_complete_tx(struct urb *urb)
 {
 	acx_device_t *adev;
 	usb_tx_t *tx;
