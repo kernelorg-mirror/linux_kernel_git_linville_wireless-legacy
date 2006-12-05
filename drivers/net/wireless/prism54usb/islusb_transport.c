@@ -97,9 +97,9 @@ p54u_submit_urb(struct urb *urb, int flags)
 
 /* callback common to all bulk endpoints */
 static
-void p54u_bulk_urb_callback(struct urb *urb, struct pt_regs *regs);
+void p54u_bulk_urb_callback(struct urb *urb);
 static
-void p54u_nil_urb_callback(struct urb *urb, struct pt_regs *regs);
+void p54u_nil_urb_callback(struct urb *urb);
 static struct urb *
 p54u_alloc_urb(struct usb_device *usbdev, struct p54u_pipe *queue);
 
@@ -436,7 +436,7 @@ p54u_tx_bh(unsigned long data)
 /* QUEUE MANAGEMENT */
 /* Agnostic functions */
 static void
-p54u_bulk_urb_callback(struct urb *urb, struct pt_regs *regs)
+p54u_bulk_urb_callback(struct urb *urb)
 {
 	struct p54u_pipe *queue = (struct p54u_pipe *) urb->context;
 	/* TODO : spin lock for c, or atomic. Check in what context the
@@ -449,7 +449,7 @@ p54u_bulk_urb_callback(struct urb *urb, struct pt_regs *regs)
 }
 
 static void
-p54u_nil_urb_callback(struct urb *urb, struct pt_regs *regs)
+p54u_nil_urb_callback(struct urb *urb)
 {
 	return;
 }

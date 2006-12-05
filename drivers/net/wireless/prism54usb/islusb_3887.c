@@ -33,8 +33,8 @@
 /*
  * UART-over-USB routines
  */
-static void             uart_cts_cb(struct urb *urb, struct pt_regs *regs);
-static void             uart_dr_cb(struct urb *urb, struct pt_regs *regs);
+static void             uart_cts_cb(struct urb *urb);
+static void             uart_dr_cb(struct urb *urb);
 
 static int
 alloc_uart_urb(struct urb **urb_ref)
@@ -136,7 +136,7 @@ uartusb_prot_exit(struct islsm *device)
 }
 
 static void
-uart_cts_cb(struct urb *urb, struct pt_regs *regs)
+uart_cts_cb(struct urb *urb)
 {
 	struct islsm           *device = (struct islsm *) urb->context;
 	uart_instance_t        *uart = &device->uart;
@@ -199,11 +199,11 @@ static void
 uartusb_cts(struct islsm *device)
 {
 	struct p54u            *p54u = P54U_OF_ISLSM(device);
-	uart_cts_cb(p54u->cts, 0);
+	uart_cts_cb(p54u->cts);
 }
 
 static void
-uart_dr_cb(struct urb *urb, struct pt_regs *regs)
+uart_dr_cb(struct urb *urb)
 {
 	struct islsm           *device = (struct islsm *) urb->context;
 	uart_instance_t        *uart = &device->uart;

@@ -36,6 +36,7 @@
 
 #include <linux/isl_38xx.h>
 #include <linux/ioctl.h>
+#include <linux/poll.h>
 #include <asm/uaccess.h>
 
 #include "isl_sm.h"
