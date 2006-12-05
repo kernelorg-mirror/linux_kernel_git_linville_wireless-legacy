@@ -5,7 +5,7 @@
  * Copyright (c) 2006, Michael Wu <flamingice@sourmilk.net>
  *
  * Based on the islsm (softmac prism54) driver, which is:
- * Copyright 2004-2006 Jean-Baptiste Note <jean-baptiste.note@m4x.org>, et al.
+ * Copyright 2004-2006 Jean-Baptiste Note <jbnote@gmail.com>, et al.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -16,6 +16,7 @@
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/usb.h>
+#include <linux/pci.h>
 #include <linux/firmware.h>
 #include <linux/etherdevice.h>
 #include <linux/delay.h>
@@ -74,25 +75,32 @@ MODULE_DEVICE_TABLE(usb, p54u_table);
 static void p54u_rx_cb(struct urb *urb)
 {
 	struct sk_buff *skb = (struct sk_buff *) urb->context;
-	struct p54u_priv *priv = ieee80211_dev_hw_data(((struct sk_buff *)urb->context)->dev);
+	struct p54u_rx_info *info = (struct p54u_rx_info *)skb->cb;
+	struct ieee80211_hw *dev = info->dev;
+	struct p54u_priv *priv = dev->priv;
 
 	if (unlikely(urb->status)) {
-		*((struct urb **)skb->cb) = NULL;
+		info->urb = NULL;
 		usb_free_urb(urb);
 		return;
 	}
 
 	skb_unlink(skb, &priv->rx_queue);
 	skb_put(skb, urb->actual_length);
-	if (p54_rx(skb)) {
-		skb = netdev_alloc_skb(skb->dev, MAX_RX_SIZE);
+	if (!priv->hw_type)
+		skb_pull(skb, sizeof(struct net2280_tx_hdr));
+
+	if (p54_rx(dev, skb)) {
+		skb = dev_alloc_skb(MAX_RX_SIZE);
 		if (unlikely(!skb)) {
 			usb_free_urb(urb);
 			/* TODO check rx queue length and refill *somewhere* */
 			return;
 		}
 
-		*((struct urb **)skb->cb) = urb;
+		info = (struct p54u_rx_info *) skb->cb;
+		info->urb = urb;
+		info->dev = dev;
 		urb->transfer_buffer = skb->tail;
 		urb->context = skb;
 		skb_queue_tail(&priv->rx_queue, skb);
@@ -115,14 +123,15 @@ static void p54u_tx_free_cb(struct urb *urb)
 	usb_free_urb(urb);
 }
 
-static int p54u_init_urbs(struct net_device *dev)
+static int p54u_init_urbs(struct ieee80211_hw *dev)
 {
-	struct p54u_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54u_priv *priv = dev->priv;
 	struct urb *entry;
 	struct sk_buff *skb;
+	struct p54u_rx_info *info;
 
 	while (skb_queue_len(&priv->rx_queue) < 32) {
-		skb = __netdev_alloc_skb(dev, MAX_RX_SIZE, GFP_KERNEL);
+		skb = __dev_alloc_skb(MAX_RX_SIZE, GFP_KERNEL);
 		if (!skb)
 			break;
 		entry = usb_alloc_urb(0, GFP_KERNEL);
@@ -131,7 +140,9 @@ static int p54u_init_urbs(struct net_device *dev)
 			break;
 		}
 		usb_fill_bulk_urb(entry, priv->udev, usb_rcvbulkpipe(priv->udev, P54U_PIPE_DATA), skb->tail, MAX_RX_SIZE, p54u_rx_cb, skb);
-		*((struct urb **)skb->cb) = entry;
+		info = (struct p54u_rx_info *) skb->cb;
+		info->urb = entry;
+		info->dev = dev;
 		skb_queue_tail(&priv->rx_queue, skb);
 		usb_submit_urb(entry, GFP_KERNEL);
 	}
@@ -139,26 +150,26 @@ static int p54u_init_urbs(struct net_device *dev)
 	return 0;
 }
 
-static void p54u_free_urbs(struct net_device *dev)
+static void p54u_free_urbs(struct ieee80211_hw *dev)
 {
-	struct p54u_priv *priv = ieee80211_dev_hw_data(dev);
-	struct urb *urb;
+	struct p54u_priv *priv = dev->priv;
+	struct p54u_rx_info *info;
 	struct sk_buff *skb;
 
 	while ((skb = skb_dequeue(&priv->rx_queue))) {
-		urb = *((struct urb **)skb->cb);
-		if (!urb)
+		info = (struct p54u_rx_info *) skb->cb;
+		if (!info->urb)
 			continue;
 
-		usb_kill_urb(urb);
+		usb_kill_urb(info->urb);
 		kfree_skb(skb);
 	}
 }
 
-static void p54u_tx_3887(struct net_device *dev, struct p54_control_hdr *data,
+static void p54u_tx_3887(struct ieee80211_hw *dev, struct p54_control_hdr *data,
 			 size_t len, int free_on_tx)
 {
-	struct p54u_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54u_priv *priv = dev->priv;
 	struct urb *addr_urb, *data_urb;
 
 	addr_urb = usb_alloc_urb(0, GFP_ATOMIC);
@@ -182,10 +193,101 @@ static void p54u_tx_3887(struct net_device *dev, struct p54_control_hdr *data,
 	usb_submit_urb(data_urb, GFP_ATOMIC);
 }
 
-static void p54u_tx_net2280(struct net_device *dev, struct p54_control_hdr *data,
+static void p54u_tx_net2280(struct ieee80211_hw *dev, struct p54_control_hdr *data,
 			    size_t len, int free_on_tx)
 {
-	/* TODO */
+	struct p54u_priv *priv = dev->priv;
+	struct urb *int_urb, *data_urb;
+	struct net2280_tx_hdr *hdr;
+	struct net2280_reg_write *reg;
+
+	reg = kmalloc(sizeof(*reg), GFP_ATOMIC);
+	if (!reg)
+		return;
+
+	int_urb = usb_alloc_urb(0, GFP_ATOMIC);
+	if (!int_urb) {
+		kfree(reg);
+		return;
+	}
+
+	data_urb = usb_alloc_urb(0, GFP_ATOMIC);
+	if (!data_urb) {
+		kfree(reg);
+		usb_free_urb(int_urb);
+		return;
+	}
+
+	reg->port = __constant_cpu_to_le16(NET2280_DEV_U32);
+	reg->addr = __constant_cpu_to_le32(P54U_DEV_BASE);
+	reg->val = __constant_cpu_to_le32(ISL38XX_DEV_INT_DATA);
+
+	len += sizeof(*data);
+	hdr = (void *)data - sizeof(*hdr);
+	memset(hdr, 0, sizeof(*hdr));
+	hdr->device_addr = data->req_id;
+	hdr->len = cpu_to_le16(len);
+
+	usb_fill_bulk_urb(int_urb, priv->udev,
+		usb_sndbulkpipe(priv->udev, P54U_PIPE_DEV), reg, sizeof(*reg),
+		p54u_tx_free_cb, dev);
+	usb_submit_urb(int_urb, GFP_ATOMIC);
+
+	usb_fill_bulk_urb(data_urb, priv->udev,
+		usb_sndbulkpipe(priv->udev, P54U_PIPE_DATA), hdr, len + sizeof(*hdr),
+		free_on_tx ? p54u_tx_free_cb : p54u_tx_cb, dev);
+	usb_submit_urb(data_urb, GFP_ATOMIC);
+}
+
+static int p54u_write(struct p54u_priv *priv,
+		      struct net2280_reg_write *buf,
+		      enum net2280_op_type type,
+		      __le32 addr, __le32 val)
+{
+	unsigned int ep;
+	int alen;
+
+	if (type & 0x0800)
+		ep = usb_sndbulkpipe(priv->udev, P54U_PIPE_DEV);
+	else
+		ep = usb_sndbulkpipe(priv->udev, P54U_PIPE_BRG);
+
+	buf->port = cpu_to_le16(type);
+	buf->addr = addr;
+	buf->val = val;
+
+	return usb_bulk_msg(priv->udev, ep, buf, sizeof(*buf), &alen, 1000);
+}
+
+static int p54u_read(struct p54u_priv *priv, void *buf,
+		     enum net2280_op_type type,
+		     __le32 addr, __le32 *val)
+{
+	struct net2280_reg_read *read = buf;
+	__le32 *reg = buf;
+	unsigned int ep;
+	int alen, err;
+
+	if (type & 0x0800)
+		ep = P54U_PIPE_DEV;
+	else
+		ep = P54U_PIPE_BRG;
+
+	read->port = cpu_to_le16(type);
+	read->addr = addr;
+
+	err = usb_bulk_msg(priv->udev, usb_sndbulkpipe(priv->udev, ep),
+			   read, sizeof(*read), &alen, 1000);
+	if (err)
+		return err;
+
+	err = usb_bulk_msg(priv->udev, usb_rcvbulkpipe(priv->udev, ep),
+			   reg, sizeof(*reg), &alen, 1000);
+	if (err)
+		return err;
+
+	*val = *reg;
+	return 0;
 }
 
 static int p54u_bulk_msg(struct p54u_priv *priv, unsigned int ep,
@@ -196,62 +298,77 @@ static int p54u_bulk_msg(struct p54u_priv *priv, unsigned int ep,
 			    data, len, &alen, 2000);
 }
 
-/* FIXME: need to support net2280 */
-static int p54u_read_eeprom(struct net_device *dev)
+static int p54u_read_eeprom(struct ieee80211_hw *dev)
 {
-	struct p54u_priv *priv = ieee80211_dev_hw_data(dev);
-	void *eeprom;
+	struct p54u_priv *priv = dev->priv;
+	void *buf;
 	struct p54_control_hdr *hdr;
-	struct p54_eeprom_lm86 *eeprom_hdr;
 	int err, alen;
+	size_t offset = priv->hw_type ? 0x10 : 0x20;
 
-	eeprom = kmalloc(0x2010, GFP_KERNEL);
-	if (!eeprom) {
-		printk(KERN_ERR "prism54usb: cannot allocate memory for eeprom!\n");
+	buf = kmalloc(0x2020, GFP_KERNEL);
+	if (!buf) {
+		printk(KERN_ERR "prism54usb: cannot allocate memory for"
+		       "eeprom readback!\n");
 		return -ENOMEM;
 	}
 
-	*((u32 *) eeprom) = priv->common.rx_start;
-	err = p54u_bulk_msg(priv, P54U_PIPE_DATA, eeprom, sizeof(u32));
-	if (err) {
-		printk(KERN_ERR "prism54usb: addr send failed\n");
-		goto fail;
+	if (priv->hw_type) {
+		*((u32 *) buf) = priv->common.rx_start;
+		err = p54u_bulk_msg(priv, P54U_PIPE_DATA, buf, sizeof(u32));
+		if (err) {
+			printk(KERN_ERR "prism54usb: addr send failed\n");
+			goto fail;
+		}
+	} else {
+		struct net2280_reg_write *reg = buf;
+		reg->port = __constant_cpu_to_le16(NET2280_DEV_U32);
+		reg->addr = __constant_cpu_to_le32(P54U_DEV_BASE);
+		reg->val = __constant_cpu_to_le32(ISL38XX_DEV_INT_DATA);
+		err = p54u_bulk_msg(priv, P54U_PIPE_DEV, buf, sizeof(*reg));
+		if (err) {
+			printk(KERN_ERR "prism54usb: dev_int send failed\n");
+			goto fail;
+		}
 	}
 
-	hdr = eeprom;
-	hdr->magic1 = __constant_cpu_to_le16(0x8000);
-	hdr->len = sizeof(*eeprom_hdr) + 0x2000;
+	hdr = buf + priv->common.tx_hdr_len;
+	p54_fill_eeprom_readback(hdr);
 	hdr->req_id = priv->common.rx_start;
-	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
-	hdr->retry1 = hdr->retry2 = 0;
-	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
-	eeprom_hdr->offset = 0x0;
-	eeprom_hdr->len = 0x2000;
+	if (priv->common.tx_hdr_len) {
+		struct net2280_tx_hdr *tx_hdr = buf;
+		tx_hdr->device_addr = hdr->req_id;
+		tx_hdr->len = __constant_cpu_to_le16(EEPROM_READBACK_LEN);
+	}
 
 	/* we can just pretend to send 0x2000 bytes of nothing in the headers */
-	err = p54u_bulk_msg(priv, P54U_PIPE_DATA, eeprom, sizeof(*hdr) + sizeof(*eeprom_hdr));
+	err = p54u_bulk_msg(priv, P54U_PIPE_DATA, buf,
+			    EEPROM_READBACK_LEN + priv->common.tx_hdr_len);
 	if (err) {
 		printk(KERN_ERR "prism54usb: eeprom req send failed\n");
 		goto fail;
 	}
 
-	err = usb_bulk_msg(priv->udev, usb_rcvbulkpipe(priv->udev, P54U_PIPE_DATA), eeprom, 0x2010, &alen, 1000);
-	if (!err && alen > 0x10) {
-		p54_parse_eeprom(dev, (u8 *)eeprom + 0x10, alen - 0x10);
+	err = usb_bulk_msg(priv->udev,
+			   usb_rcvbulkpipe(priv->udev, P54U_PIPE_DATA),
+			   buf, 0x2020, &alen, 1000);
+	if (!err && alen > offset) {
+		p54_parse_eeprom(dev, (u8 *)buf + offset, alen - offset);
 	} else {
+		printk(KERN_ERR "prism54usb: eeprom read failed!\n");
 		err = -EINVAL;
 		goto fail;
 	}
 
  fail:
-	kfree(eeprom);
+	kfree(buf);
 	return err;
 }
 
-static int p54u_upload_3887_firmware(struct net_device *dev)
+static int p54u_upload_firmware_3887(struct ieee80211_hw *dev)
 {
 	static char start_string[] = "~~~~<\r";
-	struct p54u_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54u_priv *priv = dev->priv;
 	const struct firmware *fw_entry = NULL;
 	int err, alen;
 	u8 carry = 0;
@@ -259,14 +376,6 @@ static int p54u_upload_3887_firmware(struct net_device *dev)
 	unsigned int left, remains, block_size;
 	struct x2_header *hdr;
 	unsigned long timeout;
-
-	err = request_firmware(&fw_entry, "isl3887usb_bare", &priv->udev->dev);
-	if (err) {
-		printk(KERN_ERR "p54usb: cannot find firmware (isl3387usb_bare)!\n");
-		return err;
-	}
-
-	p54_parse_firmware(dev, fw_entry);
 
 	err = p54u_bulk_msg(priv, P54U_PIPE_DATA, start_string, 4);
 	if (err) {
@@ -279,6 +388,14 @@ static int p54u_upload_3887_firmware(struct net_device *dev)
 		printk(KERN_ERR "p54usb: cannot allocate firmware upload buffer!\n");
 		return -ENOMEM;
 	}
+
+	err = request_firmware(&fw_entry, "isl3887usb_bare", &priv->udev->dev);
+	if (err) {
+		printk(KERN_ERR "p54usb: cannot find firmware (isl3887usb_bare)!\n");
+		return err;
+	}
+
+	p54_parse_firmware(dev, fw_entry);
 
 	left = block_size = min((size_t)P54U_FW_BLOCK, fw_entry->size);
 	strcpy(buf, start_string);
@@ -342,10 +459,8 @@ static int p54u_upload_3887_firmware(struct net_device *dev)
 	timeout = jiffies + msecs_to_jiffies(1000);
 	while (!(err = usb_bulk_msg(priv->udev,
 		usb_rcvbulkpipe(priv->udev, P54U_PIPE_DATA), buf, 128, &alen, 1000))) {
-		if (alen > 2 && !memcmp(buf, "OK", 2)) {
-			printk(KERN_INFO "prism54usb: firmware upload OK!\n");
+		if (alen > 2 && !memcmp(buf, "OK", 2))
 			break;
-		}
 
 		if (alen > 5 && !memcmp(buf, "ERROR", 5)) {
 			printk(KERN_INFO "prism54usb: firmware upload failed!\n");
@@ -372,10 +487,8 @@ static int p54u_upload_3887_firmware(struct net_device *dev)
 	timeout = jiffies + msecs_to_jiffies(1000);
 	while (!(err = usb_bulk_msg(priv->udev,
 		usb_rcvbulkpipe(priv->udev, P54U_PIPE_DATA), buf, 128, &alen, 1000))) {
-		if (alen > 0 && buf[0] == 'g') {
-			printk(KERN_INFO "prism54usb: firmware boot OK!\n");
+		if (alen > 0 && buf[0] == 'g')
 			break;
-		}
 
 		if (time_after(jiffies, timeout)) {
 			err = -ETIMEDOUT;
@@ -386,22 +499,248 @@ static int p54u_upload_3887_firmware(struct net_device *dev)
 		goto err_upload_failed;
 
   err_upload_failed:
+	release_firmware(fw_entry);
 	kfree(buf);
 	return err;	
 }
 
-static int p54u_upload_net2280_firmware(struct net_device *dev)
+static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 {
-	/*const struct firmware *fw_entry = NULL;*/
+	struct p54u_priv *priv = dev->priv;
+	const struct firmware *fw_entry = NULL;
+	const struct p54p_csr *devreg = (const struct p54p_csr *) P54U_DEV_BASE;
+	int err, alen;
+	void *buf;
+	__le32 reg;
+	unsigned int remains, offset;
+	u8 *data;
 
-	/* TODO */
+	buf = kmalloc(512, GFP_KERNEL);
+	if (!buf) {
+		printk(KERN_ERR "p54usb: firmware buffer alloc failed!\n");
+		return -ENOMEM;
+	}
 
-	return -1;
+	err = request_firmware(&fw_entry, "isl3890usb", &priv->udev->dev);
+	if (err) {
+		printk(KERN_ERR "p54usb: cannot find firmware (isl3890usb)!\n");
+		kfree(buf);
+		return err;
+	}
+
+	p54_parse_firmware(dev, fw_entry);
+
+#define P54U_WRITE(type, addr, data) \
+	do {\
+		err = p54u_write(priv, buf, type,\
+				 __constant_cpu_to_le32(addr), data);\
+		if (err) \
+			goto fail;\
+	} while (0)
+
+#define P54U_READ(type, addr) \
+	do {\
+		err = p54u_read(priv, buf, type,\
+				__constant_cpu_to_le32(addr), &reg);\
+		if (err)\
+			goto fail;\
+	} while (0)
+
+	/* power down net2280 bridge */
+	P54U_READ(NET2280_BRG_U32, NET2280_GPIOCTL);
+	reg |= __constant_cpu_to_le32(P54U_BRG_POWER_DOWN);
+	reg &= __constant_cpu_to_le32(~P54U_BRG_POWER_UP);
+	P54U_WRITE(NET2280_BRG_U32, NET2280_GPIOCTL, reg);
+
+	mdelay(100);
+
+	/* power up bridge */
+	reg |= __constant_cpu_to_le32(P54U_BRG_POWER_UP);
+	reg &= __constant_cpu_to_le32(~P54U_BRG_POWER_DOWN);
+	P54U_WRITE(NET2280_BRG_U32, NET2280_GPIOCTL, reg);
+
+	mdelay(100);
+
+	P54U_WRITE(NET2280_BRG_U32, NET2280_DEVINIT,
+		   __constant_cpu_to_le32(NET2280_CLK_30Mhz |
+					  NET2280_PCI_ENABLE |
+					  NET2280_PCI_SOFT_RESET));
+
+	mdelay(20);
+
+	P54U_WRITE(NET2280_BRG_CFG_U16, PCI_COMMAND,
+		   __constant_cpu_to_le32(PCI_COMMAND_MEMORY |
+					  PCI_COMMAND_MASTER));
+
+	P54U_WRITE(NET2280_BRG_CFG_U32, PCI_BASE_ADDRESS_0,
+		   __constant_cpu_to_le32(NET2280_BASE));
+
+	P54U_READ(NET2280_BRG_CFG_U16, PCI_STATUS);
+	reg |= __constant_cpu_to_le32(PCI_STATUS_REC_MASTER_ABORT);
+	P54U_WRITE(NET2280_BRG_CFG_U16, PCI_STATUS, reg);
+
+	// TODO: we really need this?
+	P54U_READ(NET2280_BRG_U32, NET2280_RELNUM);
+
+	P54U_WRITE(NET2280_BRG_U32, NET2280_EPA_RSP,
+		   __constant_cpu_to_le32(NET2280_CLEAR_NAK_OUT_PACKETS_MODE));
+	P54U_WRITE(NET2280_BRG_U32, NET2280_EPC_RSP,
+		   __constant_cpu_to_le32(NET2280_CLEAR_NAK_OUT_PACKETS_MODE));
+
+	P54U_WRITE(NET2280_BRG_CFG_U32, PCI_BASE_ADDRESS_2,
+		   __constant_cpu_to_le32(NET2280_BASE2));
+
+	/* finally done setting up the bridge */
+
+	P54U_WRITE(NET2280_DEV_CFG_U16, 0x10000 | PCI_COMMAND,
+		   __constant_cpu_to_le32(PCI_COMMAND_MEMORY |
+					  PCI_COMMAND_MASTER));
+
+	P54U_WRITE(NET2280_DEV_CFG_U16, 0x10000 | 0x40 /* TRDY timeout */, 0);
+	P54U_WRITE(NET2280_DEV_CFG_U32, 0x10000 | PCI_BASE_ADDRESS_0,
+		   __constant_cpu_to_le32(P54U_DEV_BASE));
+
+	P54U_WRITE(NET2280_BRG_U32, NET2280_USBIRQENB1, 0);
+	P54U_WRITE(NET2280_BRG_U32, NET2280_IRQSTAT1,
+		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
+
+	/* do romboot */
+	P54U_WRITE(NET2280_DEV_U32, &devreg->int_enable, 0);
+
+	P54U_READ(NET2280_DEV_U32, &devreg->ctrl_stat);
+	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RAMBOOT);
+	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
+
+	mdelay(20);
+
+	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
+
+	mdelay(20);
+
+	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
+
+	mdelay(100);
+
+	P54U_READ(NET2280_DEV_U32, &devreg->int_ident);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->int_ack, reg);
+
+	/* finally, we can upload firmware now! */
+	remains = fw_entry->size;
+	data = fw_entry->data;
+	offset = ISL38XX_DEV_FIRMWARE_ADDR;
+
+	while (remains) {
+		unsigned int block_len = min(remains, (unsigned int)512);
+		memcpy(buf, data, block_len);
+
+		err = p54u_bulk_msg(priv, P54U_PIPE_DATA, buf, block_len);
+		if (err)
+			goto fail;
+
+		P54U_WRITE(NET2280_DEV_U32, &devreg->direct_mem_base,
+			   __constant_cpu_to_le32(0xc0000f00));
+
+		P54U_WRITE(NET2280_DEV_U32,
+			   0x0020 | (u32)&devreg->direct_mem_win, 0);
+		P54U_WRITE(NET2280_DEV_U32,
+			   0x0020 | (u32)&devreg->direct_mem_win, 1);
+
+		P54U_WRITE(NET2280_DEV_U32,
+			   0x0024 | (u32)&devreg->direct_mem_win,
+			   cpu_to_le32(block_len));
+		P54U_WRITE(NET2280_DEV_U32,
+			   0x0028 | (u32)&devreg->direct_mem_win,
+			   cpu_to_le32(offset));
+
+		P54U_WRITE(NET2280_DEV_U32, &devreg->dma_addr,
+			   __constant_cpu_to_le32(NET2280_EPA_FIFO_PCI_ADDR));
+		P54U_WRITE(NET2280_DEV_U32, &devreg->dma_len,
+			   cpu_to_le32(block_len >> 2));
+		P54U_WRITE(NET2280_DEV_U32, &devreg->dma_ctrl,
+			   cpu_to_le32(ISL38XX_DMA_MASTER_CONTROL_TRIGGER));
+
+		mdelay(10);
+
+		P54U_READ(NET2280_DEV_U32,
+			  0x002C | (u32)&devreg->direct_mem_win);
+		if (!(reg & __constant_cpu_to_le32(ISL38XX_DMA_STATUS_DONE)) ||
+		    !(reg & __constant_cpu_to_le32(ISL38XX_DMA_STATUS_READY)))
+			goto fail;
+
+		P54U_WRITE(NET2280_BRG_U32, NET2280_EPA_STAT,
+			   __constant_cpu_to_le32(NET2280_FIFO_FLUSH));
+
+		remains -= block_len;
+		data += block_len;
+		offset += block_len;
+	}
+
+	/* do ramboot */
+	P54U_READ(NET2280_DEV_U32, &devreg->ctrl_stat);
+	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
+	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RAMBOOT);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
+
+	mdelay(20);
+
+	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
+
+	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
+
+	mdelay(100);
+
+	P54U_READ(NET2280_DEV_U32, &devreg->int_ident);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->int_ack, reg);
+
+	/* start up the firmware */
+	P54U_WRITE(NET2280_DEV_U32, &devreg->int_enable,
+		   __constant_cpu_to_le32(ISL38XX_INT_IDENT_INIT));
+
+	P54U_WRITE(NET2280_BRG_U32, NET2280_IRQSTAT1,
+		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
+
+	P54U_WRITE(NET2280_BRG_U32, NET2280_USBIRQENB1,
+		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT_ENABLE |
+					  NET2280_USB_INTERRUPT_ENABLE));
+
+	P54U_WRITE(NET2280_DEV_U32, &devreg->dev_int,
+		   __constant_cpu_to_le32(ISL38XX_DEV_INT_RESET));
+
+	err = usb_interrupt_msg(priv->udev,
+				usb_rcvbulkpipe(priv->udev, P54U_PIPE_INT),
+				buf, sizeof(__le32), &alen, 1000);
+	if (err || alen != sizeof(__le32))
+		goto fail;
+
+	P54U_READ(NET2280_DEV_U32, &devreg->int_ident);
+	P54U_WRITE(NET2280_DEV_U32, &devreg->int_ack, reg);
+
+	if (!(reg & __constant_cpu_to_le32(ISL38XX_INT_IDENT_INIT)))
+		err = -EINVAL;
+
+	P54U_WRITE(NET2280_BRG_U32, NET2280_USBIRQENB1, 0);
+	P54U_WRITE(NET2280_BRG_U32, NET2280_IRQSTAT1,
+		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
+
+#undef P54U_WRITE
+#undef P54U_READ
+
+ fail:
+	release_firmware(fw_entry);
+	kfree(buf);
+	return err;
 }
 
-static int p54u_open(struct net_device *dev)
+static int p54u_open_3887(struct ieee80211_hw *dev)
 {
-	struct p54u_priv *priv = ieee80211_dev_hw_data(dev);
+	struct p54u_priv *priv = dev->priv;
 	struct p54_control_hdr *startup_packet;
 	int err;
 
@@ -410,19 +749,50 @@ static int p54u_open(struct net_device *dev)
 		return -ENOMEM;
 
 	err = p54u_init_urbs(dev);
-	if (err)
+	if (err) {
+		kfree(startup_packet);
 		return err;
+	}
 
 	memcpy(startup_packet, p54u_3887_magic_packet,
 	       sizeof(p54u_3887_magic_packet));
-	startup_packet->req_id = priv->common.rx_start;
+	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
 
-	priv->common.tx(dev, startup_packet, sizeof(p54u_3887_magic_packet), 1);
+	p54u_tx_3887(dev, startup_packet, sizeof(p54u_3887_magic_packet), 1);
 
 	return 0;
 }
 
-static void p54u_stop(struct net_device *dev)
+static int p54u_open_net2280(struct ieee80211_hw *dev)
+{
+	struct p54u_priv *priv = dev->priv;
+	struct p54_control_hdr *startup_packet;
+	int err;
+
+	startup_packet = kmalloc(sizeof(p54u_net2280_magic_packet) +
+				 priv->common.tx_hdr_len, GFP_KERNEL);
+	if (!startup_packet)
+		return -ENOMEM;
+
+	err = p54u_init_urbs(dev);
+	if (err) {
+		kfree(startup_packet);
+		return err;
+	}
+
+	startup_packet = (void *)startup_packet + priv->common.tx_hdr_len;
+
+	memcpy(startup_packet, p54u_net2280_magic_packet,
+	       sizeof(p54u_net2280_magic_packet));
+	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
+
+	p54u_tx_net2280(dev, startup_packet,
+			sizeof(p54u_net2280_magic_packet), 1);
+
+	return 0;
+}
+
+static void p54u_stop(struct ieee80211_hw *dev)
 {
 	p54u_free_urbs(dev);
 	return;
@@ -432,23 +802,21 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 				const struct usb_device_id *id)
 {
 	struct usb_device *udev = interface_to_usbdev(intf);
-	struct net_device *dev;
+	struct ieee80211_hw *dev;
 	struct p54u_priv *priv;
-	struct ieee80211_hw *hw;
 	int err;
 	unsigned int i, recognized_pipes;
 
-	dev = ieee80211_alloc_hw(sizeof(*priv), NULL);
+	dev = p54_init_common(sizeof(*priv));
 	if (!dev) {
 		printk(KERN_ERR "prism54usb: ieee80211 alloc failed\n");
 		return -ENOMEM;
 	}
 
-	priv = ieee80211_dev_hw_data(dev);
-	hw = &priv->common.hw;
+	priv = dev->priv;
 
 	SET_MODULE_OWNER(dev);
-	SET_NETDEV_DEV(dev, &intf->dev);
+	dev->dev = &intf->dev;
 	usb_set_intfdata(intf, dev);
 	priv->udev = udev;
 
@@ -472,13 +840,22 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 			recognized_pipes++;
 		}
 	}
-	if (recognized_pipes < P54U_PIPE_NUMBER)
+	if (recognized_pipes < P54U_PIPE_NUMBER) {
 		priv->hw_type = P54U_3887;
+		priv->common.open = p54u_open_3887;
+		priv->common.tx = p54u_tx_3887;
+	} else {
+		dev->extra_tx_headroom += sizeof(struct net2280_tx_hdr);
+		priv->common.tx_hdr_len = sizeof(struct net2280_tx_hdr);
+		priv->common.open = p54u_open_net2280;
+		priv->common.tx = p54u_tx_net2280;
+	}
+	priv->common.stop = p54u_stop;
 
 	if (priv->hw_type)
-		err = p54u_upload_3887_firmware(dev);
+		err = p54u_upload_firmware_3887(dev);
 	else
-		err = p54u_upload_net2280_firmware(dev);
+		err = p54u_upload_firmware_net2280(dev);
 	if (err)
 		goto err_free_dev;
 
@@ -486,26 +863,21 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 	if (err)
 		goto err_free_dev;
 
-	if (!is_valid_ether_addr(dev->dev_addr)) {
+	if (!is_valid_ether_addr(dev->perm_addr)) {
 		printk(KERN_WARNING "prism54usb: Invalid hwaddr! Using randomly generated MAC addr\n");
-		random_ether_addr(dev->dev_addr);
+		random_ether_addr(dev->perm_addr);
 	}
 
-	p54_init_common(dev);
-	hw->name = "prism54usb";
-	priv->common.open = p54u_open;
-	priv->common.stop = p54u_stop;
-	if (priv->hw_type)
-		priv->common.tx = p54u_tx_3887;
-	else
-		priv->common.tx = p54u_tx_net2280;
 	skb_queue_head_init(&priv->rx_queue);
 
-	err = ieee80211_register_hw(dev, hw);
+	err = ieee80211_register_hw(dev);
 	if (err) {
 		printk(KERN_ERR "prism54usb: Cannot register netdevice\n");
 		goto err_free_dev;
 	}
+
+	printk(KERN_INFO "wiphy%d: hwaddr " MAC_FMT ", isl38%02x\n",
+	       dev->index, MAC_ARG(dev->perm_addr), priv->common.version);
 
 	return 0;
 
@@ -518,7 +890,7 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 
 static void __devexit p54u_disconnect(struct usb_interface *intf)
 {
-	struct net_device *dev = usb_get_intfdata(intf);
+	struct ieee80211_hw *dev = usb_get_intfdata(intf);
 	struct p54u_priv *priv;
 
 	if (!dev)
@@ -526,7 +898,7 @@ static void __devexit p54u_disconnect(struct usb_interface *intf)
 
 	ieee80211_unregister_hw(dev);
 
-	priv = ieee80211_dev_hw_data(dev);
+	priv = dev->priv;
 	usb_put_dev(interface_to_usbdev(intf));
 	p54_free_common(dev);
 	ieee80211_free_hw(dev);

@@ -55,7 +55,7 @@ int ieee80211_dev_alloc_index(struct ieee80211_local *local)
 	new->dev_index = index;
 	list_add_tail(&new->list, &dev_item->list);
 	spin_unlock(&dev_list_lock);
-	local->dev_index = index;
+	local->hw.index = index;
 	return index;
 }
 
@@ -64,13 +64,13 @@ void ieee80211_dev_free_index(struct ieee80211_local *local)
 	struct ieee80211_dev_list *dev_item;
 
 	spin_lock(&dev_list_lock);
-	dev_item = __ieee80211_dev_find(local->dev_index);
+	dev_item = __ieee80211_dev_find(local->hw.index);
 	if (dev_item)
 		list_del(&dev_item->list);
 	spin_unlock(&dev_list_lock);
 	if (dev_item)
 		kfree(dev_item);
-	local->dev_index = -1;
+	local->hw.index = -1;
 }
 
 struct ieee80211_local *ieee80211_dev_find(int index)
@@ -106,7 +106,7 @@ struct ieee80211_local *ieee80211_dev_alloc(gfp_t flags)
 	local = kzalloc(sizeof(struct ieee80211_local), flags);
 	if (!local)
 		return NULL;
-	local->dev_index = -1;
+	local->hw.index = -1;
 	ieee80211_dev_sysfs_init(local);
 	return local;
 }

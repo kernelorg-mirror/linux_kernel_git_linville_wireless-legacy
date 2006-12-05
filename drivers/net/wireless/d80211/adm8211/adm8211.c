@@ -120,10 +120,10 @@ struct adm8211_tx_hdr {
 #define eeprom_delay()	ADM8211_CSR_READ(SPR);
 
 
-static u16 adm8211_eeprom_read_word(struct net_device *dev, unsigned int addr,
+static u16 adm8211_eeprom_read_word(struct ieee80211_hw *dev, unsigned int addr,
 				    unsigned int addr_len)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	unsigned int read_cmd = addr | (EE_READ_CMD << addr_len);
 	int i;
 	u16 retval = 0;
@@ -162,9 +162,9 @@ static u16 adm8211_eeprom_read_word(struct net_device *dev, unsigned int addr,
 }
 
 
-static int adm8211_read_eeprom(struct net_device *dev)
+static int adm8211_read_eeprom(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	unsigned int addr_len, words, i;
 	struct ieee80211_chan_range chan_range;
 	u16 cr49;
@@ -297,9 +297,9 @@ static int adm8211_read_eeprom(struct net_device *dev)
 	return 0;
 }
 
-static inline void adm8211_write_sram(struct net_device *dev, u32 addr, __le32 data)
+static inline void adm8211_write_sram(struct ieee80211_hw *dev, u32 addr, __le32 data)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 
 	ADM8211_CSR_WRITE(WEPCTL, cpu_to_le32(addr | ADM8211_WEPCTL_TABLE_WR |
 			  (priv->revid < ADM8211_REV_BA ?
@@ -312,10 +312,10 @@ static inline void adm8211_write_sram(struct net_device *dev, u32 addr, __le32 d
 	mdelay(1);
 }
 
-static void adm8211_write_sram_bytes(struct net_device *dev,
+static void adm8211_write_sram_bytes(struct ieee80211_hw *dev,
 				     unsigned int addr, u8 *buf, unsigned int len)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	__le32 reg = ADM8211_CSR_READ(WEPCTL);
 	unsigned int i;
 
@@ -335,9 +335,9 @@ static void adm8211_write_sram_bytes(struct net_device *dev,
 	ADM8211_CSR_WRITE(WEPCTL, reg);
 }
 
-static void adm8211_clear_sram(struct net_device *dev)
+static void adm8211_clear_sram(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	__le32 reg = ADM8211_CSR_READ(WEPCTL);
 	unsigned int addr;
 
@@ -347,20 +347,20 @@ static void adm8211_clear_sram(struct net_device *dev)
 	ADM8211_CSR_WRITE(WEPCTL, reg);
 }
 
-static int adm8211_get_stats(struct net_device *dev,
+static int adm8211_get_stats(struct ieee80211_hw *dev,
 			     struct ieee80211_low_level_stats *stats)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 
 	memcpy(stats, &priv->stats, sizeof(*stats));
 
 	return 0;
 }
 
-static void adm8211_set_rx_mode(struct net_device *dev,
+static void adm8211_set_rx_mode(struct ieee80211_hw *dev,
 				unsigned short flags, int mc_count)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	unsigned int bit_nr;
 	__le32 mc_filter[2];
 	struct dev_mc_list *mclist;
@@ -396,10 +396,10 @@ static void adm8211_set_rx_mode(struct net_device *dev,
 	ADM8211_RESTORE();
 }
 
-static int adm8211_get_tx_stats(struct net_device *dev,
+static int adm8211_get_tx_stats(struct ieee80211_hw *dev,
 				struct ieee80211_tx_queue_stats *stats)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	struct ieee80211_tx_queue_stats_data *data = &stats->data[0];
 
 	data->len = priv->cur_tx - priv->dirty_tx;
@@ -409,10 +409,10 @@ static int adm8211_get_tx_stats(struct net_device *dev,
 	return 0;
 }
 
-static void adm8211_interrupt_tci(struct net_device *dev)
+static void adm8211_interrupt_tci(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
-	struct net_device_stats *stats = ieee80211_dev_stats(dev);
+	struct adm8211_priv *priv = dev->priv;
+	//struct net_device_stats *stats = ieee80211_dev_stats(dev);
 	unsigned dirty_tx;
 
 	spin_lock(&priv->lock);
@@ -427,18 +427,21 @@ static void adm8211_interrupt_tci(struct net_device *dev)
 			break;
 
 		if (status & TDES0_STATUS_ES) {
-			stats->tx_errors++;
-			priv->tx_buffers[entry].tx_status.ack = 0;
+		//	stats->tx_errors++;
+			priv->tx_buffers[entry].tx_status.flags &=
+						~IEEE80211_TX_STATUS_ACK;
 
-			if (status & (TDES0_STATUS_TUF | TDES0_STATUS_TRO))
-				stats->tx_fifo_errors++;
+		/*	if (status & (TDES0_STATUS_TUF | TDES0_STATUS_TRO))
+				stats->tx_fifo_errors++;*/
 		} else
-			priv->tx_buffers[entry].tx_status.ack = 1;
+			priv->tx_buffers[entry].tx_status.flags |=
+						IEEE80211_TX_STATUS_ACK;
 
 		pci_unmap_single(priv->pdev, priv->tx_buffers[entry].mapping,
 				 priv->tx_buffers[entry].skb->len, PCI_DMA_TODEVICE);
 
-		if (priv->tx_buffers[entry].tx_status.control.req_tx_status ||
+		if ((priv->tx_buffers[entry].tx_status.control.flags &
+		     IEEE80211_TXCTL_REQ_TX_STATUS) ||
 		    !is_multicast_ether_addr(ieee80211_get_DA(&priv->tx_buffers[entry].hdr))) {
 			struct ieee80211_hdr *hdr;
 			size_t hdrlen = ieee80211_get_hdrlen(le16_to_cpu(priv->tx_buffers[entry].hdr.frame_control));
@@ -460,10 +463,10 @@ static void adm8211_interrupt_tci(struct net_device *dev)
 }
 
 
-static void adm8211_interrupt_rci(struct net_device *dev)
+static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
-	struct net_device_stats *stats = ieee80211_dev_stats(dev);
+	struct adm8211_priv *priv = dev->priv;
+	//struct net_device_stats *stats = ieee80211_dev_stats(dev);
 	unsigned int entry = priv->cur_rx % priv->rx_ring_size;
 	u32 status;
 	unsigned pktlen;
@@ -485,21 +488,20 @@ static void adm8211_interrupt_rci(struct net_device *dev)
 		pktlen = status & RDES0_STATUS_FL;
 		if (pktlen > RX_PKT_SIZE) {
 			if (net_ratelimit())
-				printk(KERN_DEBUG "%s: too long frame (pktlen=%d)\n",
-				       dev->name, pktlen);
+				printk(KERN_DEBUG "wiphy%d: too long frame (pktlen=%d)\n",
+				       dev->index, pktlen);
 			pktlen = RX_PKT_SIZE;
 		}
 
 		if (!priv->soft_rx_crc && status & RDES0_STATUS_ES) {
 			skb = NULL; /* old buffer will be reused */
-			stats->rx_errors++;
+			/*stats->rx_errors++;
 			if (status & (RDES0_STATUS_CRC16E | RDES0_STATUS_CRC32E))
-				stats->rx_crc_errors++;
+				stats->rx_crc_errors++;*/
 
 		} else if (pktlen < RX_COPY_BREAK) {
 			skb = dev_alloc_skb(pktlen);
 			if (skb) {
-				skb->dev = dev;
 				pci_dma_sync_single_for_cpu(
 					priv->pdev,
 					priv->rx_buffers[entry].mapping,
@@ -515,7 +517,6 @@ static void adm8211_interrupt_rci(struct net_device *dev)
 		} else {
 			newskb = dev_alloc_skb(RX_PKT_SIZE);
 			if (newskb) {
-				newskb->dev = dev;
 				skb = priv->rx_buffers[entry].skb;
 				skb_put(skb, pktlen);
 				pci_unmap_single(
@@ -530,7 +531,7 @@ static void adm8211_interrupt_rci(struct net_device *dev)
 						       PCI_DMA_FROMDEVICE);
 			} else {
 				skb = NULL;
-				stats->rx_dropped++;
+				//stats->rx_dropped++;
 			}
 
 			priv->rx_ring[entry].buffer1 =
@@ -576,16 +577,16 @@ static void adm8211_interrupt_rci(struct net_device *dev)
 		entry = (++priv->cur_rx) % priv->rx_ring_size;
 	}
 
-	stats->rx_missed_errors += le32_to_cpu(ADM8211_CSR_READ(LPC)) & 0xFFFF;
+	//stats->rx_missed_errors += le32_to_cpu(ADM8211_CSR_READ(LPC)) & 0xFFFF;
 }
 
 
 static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 {
-#define ADM8211_INT(x) if (unlikely(stsr & ADM8211_STSR_ ## x)) printk(KERN_DEBUG "%s: " #x "\n", dev->name)
+#define ADM8211_INT(x) if (unlikely(stsr & ADM8211_STSR_ ## x)) printk(KERN_DEBUG "wiphy%d: " #x "\n", dev->index)
 
-	struct net_device *dev = dev_id;
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct ieee80211_hw *dev = dev_id;
+	struct adm8211_priv *priv = dev->priv;
 	unsigned int count = 0;
 	u32 stsr;
 
@@ -606,10 +607,10 @@ static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 		if ((stsr & (ADM8211_STSR_LinkOn | ADM8211_STSR_LinkOff))
 			 != (ADM8211_STSR_LinkOn | ADM8211_STSR_LinkOff)) {
 			if (stsr & ADM8211_STSR_LinkOn)
-				printk(KERN_DEBUG "%s: LinkOn\n", dev->name);
+				printk(KERN_DEBUG "wiphy%d: LinkOn\n", dev->index);
 
 			if (stsr & ADM8211_STSR_LinkOff)
-				printk(KERN_DEBUG "%s: LinkOff\n", dev->name);
+				printk(KERN_DEBUG "wiphy%d: LinkOff\n", dev->index);
 		}
 
 		ADM8211_INT(PCF);
@@ -642,7 +643,7 @@ static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 }
 
 #define WRITE_SYN(valmask,valshift,addrmask,addrshift,bits,prewrite,postwrite) do {\
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);\
+	struct adm8211_priv *priv = dev->priv;\
 	unsigned int i;\
 	u32 reg, bitbuf;\
 	\
@@ -688,29 +689,29 @@ static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 	ADM8211_CSR_READ(SYNRF);\
 } while (0)
 
-static void adm8211_rf_write_syn_max2820 (struct net_device *dev, u16 addr, u32 value)
+static void adm8211_rf_write_syn_max2820 (struct ieee80211_hw *dev, u16 addr, u32 value)
 {
 	WRITE_SYN(0x00FFF, 0, 0x0F, 12, 15, 1, 1);
 }
 
-static void adm8211_rf_write_syn_al2210l (struct net_device *dev, u16 addr, u32 value)
+static void adm8211_rf_write_syn_al2210l (struct ieee80211_hw *dev, u16 addr, u32 value)
 {
 	WRITE_SYN(0xFFFFF, 4, 0x0F,  0, 23, 1, 1);
 }
 
-static void adm8211_rf_write_syn_rfmd2958 (struct net_device *dev, u16 addr, u32 value)
+static void adm8211_rf_write_syn_rfmd2958 (struct ieee80211_hw *dev, u16 addr, u32 value)
 {
 	WRITE_SYN(0x3FFFF, 0, 0x1F, 18, 23, 0, 1);
 }
 
-static void adm8211_rf_write_syn_rfmd2948 (struct net_device *dev, u16 addr, u32 value)
+static void adm8211_rf_write_syn_rfmd2948 (struct ieee80211_hw *dev, u16 addr, u32 value)
 {
 	WRITE_SYN(0x0FFFF, 4, 0x0F,  0, 21, 0, 2);
 }
 
-static int adm8211_write_bbp(struct net_device *dev, u8 addr, u8 data)
+static int adm8211_write_bbp(struct ieee80211_hw *dev, u8 addr, u8 data)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	unsigned int timeout;
 	u32 reg;
 
@@ -724,9 +725,9 @@ static int adm8211_write_bbp(struct net_device *dev, u8 addr, u8 data)
 	}
 
 	if (timeout == 0) {
-		printk(KERN_DEBUG "%s: adm8211_write_bbp(%d,%d) failed prewrite "
-		       "(reg=0x%08x)\n",
-		       dev->name, addr, data, reg);
+		printk(KERN_DEBUG "wiphy%d: adm8211_write_bbp(%d,%d) failed"
+		       " prewrite (reg=0x%08x)\n",
+		       dev->index, addr, data, reg);
 		return -ETIMEDOUT;
 	}
 
@@ -759,16 +760,16 @@ static int adm8211_write_bbp(struct net_device *dev, u8 addr, u8 data)
 	if (timeout == 0) {
 		ADM8211_CSR_WRITE(BBPCTL, ADM8211_CSR_READ(BBPCTL) &
 				  __constant_cpu_to_le32(~ADM8211_BBPCTL_WR));
-		printk(KERN_DEBUG "%s: adm8211_write_bbp(%d,%d) failed postwrite "
-		       "(reg=0x%08x)\n",
-		       dev->name, addr, data, reg);
+		printk(KERN_DEBUG "wiphy%d: adm8211_write_bbp(%d,%d) failed"
+		       " postwrite (reg=0x%08x)\n",
+		       dev->index, addr, data, reg);
 		return -ETIMEDOUT;
 	}
 
 	return 0;
 }
 
-static int adm8211_rf_set_channel(struct net_device *dev, unsigned int channel)
+static int adm8211_rf_set_channel(struct ieee80211_hw *dev, unsigned int channel)
 {
 	static const u32 adm8211_rfmd2958_reg5[] =
 		{0x22BD, 0x22D2, 0x22E8, 0x22FE, 0x2314, 0x232A, 0x2340,
@@ -777,7 +778,7 @@ static int adm8211_rf_set_channel(struct net_device *dev, unsigned int channel)
 		{0x05D17, 0x3A2E8, 0x2E8BA, 0x22E8B, 0x1745D, 0x0BA2E, 0x00000,
 		 0x345D1, 0x28BA2, 0x1D174, 0x11745, 0x05D17, 0x3A2E8, 0x11745};
 
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u8 ant_power = priv->ant_power > 0x3F ?
 		priv->eeprom->antenna_power[channel-1] : priv->ant_power;
 	u8 tx_power = priv->tx_power > 0x3F ?
@@ -829,8 +830,8 @@ static int adm8211_rf_set_channel(struct net_device *dev, unsigned int channel)
 		break;
 
 	default:
-		printk(KERN_DEBUG "%s: unsupported transceiver type %d\n",
-		       dev->name, priv->transceiver_type);
+		printk(KERN_DEBUG "wiphy%d: unsupported transceiver type %d\n",
+		       dev->index, priv->transceiver_type);
 		break;
 	}
 
@@ -885,8 +886,8 @@ static int adm8211_rf_set_channel(struct net_device *dev, unsigned int channel)
 	ADM8211_CSR_WRITE(SYNRF, 0);
 
 	} else if (priv->bbp_type != ADM8211_TYPE_ADMTEK) {	/* Nothing to do for ADMtek BBP */
-		printk(KERN_DEBUG "%s: unsupported BBP type %d\n",
-		       dev->name, priv->bbp_type);
+		printk(KERN_DEBUG "wiphy%d: unsupported BBP type %d\n",
+		       dev->index, priv->bbp_type);
 	}
 
 	ADM8211_RESTORE();
@@ -900,9 +901,9 @@ static int adm8211_rf_set_channel(struct net_device *dev, unsigned int channel)
 	return 0;
 }
 
-static void adm8211_update_mode(struct net_device *dev)
+static void adm8211_update_mode(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 
 	ADM8211_IDLE();
 
@@ -929,9 +930,9 @@ static void adm8211_update_mode(struct net_device *dev)
 	ADM8211_RESTORE();
 }
 
-static void adm8211_hw_init_syn(struct net_device *dev)
+static void adm8211_hw_init_syn(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 
 	switch (priv->transceiver_type) {
 	case ADM8211_RFMD2958:
@@ -987,9 +988,9 @@ static void adm8211_hw_init_syn(struct net_device *dev)
 	}
 }
 
-static int adm8211_hw_init_bbp(struct net_device *dev)
+static int adm8211_hw_init_bbp(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u32 reg;
 
 	/* write addresses */
@@ -1179,13 +1180,13 @@ static int adm8211_hw_init_bbp(struct net_device *dev)
 		break;
 
 	default:
-		printk(KERN_DEBUG "%s: unsupported transceiver type %d\n",
-		       dev->name, priv->transceiver_type);
+		printk(KERN_DEBUG "wiphy%d: unsupported transceiver type %d\n",
+		       dev->index, priv->transceiver_type);
 		break;
 	}
 	} else {
-		printk(KERN_DEBUG "%s: unsupported BBP type %d\n",
-		       dev->name, priv->bbp_type);
+		printk(KERN_DEBUG "wiphy%d: unsupported BBP type %d\n",
+		       dev->index, priv->bbp_type);
 	}
 
 	ADM8211_CSR_WRITE(SYNRF, 0);
@@ -1199,9 +1200,9 @@ static int adm8211_hw_init_bbp(struct net_device *dev)
 }
 
 // configures hw beacons/probe responses
-static int adm8211_set_rate(struct net_device *dev)
+static int adm8211_set_rate(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u32 reg;
 	int i = 0;
 	u8 rate_buf[12] = {0};
@@ -1235,9 +1236,9 @@ static int adm8211_set_rate(struct net_device *dev)
 	return 0;
 }
 
-static void adm8211_hw_init(struct net_device *dev)
+static void adm8211_hw_init(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u32 reg;
 	u8 cacheline;
 
@@ -1358,16 +1359,17 @@ static void adm8211_hw_init(struct net_device *dev)
 	ADM8211_CSR_READ(LPC);
 
 	/* set mac address */
-	ADM8211_CSR_WRITE(PAR0, *(u32 *)dev->dev_addr);
-	ADM8211_CSR_WRITE(PAR1, *(u16 *)(dev->dev_addr + 4));
+	/* FIXME: set this properly */
+	ADM8211_CSR_WRITE(PAR0, *(u32 *)dev->perm_addr);
+	ADM8211_CSR_WRITE(PAR1, *(u16 *)(dev->perm_addr + 4));
 }
 
-static int adm8211_hw_reset(struct net_device *dev)
+static int adm8211_hw_reset(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u32 reg;
 	__le32 tmp;
-	int timeout = 50;
+	int timeout = 100;
 
 	/* Power-on issue */
 	/* TODO: check if this is necessary */
@@ -1378,7 +1380,7 @@ static int adm8211_hw_reset(struct net_device *dev)
 	ADM8211_CSR_WRITE(PAR, ADM8211_PAR_SWR);
 
 	while ((ADM8211_CSR_READ(PAR) & __constant_cpu_to_le32(ADM8211_PAR_SWR)) && timeout--)
-		mdelay(100);
+		mdelay(50);
 
 	if (timeout <= 0)
 		return -ETIMEDOUT;
@@ -1408,9 +1410,9 @@ static int adm8211_hw_reset(struct net_device *dev)
 	return 0;
 }
 
-static u64 adm8211_get_tsft(struct net_device *dev)
+static u64 adm8211_get_tsft(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u32 tsftl;
 	u64 tsft;
 
@@ -1422,10 +1424,10 @@ static u64 adm8211_get_tsft(struct net_device *dev)
 	return tsft;
 }
 
-static void adm8211_set_interval(struct net_device *dev,
+static void adm8211_set_interval(struct ieee80211_hw *dev,
 				 unsigned short bi, unsigned short li)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u32 reg;
 
 	/* BP (beacon interval) = data->beacon_interval
@@ -1434,9 +1436,9 @@ static void adm8211_set_interval(struct net_device *dev,
 	ADM8211_CSR_WRITE(BPLI, cpu_to_le32(reg));
 }
 
-static void adm8211_set_bssid(struct net_device *dev, u8 *bssid)
+static void adm8211_set_bssid(struct ieee80211_hw *dev, u8 *bssid)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u32 reg;
 
 	reg = bssid[0] | (bssid[1] << 8) | (bssid[2] << 16) | (bssid[3] << 24);
@@ -1447,9 +1449,9 @@ static void adm8211_set_bssid(struct net_device *dev, u8 *bssid)
 	ADM8211_CSR_WRITE(ABDA1, cpu_to_le32(reg));
 }
 
-static int adm8211_set_ssid(struct net_device *dev, u8 *ssid, size_t ssid_len)
+static int adm8211_set_ssid(struct ieee80211_hw *dev, u8 *ssid, size_t ssid_len)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	u8 buf[36];
 
 	if (ssid_len > 32)
@@ -1463,9 +1465,9 @@ static int adm8211_set_ssid(struct net_device *dev, u8 *ssid, size_t ssid_len)
 	return 0;
 }
 
-static int adm8211_config(struct net_device *dev, struct ieee80211_conf *conf)
+static int adm8211_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 
 	if (conf->channel != priv->channel) {
 		priv->channel = conf->channel;
@@ -1475,10 +1477,10 @@ static int adm8211_config(struct net_device *dev, struct ieee80211_conf *conf)
 	return 0;
 }
 
-static int adm8211_config_interface(struct net_device *dev, int if_id,
+static int adm8211_config_interface(struct ieee80211_hw *dev, int if_id,
 				    struct ieee80211_if_conf *conf)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 
 	if (memcmp(conf->bssid, priv->bssid, ETH_ALEN)) {
 		adm8211_set_bssid(dev, conf->bssid);
@@ -1494,10 +1496,11 @@ static int adm8211_config_interface(struct net_device *dev, int if_id,
 
 	return 0;
 }
-static int adm8211_scan(struct net_device *dev, int state,
+
+static int adm8211_scan(struct ieee80211_hw *dev, int state,
 			struct ieee80211_scan_conf *conf)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	if (state == IEEE80211_SCAN_START) {
 		priv->channel = conf->scan_channel;
 		adm8211_rf_set_channel(dev, conf->scan_channel);
@@ -1509,10 +1512,10 @@ static int adm8211_scan(struct net_device *dev, int state,
 	return 0;
 }
 
-static int adm8211_add_interface(struct net_device *dev,
+static int adm8211_add_interface(struct ieee80211_hw *dev,
 				 struct ieee80211_if_init_conf *conf)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	/* NOTE: using IEEE80211_IF_TYPE_MGMT to indicate no mode selected */
 	if (priv->mode != IEEE80211_IF_TYPE_MGMT)
 		return -1;
@@ -1527,16 +1530,16 @@ static int adm8211_add_interface(struct net_device *dev,
 	}
 }
 
-static void adm8211_remove_interface(struct net_device *dev,
+static void adm8211_remove_interface(struct ieee80211_hw *dev,
 				     struct ieee80211_if_init_conf *conf)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	priv->mode = IEEE80211_IF_TYPE_MGMT;
 }
 
-static int adm8211_init_rings(struct net_device *dev)
+static int adm8211_init_rings(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	struct adm8211_desc *desc = NULL;
 	struct adm8211_rx_ring_info *rx_info;
 	struct adm8211_tx_ring_info *tx_info;
@@ -1562,7 +1565,6 @@ static int adm8211_init_rings(struct net_device *dev)
 		rx_info->mapping = pci_map_single(priv->pdev, rx_info->skb->tail,
 						  RX_PKT_SIZE,
 						  PCI_DMA_FROMDEVICE);
-		rx_info->skb->dev = dev;
 		desc->buffer1 = cpu_to_le32(rx_info->mapping);
 		desc->status = cpu_to_le32(RDES0_STATUS_OWN | RDES0_STATUS_SQL);
 	}
@@ -1585,9 +1587,9 @@ static int adm8211_init_rings(struct net_device *dev)
 	return 0;
 }
 
-static void adm8211_free_rings(struct net_device *dev)
+static void adm8211_free_rings(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	unsigned int i;
 
 	for (i = 0; i < priv->rx_ring_size; i++) {
@@ -1615,21 +1617,21 @@ static void adm8211_free_rings(struct net_device *dev)
 	}
 }
 
-static int adm8211_open(struct net_device *dev)
+static int adm8211_open(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	int retval;
 
 	/* Power up MAC and RF chips */
 	retval = adm8211_hw_reset(dev);
 	if (retval) {
-		printk(KERN_ERR "%s: hardware reset failed\n", dev->name);
+		printk(KERN_ERR "wiphy%d: hardware reset failed\n", dev->index);
 		goto fail;
 	}
 
 	retval = adm8211_init_rings(dev);
 	if (retval) {
-		printk(KERN_ERR "%s: failed to initialize rings\n", dev->name);
+		printk(KERN_ERR "wiphy%d: failed to initialize rings\n", dev->index);
 		goto fail;
 	}
 
@@ -1637,11 +1639,11 @@ static int adm8211_open(struct net_device *dev)
 	adm8211_hw_init(dev);
 	adm8211_rf_set_channel(dev, priv->channel);
 
-	retval = request_irq(dev->irq, &adm8211_interrupt,
-			     IRQF_SHARED, dev->name, dev);
+	retval = request_irq(priv->pdev->irq, &adm8211_interrupt,
+			     IRQF_SHARED, "adm8211", dev);
 	if (retval) {
-		printk(KERN_ERR "%s: failed to register IRQ handler\n",
-		       dev->name);
+		printk(KERN_ERR "wiphy%d: failed to register IRQ handler\n",
+		       dev->index);
 		goto fail;
 	}
 
@@ -1656,26 +1658,24 @@ fail:
 	return retval;
 }
 
-static int adm8211_stop(struct net_device *dev)
+static int adm8211_stop(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 
 	priv->nar = 0;
 	ADM8211_CSR_WRITE(NAR, 0);
 	ADM8211_CSR_WRITE(IER, 0);
 	ADM8211_CSR_READ(NAR);
 
-	free_irq(dev->irq, dev);
+	free_irq(priv->pdev->irq, dev);
 
 	adm8211_free_rings(dev);
-
-	adm8211_hw_reset(dev);
 	return 0;
 }
 
-static int adm8211_reset(struct net_device *dev)
+static int adm8211_reset(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	int retval = 0;
 
 	priv->nar = 0;
@@ -1687,13 +1687,13 @@ static int adm8211_reset(struct net_device *dev)
 
 	retval = adm8211_hw_reset(dev);
 	if (retval) {
-		printk(KERN_ERR "%s: hardware reset failed\n", dev->name);
+		printk(KERN_ERR "wiphy%d: hardware reset failed\n", dev->index);
 		goto fail;
 	}
 
 	retval = adm8211_init_rings(dev);
 	if (retval) {
-		printk(KERN_ERR "%s: failed to initialize rings\n", dev->name);
+		printk(KERN_ERR "wiphy%d: failed to initialize rings\n", dev->index);
 		goto fail;
 	}
 
@@ -1761,11 +1761,11 @@ static void adm8211_calc_durations(int *dur, int *plcp, size_t payload_len, int 
 }
 
 /* Transmit skb w/adm8211_tx_hdr (802.11 header created by hardware) */
-static void adm8211_tx_raw(struct net_device *dev, struct sk_buff *skb,
+static void adm8211_tx_raw(struct ieee80211_hw *dev, struct sk_buff *skb,
 			   u16 plcp_signal, struct ieee80211_tx_control *control,
 			   struct ieee80211_hdr *hdr)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	unsigned long flags;
 	dma_addr_t mapping;
 	unsigned entry;
@@ -1806,12 +1806,10 @@ static void adm8211_tx_raw(struct net_device *dev, struct sk_buff *skb,
 
 	/* Trigger transmit poll */
 	ADM8211_CSR_WRITE(TDR, 0);
-
-	dev->trans_start = jiffies;
 }
 
 /* Put adm8211_tx_hdr on skb and transmit */
-static int adm8211_tx(struct net_device *dev, struct sk_buff *skb,
+static int adm8211_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 		      struct ieee80211_tx_control *control)
 {
 	struct adm8211_tx_hdr *txhdr;
@@ -1839,8 +1837,8 @@ static int adm8211_tx(struct net_device *dev, struct sk_buff *skb,
 
 	if (skb_headroom(skb) < sizeof(struct adm8211_tx_hdr)) {
 		if (pskb_expand_head(skb, sizeof(struct adm8211_tx_hdr), 0, GFP_ATOMIC)) {
-			printk(KERN_DEBUG "%s: failed to allocate room for TX "
-			       "header\n", dev->name);
+			printk(KERN_DEBUG "wiphy%d: failed to allocate room for"
+			       " TX header\n", dev->index);
 			dev_kfree_skb(skb);
 			return 0;
 		}
@@ -1870,7 +1868,7 @@ static int adm8211_tx(struct net_device *dev, struct sk_buff *skb,
 	if (short_preamble)
 		txhdr->header_control |= cpu_to_le16(ADM8211_TXHDRCTL_SHORT_PREAMBLE);
 
-	if (control->use_rts_cts)
+	if (control->flags & IEEE80211_TXCTL_USE_RTS_CTS)
 		txhdr->header_control |= cpu_to_le16(ADM8211_TXHDRCTL_ENABLE_RTS);
 
 	if (fc & IEEE80211_FCTL_PROTECTED)
@@ -1883,9 +1881,9 @@ static int adm8211_tx(struct net_device *dev, struct sk_buff *skb,
 	return NETDEV_TX_OK;
 }
 
-static int adm8211_alloc_rings(struct net_device *dev)
+static int adm8211_alloc_rings(struct ieee80211_hw *dev)
 {
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct adm8211_priv *priv = dev->priv;
 	unsigned int ring_size;
 
 	priv->rx_buffers = kmalloc(sizeof(struct adm8211_rx_ring_info) * priv->rx_ring_size +
@@ -1915,11 +1913,26 @@ static int adm8211_alloc_rings(struct net_device *dev)
 	return 0;
 }
 
+static struct ieee80211_ops adm8211_ops = {
+	.tx			= adm8211_tx,
+	.reset			= adm8211_reset,
+	.open			= adm8211_open,
+	.stop			= adm8211_stop,
+	.add_interface		= adm8211_add_interface,
+	.remove_interface	= adm8211_remove_interface,
+	.config			= adm8211_config,
+	.config_interface	= adm8211_config_interface,
+	.set_multicast_list	= adm8211_set_rx_mode,
+	.passive_scan		= adm8211_scan,
+	.get_stats		= adm8211_get_stats,
+	.get_tx_stats		= adm8211_get_tx_stats,
+	.get_tsf		= adm8211_get_tsft
+};
+
 static int __devinit adm8211_probe(struct pci_dev *pdev,
 				   const struct pci_device_id *id)
 {
-	struct net_device *dev;
-	struct ieee80211_hw *hw;
+	struct ieee80211_hw *dev;
 	struct adm8211_priv *priv;
 	unsigned long mem_addr, mem_len;
 	unsigned int io_addr, io_len;
@@ -1969,20 +1982,19 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	pci_set_master(pdev);
 
-	dev = ieee80211_alloc_hw(sizeof(*priv), NULL);
+	dev = ieee80211_alloc_hw(sizeof(*priv), &adm8211_ops);
 	if (!dev) {
 		printk(KERN_ERR "%s (adm8211): ieee80211 alloc failed\n", pci_name(pdev));
 		err = -ENOMEM;
 		goto err_free_reg;
 	}
-	priv = ieee80211_dev_hw_data(dev);
-	hw = &priv->hw;
+	priv = dev->priv;
 	priv->pdev = pdev;
 
 	spin_lock_init(&priv->lock);
 
 	SET_MODULE_OWNER(dev);
-	SET_NETDEV_DEV(dev, &pdev->dev);
+	dev->dev = &pdev->dev;
 
 	pci_set_drvdata(pdev, dev);
 	priv->msg_enable = netif_msg_init(debug, NETIF_MSG_DRV | NETIF_MSG_PROBE);
@@ -1996,11 +2008,6 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 		goto err_free_dev;
 	}
 
-	dev->mem_start = mem_addr;
-	dev->mem_end = mem_addr + mem_len;
-	dev->base_addr = io_addr;
-	dev->irq = pdev->irq;
-
 	priv->rx_ring_size = rx_ring_size;
 	priv->tx_ring_size = tx_ring_size;
 
@@ -2011,54 +2018,31 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	pci_read_config_byte(pdev, PCI_CLASS_REVISION, &priv->revid);
 
-	put_unaligned(ADM8211_CSR_READ(PAR0), (u32 *) dev->dev_addr);
+	put_unaligned(ADM8211_CSR_READ(PAR0), (u32 *) dev->perm_addr);
 	put_unaligned(ADM8211_CSR_READ(PAR1) & (__force u32) __constant_cpu_to_le32 (0xffff),
-		      (u16 *) &dev->dev_addr[4]);
+		      (u16 *) &dev->perm_addr[4]);
 
-	if (!is_valid_ether_addr(dev->dev_addr)) {
+	if (!is_valid_ether_addr(dev->perm_addr)) {
 		printk(KERN_WARNING "%s (adm8211): Invalid hwaddr! Using randomly generated hwaddr\n", pci_name(pdev));
-		random_ether_addr(dev->dev_addr);
+		random_ether_addr(dev->perm_addr);
 	}
 
-	hw->version = 2;
-	hw->name = "adm8211";
-	hw->host_gen_beacon = 0;
-	hw->device_hides_wep = 0;
-	hw->rx_includes_fcs = 0;	// however, FCS is kept in promisc mode
-	hw->host_broadcast_ps_buffering = 0;
-	hw->wep_include_iv = 1;
-	hw->data_nullfunc_ack = 0;
-	hw->no_tkip_wmm_hwaccel = 1;
-	hw->extra_tx_headroom = 0;
-	hw->device_strips_mic = 0;
-	hw->monitor_during_oper = 0;
-	hw->fraglist = 0;
-	hw->channel_change_time = 1000;
+	dev->extra_tx_headroom = sizeof(struct adm8211_tx_hdr);
+	dev->flags = IEEE80211_HW_WEP_INCLUDE_IV | IEEE80211_HW_NO_TKIP_WMM_HWACCEL;
+	// however, IEEE80211_HW_RX_INCLUDES_FCS in promisc mode
 
-	hw->num_modes = 1;
-	hw->modes = priv->modes;
+	dev->channel_change_time = 1000;
+	dev->maxssi = ADM8211_RX_MAX_SSI;// FIXME - This is an approximation
+
+	dev->num_modes = 1;
+	dev->modes = priv->modes;
 	priv->modes[0].mode = MODE_IEEE80211B;
 	/* channel info filled in by adm8211_read_eeprom */
 	memcpy(priv->rates, adm8211_rates, sizeof(adm8211_rates));
 	priv->modes[0].num_rates = ARRAY_SIZE(adm8211_rates);
 	priv->modes[0].rates = priv->rates;
 
-	hw->tx = adm8211_tx;
-	hw->reset = adm8211_reset;
-	hw->open = adm8211_open;
-	hw->stop = adm8211_stop;
-	hw->add_interface = adm8211_add_interface;
-	hw->remove_interface = adm8211_remove_interface;
-
-	hw->config = adm8211_config;
-	hw->config_interface = adm8211_config_interface;
-	hw->set_multicast_list = adm8211_set_rx_mode;
-	hw->passive_scan = adm8211_scan;
-	hw->get_stats = adm8211_get_stats;
-	hw->get_tsf = adm8211_get_tsft;
-	hw->get_tx_stats = adm8211_get_tx_stats;
-	hw->queues = 1;		// ADM8211C supports more, maybe ADM8211B
-	hw->maxssi = ADM8211_RX_MAX_SSI;// FIXME - This is an approximation
+	dev->queues = 1;		// ADM8211C supports more, maybe ADM8211B
 
 	priv->retry_limit = 3;
 	priv->ant_power = 0x40;
@@ -2084,14 +2068,14 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	priv->channel = priv->modes[0].channels[0].chan;
 
-	err = ieee80211_register_hw(dev, hw);
+	err = ieee80211_register_hw(dev);
 	if (err) {
-		printk(KERN_ERR "%s (adm8211): Cannot register netdevice\n", pci_name(pdev));
+		printk(KERN_ERR "%s (adm8211): Cannot register hardware\n", pci_name(pdev));
 		goto err_free_desc;
 	}
 
-	printk(KERN_INFO "%s: hwaddr " MAC_FMT ", Rev 0x%02x\n",
-	       dev->name, MAC_ARG(dev->dev_addr), priv->revid);
+	printk(KERN_INFO "wiphy%d: hwaddr " MAC_FMT ", Rev 0x%02x\n",
+	       dev->index, MAC_ARG(dev->perm_addr), priv->revid);
 
 	return 0;
 
@@ -2120,7 +2104,7 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 static void __devexit adm8211_remove(struct pci_dev *pdev)
 {
-	struct net_device *dev = pci_get_drvdata(pdev);
+	struct ieee80211_hw *dev = pci_get_drvdata(pdev);
 	struct adm8211_priv *priv;
 
 	if (!dev)
@@ -2128,7 +2112,7 @@ static void __devexit adm8211_remove(struct pci_dev *pdev)
 
 	ieee80211_unregister_hw(dev);
 
-	priv = ieee80211_dev_hw_data(dev);
+	priv = dev->priv;
 
 	pci_free_consistent(pdev,
 			    sizeof(struct adm8211_desc) * priv->rx_ring_size +
@@ -2147,8 +2131,8 @@ static void __devexit adm8211_remove(struct pci_dev *pdev)
 #ifdef CONFIG_PM
 static int adm8211_suspend(struct pci_dev *pdev, pm_message_t state)
 {
-	struct net_device *dev = pci_get_drvdata(pdev);
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct ieee80211_hw *dev = pci_get_drvdata(pdev);
+	struct adm8211_priv *priv = dev->priv;
 
 	if (priv->mode != IEEE80211_IF_TYPE_MGMT) {
 		ieee80211_stop_queues(dev);
@@ -2162,8 +2146,8 @@ static int adm8211_suspend(struct pci_dev *pdev, pm_message_t state)
 
 static int adm8211_resume(struct pci_dev *pdev)
 {
-	struct net_device *dev = pci_get_drvdata(pdev);
-	struct adm8211_priv *priv = ieee80211_dev_hw_data(dev);
+	struct ieee80211_hw *dev = pci_get_drvdata(pdev);
+	struct adm8211_priv *priv = dev->priv;
 
 	pci_set_power_state(pdev, PCI_D0);
 	pci_restore_state(pdev);

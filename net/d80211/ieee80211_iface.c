@@ -70,17 +70,16 @@ int ieee80211_if_add(struct net_device *dev, const char *name,
 		snprintf(ndev->name, IFNAMSIZ, "%s", name);
 	}
 
-	memcpy(ndev->dev_addr, dev->dev_addr, ETH_ALEN);
+	memcpy(ndev->dev_addr, local->hw.perm_addr, ETH_ALEN);
 	ndev->base_addr = dev->base_addr;
 	ndev->irq = dev->irq;
 	ndev->mem_start = dev->mem_start;
 	ndev->mem_end = dev->mem_end;
 	ndev->flags = dev->flags & IFF_MULTICAST;
-	SET_NETDEV_DEV(ndev, dev->class_dev.dev);
+	SET_NETDEV_DEV(ndev, local->hw.dev);
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(ndev);
 	sdata->type = IEEE80211_IF_TYPE_AP;
-	sdata->master = local->mdev;
 	sdata->dev = ndev;
 	sdata->local = local;
 	sdata_parent = IEEE80211_DEV_TO_SUB_IF(dev);
@@ -107,14 +106,12 @@ fail:
 	return ret;
 }
 
-int ieee80211_if_add_mgmt(struct net_device *dev)
+int ieee80211_if_add_mgmt(struct ieee80211_local *local)
 {
 	struct net_device *ndev;
-	struct ieee80211_local *local = dev->ieee80211_ptr;
-	struct ieee80211_sub_if_data *sdata, *nsdata;
+	struct ieee80211_sub_if_data *nsdata;
 	int ret;
 
-	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	ASSERT_RTNL();
 
 	ndev = alloc_netdev(sizeof(struct ieee80211_sub_if_data), "",
@@ -126,16 +123,11 @@ int ieee80211_if_add_mgmt(struct net_device *dev)
 		goto fail;
 
 	ndev->ieee80211_ptr = local;
-	memcpy(ndev->dev_addr, dev->dev_addr, ETH_ALEN);
-	ndev->base_addr = dev->base_addr;
-	ndev->irq = dev->irq;
-	ndev->mem_start = dev->mem_start;
-	ndev->mem_end = dev->mem_end;
-	SET_NETDEV_DEV(ndev, dev->class_dev.dev);
+	memcpy(ndev->dev_addr, local->hw.perm_addr, ETH_ALEN);
+	SET_NETDEV_DEV(ndev, local->hw.dev);
 
 	nsdata = IEEE80211_DEV_TO_SUB_IF(ndev);
 	nsdata->type = IEEE80211_IF_TYPE_MGMT;
-	nsdata->master = local->mdev;
 	nsdata->dev = ndev;
 	nsdata->local = local;
 	ieee80211_if_sdata_init(nsdata);
@@ -158,9 +150,8 @@ fail:
 	return ret;
 }
 
-void ieee80211_if_del_mgmt(struct net_device *dev)
+void ieee80211_if_del_mgmt(struct ieee80211_local *local)
 {
-	struct ieee80211_local *local = dev->ieee80211_ptr;
 	struct net_device *apdev;
 
 	ASSERT_RTNL();
@@ -202,7 +193,7 @@ void ieee80211_if_set_type(struct net_device *dev, int type)
 		ifsta->create_ibss = 1;
 		ifsta->wmm_enabled = 1;
 
-		msdata = IEEE80211_DEV_TO_SUB_IF(sdata->master);
+		msdata = IEEE80211_DEV_TO_SUB_IF(sdata->local->mdev);
 		sdata->bss = &msdata->u.ap;
 		break;
 	}
@@ -233,8 +224,8 @@ void ieee80211_if_reinit(struct net_device *dev)
 		/* The interface is down at the moment, so there is not
 		 * really much point in disabling the keys at this point. */
 		memset(addr, 0xff, ETH_ALEN);
-		if (local->hw->set_key)
-			local->hw->set_key(dev, DISABLE_KEY, addr,
+		if (local->ops->set_key)
+			local->ops->set_key(dev, DISABLE_KEY, addr,
 					   local->keys[i], 0);
 #endif
 		ieee80211_key_free(sdata->keys[i]);
@@ -333,9 +324,6 @@ int ieee80211_if_remove(struct net_device *dev, const char *name, int id)
 
 	ASSERT_RTNL();
 
-	/* Make sure not to touch sdata->master since it may
-	 * have already been deleted, etc. */
-
 	list_for_each_entry_safe(sdata, n, &local->sub_if_list, list) {
 		if ((sdata->type == id || id == -1) &&
 		    strcmp(name, sdata->dev->name) == 0 &&
@@ -377,7 +365,7 @@ void ieee80211_if_del(struct net_device *dev)
 
 	rtnl_lock();
 	if (sdata->type == IEEE80211_IF_TYPE_MGMT)
-		ieee80211_if_del_mgmt(local->mdev);
+		ieee80211_if_del_mgmt(local);
 	else
 		__ieee80211_if_del(local, sdata);
 	rtnl_unlock();
