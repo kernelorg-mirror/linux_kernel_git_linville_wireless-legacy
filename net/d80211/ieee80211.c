@@ -1362,10 +1362,8 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 	struct ieee80211_tx_control control;
 	struct ieee80211_tx_packet_data *pkt_data;
 	struct net_device *odev = NULL;
-	struct ieee80211_sub_if_data *sdata, *osdata;
+	struct ieee80211_sub_if_data *osdata;
 	int ret;
-
-	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	/*
 	 * copy control out of the skb so other people can use skb->cb
