@@ -688,7 +688,7 @@ int
 islsm_eeprom_readback(struct islsm *islsm)
 {
 	const size_t eeprom_size = ISLSM_EEPROM_SIZE;
-	unsigned len;
+	unsigned len = 0;
 	int remains;
 	int err = 0;
 

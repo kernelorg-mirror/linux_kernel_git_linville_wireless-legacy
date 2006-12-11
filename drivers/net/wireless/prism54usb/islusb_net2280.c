@@ -195,7 +195,7 @@ p54u_free_int_urb(struct urb *urb) {
 }
 
 static void
-p54u_int_urb_callback(struct urb *urb, struct pt_regs *regs)
+p54u_int_urb_callback(struct urb *urb)
 {
 	struct p54u *p54u = (struct p54u *) urb->context;
 	int status = urb->status;
