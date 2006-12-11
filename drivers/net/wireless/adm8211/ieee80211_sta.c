@@ -30,7 +30,7 @@
 #define IEEE80211_MONITORING_INTERVAL (30 * HZ)
 #define IEEE80211_LINKCHECK_INTERVAL (3 * HZ)
 
-static void ieee80211_timer(void *ptr);
+static void ieee80211_timer(struct work_struct *work);
 
 ParseRes ieee802_11_parse_elems(struct ieee80211_info_element *start, size_t len,
 				struct ieee802_11_elems *elems)
@@ -818,12 +818,12 @@ void ieee80211_start_scan(struct ieee80211_data *data)
 	ieee80211_set_associated(data, 0);
 	data->scan_channel = 0;
 
-	schedule_work(&data->work);
+	schedule_work(&data->work.work);
 }
 
 void ieee80211_init(struct ieee80211_data *data)
 {
-	INIT_WORK(&data->work, ieee80211_timer, data);
+	INIT_DELAYED_WORK(&data->work, ieee80211_timer);
 
 	data->listen_interval = 10;
 	data->ieee->state = IEEE80211_UNINITIALIZED;
@@ -1187,10 +1187,10 @@ void ieee80211_rx_mgmt(struct ieee80211_data *data, struct sk_buff *skb,
 		dev_kfree_skb(skb);
 }
 
-
-static void ieee80211_timer(void *ptr)
+static void ieee80211_timer(struct work_struct *work)
 {
-	struct ieee80211_data *data = (struct ieee80211_data *) ptr;
+	struct ieee80211_data *data =
+		container_of(work, struct ieee80211_data, work.work);
 
 	switch (data->ieee->state) {
 	case IEEE80211_INITIALIZED:

@@ -47,7 +47,7 @@ struct ieee80211_data {
 	void (*link_monitor)(struct net_device *dev);
 	int (*set_channel)(struct net_device *dev, unsigned int channel);
 
-	struct work_struct work;
+	struct delayed_work work;
 
 #define AUTO_ASSOCIATE	(1<<0)
 #define AUTO_RATE	(1<<1)
