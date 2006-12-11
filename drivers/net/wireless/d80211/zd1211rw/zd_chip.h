@@ -467,8 +467,9 @@
 #define RX_FILTER_BEACON		(1 <<  8)
 #define RX_FILTER_DISASSOC		(1 << 10)
 #define RX_FILTER_AUTH			(1 << 11)
+#define RX_FILTER_ACK			(1 << 29)
 #define AP_RX_FILTER			0x0400feff
-#define STA_RX_FILTER			0x0000ffff
+#define STA_RX_FILTER			0x2000ffff
 
 /* Monitor mode sets filter to 0xfffff */
 
