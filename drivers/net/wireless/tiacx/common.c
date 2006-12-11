@@ -4829,10 +4829,10 @@ acx_s_after_interrupt_recalib(acx_device_t *adev)
 }
 
 static void
-acx_e_after_interrupt_task(void *data)
+acx_e_after_interrupt_task(struct work_struct *work)
 {
-	struct net_device *ndev = (struct net_device*)data;
-	acx_device_t *adev = ndev2adev(ndev);
+	acx_device_t *adev =
+		container_of(work, acx_device_t, after_interrupt_task);
 
 	FN_ENTER;
 
@@ -4948,8 +4948,7 @@ void
 acx_init_task_scheduler(acx_device_t *adev)
 {
 	/* configure task scheduler */
-	INIT_WORK(&adev->after_interrupt_task, acx_e_after_interrupt_task,
-			adev->ndev);
+	INIT_WORK(&adev->after_interrupt_task, acx_e_after_interrupt_task);
 }
 
 EXPORT_SYMBOL_GPL(acx_init_task_scheduler);
