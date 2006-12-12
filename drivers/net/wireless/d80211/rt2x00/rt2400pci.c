@@ -67,37 +67,35 @@
  * between each attampt. When the busy bit is still set at that time,
  * the access attempt is considered to have failed,
  * and we will print an error.
- * The caller to these register access functions, should take precautions
- * for the correct byte ordering of the values.
  */
 static inline void rt2x00_register_read(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value)
 {
-	*value = readl((void*)(rt2x00dev->csr_addr + offset));
+	__le32 reg = (__force __le32)readl(rt2x00dev->csr_addr + offset);
+	*value = le32_to_cpu(reg);
 }
 
 static inline void rt2x00_register_multiread(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value, const u16 length)
 {
-	memcpy_fromio(
-		(void*)value, (void*)(rt2x00dev->csr_addr + offset), length);
+	memcpy_fromio(value, rt2x00dev->csr_addr + offset, length);
 }
 
 static inline void rt2x00_register_write(
 	const struct rt2x00_dev *rt2x00dev,
-	const unsigned long offset, const u32 value)
+	const unsigned long offset, u32 value)
 {
-	writel(value, (void*)(rt2x00dev->csr_addr + offset));
+	__le32 reg = cpu_to_le32(value);
+	writel((__force u32)reg, rt2x00dev->csr_addr + offset);
 }
 
 static inline void rt2x00_register_multiwrite(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value, const u16 length)
 {
-	memcpy_toio(
-		(void*)(rt2x00dev->csr_addr + offset), (void*)value, length);
+	memcpy_toio(rt2x00dev->csr_addr + offset, value, length);
 }
 
 static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
@@ -193,13 +191,13 @@ static void* rt2x00_eeprom_addr(const struct rt2x00_dev *rt2x00dev,
 static void rt2x00_eeprom_read(const struct rt2x00_dev *rt2x00dev,
 	const u8 word, u16 *data)
 {
-	*data = rt2x00dev->eeprom[word];
+	*data = le16_to_cpu(rt2x00dev->eeprom[word]);
 }
 
 static void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
 	const u8 word, u16 data)
 {
-	rt2x00dev->eeprom[word] = data;
+	rt2x00dev->eeprom[word] = cpu_to_le16(data);
 }
 
 /*
@@ -218,13 +216,13 @@ static inline struct data_desc* rt2x00_desc_addr(struct data_entry *entry)
 static inline void rt2x00_desc_read(struct data_desc *desc,
 	const u8 word, u32 *value)
 {
-	*value = desc->word[word];
+	*value = le32_to_cpu(desc->word[word]);
 }
 
 static inline void rt2x00_desc_write(struct data_desc *desc,
 	const u8 word, const u32 value)
 {
-	desc->word[word] = value;
+	desc->word[word] = cpu_to_le32(value);
 }
 
 /*
@@ -234,13 +232,11 @@ static void rt2400pci_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 {
 	u32 reg[2] = { 0, 0 };
 
-	rt2x00_set_field32(&reg[0], CSR5_BYTE0, *(bssid));
-	rt2x00_set_field32(&reg[0], CSR5_BYTE1, *(bssid + 1));
-	rt2x00_set_field32(&reg[0], CSR5_BYTE2, *(bssid + 2));
-	rt2x00_set_field32(&reg[0], CSR5_BYTE3, *(bssid + 3));
-	rt2x00_set_field32(&reg[1], CSR6_BYTE4, *(bssid + 4));
-	rt2x00_set_field32(&reg[1], CSR6_BYTE5, *(bssid + 5));
-
+	/*
+	 * The BSSID is passed to us as an array of bytes,
+	 * that array is little endian, so no need for byte ordering.
+	 */
+	memcpy(&reg, bssid, ETH_ALEN);
 	rt2x00_register_multiwrite(rt2x00dev, CSR5, &reg[0], sizeof(reg));
 }
 
@@ -385,7 +381,7 @@ static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	 * After that we set the value back to the correct channel.
 	 */
 	rt2x00_rf_write(rt2x00dev, rf1);
-	rt2x00_rf_write(rt2x00dev, cpu_to_le32(0x000c2a32));
+	rt2x00_rf_write(rt2x00dev, 0x000c2a32);
 	rt2x00_rf_write(rt2x00dev, rf3);
 
 	msleep(1);
@@ -548,7 +544,7 @@ static void rt2400pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 	 */
 	reg[0] = DEVICE_GET_RATE_FIELD(rate, RATEMASK) & DEV_BASIC_RATE;
 
-	rt2x00_register_write(rt2x00dev, ARCSR1, cpu_to_le32(reg[0]));
+	rt2x00_register_write(rt2x00dev, ARCSR1, reg[0]);
 
 	rt2x00_register_read(rt2x00dev, TXCSR1, &reg[0]);
 	value = SIFS + PLCP
@@ -565,12 +561,10 @@ static void rt2400pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 
 	preamble = DEVICE_GET_RATE_FIELD(rate, PREAMBLE) ? 8 : 0;
 
-	reg[0] = cpu_to_le32(0x00700400 | preamble);	/* ARCSR2 */
-	reg[1] = cpu_to_le32(0x00380401 | preamble);	/* ARCSR3 */
-	reg[2] = cpu_to_le32(0x00150402 | preamble);	/* ARCSR4 */
-	reg[3] = cpu_to_le32(0x000b8403 | preamble);	/* ARCSR5 */
-
-	rt2x00_register_multiwrite(rt2x00dev, ARCSR2, &reg[0], sizeof(reg));
+	rt2x00_register_write(rt2x00dev, ARCSR2, 0x00700400 | preamble);
+	rt2x00_register_write(rt2x00dev, ARCSR3, 0x00380401 | preamble);
+	rt2x00_register_write(rt2x00dev, ARCSR4, 0x00150402 | preamble);
+	rt2x00_register_write(rt2x00dev, ARCSR5, 0x000b8403 | preamble);
 }
 
 static void rt2400pci_config_phymode(struct rt2x00_dev *rt2x00dev,
@@ -976,12 +970,12 @@ static int rt2400pci_init_registers(struct rt2x00_dev *rt2x00dev)
 	if (rt2400pci_set_state(rt2x00dev, STATE_AWAKE))
 		return -EBUSY;
 
-	rt2x00_register_write(rt2x00dev, PWRCSR0, cpu_to_le32(0x3f3b3100));
+	rt2x00_register_write(rt2x00dev, PWRCSR0, 0x3f3b3100);
 
-	rt2x00_register_write(rt2x00dev, PSCSR0, cpu_to_le32(0x00020002));
-	rt2x00_register_write(rt2x00dev, PSCSR1, cpu_to_le32(0x00000002));
-	rt2x00_register_write(rt2x00dev, PSCSR2, cpu_to_le32(0x00020002));
-	rt2x00_register_write(rt2x00dev, PSCSR3, cpu_to_le32(0x00000002));
+	rt2x00_register_write(rt2x00dev, PSCSR0, 0x00020002);
+	rt2x00_register_write(rt2x00dev, PSCSR1, 0x00000002);
+	rt2x00_register_write(rt2x00dev, PSCSR2, 0x00020002);
+	rt2x00_register_write(rt2x00dev, PSCSR3, 0x00000002);
 
 	rt2x00_register_read(rt2x00dev, TIMECSR, &reg);
 	rt2x00_set_field32(&reg, TIMECSR_US_COUNT, 33);
@@ -994,14 +988,14 @@ static int rt2400pci_init_registers(struct rt2x00_dev *rt2x00dev)
 		(rt2x00dev->ring[RING_RX].data_size / 128));
 	rt2x00_register_write(rt2x00dev, CSR9, reg);
 
-	rt2x00_register_write(rt2x00dev, CNT3, cpu_to_le32(0x3f080000));
+	rt2x00_register_write(rt2x00dev, CNT3, 0x3f080000);
 
 	rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
 	rt2x00_set_field32(&reg, RXCSR0_DISABLE_RX, 0);
 	rt2x00_register_write(rt2x00dev, RXCSR0, reg);
 
-	rt2x00_register_write(rt2x00dev, MACCSR0, cpu_to_le32(0x00217223));
-	rt2x00_register_write(rt2x00dev, MACCSR1, cpu_to_le32(0x00235518));
+	rt2x00_register_write(rt2x00dev, MACCSR0, 0x00217223);
+	rt2x00_register_write(rt2x00dev, MACCSR1, 0x00235518);
 
 	rt2x00_register_read(rt2x00dev, MACCSR2, &reg);
 	rt2x00_set_field32(&reg, MACCSR2_DELAY, 64);
@@ -1235,7 +1229,7 @@ static int rt2400pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 		if (rt2400pci_initialize(rt2x00dev))
 			return -EIO;
 
-	rt2x00_register_write(rt2x00dev, PWRCSR0, cpu_to_le32(0x3f3b3100));
+	rt2x00_register_write(rt2x00dev, PWRCSR0, 0x3f3b3100);
 
 	/*
 	 * Initialize rings.
@@ -2532,7 +2526,7 @@ static void rt2400pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		channels[i].freq = 2407 + ((i + 1) * 5);
 		channels[i].flag = IEEE80211_CHAN_W_IBSS |
 			IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-		channels[i].val = cpu_to_le32(vals[i]);
+		channels[i].val = vals[i];
 		channels[i].antenna_max = 0xff;
 	}
 
@@ -2540,7 +2534,7 @@ static void rt2400pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 	channels[13].freq = 2484;
 	channels[13].flag = IEEE80211_CHAN_W_IBSS |
 		IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-	channels[13].val = cpu_to_le32(vals[13]);
+	channels[13].val = vals[13];
 	channels[13].antenna_max = 0xff;
 
 	/*
@@ -2561,11 +2555,11 @@ static void rt2400pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Set device specific, but channel independent RF values.
 	 */
-	rt2x00dev->rf1 = cpu_to_le32(0x00022058);
+	rt2x00dev->rf1 = 0x00022058;
 	if (rt2x00_rf(&rt2x00dev->chip, RF2420))
-		rt2x00dev->rf3 = cpu_to_le32(0x00000111);
+		rt2x00dev->rf3 = 0x00000111;
 	else
-		rt2x00dev->rf3 = cpu_to_le32(0x00000101);
+		rt2x00dev->rf3 = 0x00000101;
 }
 
 static void rt2400pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,

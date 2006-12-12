@@ -69,41 +69,40 @@
  * between each attampt. When the busy bit is still set at that time,
  * the access attempt is considered to have failed,
  * and we will print an error.
- * The caller to these register access functions, should take precautions
- * for the correct byte ordering of the values.
  */
 static inline void rt2x00_register_read(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	*value = readl((void*)(rt2x00dev->csr_addr + offset));
+	__le32 reg;
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	reg = (__force __le32)readl(rt2x00dev->csr_addr + offset);
+	*value = le32_to_cpu(reg);
 }
 
 static inline void rt2x00_register_multiread(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value, const u16 length)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	memcpy_fromio(
-		(void*)value, (void*)(rt2x00dev->csr_addr + offset), length);
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	memcpy_fromio(value, rt2x00dev->csr_addr + offset, length);
 }
 
 static inline void rt2x00_register_write(
 	const struct rt2x00_dev *rt2x00dev,
-	const unsigned long offset, const u32 value)
+	const unsigned long offset, u32 value)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	writel(value, (void*)(rt2x00dev->csr_addr + offset));
+	__le32 reg = cpu_to_le32(value);
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	writel((__force u32)reg, rt2x00dev->csr_addr + offset);
 }
 
 static inline void rt2x00_register_multiwrite(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value, const u16 length)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	memcpy_toio(
-		(void*)(rt2x00dev->csr_addr + offset), (void*)value, length);
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	memcpy_toio(rt2x00dev->csr_addr + offset, value, length);
 }
 
 static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
@@ -224,13 +223,13 @@ static void* rt2x00_eeprom_addr(const struct rt2x00_dev *rt2x00dev,
 static void rt2x00_eeprom_read(const struct rt2x00_dev *rt2x00dev,
 	const u8 word, u16 *data)
 {
-	*data = rt2x00dev->eeprom[word];
+	*data = le16_to_cpu(rt2x00dev->eeprom[word]);
 }
 
 static void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
 	const u8 word, u16 data)
 {
-	rt2x00dev->eeprom[word] = data;
+	rt2x00dev->eeprom[word] = cpu_to_le16(data);
 }
 
 /*
@@ -249,13 +248,13 @@ static inline struct data_desc* rt2x00_desc_addr(struct data_entry *entry)
 static inline void rt2x00_desc_read(struct data_desc *desc,
 	const u8 word, u32 *value)
 {
-	*value = desc->word[word];
+	*value = le32_to_cpu(desc->word[word]);
 }
 
 static inline void rt2x00_desc_write(struct data_desc *desc,
 	const u8 word, const u32 value)
 {
-	desc->word[word] = value;
+	desc->word[word] = cpu_to_le32(value);
 }
 
 /*
@@ -265,14 +264,12 @@ static void rt61pci_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 {
 	u32 reg[2] = { 0, 0 };
 
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE0, *(bssid));
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE1, *(bssid + 1));
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE2, *(bssid + 2));
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE3, *(bssid + 3));
-	rt2x00_set_field32(&reg[1], MAC_CSR5_BYTE4, *(bssid + 4));
-	rt2x00_set_field32(&reg[1], MAC_CSR5_BYTE5, *(bssid + 5));
-	rt2x00_set_field32(&reg[1], MAC_CSR5_BSS_ID_MASK, 3);
-
+	/*
+	 * The BSSID is passed to us as an array of bytes,
+	 * that array is little endian, so no need for byte ordering.
+	 * We only need to set the BSS ID MASK at the correct offset.
+	 */
+	memcpy(&reg, bssid, ETH_ALEN);
 	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR4, &reg[0], sizeof(reg));
 }
 
@@ -395,128 +392,128 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	txpower = TXPOWER_TO_DEV(txpower);
 
 	if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE) || channel <= 14)
-		rf1 = cpu_to_le32(0x00002ccc);
+		rf1 = 0x00002ccc;
 	else if (channel == 36 ||
 		(channel >= 100 && channel <= 116) ||
 		channel >= 157)
-		rf1 = cpu_to_le32(0x00002cd4);
+		rf1 = 0x00002cd4;
 	else
-		rf1 = cpu_to_le32(0x00002cd0);
+		rf1 = 0x00002cd0;
 
 	if (channel <= 14) {
-		rf3 = cpu_to_le32(0x00068455);
+		rf3 = 0x00068455;
 	} else if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE)) {
 		if (channel >= 36 && channel <= 48)
-			rf3 = cpu_to_le32(0x0009be55);
+			rf3 = 0x0009be55;
 		else if (channel >= 52 && channel <= 64)
-			rf3 = cpu_to_le32(0x0009ae55);
+			rf3 = 0x0009ae55;
 		else if (channel >= 100 && channel <= 112)
-			rf3 = cpu_to_le32(0x000bae55);
+			rf3 = 0x000bae55;
 		else
-			rf3 = cpu_to_le32(0x000bbe55);
+			rf3 = 0x000bbe55;
 	} else {
 		switch (channel) {
 			case 36:
 			case 40:
 			case 44:
-				rf3 = cpu_to_le32(0x00098455);
+				rf3 = 0x00098455;
 				break;
 			case 48:
-				rf3 = cpu_to_le32(0x00098655);
+				rf3 = 0x00098655;
 				break;
 			case 52:
-				rf3 = cpu_to_le32(0x00098855);
+				rf3 = 0x00098855;
 				break;
 			case 56:
-				rf3 = cpu_to_le32(0x00098c55);
+				rf3 = 0x00098c55;
 
 			case 60:
-				rf3 = cpu_to_le32(0x00098e55);
+				rf3 = 0x00098e55;
 				break;
 			case 64:
-				rf3 = cpu_to_le32(0x00099255);
+				rf3 = 0x00099255;
 				break;
 			case 100:
 			case 104:
 			case 108:
-				rf3 = cpu_to_le32(0x000b9855);
+				rf3 = 0x000b9855;
 				break;
 			case 112:
 			case 116:
 			case 120:
 			case 124:
-				rf3 = cpu_to_le32(0x000b9a55);
+				rf3 = 0x000b9a55;
 				break;
 			case 128:
 			case 132:
-				rf3 = cpu_to_le32(0x000b9c55);
+				rf3 = 0x000b9c55;
 				break;
 			case 136:
 			case 140:
-				rf3 = cpu_to_le32(0x000b9e55);
+				rf3 = 0x000b9e55;
 				break;
 			case 149:
 			case 153:
 			case 157:
 			case 161:
 			case 165:
-				rf3 = cpu_to_le32(0x000ba255);
+				rf3 = 0x000ba255;
 				break;
 		}
 	}
 
 	if (channel < 14) {
 		if (channel & 1)
-			rf4 = cpu_to_le32(0x000ffa0b);
+			rf4 = 0x000ffa0b;
 		else
-			rf4 = cpu_to_le32(0x000ffa1f);
+			rf4 = 0x000ffa1f;
 	} else if (channel == 14) {
-		rf4 = cpu_to_le32(0x000ffa13);
+		rf4 = 0x000ffa13;
 	} else if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE)) {
 		switch (channel) {
 			case 36:
 			case 56:
 			case 116:
 			case 136:
-				rf4 = cpu_to_le32(0x000ffa23);
+				rf4 = 0x000ffa23;
 				break;
 			case 40:
 			case 60:
 			case 100:
 			case 120:
 			case 140:
-				rf4 = cpu_to_le32(0x000ffa03);
+				rf4 = 0x000ffa03;
 				break;
 			case 44:
 			case 64:
 			case 104:
 			case 124:
-				rf4 = cpu_to_le32(0x000ffa0b);
+				rf4 = 0x000ffa0b;
 				break;
 			case 48:
 			case 108:
 			case 128:
-				rf4 = cpu_to_le32(0x000ffa13);
+				rf4 = 0x000ffa13;
 				break;
 			case 52:
 			case 112:
 			case 132:
-				rf4 = cpu_to_le32(0x000ffa1b);
+				rf4 = 0x000ffa1b;
 				break;
 			case 149:
-				rf4 = cpu_to_le32(0x000ffa1f);
+				rf4 = 0x000ffa1f;
 				break;
 			case 153:
-				rf4 = cpu_to_le32(0x000ffa27);
+				rf4 = 0x000ffa27;
 				break;
 			case 157:
-				rf4 = cpu_to_le32(0x000ffa07);
+				rf4 = 0x000ffa07;
 				break;
 			case 161:
-				rf4 = cpu_to_le32(0x000ffa0f);
+				rf4 = 0x000ffa0f;
 				break;
 			case 165:
-				rf4 = cpu_to_le32(0x000ffa17);
+				rf4 = 0x000ffa17;
 				break;
 		}
 	} else {
@@ -531,31 +528,31 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 			case 112:
 			case 116:
 			case 120:
-				rf4 = cpu_to_le32(0x000c0a03);
+				rf4 = 0x000c0a03;
 				break;
 			case 44:
 			case 64:
 			case 124:
 			case 149:
-				rf4 = cpu_to_le32(0x000c0a1b);
+				rf4 = 0x000c0a1b;
 				break;
 			case 48:
 			case 128:
 			case 153:
-				rf4 = cpu_to_le32(0x000c0a0b);
+				rf4 = 0x000c0a0b;
 				break;
 			case 52:
 			case 132:
-				rf4 = cpu_to_le32(0x000c0a23);
+				rf4 = 0x000c0a23;
 				break;
 			case 56:
 			case 136:
-				rf4 = cpu_to_le32(0x000c0a13);
+				rf4 = 0x000c0a13;
 				break;
 			case 157:
 			case 161:
 			case 165:
-				rf4 = cpu_to_le32(0x000c0a17);
+				rf4 = 0x000c0a17;
 				break;
 		}
 	}
@@ -575,21 +572,21 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_rf_write(rt2x00dev, rf1);
 	rt2x00_rf_write(rt2x00dev, rf2);
-	rt2x00_rf_write(rt2x00dev, rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rf1);
 	rt2x00_rf_write(rt2x00dev, rf2);
-	rt2x00_rf_write(rt2x00dev, rf3 | cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rf3 | 0x00000004);
 	rt2x00_rf_write(rt2x00dev, rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rf1);
 	rt2x00_rf_write(rt2x00dev, rf2);
-	rt2x00_rf_write(rt2x00dev, rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rf4);
 
 	rt2x00_bbp_read(rt2x00dev, 3, &reg);
@@ -633,21 +630,21 @@ static void rt61pci_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 | cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 | 0x00000004);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
 
 	rt2x00dev->tx_power = txpower;
@@ -839,7 +836,7 @@ static void rt61pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 	 */
 	reg = DEVICE_GET_RATE_FIELD(rate, RATEMASK) & DEV_BASIC_RATE;
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR5, cpu_to_le32(reg));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR5, reg);
 
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
 	value = SIFS + PLCP
@@ -1045,21 +1042,15 @@ static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_write(rt2x00dev, MAC_CSR12, reg);
 
 	if (put_to_sleep) {
-		rt2x00_register_write(rt2x00dev,
-			SOFT_RESET_CSR, cpu_to_le32(0x00000005));
-		rt2x00_register_write(rt2x00dev,
-			IO_CNTL_CSR, cpu_to_le32(0x0000001c));
-		rt2x00_register_write(rt2x00dev,
-			PCI_USEC_CSR, cpu_to_le32(0x00000060));
+		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000005);
+		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x0000001c);
+		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000060);
 
 		rt2x00_mcu_request(rt2x00dev, MCU_SLEEP, 0xff, 0x00, 0x00);
 	} else {
-		rt2x00_register_write(rt2x00dev,
-			SOFT_RESET_CSR, cpu_to_le32(0x00000007));
-		rt2x00_register_write(rt2x00dev,
-			IO_CNTL_CSR, cpu_to_le32(0x00000018));
-		rt2x00_register_write(rt2x00dev,
-			PCI_USEC_CSR, cpu_to_le32(0x00000020));
+		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000007);
+		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x00000018);
+		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000020);
 		rt2x00_mcu_request(rt2x00dev, MCU_WAKEUP, 0xff, 0x00, 0x00);
 	}
 
@@ -1487,11 +1478,9 @@ static int rt61pci_init_rings(struct rt2x00_dev *rt2x00dev)
 		rt2x00dev->ring[RING_RX].data_dma);
 	rt2x00_register_write(rt2x00dev, RX_BASE_CSR, reg);
 
-	rt2x00_register_write(rt2x00dev, TX_DMA_DST_CSR,
-		cpu_to_le32(0x000000aa));
-	rt2x00_register_write(rt2x00dev, LOAD_TX_RING_CSR,
-		cpu_to_le32(0x0000001f));
-	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, cpu_to_le32(0x00000002));
+	rt2x00_register_write(rt2x00dev, TX_DMA_DST_CSR, 0x000000aa);
+	rt2x00_register_write(rt2x00dev, LOAD_TX_RING_CSR, 0x0000001f);
+	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, 0x00000002);
 
 	return 0;
 }
@@ -1503,22 +1492,22 @@ static int rt61pci_init_registers(struct rt2x00_dev *rt2x00dev)
 	if (rt61pci_set_state(rt2x00dev, STATE_AWAKE))
 		return -EBUSY;
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR10, cpu_to_le32(0x00000718));
+	rt2x00_register_write(rt2x00dev, MAC_CSR10, 0x00000718);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR0, cpu_to_le32(0x025eb032));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR0, 0x025eb032);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR1, cpu_to_le32(0x9eb39eb3));
-	rt2x00_register_write(rt2x00dev, TXRX_CSR2, cpu_to_le32(0x8a8b8c8d));
-	rt2x00_register_write(rt2x00dev, TXRX_CSR3, cpu_to_le32(0x00858687));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR1, 0x9eb39eb3);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR2, 0x8a8b8c8d);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR3, 0x00858687);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR7, cpu_to_le32(0x2e31353b));
-	rt2x00_register_write(rt2x00dev, TXRX_CSR8, cpu_to_le32(0x2a2a2a2c));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR7, 0x2e31353b);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR8, 0x2a2a2a2c);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR15, cpu_to_le32(0x0000000f));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR15, 0x0000000f);
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR6, cpu_to_le32(0x00000fff));
+	rt2x00_register_write(rt2x00dev, MAC_CSR6, 0x00000fff);
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR13, cpu_to_le32(0x0000e000));
+	rt2x00_register_write(rt2x00dev, MAC_CSR13, 0x0000e000);
 
 	rt2x00_register_write(rt2x00dev, SEC_CSR0, 0x00000000);
 	rt2x00_register_write(rt2x00dev, SEC_CSR1, 0x00000000);
@@ -1542,18 +1531,16 @@ static int rt61pci_init_registers(struct rt2x00_dev *rt2x00dev)
 	rt2x00_set_field32(&reg, TXRX_CSR0_AUTO_TX_SEQ, 1);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
 
-	rt2x00_register_write(rt2x00dev, PHY_CSR1, cpu_to_le32(0x000023b0));
-	rt2x00_register_write(rt2x00dev, PHY_CSR5, cpu_to_le32(0x060a100c));
-	rt2x00_register_write(rt2x00dev, PHY_CSR6, cpu_to_le32(0x00080606));
-	rt2x00_register_write(rt2x00dev, PHY_CSR7, cpu_to_le32(0x00000a08));
+	rt2x00_register_write(rt2x00dev, PHY_CSR1, 0x000023b0);
+	rt2x00_register_write(rt2x00dev, PHY_CSR5, 0x060a100c);
+	rt2x00_register_write(rt2x00dev, PHY_CSR6, 0x00080606);
+	rt2x00_register_write(rt2x00dev, PHY_CSR7, 0x00000a08);
 
-	rt2x00_register_write(rt2x00dev, PCI_CFG_CSR, cpu_to_le32(0x28ca4404));
+	rt2x00_register_write(rt2x00dev, PCI_CFG_CSR, 0x28ca4404);
 
-	rt2x00_register_write(rt2x00dev, TEST_MODE_CSR,
-		cpu_to_le32(0x00000200));
+	rt2x00_register_write(rt2x00dev, TEST_MODE_CSR, 0x00000200);
 
-	rt2x00_register_write(rt2x00dev, M2H_CMD_DONE_CSR,
-		cpu_to_le32(0xffffffff));
+	rt2x00_register_write(rt2x00dev, M2H_CMD_DONE_CSR, 0xffffffff);
 
 	/*
 	 * We must clear the error counters.
@@ -1783,7 +1770,7 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 		if (rt61pci_initialize(rt2x00dev))
 			return -EIO;
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR10, cpu_to_le32(0x00000718));
+	rt2x00_register_write(rt2x00dev, MAC_CSR10, 0x00000718);
 
 	/*
 	 * Initialize rings.
@@ -1812,7 +1799,7 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Enable RX.
 	 */
-	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, cpu_to_le32(0x00000001));
+	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, 0x00000001);
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
 	rt2x00_set_field32(&reg, TXRX_CSR0_DISABLE_RX, 0);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
@@ -1848,7 +1835,7 @@ static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR10, cpu_to_le32(0x00001818));
+	rt2x00_register_write(rt2x00dev, MAC_CSR10, 0x00001818);
 
 	/*
 	 * Disable synchronisation.
@@ -3250,7 +3237,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		};
 
 		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = cpu_to_le32(vals[i]);
+			channels[i].val = vals[i];
 
 		if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 		    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
@@ -3266,7 +3253,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 			struct ieee80211_channel *chan = channels + 14;
 
 			for (i = 0; i < ARRAY_SIZE(vals); i++)
-				(chan++)->val = cpu_to_le32(vals[i]);
+				(chan++)->val = vals[i];
 		}
 	} else {
 		static const u32 vals[] = {
@@ -3277,7 +3264,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		};
 
 		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = cpu_to_le32(vals[i]);
+			channels[i].val = vals[i];
 
 		if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 		    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
@@ -3293,7 +3280,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 			struct ieee80211_channel *chan = channels + 14;
 
 			for (i = 0; i < ARRAY_SIZE(vals); i++)
-				(chan++)->val = cpu_to_le32(vals[i]);
+				(chan++)->val = vals[i];
 		}
 	}
 

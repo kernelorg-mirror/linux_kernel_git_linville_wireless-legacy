@@ -383,24 +383,11 @@ struct rt2x00_field32 {
 static inline void rt2x00_set_field32(u32 *reg,
 	const struct rt2x00_field32 field, const u32 value)
 {
-	*reg &= cpu_to_le32(~(field.bit_mask));
-	*reg |= cpu_to_le32((value << field.bit_offset) & field.bit_mask);
-}
-
-static inline void rt2x00_set_field32_nb(u32 *reg,
-	const struct rt2x00_field32 field, const u32 value)
-{
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
 static inline u32 rt2x00_get_field32(const u32 reg,
-	const struct rt2x00_field32 field)
-{
-	return (le32_to_cpu(reg) & field.bit_mask) >> field.bit_offset;
-}
-
-static inline u32 rt2x00_get_field32_nb(const u32 reg,
 	const struct rt2x00_field32 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
@@ -409,24 +396,11 @@ static inline u32 rt2x00_get_field32_nb(const u32 reg,
 static inline void rt2x00_set_field16(u16 *reg,
 	const struct rt2x00_field16 field, const u16 value)
 {
-	*reg &= cpu_to_le16(~(field.bit_mask));
-	*reg |= cpu_to_le16((value << field.bit_offset) & field.bit_mask);
-}
-
-static inline void rt2x00_set_field16_nb(u16 *reg,
-	const struct rt2x00_field16 field, const u16 value)
-{
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
 static inline u16 rt2x00_get_field16(const u16 reg,
-	const struct rt2x00_field16 field)
-{
-	return (le16_to_cpu(reg) & field.bit_mask) >> field.bit_offset;
-}
-
-static inline u16 rt2x00_get_field16_nb(const u16 reg,
 	const struct rt2x00_field16 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
