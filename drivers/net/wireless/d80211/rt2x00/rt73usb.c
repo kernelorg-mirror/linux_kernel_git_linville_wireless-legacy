@@ -50,7 +50,6 @@
 
 #include "rt2x00.h"
 #include "rt2x00usb.h"
-#include "rt2x00crc.h"
 #include "rt73usb.h"
 #include "crc-itu-t.h"
 
