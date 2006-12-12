@@ -282,9 +282,10 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (type == rt2x00dev->interface.type ||
-	    (rt2x00dev->interface.monitor_count ^
-	    GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+	if (!(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED) ^
+	     GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
+	    !(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
+	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
 		return;
 
 	rt2x00_register_write(rt2x00dev, CSR14, 0);
@@ -294,14 +295,14 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
 
-	if (type == IEEE80211_IF_TYPE_IBSS ||
-	    type == IEEE80211_IF_TYPE_STA)
+	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+	    (type == IEEE80211_IF_TYPE_IBSS || type == IEEE80211_IF_TYPE_STA))
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 1);
 	else
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 0);
 
 	rt2x00_set_field32(&reg, RXCSR0_DROP_CRC, 1);
-	if (rt2x00dev->interface.monitor_count) {
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_PHYSICAL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_CONTROL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_VERSION_ERROR, 0);
@@ -319,7 +320,7 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Enable promisc mode when in monitor mode.
 	 */
-	if (rt2x00dev->interface.monitor_count)
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
 		rt2500pci_config_promisc(rt2x00dev, 1);
 
 	/*
@@ -341,7 +342,7 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	rt2x00_register_write(rt2x00dev, CSR12, reg);
 
 	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	if (type != IEEE80211_IF_TYPE_MNTR) {
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
 		rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
 		rt2x00_set_field32(&reg, CSR14_TBCN, 1);
 	}
@@ -355,22 +356,27 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	} else if (type == IEEE80211_IF_TYPE_AP) {
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
 		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
-	} else if (type == IEEE80211_IF_TYPE_MNTR) {
+	} else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+		   !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
 		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 0);
 	}
 	rt2x00_register_write(rt2x00dev, CSR14, reg);
 
 	/*
-	 * Update working mode.
+	 * Change flags of enabled interfaces.
 	 */
-	if (type != IEEE80211_IF_TYPE_MNTR)
-		rt2x00dev->interface.type = type;
-
-	if (rt2x00dev->interface.monitor_count)
-		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
-	else
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+	if (type != IEEE80211_IF_TYPE_MNTR) {
+		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
+		else
+			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+	} else {
+		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+		else
+			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+	}
 }
 
 static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
@@ -1366,31 +1372,36 @@ static int rt2500pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	u32 reg;
 
 	/*
-	 * Don't enable the radio twice.
+	 * Don't enable the radio twice,
+	 * or if the hardware button has been disabled.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
+	    !GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO_HW))
 		return 0;
 
 	/*
-	 * Check if the hardware has been initialized,
-	 * if not then do it now.
+	 * Initialize all registers.
 	 */
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		if (rt2500pci_initialize(rt2x00dev))
-			return -EIO;
-
-	rt2x00_register_write(rt2x00dev, PWRCSR0, 0x3f3b3100);
+	if (rt2500pci_init_rings(rt2x00dev) ||
+	    rt2500pci_init_registers(rt2x00dev) ||
+	    rt2500pci_init_bbp(rt2x00dev)) {
+		ERROR("Register initialization failed.\n");
+		goto exit_fail;
+	}
 
 	/*
-	 * Initialize rings.
+	 * Determine channel change time.
 	 */
-	rt2500pci_init_rings(rt2x00dev);
+	if (rt2500pci_init_channel_time(rt2x00dev))
+		goto exit_fail;
 
 	/*
 	 * Clear interrupts.
 	 */
 	rt2x00_register_read(rt2x00dev, CSR7, &reg);
 	rt2x00_register_write(rt2x00dev, CSR7, reg);
+
+	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	/*
 	 * Enable interrupts.
@@ -1415,12 +1426,14 @@ static int rt2500pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2500pci_enable_led(rt2x00dev);
 
-	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
-
 	ieee80211_start_queues(rt2x00dev->hw);
 	ieee80211_netif_oper(rt2x00dev->hw, NETIF_WAKE);
 
 	return 0;
+
+exit_fail:
+	rt2500pci_uninitialize(rt2x00dev);
+	return -EIO;
 }
 
 static void rt2500pci_disable_radio(struct rt2x00_dev *rt2x00dev)
@@ -2009,6 +2022,7 @@ static int rt2500pci_add_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
+	int status;
 
 	/*
 	 * We only support 1 non-monitor interface.
@@ -2018,40 +2032,46 @@ static int rt2500pci_add_interface(struct ieee80211_hw *hw,
 		return -ENOBUFS;
 
 	/*
-	 * Enable configuration.
-	 */
-	rt2500pci_config_type(rt2x00dev, conf->type);
-	rt2500pci_config_mac_address(rt2x00dev, conf->mac_addr);
-
-	/*
-	 * In case of master mode, set the BSSID to our MAC.
-	 */
-	if (conf->type == IEEE80211_IF_TYPE_AP) {
-		memcpy(&rt2x00dev->interface.bssid, conf->mac_addr, ETH_ALEN);
-		rt2500pci_config_bssid(rt2x00dev, conf->mac_addr);
-	}
-
-	/*
 	 * Add the new interface.
 	 */
 	rt2x00_add_interface(&rt2x00dev->interface, conf);
 
 	/*
-	 * When this is a non-monitor mode,
-	 * set the INTERFACE_INITIALIZED FLAG to prevent
-	 * new non-monitor interfaces to be added.
-	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
-		SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
-
-	/*
-	 * Enable radio when this is the first
-	 * interface that is brought up.
+	 * Initialize interface, and enable the radio when this
+	 * is the first interface that is brought up.
 	 */
 	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
-		queue_delayed_work(rt2x00dev->workqueue,
-			&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
-		return rt2500pci_enable_radio(rt2x00dev);
+		/*
+		 * Before doing anything else, the MAC address
+		 * of this device should be initialized correctly.
+		 */
+		rt2500pci_config_mac_address(rt2x00dev, conf->mac_addr);
+
+		/*
+		 * Initialize the device.
+		 */
+		status = rt2500pci_initialize(rt2x00dev);
+		if (status)
+			return status;
+
+		/*
+		 * Enable radio.
+		 */
+		status = rt2500pci_enable_radio(rt2x00dev);
+		if (status)
+			return status;
+
+		/*
+		 * Enable periodic link tuning if this is a non-monitor
+		 * interface. Also set the INTERFACE_INITIALIZED FLAG
+		 * to prevent new non-monitor interfaces to be added.
+		 */
+		if (conf->type != IEEE80211_IF_TYPE_MNTR) {
+			queue_delayed_work(rt2x00dev->workqueue,
+				&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+			SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
+		} else
+			SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR);
 	}
 
 	return 0;
@@ -2074,24 +2094,40 @@ static void rt2500pci_remove_interface(struct ieee80211_hw *hw,
 	 */
 	rt2x00_remove_interface(&rt2x00dev->interface, conf);
 
-	cancel_rearming_delayed_workqueue(rt2x00dev->workqueue,
-			&rt2x00dev->link.work);
-
 	/*
 	 * When this is a non-monitor mode,
-	 * clear the INTERFACE_INITIALIZED FLAG to allow
+	 * stop the periodic link tuning,
+	 * and clear the INTERFACE_INITIALIZED FLAG to allow
 	 * new non-monitor interfaces to be added.
 	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
+	if (conf->type != IEEE80211_IF_TYPE_MNTR) {
+		cancel_rearming_delayed_workqueue(rt2x00dev->workqueue,
+			&rt2x00dev->link.work);
 		CLEAR_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
+	}
 
 	/*
 	 * Disable radio if this was the last interface
 	 * that was working with this device.
 	 */
-	if (!rt2x00dev->interface.monitor_count &&
+	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
 	    !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
 		rt2500pci_disable_radio(rt2x00dev);
+
+	/*
+	 * Check if we still have 1 non-monitor or a monitor
+	 * interface enabled. In that case we should update the
+	 * registers.
+	 */
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
+	    GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
+		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+			rt2500pci_config_type(rt2x00dev,
+				rt2x00dev->interface.type);
+		else
+			rt2500pci_config_type(rt2x00dev,
+				IEEE80211_IF_TYPE_MNTR);
+	}
 }
 
 static int rt2500pci_config(struct ieee80211_hw *hw,
@@ -2142,19 +2178,28 @@ static int rt2500pci_config_interface(struct ieee80211_hw *hw, int if_id,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
-	 * When configuring monitor mode, we are done now.
-	 * but if we are configuring another mode it must be
-	 * equal to the interface that has been added.
+	 * Monitor mode does not need configuring.
+	 * If the given type does not match the configured type,
+	 * there has been a problem.
 	 */
 	if (conf->type == IEEE80211_IF_TYPE_MNTR)
 		return 0;
 	else if (conf->type != rt2x00dev->interface.type)
 		return -EINVAL;
 
-	if (conf->bssid) {
+	/*
+	 * If the interface does not work in master mode,
+	 * then the bssid value in the interface structure
+	 * should now be set.
+	 */
+	if (conf->type != IEEE80211_IF_TYPE_AP)
 		memcpy(&rt2x00dev->interface.bssid, conf->bssid, ETH_ALEN);
-		rt2500pci_config_bssid(rt2x00dev, conf->bssid);
-	}
+
+	/*
+	 * Enable configuration.
+	 */
+	rt2500pci_config_type(rt2x00dev, conf->type);
+	rt2500pci_config_bssid(rt2x00dev, &rt2x00dev->interface.bssid[0]);
 
 	return 0;
 }
@@ -2181,7 +2226,7 @@ static void rt2500pci_set_multicast_list(struct ieee80211_hw *hw,
 	 * Monitor mode works with PROMISC mode forced on,
 	 * so there is nothing to be done here.
 	 */
-	if (update && !rt2x00dev->interface.monitor_count)
+	if (update && !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
 		rt2500pci_config_promisc(rt2x00dev,
 			rt2x00dev->interface.promisc);
 }
