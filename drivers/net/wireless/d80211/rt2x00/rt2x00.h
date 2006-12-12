@@ -899,9 +899,9 @@ struct rt2x00_dev {
 	struct interface interface;
 
 	/*
-	 * EEPROM BBP data.
+	 * EEPROM data.
 	 */
-	u16 *eeprom;
+	__le16 *eeprom;
 
 	/*
 	 * Active RF register values.

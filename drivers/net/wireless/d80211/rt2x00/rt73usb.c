@@ -198,20 +198,26 @@ rf_write:
 	rt2x00_register_write(rt2x00dev, PHY_CSR4, reg);
 }
 
-static inline void rt2x00_eeprom_read(const struct rt2x00_dev *rt2x00dev,
-	const u16 word, u16 *data)
+/*
+ * EEPROM access.
+ * The EEPROM is being accessed by word index.
+ */
+static void* rt2x00_eeprom_addr(const struct rt2x00_dev *rt2x00dev,
+	const u8 word)
 {
-	rt2x00_vendor_request(
-		rt2x00dev, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
-		word, 0x00, (u32*)data, 2);
+	return (void*)&rt2x00dev->eeprom[word];
 }
 
-static void rt2x00_eeprom_multiread(const struct rt2x00_dev *rt2x00dev,
-	const u8 word, u16 *data, const u16 length)
+static void rt2x00_eeprom_read(const struct rt2x00_dev *rt2x00dev,
+	const u8 word, u16 *data)
 {
-	rt2x00_vendor_request(
-		rt2x00dev, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
-		word, 0x00, (u32*)data, length);
+	*data = rt2x00dev->eeprom[word];
+}
+
+static void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
+	const u8 word, u16 data)
+{
+	rt2x00dev->eeprom[word] = data;
 }
 
 /*
@@ -1343,9 +1349,10 @@ static int rt73usb_init_registers(struct rt2x00_dev *rt2x00dev)
 
 static int rt73usb_init_bbp(struct rt2x00_dev *rt2x00dev)
 {
+	unsigned int i;
+	u16 eeprom;
 	u8 reg_id;
 	u8 value;
-	unsigned int i;
 
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_bbp_read(rt2x00dev, 0, &value);
@@ -1387,12 +1394,11 @@ continue_csr_init:
 
 	DEBUG("Start initialization from EEPROM...\n");
 	for (i = 0; i < EEPROM_BBP_SIZE; i++) {
-		if (rt2x00dev->eeprom[i] != 0xffff &&
-		    rt2x00dev->eeprom[i] != 0x0000) {
-			reg_id = rt2x00_get_field16(
-				rt2x00dev->eeprom[i], EEPROM_BBP_REG_ID);
-			value = rt2x00_get_field16(
-				rt2x00dev->eeprom[i], EEPROM_BBP_VALUE);
+		rt2x00_eeprom_read(rt2x00dev, EEPROM_BBP_START + i, &eeprom);
+
+		if (eeprom != 0xffff && eeprom != 0x0000) {
+			reg_id = rt2x00_get_field16(eeprom, EEPROM_BBP_REG_ID);
+			value = rt2x00_get_field16(eeprom, EEPROM_BBP_VALUE);
 			DEBUG("BBP: 0x%02x, value: 0x%02x.\n", reg_id, value);
 			rt2x00_bbp_write(rt2x00dev, reg_id, value);
 		}
@@ -2583,6 +2589,24 @@ static int rt73usb_beacon_update(struct net_device *net_dev,
 /*
  * Device initialization functions.
  */
+static int rt73usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
+{
+	/*
+	 * Allocate the eeprom memory, check the eeprom width
+	 * and copy the entire eeprom into this allocated memory.
+	 */
+	rt2x00dev->eeprom = kzalloc(EEPROM_SIZE, GFP_KERNEL);
+	if (!rt2x00dev->eeprom)
+		return -ENOMEM;
+
+	rt2x00_vendor_request(
+		rt2x00dev, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
+		EEPROM_BASE * sizeof(u16), 0x00, rt2x00dev->eeprom,
+		EEPROM_SIZE * sizeof(u16), REGISTER_TIMEOUT);
+
+	return 0;
+}
+
 static int rt73usb_alloc_rings(struct rt2x00_dev *rt2x00dev)
 {
 	unsigned int i;
@@ -2623,12 +2647,12 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	u16 eeprom;
 
 	/*
-	 * 1 - Read EEPROM word for configuration.
+	 * Read EEPROM word for configuration.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &eeprom);
 
 	/*
-	 * 2 - Identify RF chipset.
+	 * Identify RF chipset.
 	 */
 	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
 	rt2x00_register_read(rt2x00dev, MAC_CSR0, &reg);
@@ -2641,22 +2665,22 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 		return -ENODEV;
 
 	/*
-	 * 3 - Identify default antenna configuration.
+	 * Identify default antenna configuration.
 	 * Ralink devices have have antenna options for both TX as RX.
 	 * The ieee80211 stack currently only provide the user to set
 	 * 1 antenna, by default this is considered to be the TX antenna.
 	 */
 	conf->antenna_sel = rt2x00_get_field16(eeprom,
-				EEPROM_ANTENNA_TX_DEFAULT);
+		EEPROM_ANTENNA_TX_DEFAULT);
 
 	/*
-	 * 4 - Read the Frame type.
+	 * Read the Frame type.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_FRAME_TYPE))
 		SET_FLAG(rt2x00dev, CONFIG_FRAME_TYPE);
 
 	/*
-	 * 6 - Read frequency offset.
+	 * Read frequency offset.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_FREQ, &eeprom);
 	rt2x00dev->freq_offset = rt2x00_get_field16(eeprom,
@@ -2665,7 +2689,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00dev->freq_offset = 0;
 
 	/*
-	 * 7 - Read external LNA informations.
+	 * Read external LNA informations.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &eeprom);
 	if (eeprom == 0xffff)
@@ -2674,7 +2698,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 		SET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA);
 
 	/*
-	 * 8 - Store led settings, for correct led behaviour.
+	 * Store led settings, for correct led behaviour.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_LED, &eeprom);
 
@@ -2708,16 +2732,6 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_READY_A,
 		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_RDY_A));
 
-	/*
-	 * 9 - Read BBP data from EEPROM and store in private structure.
-	 */
-	rt2x00dev->eeprom = kzalloc(EEPROM_BBP_SIZE * sizeof(u16), GFP_KERNEL);
-	if (!rt2x00dev->eeprom)
-		return -ENOMEM;
-
-	rt2x00_eeprom_multiread(rt2x00dev, EEPROM_BBP_START,
-		rt2x00dev->eeprom, EEPROM_BBP_SIZE * sizeof(u16));
-
 	return 0;
 }
 
@@ -2725,6 +2739,7 @@ static int rt73usb_init_mac(struct rt2x00_dev *rt2x00dev)
 {
 	struct net_device *net_dev =
 		usb_get_intfdata(rt2x00dev_usb(rt2x00dev));
+	u8* addr;
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_MAC))
 		return 0;
@@ -2734,8 +2749,8 @@ static int rt73usb_init_mac(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Read MAC address from EEPROM.
 	 */
-	rt2x00_eeprom_multiread(rt2x00dev, EEPROM_MAC_ADDR_0,
-		(u16*)&net_dev->perm_addr[0], 6);
+	addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+	memcpy(&net_dev->perm_addr[0], addr, 6);
 
 	/*
 	 * Check if a valid MAC address has been read.
@@ -3097,6 +3112,15 @@ static int rt73usb_alloc_dev(struct usb_interface *usb_intf,
 
 	rt2x00dev->dev = usb_intf;
 
+	/*
+	 * Allocate eeprom data.
+	 */
+	if (rt73usb_alloc_eeprom(rt2x00dev))
+		goto exit;
+
+	/*
+	 * Create workqueue.
+	 */
 	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
 	if (!rt2x00dev->workqueue)
 		return -ENODEV;

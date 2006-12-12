@@ -10,6 +10,7 @@ config RT2X00
 config RT2400PCI
 	tristate "Ralink rt2400 pci/pcmcia support"
 	depends on RT2X00 && PCI
+	select EEPROM_93CX6
 	---help---
 	This is an experimental driver for the Ralink rt2400 wireless chip.
 
@@ -24,6 +25,7 @@ config RT2400PCI_DEBUG
 config RT2500PCI
 	tristate "Ralink rt2500 pci/pcmcia support"
 	depends on RT2X00 && PCI
+	select EEPROM_93CX6
 	---help---
 	This is an experimental driver for the Ralink rt2500 wireless chip.
 
@@ -38,6 +40,7 @@ config RT2500PCI_DEBUG
 config RT61PCI
 	tristate "Ralink rt61 pci/pcmcia support"
 	depends on RT2X00 && FW_LOADER && PCI
+	select EEPROM_93CX6
 	---help---
 	This is an experimental driver for the Ralink rt61 wireless chip.
 
@@ -76,3 +79,12 @@ config RT73USB_DEBUG
 	depends on RT73USB
 	---help---
 	Enable debugging output.
+
+config EEPROM_93CX6
+	tristate "EEPROM 93CX6 support"
+	depends on RT2x00
+	---help---
+	This is an experimental driver for EEPROM chipsets 93c46 and 93c66.
+	These chipsets are found inside the Ralink wireless cards.
+
+	When compiled as a module, this driver will be called "eeprom_93c6.ko".
