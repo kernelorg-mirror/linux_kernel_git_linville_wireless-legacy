@@ -530,9 +530,10 @@ struct data_entry {
  */
 struct data_ring {
 	/*
-	 * net_device where this ring belongs to.
+	 * Pointer to main rt2x00dev structure where this
+	 * ring belongs to.
 	 */
-	struct net_device *net_dev;
+	struct rt2x00_dev *rt2x00dev;
 
 	/*
 	 * Work structure for bottom half interrupt handling.
@@ -821,6 +822,11 @@ struct rt2x00_dev {
 #define rt2x00dev_usb(__dev)	( (struct usb_interface*)(__dev)->dev )
 
 	/*
+	 * IEEE80211 control structure.
+	 */
+	struct ieee80211_hw *hw;
+
+	/*
 	 * Device flags.
 	 * In these flags the current status and some
 	 * of the device capabilities are stored.
@@ -856,11 +862,6 @@ struct rt2x00_dev {
 	 * Base address of device registers (PCI devices only).
 	 */
 	void __iomem *csr_addr;
-
-	/*
-	 * IEEE80211 Configuration block.
-	 */
-	struct ieee80211_hw hw;
 
 	/*
 	 * Queue for deferred work.
@@ -962,16 +963,16 @@ static inline struct data_ring* rt2x00_get_ring(
 	 * the atim ring.
 	 */
 	if (ring == IEEE80211_TX_QUEUE_BEACON)
-		return &rt2x00dev->ring[rt2x00dev->hw.queues + atim];
+		return &rt2x00dev->ring[rt2x00dev->hw->queues + atim];
 
 	if (ring == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
-		return &rt2x00dev->ring[rt2x00dev->hw.queues];
+		return &rt2x00dev->ring[rt2x00dev->hw->queues];
 
 	/*
 	 * Make sure the requested ring does not exceed
 	 * the maximum number of rings.
 	 */
-	if (ring < rt2x00dev->hw.queues)
+	if (ring < rt2x00dev->hw->queues)
 		return &rt2x00dev->ring[ring];
 
 	return NULL;
