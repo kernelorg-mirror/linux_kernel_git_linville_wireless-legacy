@@ -215,6 +215,36 @@ static void rt2x00_eeprom_multiread(const struct rt2x00_dev *rt2x00dev,
 }
 
 /*
+ * TX/RX Descriptor access functions.
+ */
+static inline struct urb* rt2x00_urb(struct data_entry *entry)
+{
+	return (struct urb*)entry->priv;
+}
+
+static inline void* rt2x00_data_addr(struct data_entry *entry)
+{
+	return entry->data_addr + entry->ring->desc_size;
+}
+
+static inline struct data_desc* rt2x00_desc_addr(struct data_entry *entry)
+{
+	return entry->data_addr;
+}
+
+static inline void rt2x00_desc_read(struct data_desc *desc,
+	const u8 word, u32 *value)
+{
+	*value = desc->word[word];
+}
+
+static inline void rt2x00_desc_write(struct data_desc *desc,
+	const u8 word, const u32 value)
+{
+	desc->word[word] = value;
+}
+
+/*
  * Configuration handlers.
  */
 static void rt73usb_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
@@ -1113,8 +1143,8 @@ static void rt73usb_free_ring(struct rt2x00_dev *rt2x00dev,
 		goto exit;
 
 	for (i = 0; i < ring->stats.limit; i++) {
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
-		usb_free_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
+		usb_free_urb(rt2x00_urb(&ring->entry[i]));
 	}
 
 	kfree(ring->entry);
@@ -1133,25 +1163,25 @@ static int rt73usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 {
 	if (rt73usb_alloc_dma_ring(rt2x00dev, RING_RX,
 		rt73usb_rxdone, RX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct rxd)) ||
+		RXD_DESC_SIZE) ||
 	    rt73usb_alloc_dma_ring(rt2x00dev, RING_AC_BK,
 		rt73usb_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		TXD_DESC_SIZE) ||
 	    rt73usb_alloc_dma_ring(rt2x00dev, RING_AC_BE,
 		rt73usb_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		TXD_DESC_SIZE) ||
 	    rt73usb_alloc_dma_ring(rt2x00dev, RING_AC_VI,
 		rt73usb_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		TXD_DESC_SIZE) ||
 	    rt73usb_alloc_dma_ring(rt2x00dev, RING_AC_VO,
 		rt73usb_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		TXD_DESC_SIZE) ||
 	    rt73usb_alloc_dma_ring(rt2x00dev, RING_PRIO,
 		rt73usb_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		TXD_DESC_SIZE) ||
 	    rt73usb_alloc_dma_ring(rt2x00dev, RING_BEACON,
 		rt73usb_beacondone, BEACON_ENTRIES, MGMT_FRAME_SIZE,
-		sizeof(struct txd)) ) {
+		TXD_DESC_SIZE)) {
 		return -ENOMEM;
 	}
 
@@ -1181,7 +1211,7 @@ static void rt73usb_init_rxring(struct rt2x00_dev *rt2x00dev,
 	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++) {
-		urb = rt2x00usb_urb(&ring->entry[i]);
+		urb = rt2x00_urb(&ring->entry[i]);
 
 		urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
 		urb->transfer_dma = ring->entry[i].data_dma;
@@ -1208,7 +1238,7 @@ static void rt73usb_init_txring(struct rt2x00_dev *rt2x00dev,
 	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++) {
-		urb = rt2x00usb_urb(&ring->entry[i]);
+		urb = rt2x00_urb(&ring->entry[i]);
 
 		urb->transfer_flags |= URB_NO_TRANSFER_DMA_MAP;
 		urb->transfer_dma = ring->entry[i].data_dma;
@@ -1514,7 +1544,7 @@ static int rt73usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 	ring = &rt2x00dev->ring[RING_RX];
 	for (i = 0; i < ring->stats.limit; i++) {
 		SET_FLAG(&ring->entry[i], ENTRY_OWNER_NIC);
-		usb_submit_urb(rt2x00usb_urb(&ring->entry[i]), GFP_ATOMIC);
+		usb_submit_urb(rt2x00_urb(&ring->entry[i]), GFP_ATOMIC);
 	}
 
 	/*
@@ -1570,31 +1600,31 @@ static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	ring = &rt2x00dev->ring[RING_RX];
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
 
 	ring = &rt2x00dev->ring[RING_AC_BK];
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
 
 	ring = &rt2x00dev->ring[RING_AC_BE];
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
 
 	ring = &rt2x00dev->ring[RING_AC_VI];
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
 
 	ring = &rt2x00dev->ring[RING_AC_VO];
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
 
 	ring = &rt2x00dev->ring[RING_PRIO];
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
 
 	ring = &rt2x00dev->ring[RING_BEACON];
 	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(rt2x00usb_urb(&ring->entry[i]));
+		usb_kill_urb(rt2x00_urb(&ring->entry[i]));
 }
 
 /*
@@ -1631,102 +1661,107 @@ static struct sk_buff* rt73usb_create_rts(struct rt2x00_dev *rt2x00dev,
  * TX descriptor initialization
  */
 static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct txd *txd, struct sk_buff *skb,
+	struct data_desc *txd, struct sk_buff *skb,
 	struct ieee80211_tx_control *control)
 {
 	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
 	struct data_ring *ring;
+	int tx_rate;
+	u32 word;
 	u32 length;
 	u32 residual;
 	u16 length_high;
 	u16 length_low;
-	u16 signal;
-	u16 service;
 	u16 frame_control;
+	u16 seq_ctrl;
+	char rts_frame;
+	char ofdm_rate;
+	char req_timestamp;
+	char more_frag;
+	char req_seq;
+	char ifs;
+	char queue;
+	u8 signal;
+	u8 service;
 	u8 bitrate;
-	int tx_rate;
 
 	/*
-	 * Check which rate should be used for this frame.
+	 * We require the ring structure this packet is being send to.
 	 */
-	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
-	if ((frame_control & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_RTS &&
-	    control->rts_cts_rate)
-		tx_rate = control->rts_cts_rate;
-	else
-		tx_rate = control->tx_rate;
-
-	rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 1);
-	rt2x00_set_field32(&txd->word0, TXD_W0_ACK,
-			   !(control->flags & IEEE80211_TXCTL_NO_ACK));
-
 	ring = rt2x00_get_ring(rt2x00dev, control->queue);
 	if (unlikely(!ring))
 		return;
 
-	if (control->queue == IEEE80211_TX_QUEUE_BEACON)
-		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 1);
-	else
-		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 0);
+	/*
+	 * Read required fields from ieee80211 header.
+	 */
+	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
+	seq_ctrl = le16_to_cpu(ieee80211hdr->seq_ctrl);
 
 	/*
-	 * Set IFS to IFS_SIFS when the this is not the first fragment,
+	 * Check if this frame is a RTS frame.
+	 */
+	rts_frame = is_rts_frame(frame_control);
+
+	/*
+	 * Check which rate should be used for this frame.
+	 */
+	if (rts_frame && control->rts_cts_rate)
+		tx_rate = control->rts_cts_rate;
+	else
+		tx_rate = control->tx_rate;
+
+	/*
+	 * Are we working with OFDM rates.
+	 */
+	ofdm_rate = !!(DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) &
+		       DEV_OFDM_RATE);
+
+	/*
+	 * Check if more fragments will follow this frame.
+	 */
+	more_frag = !!(ieee80211_get_morefrag(ieee80211hdr));
+
+	/*
+	 * Check if we require to enable the hw sequence counter.
+	 */
+	req_seq = !!(rt2x00_require_sequence(ieee80211hdr));
+
+	/*
+	 * Beacons and probe responses require the tsf timestamp
+	 * to be inserted into the frame.
+	 */
+	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
+		  	   control->pkt_type == PKT_PROBE_RESP);
+
+	/*
+	 * Determine with what IFS priority this frame should be send.
+	 * Set ifs to IFS_SIFS when the this is not the first fragment,
 	 * or this fragment came after RTS/CTS.
 	 */
-	if (((le16_to_cpu(ieee80211hdr->seq_ctrl) & IEEE80211_SCTL_FRAG) > 0) ||
-	    (control->flags & IEEE80211_TXCTL_USE_RTS_CTS))
-		rt2x00_set_field32(&txd->word0, TXD_W0_IFS, IFS_SIFS);
+	if (((seq_ctrl & IEEE80211_SCTL_FRAG) > 0) || rts_frame)
+		ifs = IFS_SIFS;
 	else
-		rt2x00_set_field32(&txd->word0, TXD_W0_IFS, IFS_BACKOFF);
+		ifs = IFS_BACKOFF;
 
 	/*
-	 * TODO: How can we determine if we want long retry or short retry?
+	 * Determine queue identification number.
 	 */
-	rt2x00_set_field32(&txd->word0, TXD_W0_RETRY_MODE, 0);
-
-	if (ieee80211_get_morefrag(ieee80211hdr))
-		rt2x00_set_field32(&txd->word0, TXD_W0_MORE_FRAG, 1);
+	if (control->queue < rt2x00dev->hw->queues)
+		queue = control->queue;
 	else
-		rt2x00_set_field32(&txd->word0, TXD_W0_MORE_FRAG, 0);
-
-	rt2x00_set_field32(&txd->word0, TXD_W0_DATABYTE_COUNT, skb->len);
-
-	if (control->queue == IEEE80211_TX_QUEUE_BEACON)
-		rt2x00_set_field32(&txd->word1,
-			TXD_W1_HOST_Q_ID, 15);
-	else if (control->queue == IEEE80211_TX_QUEUE_SVP)
-		rt2x00_set_field32(&txd->word1,
-			TXD_W1_HOST_Q_ID, 13);
-	else
-		rt2x00_set_field32(&txd->word1,
-			TXD_W1_HOST_Q_ID, control->queue);
-
-	if (rt2x00_require_sequence(ieee80211hdr))
-		rt2x00_set_field32(&txd->word1, TXD_W1_HW_SEQUENCE, 1);
-	else
-		rt2x00_set_field32(&txd->word1, TXD_W1_HW_SEQUENCE, 0);
-
-	rt2x00_set_field32(&txd->word1, TXD_W1_AIFSN, ring->tx_params.aifs);
-	rt2x00_set_field32(&txd->word1, TXD_W1_CWMIN, ring->tx_params.cw_min);
-	rt2x00_set_field32(&txd->word1, TXD_W1_CWMAX, ring->tx_params.cw_max);
-
-	rt2x00_set_field32(&txd->word5, TXD_W5_TX_POWER,
-		TXPOWER_TO_DEV(control->power_level));
+		queue = 15;
 
 	/*
 	 * Add 4 bytes for FCS.
 	 */
-	length = skb->len + 4;
+	length = skb->len + FCS_LEN;
 
 	/*
-	 * Check if we are working with an OFDM rate.
+	 * How the length should be processed depends
+	 * on if we are working with OFDM rates or not.
 	 */
-	if (DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) & DEV_OFDM_RATE) {
-		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 1);
-
-		/*
-		 * Convert length to microseconds.
-		 */
+	if (ofdm_rate) {
 		residual = 0;
 		length_high = (length >> 6) & 0x3f;
 		length_low = (length & 0x3f);
@@ -1734,8 +1769,9 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	} else {
 		bitrate = DEVICE_GET_RATE_FIELD(tx_rate, RATE);
 
-		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 0);
-
+		/*
+		 * Convert length to microseconds.
+		 */
 		residual = get_duration_res(length, bitrate);
 		length = get_duration(length, bitrate);
 
@@ -1746,24 +1782,55 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		length_low = length & 0xff;
 	}
 
-	signal = 0x8500 | DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
+	/*
+	 * Create the signal and service values.
+	 */
+	signal = DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
 	if (DEVICE_GET_RATE_FIELD(tx_rate, PREAMBLE))
-		signal |= 0x0008;
+		signal |= 0x08;
 
 	service = 0x04;
 	if (residual <= (8 % 11))
 		service |= 0x80;
 
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_SIGNAL, signal);
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_SERVICE, service);
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_LENGTH_LOW, length_low);
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_LENGTH_HIGH, length_high);
-
 	/*
-	 * Set this last, after this the device can start
-	 * transmitting the packet.
+	 * Start writing the descriptor words.
 	 */
-	rt2x00_set_field32(&txd->word5, TXD_W5_WAITING_DMA_DONE_INT, 1);
+	rt2x00_desc_read(txd, 1, &word);
+	rt2x00_set_field32(&word, TXD_W1_HOST_Q_ID, queue);
+	rt2x00_set_field32(&word, TXD_W1_AIFSN, ring->tx_params.aifs);
+	rt2x00_set_field32(&word, TXD_W1_CWMIN, ring->tx_params.cw_min);
+	rt2x00_set_field32(&word, TXD_W1_CWMAX, ring->tx_params.cw_max);
+	rt2x00_set_field32(&word, TXD_W1_IV_OFFSET, IEEE80211_HEADER);
+	rt2x00_set_field32(&word, TXD_W1_HW_SEQUENCE, req_seq);
+	rt2x00_desc_write(txd, 1, word);
+
+	rt2x00_desc_read(txd, 2, &word);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SIGNAL, signal);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SERVICE, service);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_LOW, length_low);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_HIGH, length_high);
+	rt2x00_desc_write(txd, 2, word);
+
+	rt2x00_desc_read(txd, 5, &word);
+	rt2x00_set_field32(&word, TXD_W5_TX_POWER,
+		TXPOWER_TO_DEV(control->power_level));
+	rt2x00_set_field32(&word, TXD_W5_WAITING_DMA_DONE_INT, 1);
+	rt2x00_desc_write(txd, 5, word);
+
+	rt2x00_desc_read(txd, 0, &word);
+	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
+	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG, more_frag);
+	rt2x00_set_field32(&word, TXD_W0_ACK,
+		!(control->flags & IEEE80211_TXCTL_NO_ACK));
+	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP, req_timestamp);
+	rt2x00_set_field32(&word, TXD_W0_OFDM, ofdm_rate);
+	rt2x00_set_field32(&word, TXD_W0_IFS, ifs);
+	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
+	rt2x00_set_field32(&word, TXD_W0_TKIP_MIC, 0);
+	rt2x00_set_field32(&word, TXD_W0_DATABYTE_COUNT, skb->len);
+	rt2x00_set_field32(&word, TXD_W0_CIPHER_ALG, CIPHER_NONE);
+	rt2x00_desc_write(txd, 0, word);
 }
 
 /*
@@ -1793,8 +1860,10 @@ static void rt73usb_rxdone(void *data)
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry *entry;
 	struct sk_buff *skb;
-	struct rxd *rxd;
+	struct data_desc *rxd;
 	struct urb *urb;
+	u32 word0;
+	u32 word1;
 	u16 size;
 	u8 rssi_count;
 	char total_rssi;
@@ -1807,8 +1876,10 @@ static void rt73usb_rxdone(void *data)
 
 	while (1) {
 		entry = rt2x00_get_data_entry(ring);
-		rxd = rt2x00usb_rxdesc_addr(entry);
-		urb = rt2x00usb_urb(entry);
+		rxd = rt2x00_desc_addr(entry);
+		urb = rt2x00_urb(entry);
+		rt2x00_desc_read(rxd, 0, &word0);
+		rt2x00_desc_read(rxd, 1, &word1);
 
 		if (GET_FLAG(entry, ENTRY_OWNER_NIC))
 			break;
@@ -1823,14 +1894,14 @@ static void rt73usb_rxdone(void *data)
 			continue;
 		}
 
-		size = rt2x00_get_field32(rxd->word0, RXD_W0_DATABYTE_COUNT);
+		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
 
 		/*
 		 * TODO: Don't we need to keep statistics
 		 * updated about events like CRC and physical errors?
 		 */
-		if (!rt2x00_get_field32(rxd->word0, RXD_W0_CRC) &&
-		    !rt2x00_get_field32(rxd->word0, RXD_W0_CIPHER_ERROR)) {
+		if (!rt2x00_get_field32(word0, RXD_W0_CRC) &&
+		    !rt2x00_get_field32(word0, RXD_W0_CIPHER_ERROR)) {
 			skb = dev_alloc_skb(size + NET_IP_ALIGN);
 			if (!skb)
 				break;
@@ -1838,10 +1909,10 @@ static void rt73usb_rxdone(void *data)
 			skb_reserve(skb, NET_IP_ALIGN);
 
 			memcpy(skb_put(skb, size),
-				rt2x00usb_rxdata_addr(entry), size);
+				rt2x00_data_addr(entry), size);
 
 			rt2x00dev->rx_params.ssi =
-				rt2x00_get_field32(rxd->word1, RXD_W1_RSSI);
+				rt2x00_get_field32(word1, RXD_W1_RSSI);
 
 /* FIXME: The following set of assignments supply additional data for wireless statistics. The
 	  necessary quantities are (1) the "noise" value in dBm, and (2) the "signal" value in dBm.
@@ -1881,8 +1952,9 @@ static void rt73usb_txdone(void *data)
 	struct data_ring *ring = data;
 	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
 	struct data_entry *entry;
-	struct txd *txd;
+	struct data_desc *txd;
 	struct urb *urb;
+	u32 word;
 	int ack;
 	int ring_full;
 
@@ -1893,13 +1965,14 @@ static void rt73usb_txdone(void *data)
 
 	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
-		txd = rt2x00usb_txdesc_addr(entry);
-		urb = rt2x00usb_urb(entry);
+		txd = rt2x00_desc_addr(entry);
+		urb = rt2x00_urb(entry);
+		rt2x00_desc_read(txd, 0, &word);
 
 		if (GET_FLAG(entry, ENTRY_OWNER_NIC))
 			break;
 
-		ack = rt2x00_get_field32(txd->word0, TXD_W0_ACK);
+		ack = rt2x00_get_field32(word, TXD_W0_ACK);
 
 		entry->tx_status.flags = 0;
 		/*
@@ -1988,7 +2061,7 @@ static int rt73usb_tx(struct net_device *net_dev,
 		interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
 	struct data_ring *ring;
 	struct data_entry *entry;
-	struct txd *txd;
+	struct data_desc *txd;
 	struct sk_buff *skb_rts;
 	u16 frame_control;
 	int res;
@@ -2032,7 +2105,7 @@ static int rt73usb_tx(struct net_device *net_dev,
 	}
 
 	entry = rt2x00_get_data_entry(ring);
-	txd = rt2x00usb_txdesc_addr(entry);
+	txd = rt2x00_desc_addr(entry);
 
 	if (GET_FLAG(entry, ENTRY_OWNER_NIC)) {
 		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
@@ -2042,7 +2115,7 @@ static int rt73usb_tx(struct net_device *net_dev,
 		return NETDEV_TX_BUSY;
 	}
 
-	memcpy(rt2x00usb_txdata_addr(entry), skb->data, skb->len);
+	memcpy(rt2x00_data_addr(entry), skb->data, skb->len);
 	rt73usb_write_tx_desc(rt2x00dev, txd, skb, control);
 	memcpy(&entry->tx_status.control, control, sizeof(*control));
 	if (((frame_control & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_CTL) &&
@@ -2052,14 +2125,14 @@ static int rt73usb_tx(struct net_device *net_dev,
 
 	SET_FLAG(entry, ENTRY_OWNER_NIC);
 	usb_fill_bulk_urb(
-		rt2x00usb_urb(entry),
+		rt2x00_urb(entry),
 		usb_dev,
 		usb_sndbulkpipe(usb_dev, 1),
 		entry->data_addr,
 		skb->len + ring->desc_size,
 		rt73usb_interrupt,
 		entry);
-	usb_submit_urb(rt2x00usb_urb(entry), GFP_ATOMIC);
+	usb_submit_urb(rt2x00_urb(entry), GFP_ATOMIC);
 
 	rt2x00_ring_index_inc(ring);
 
@@ -2489,20 +2562,20 @@ static int rt73usb_beacon_update(struct net_device *net_dev,
 	 */
 	control->queue = IEEE80211_TX_QUEUE_BEACON;
 
-	memcpy(rt2x00usb_txdata_addr(entry), skb->data, skb->len);
+	memcpy(rt2x00_data_addr(entry), skb->data, skb->len);
 	rt73usb_write_tx_desc(rt2x00dev,
-		rt2x00usb_txdesc_addr(entry), skb, control);
+		rt2x00_desc_addr(entry), skb, control);
 
 	SET_FLAG(entry, ENTRY_OWNER_NIC);
 	usb_fill_bulk_urb(
-		rt2x00usb_urb(entry),
+		rt2x00_urb(entry),
 		usb_dev,
 		usb_sndbulkpipe(usb_dev, 1),
 		entry->data_addr,
 		skb->len + rt2x00dev->ring[RING_BEACON].desc_size,
 		rt73usb_interrupt,
 		entry);
-	usb_submit_urb(rt2x00usb_urb(entry), GFP_ATOMIC);
+	usb_submit_urb(rt2x00_urb(entry), GFP_ATOMIC);
 
 	return 0;
 }

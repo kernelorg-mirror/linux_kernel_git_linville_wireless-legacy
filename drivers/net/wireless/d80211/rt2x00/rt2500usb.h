@@ -556,14 +556,18 @@
 #define EEPROM_TXPOWER_2		FIELD16(0xff00)
 
 /*
- * Ring defines and data structures.
+ * DMA descriptor defines.
  */
+#define TXD_DESC_SIZE			( 5 * sizeof(struct data_desc) )
+#define RXD_DESC_SIZE			( 4 * sizeof(struct data_desc) )
 
 /*
  * TX descriptor format for TX, PRIO, ATIM and Beacon Ring.
  */
-struct txd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define TXD_W0_PACKET_ID		FIELD32(0x0000000f)
 #define TXD_W0_RETRY_LIMIT		FIELD32(0x000000f0)
 #define TXD_W0_MORE_FRAG		FIELD32(0x00000100)
@@ -576,30 +580,39 @@ struct txd {
 #define TXD_W0_CIPHER			FIELD32(0x20000000)
 #define TXD_W0_KEY_ID			FIELD32(0xc0000000)
 
-	__le32 word1;
+/*
+ * Word1
+ */
 #define TXD_W1_IV_OFFSET		FIELD32(0x0000003f)
 #define TXD_W1_AIFS			FIELD32(0x000000c0)
 #define TXD_W1_CWMIN			FIELD32(0x00000f00)
 #define TXD_W1_CWMAX			FIELD32(0x0000f000)
 
-	__le32 word2;
+/*
+ * Word2: PLCP information
+ */
 #define TXD_W2_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W2_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W2_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W2_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32 word3;
+/*
+ * Word3
+ */
 #define TXD_W3_IV			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define TXD_W4_EIV			FIELD32(0xffffffff)
-} __attribute__ ((packed));
 
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000002)
 #define RXD_W0_MULTICAST		FIELD32(0x00000004)
 #define RXD_W0_BROADCAST		FIELD32(0x00000008)
@@ -611,16 +624,21 @@ struct rxd {
 #define RXD_W0_CI_ERROR			FIELD32(0x00000200)
 #define RXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 
-	__le32 word1;
-#define RXD_W1_SIGNAL			FIELD32(0x000000ff)
-#define RXD_W1_RSSI			FIELD32(0x0000ff00)
+/*
+ * Word1
+ */
+#define RXD_W1_RSSI			FIELD32(0x000000ff)
+#define RXD_W1_SIGNAL			FIELD32(0x0000ff00)
 
-	__le32 word2;
+/*
+ * Word2
+ */
 #define RXD_W2_IV			FIELD32(0xffffffff)
 
-	__le32 word3;
+/*
+ * Word3
+ */
 #define RXD_W3_EIV			FIELD32(0xffffffff)
-} __attribute__ ((packed));
 
 /*
  * TX ring index number for rt2x00_usb structure.
@@ -634,37 +652,6 @@ enum ring_index {
 	RING_NUM = 5,
 	RING_NUM_TX = 2,
 };
-
-/*
- * The location of the descriptor is variating and depends
- * on the fact if it is a TX or RX ring and the length of the packet.
- * We need some small handlers to properly access the descriptors.
- */
-static inline struct urb* rt2x00usb_urb(struct data_entry *entry)
-{
-	return (struct urb*)entry->priv;
-}
-
-static inline void* rt2x00usb_rxdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
-
-static inline void* rt2x00usb_rxdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr +
-		(rt2x00usb_urb(entry)->actual_length - entry->ring->desc_size);
-}
-
-static inline void* rt2x00usb_txdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr + entry->ring->desc_size;
-}
-
-static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value

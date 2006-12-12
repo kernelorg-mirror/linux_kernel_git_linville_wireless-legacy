@@ -744,15 +744,17 @@ struct hw_pairwise_ta_entry {
 #define EEPROM_TXPOWER_A_2		FIELD16(0xff00)
 
 /*
- * Ring defines and data structures.
+ * DMA descriptor defines.
  */
+#define TXD_DESC_SIZE			( 6 * sizeof(struct data_desc) )
+#define RXD_DESC_SIZE			( 6 * sizeof(struct data_desc) )
 
 /*
  * TX descriptor format for TX, PRIO and Beacon Ring.
  */
-struct txd {
+
 /*
- * WORD0
+ * Word0
  * BURST: Next frame belongs to same "burst" event.
  * TKIP_MIC: ASIC appends TKIP MIC if TKIP is used.
  * KEY_TABLE: Use per-client pairwise KEY table.
@@ -764,7 +766,6 @@ struct txd {
  * 12~15 to shared KEY table 3 (BSS3).
  * BURST2: For backward compatibility, set to same value as BURST.
  */
-	__le32 word0;
 #define TXD_W0_BURST			FIELD32(0x00000001)
 #define TXD_W0_VALID			FIELD32(0x00000002)
 #define TXD_W0_MORE_FRAG		FIELD32(0x00000004)
@@ -781,12 +782,11 @@ struct txd {
 #define TXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
 /*
- * WORD1
+ * Word1
  * HOST_Q_ID: EDCA/HCCA queue ID.
  * HW_SEQUENCE: MAC overwrites the frame sequence number.
  * BUFFER_COUNT: Number of buffers in this TXD.
  */
-	__le32 word1;
 #define TXD_W1_HOST_Q_ID		FIELD32(0x0000000f)
 #define TXD_W1_AIFSN			FIELD32(0x000000f0)
 #define TXD_W1_CWMIN			FIELD32(0x00000f00)
@@ -795,42 +795,45 @@ struct txd {
 #define TXD_W1_HW_SEQUENCE		FIELD32(0x10000000)
 #define TXD_W1_BUFFER_COUNT		FIELD32(0xe0000000)
 
-	__le32 word2;
+/*
+ * Word2: PLCP information
+ */
 #define TXD_W2_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W2_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W2_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W2_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32 word3;
+/*
+ * Word3
+ */
 #define TXD_W3_IV			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define TXD_W4_EIV			FIELD32(0xffffffff)
 
 /*
- * WORD5
+ * Word5
  * FRAME_OFFSET: Frame start offset inside ASIC TXFIFO (after TXINFO field).
  * PACKET_ID: Driver assigned packet ID to categorize TXResult in interrupt.
  * WAITING_DMA_DONE_INT: TXD been filled with data
  * and waiting for TxDoneISR housekeeping.
  */
-	__le32 word5;
 #define TXD_W5_FRAME_OFFSET		FIELD32(0x000000ff)
 #define TXD_W5_PACKET_ID		FIELD32(0x0000ff00)
 #define TXD_W5_TX_POWER			FIELD32(0x00ff0000)
 #define TXD_W5_WAITING_DMA_DONE_INT	FIELD32(0x01000000)
-} __attribute__ ((packed));
 
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd {
+
 /*
- * WORD0
+ * Word0
  * CIPHER_ERROR: 1:ICV error, 2:MIC error, 3:invalid key.
  * KEY_INDEX: Decryption key actually used.
  */
-	__le32 word0;
 #define RXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define RXD_W0_DROP			FIELD32(0x00000002)
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000004)
@@ -846,29 +849,28 @@ struct rxd {
 
 /*
  * WORD1
- * PLCP_SIGNAL: RX raw data rate reported by BBP.
- * PLCP_RSSI: RSSI reported by BBP.
+ * SIGNAL: RX raw data rate reported by BBP.
+ * RSSI: RSSI reported by BBP.
  */
-	__le32 word1;
 #define RXD_W1_SIGNAL			FIELD32(0x000000ff)
 #define RXD_W1_RSSI			FIELD32(0x0000ff00)
 #define RXD_W1_FRAME_OFFSET		FIELD32(0x7f000000)
 
 /*
- * WORD2
+ * Word2
  * IV: Received IV of originally encrypted.
  */
-	__le32 word2;
 #define RXD_W2_IV			FIELD32(0xffffffff)
 
 /*
- * WORD3
+ * Word3
  * EIV: Received EIV of originally encrypted.
  */
-	__le32 word3;
 #define RXD_W3_EIV			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define RXD_W4_RESERVED			FIELD32(0xffffffff)
 
 /*
@@ -877,9 +879,11 @@ struct rxd {
  * The following fields are for DMA block and HOST usage only.
  * Can't be touched by ASIC MAC block.
  */
-	__le32 word5;
+
+/*
+ * Word5
+ */
 #define RXD_W5_RESERVED			FIELD32(0xffffffff)
-} __attribute__ ((packed));
 
 /*
  * TX ring index number for rt2x00_usb structure.
@@ -895,36 +899,6 @@ enum ring_index {
 	RING_NUM = 7,
 	RING_NUM_TX = 5,
 };
-
-/*
- * The location of the descriptor is variating and depends
- * on the fact if it is a TX or RX ring and the length of the packet.
- * We need some small handlers to properly access the descriptors.
- */
-static inline struct urb* rt2x00usb_urb(struct data_entry *entry)
-{
-	return (struct urb*)entry->priv;
-}
-
-static inline void* rt2x00usb_rxdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr + entry->ring->desc_size;
-}
-
-static inline void* rt2x00usb_rxdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
-
-static inline void* rt2x00usb_txdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr + entry->ring->desc_size;
-}
-
-static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value

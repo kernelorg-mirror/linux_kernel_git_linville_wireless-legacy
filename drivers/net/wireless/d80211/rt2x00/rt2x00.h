@@ -120,6 +120,13 @@ static int rt2x00_debug_level = 0;
 #define SHORT_SLOT_TIME		9
 
 /*
+ * IEEE802.11 header defines
+ */
+#define is_rts_frame(__fc) \
+	( !!((((__fc) &  IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_CTL) && \
+	     (((__fc) &  IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_RTS)) )
+
+/*
  * TX result flags.
  */
 enum TX_STATUS {
@@ -480,6 +487,20 @@ static inline char* rt2x00_fw(const struct rt2x00_chip *chipset)
 {
 	return chipset->fw_h + "." + chipset->fw_l;
 }
+
+/*
+ * data_desc
+ * Each data entry also contains a descriptor which is used by the
+ * device to determine what should be done with the packet and
+ * what the current status is.
+ * This structure is greatly simplified, but the descriptors
+ * are basically a list of little endian 32 bit values.
+ * Make the array by default 1 word big, this will allow us
+ * to use sizeof() correctly.
+ */
+struct data_desc {
+	__le32 word[1];
+};
 
 /*
  * data_entry

@@ -1001,14 +1001,18 @@
 #define EEPROM_TXPOWER_2		FIELD16(0xff00)
 
 /*
- * DMA ring defines and data structures.
+ * DMA descriptor defines.
  */
+#define TXD_DESC_SIZE			( 11 * sizeof(struct data_desc) )
+#define RXD_DESC_SIZE			( 11 * sizeof(struct data_desc) )
 
 /*
  * TX descriptor format for TX, PRIO, ATIM and Beacon Ring.
  */
-struct txd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define TXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define TXD_W0_VALID			FIELD32(0x00000002)
 #define TXD_W0_RESULT			FIELD32(0x0000001c)
@@ -1023,49 +1027,58 @@ struct txd {
 #define TXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 #define TXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
-	__le32 word1;
+/*
+ * Word1
+ */
 #define TXD_W1_BUFFER_ADDRESS		FIELD32(0xffffffff)
 
-	__le32 word2;
+/*
+ * Word2
+ */
 #define TXD_W2_IV_OFFSET		FIELD32(0x0000003f)
 #define TXD_W2_AIFS			FIELD32(0x000000c0)
 #define TXD_W2_CWMIN			FIELD32(0x00000f00)
 #define TXD_W2_CWMAX			FIELD32(0x0000f000)
 
-	__le32 word3;
+/*
+ * Word3: PLCP information
+ */
 #define TXD_W3_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W3_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W3_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W3_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define TXD_W4_IV			FIELD32(0xffffffff)
 
-	__le32 word5;
+/*
+ * Word5
+ */
 #define TXD_W5_EIV			FIELD32(0xffffffff)
 
-	__le32 word6;
+/*
+ * Word6-9: Key
+ */
 #define TXD_W6_KEY			FIELD32(0xffffffff)
-
-	__le32 word7;
 #define TXD_W7_KEY			FIELD32(0xffffffff)
-
-	__le32 word8;
 #define TXD_W8_KEY			FIELD32(0xffffffff)
-
-	__le32 word9;
 #define TXD_W9_KEY			FIELD32(0xffffffff)
 
-	__le32 word10;
+/*
+ * Word10
+ */
 #define TXD_W10_RTS			FIELD32(0x00000001)
 #define TXD_W10_TX_RATE			FIELD32(0x000000fe)
-} __attribute__ ((packed));
 
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define RXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000002)
 #define RXD_W0_MULTICAST		FIELD32(0x00000004)
@@ -1080,38 +1093,45 @@ struct rxd {
 #define RXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 #define RXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
-	__le32 word1;
+/*
+ * Word1
+ */
 #define RXD_W1_BUFFER_ADDRESS		FIELD32(0xffffffff)
 
-	__le32 word2;
-#define RXD_W2_BBR0			FIELD32(0x000000ff)
+/*
+ * Word2
+ */
+#define RXD_W2_SIGNAL			FIELD32(0x000000ff)
 #define RXD_W2_RSSI			FIELD32(0x0000ff00)
 #define RXD_W2_TA			FIELD32(0xffff0000)
 
-	__le32 word3;
+/*
+ * Word3
+ */
 #define RXD_W3_TA			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define RXD_W4_IV			FIELD32(0xffffffff)
 
-	__le32 word5;
+/*
+ * Word5
+ */
 #define RXD_W5_EIV			FIELD32(0xffffffff)
 
-	__le32 word6;
+/*
+ * Word6-9: Key
+ */
 #define RXD_W6_KEY			FIELD32(0xffffffff)
-
-	__le32 word7;
 #define RXD_W7_KEY			FIELD32(0xffffffff)
-
-	__le32 word8;
 #define RXD_W8_KEY			FIELD32(0xffffffff)
-
-	__le32 word9;
 #define RXD_W9_KEY			FIELD32(0xffffffff)
 
-	__le32 word10;
+/*
+ * Word10
+ */
 #define RXD_W10_DROP			FIELD32(0x00000001)
-} __attribute__ ((packed));
 
 /*
  * TX ring index number for rt2x00_pci structure.
@@ -1125,20 +1145,6 @@ enum ring_index {
 	RING_NUM = 5,
 	RING_NUM_TX = 2,
 };
-
-/*
- * Small handlers to determine the descriptor and
- * data address within each entry.
- */
-static inline void* rt2x00pci_data_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
-
-static inline void* rt2x00pci_desc_addr(struct data_entry *entry)
-{
-	return entry->priv;
-}
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value
