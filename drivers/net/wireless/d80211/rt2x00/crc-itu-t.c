@@ -1,33 +1,21 @@
 /*
-	Copyright (C) 2004 - 2006 rt2x00 SourceForge Project
-	<http://rt2x00.serialmonkey.com>
-
-	This program is free software; you can redistribute it and/or modify
-	it under the terms of the GNU General Public License as published by
-	the Free Software Foundation; either version 2 of the License, or
-	(at your option) any later version.
-
-	This program is distributed in the hope that it will be useful,
-	but WITHOUT ANY WARRANTY; without even the implied warranty of
-	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-	GNU General Public License for more details.
-
-	You should have received a copy of the GNU General Public License
-	along with this program; if not, write to the
-	Free Software Foundation, Inc.,
-	59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+ *	crc-itu-t.c
+ *
+ * This source code is licensed under the GNU General Public License,
+ * Version 2. See the file COPYING for more details.
  */
 
-/*
-	Module: rt2x00
-	Abstract: rt2x00 CRC implementation for firmware validation.
-	Supported chipsets: rt2561, rt2561s, rt2661 & rt2573
- */
+#include <linux/types.h>
+#include <linux/module.h>
 
-#ifndef RT2X00CRC_H
-#define RT2X00CRC_H
+#include "crc-itu-t.h"
 
-static const u16 rt2x00crc_table[256] = {
+MODULE_AUTHOR("http://rt2x00.serialmonkey.com");
+MODULE_DESCRIPTION("CRC ITU-T V.41 calculations");
+MODULE_LICENSE("GPL");
+
+/** CRC table for the CRC ITU-T V.41 0x0x1021 (x^16 + x^12 + x^15 + 1) */
+const u16 crc_itu_t_table[256] = {
 	0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50a5, 0x60c6, 0x70e7,
 	0x8108, 0x9129, 0xa14a, 0xb16b, 0xc18c, 0xd1ad, 0xe1ce, 0xf1ef,
 	0x1231, 0x0210, 0x3273, 0x2252, 0x52b5, 0x4294, 0x72f7, 0x62d6,
@@ -61,22 +49,18 @@ static const u16 rt2x00crc_table[256] = {
 	0xef1f, 0xff3e, 0xcf5d, 0xdf7c, 0xaf9b, 0xbfba, 0x8fd9, 0x9ff8,
 	0x6e17, 0x7e36, 0x4e55, 0x5e74, 0x2e93, 0x3eb2, 0x0ed1, 0x1ef0
 };
+EXPORT_SYMBOL(crc_itu_t_table);
 
-static inline u16
-rt2x00crc_byte(u16 crc, const u8 data)
-{
-	return (crc << 8) ^ rt2x00crc_table[((crc >> 8) ^ data) & 0xff];
-}
-
-/*
- * Compute the rt2x00 CRC for the data buffer
+/**
+ * crc_itu_t - Compute the CRC-ITU-T for the data buffer
+ * @crc: previous CRC value
+ * @buffer: data pointer
+ * @len: number of bytes in the buffer
  */
-static inline u16
-rt2x00crc(u16 crc, const u8 *buffer, size_t len)
+u16 crc_itu_t(u16 crc, const u8 *buffer, size_t len)
 {
 	while (len--)
-		crc = rt2x00crc_byte(crc, *buffer++);
+		crc = crc_itu_t_byte(crc, *buffer++);
 	return crc;
 }
-
-#endif /* RT2X00CRC_H */
+EXPORT_SYMBOL(crc_itu_t);

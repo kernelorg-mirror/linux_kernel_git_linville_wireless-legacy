@@ -50,6 +50,11 @@
 #define RT2560_VERSION_D		4
 
 /*
+ * Max RSSI value, required for RSSI <-> dBm conversion.
+ */
+#define MAX_RX_SSI			120
+
+/*
  * Register layout information.
  */
 #define CSR_REG_BASE			0x0000
@@ -1001,14 +1006,24 @@
 #define EEPROM_TXPOWER_2		FIELD16(0xff00)
 
 /*
- * DMA ring defines and data structures.
+ * RSSI <-> dBm offset calibration
  */
+#define EEPROM_CALIBRATE_OFFSET		0x3e
+#define EEPROM_CALIBRATE_OFFSET_RSSI	FIELD16(0x00ff)
+
+/*
+ * DMA descriptor defines.
+ */
+#define TXD_DESC_SIZE			( 11 * sizeof(struct data_desc) )
+#define RXD_DESC_SIZE			( 11 * sizeof(struct data_desc) )
 
 /*
  * TX descriptor format for TX, PRIO, ATIM and Beacon Ring.
  */
-struct txd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define TXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define TXD_W0_VALID			FIELD32(0x00000002)
 #define TXD_W0_RESULT			FIELD32(0x0000001c)
@@ -1023,49 +1038,58 @@ struct txd {
 #define TXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 #define TXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
-	__le32 word1;
+/*
+ * Word1
+ */
 #define TXD_W1_BUFFER_ADDRESS		FIELD32(0xffffffff)
 
-	__le32 word2;
+/*
+ * Word2
+ */
 #define TXD_W2_IV_OFFSET		FIELD32(0x0000003f)
 #define TXD_W2_AIFS			FIELD32(0x000000c0)
 #define TXD_W2_CWMIN			FIELD32(0x00000f00)
 #define TXD_W2_CWMAX			FIELD32(0x0000f000)
 
-	__le32 word3;
+/*
+ * Word3: PLCP information
+ */
 #define TXD_W3_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W3_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W3_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W3_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define TXD_W4_IV			FIELD32(0xffffffff)
 
-	__le32 word5;
+/*
+ * Word5
+ */
 #define TXD_W5_EIV			FIELD32(0xffffffff)
 
-	__le32 word6;
+/*
+ * Word6-9: Key
+ */
 #define TXD_W6_KEY			FIELD32(0xffffffff)
-
-	__le32 word7;
 #define TXD_W7_KEY			FIELD32(0xffffffff)
-
-	__le32 word8;
 #define TXD_W8_KEY			FIELD32(0xffffffff)
-
-	__le32 word9;
 #define TXD_W9_KEY			FIELD32(0xffffffff)
 
-	__le32 word10;
+/*
+ * Word10
+ */
 #define TXD_W10_RTS			FIELD32(0x00000001)
 #define TXD_W10_TX_RATE			FIELD32(0x000000fe)
-} __attribute__ ((packed));
 
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define RXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000002)
 #define RXD_W0_MULTICAST		FIELD32(0x00000004)
@@ -1080,41 +1104,48 @@ struct rxd {
 #define RXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 #define RXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
-	__le32 word1;
+/*
+ * Word1
+ */
 #define RXD_W1_BUFFER_ADDRESS		FIELD32(0xffffffff)
 
-	__le32 word2;
-#define RXD_W2_BBR0			FIELD32(0x000000ff)
+/*
+ * Word2
+ */
+#define RXD_W2_SIGNAL			FIELD32(0x000000ff)
 #define RXD_W2_RSSI			FIELD32(0x0000ff00)
 #define RXD_W2_TA			FIELD32(0xffff0000)
 
-	__le32 word3;
+/*
+ * Word3
+ */
 #define RXD_W3_TA			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define RXD_W4_IV			FIELD32(0xffffffff)
 
-	__le32 word5;
+/*
+ * Word5
+ */
 #define RXD_W5_EIV			FIELD32(0xffffffff)
 
-	__le32 word6;
+/*
+ * Word6-9: Key
+ */
 #define RXD_W6_KEY			FIELD32(0xffffffff)
-
-	__le32 word7;
 #define RXD_W7_KEY			FIELD32(0xffffffff)
-
-	__le32 word8;
 #define RXD_W8_KEY			FIELD32(0xffffffff)
-
-	__le32 word9;
 #define RXD_W9_KEY			FIELD32(0xffffffff)
 
-	__le32 word10;
+/*
+ * Word10
+ */
 #define RXD_W10_DROP			FIELD32(0x00000001)
-} __attribute__ ((packed));
 
 /*
- * TX ring index number for rt2x00_pci structure.
+ * TX ring index number for rt2x00_dev structure.
  */
 enum ring_index {
 	RING_PRIO = 0,
@@ -1125,20 +1156,6 @@ enum ring_index {
 	RING_NUM = 5,
 	RING_NUM_TX = 2,
 };
-
-/*
- * Small handlers to determine the descriptor and
- * data address within each entry.
- */
-static inline void* rt2x00pci_data_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
-
-static inline void* rt2x00pci_desc_addr(struct data_entry *entry)
-{
-	return entry->priv;
-}
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value
@@ -1163,34 +1180,42 @@ static inline void* rt2x00pci_desc_addr(struct data_entry *entry)
 /*
  * IEEE stack callback functions declarations.
  */
-static int rt2500pci_tx(struct net_device *net_dev,
+static int rt2500pci_tx(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
-static int rt2500pci_reset(struct net_device *net_dev);
-static int rt2500pci_add_interface(struct net_device *net_dev,
+static int rt2500pci_reset(struct ieee80211_hw *hw);
+static int rt2500pci_add_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf);
-static void rt2500pci_remove_interface(struct net_device *net_dev,
+static void rt2500pci_remove_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf);
-static int rt2500pci_config(struct net_device *net_dev,
+static int rt2500pci_config(struct ieee80211_hw *hw,
 	struct ieee80211_conf *conf);
-static int rt2500pci_config_interface(struct net_device *net_dev, int if_id,
+static int rt2500pci_config_interface(struct ieee80211_hw *hw, int if_id,
 	struct ieee80211_if_conf *conf);
-static void rt2500pci_set_multicast_list(struct net_device *net_dev,
+static void rt2500pci_set_multicast_list(struct ieee80211_hw *hw,
 	unsigned short flags, int mc_count);
-static int rt2500pci_passive_scan(struct net_device *net_dev,
+static int rt2500pci_passive_scan(struct ieee80211_hw *hw,
 	int state, struct ieee80211_scan_conf *conf);
-static int rt2500pci_get_stats(struct net_device *net_dev,
+static int rt2500pci_get_stats(struct ieee80211_hw *hw,
 	struct ieee80211_low_level_stats *stats);
-static int rt2500pci_set_retry_limit(struct net_device *net_dev,
+static int rt2500pci_set_retry_limit(struct ieee80211_hw *hw,
 	u32 short_retry, u32 long_retry);
-static int rt2500pci_conf_tx(struct net_device *net_dev,
+static int rt2500pci_conf_tx(struct ieee80211_hw *hw,
 	int queue, const struct ieee80211_tx_queue_params *params);
-static int rt2500pci_get_tx_stats(struct net_device *net_dev,
+static int rt2500pci_get_tx_stats(struct ieee80211_hw *hw,
 	struct ieee80211_tx_queue_stats *stats);
-static u64 rt2500pci_get_tsf(struct net_device *net_dev);
-static void rt2500pci_reset_tsf(struct net_device *net_dev);
-static int rt2500pci_beacon_update(struct net_device *net_dev,
+static u64 rt2500pci_get_tsf(struct ieee80211_hw *hw);
+static void rt2500pci_reset_tsf(struct ieee80211_hw *hw);
+static int rt2500pci_beacon_update(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
-static int rt2500pci_tx_last_beacon(struct net_device *net_dev);
+static int rt2500pci_tx_last_beacon(struct ieee80211_hw *hw);
+
+/*
+ * LED control functions.
+ */
+static void rt2500pci_enable_led(struct rt2x00_dev *rt2x00dev);
+static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev);
+static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev,
+	char activity);
 
 /*
  * Radio control functions.

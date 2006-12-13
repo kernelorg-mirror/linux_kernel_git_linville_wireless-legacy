@@ -469,6 +469,7 @@ static int p54u_upload_firmware_3887(struct ieee80211_hw *dev)
 		}
 
 		if (time_after(jiffies, timeout)) {
+			printk(KERN_ERR "prism54usb: firmware boot timed out!\n");
 			err = -ETIMEDOUT;
 			break;
 		}
@@ -638,8 +639,11 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 		memcpy(buf, data, block_len);
 
 		err = p54u_bulk_msg(priv, P54U_PIPE_DATA, buf, block_len);
-		if (err)
+		if (err) {
+			printk(KERN_ERR "prism54usb: firmware block upload "
+			       "failed\n");
 			goto fail;
+		}
 
 		P54U_WRITE(NET2280_DEV_U32, &devreg->direct_mem_base,
 			   __constant_cpu_to_le32(0xc0000f00));
@@ -668,8 +672,11 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 		P54U_READ(NET2280_DEV_U32,
 			  0x002C | (u32)&devreg->direct_mem_win);
 		if (!(reg & __constant_cpu_to_le32(ISL38XX_DMA_STATUS_DONE)) ||
-		    !(reg & __constant_cpu_to_le32(ISL38XX_DMA_STATUS_READY)))
+		    !(reg & __constant_cpu_to_le32(ISL38XX_DMA_STATUS_READY))) {
+			printk(KERN_ERR "prism54usb: firmware DMA transfer "
+			       "failed\n");
 			goto fail;
+		}
 
 		P54U_WRITE(NET2280_BRG_U32, NET2280_EPA_STAT,
 			   __constant_cpu_to_le32(NET2280_FIFO_FLUSH));
@@ -745,8 +752,11 @@ static int p54u_open_3887(struct ieee80211_hw *dev)
 	int err;
 
 	startup_packet = kmalloc(sizeof(p54u_3887_magic_packet), GFP_KERNEL);
-	if (!startup_packet)
+	if (!startup_packet) {
+		printk(KERN_ERR "wiphy%d: cannot alloc startup packet\n",
+		       dev->index);
 		return -ENOMEM;
+	}
 
 	err = p54u_init_urbs(dev);
 	if (err) {
@@ -759,6 +769,7 @@ static int p54u_open_3887(struct ieee80211_hw *dev)
 	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
 
 	p54u_tx_3887(dev, startup_packet, sizeof(p54u_3887_magic_packet), 1);
+	priv->common.open = p54u_init_urbs;
 
 	return 0;
 }
@@ -771,8 +782,11 @@ static int p54u_open_net2280(struct ieee80211_hw *dev)
 
 	startup_packet = kmalloc(sizeof(p54u_net2280_magic_packet) +
 				 priv->common.tx_hdr_len, GFP_KERNEL);
-	if (!startup_packet)
+	if (!startup_packet) {
+		printk(KERN_ERR "wiphy%d: cannot alloc startup packet\n",
+		       dev->index);
 		return -ENOMEM;
+	}
 
 	err = p54u_init_urbs(dev);
 	if (err) {
@@ -788,12 +802,16 @@ static int p54u_open_net2280(struct ieee80211_hw *dev)
 
 	p54u_tx_net2280(dev, startup_packet,
 			sizeof(p54u_net2280_magic_packet), 1);
+	priv->common.open = p54u_init_urbs;
 
 	return 0;
 }
 
 static void p54u_stop(struct ieee80211_hw *dev)
 {
+	/* TODO: figure out how to reliably stop the 3887 and net2280 so
+	   the hardware is still usable next time we want to start it.
+	   until then, we just stop listening to the hardware.. */
 	p54u_free_urbs(dev);
 	return;
 }
