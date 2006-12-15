@@ -131,9 +131,9 @@ static inline unsigned classify_1d(struct sk_buff *skb, struct Qdisc *qd)
 	dscp = ip->tos & 0xfc;
 	switch (dscp) {
 	case 0x20:
-		return 2;
-	case 0x40:
 		return 1;
+	case 0x40:
+		return 2;
 	case 0x60:
 		return 3;
 	case 0x80:
