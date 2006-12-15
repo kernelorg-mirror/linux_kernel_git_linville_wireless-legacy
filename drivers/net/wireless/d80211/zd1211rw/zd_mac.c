@@ -574,6 +574,7 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 {
 	struct zd_mac *mac;
 	struct ieee80211_hw *dev;
+	int i;
 
 	dev = ieee80211_alloc_hw(sizeof(struct zd_mac), &zd_ops);
 	if (!dev) {
@@ -608,11 +609,16 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 		     IEEE80211_HW_WEP_INCLUDE_IV;
 	dev->maxssi = 100;
 
-	dev->num_modes = 2;
-	dev->modes = mac->modes;
-
 	dev->queues = 1;
 	dev->extra_tx_headroom = sizeof(struct zd_ctrlset);
+
+	for (i = 0; i < 2; i++) {
+		if (ieee80211_register_hwmode(dev, &mac->modes[i])) {
+			dev_dbg_f(&intf->dev, "cannot register hwmode\n");
+			ieee80211_free_hw(dev);
+			return NULL;
+		}
+	}
 
 	skb_queue_head_init(&mac->tx_queue);
 	zd_chip_init(&mac->chip, dev, intf);
