@@ -788,14 +788,14 @@ static void rt73usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 	if (phymode == MODE_IEEE80211A &&
 	    (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5226)))
-		rate = &rt2x00dev->hw->modes[2].rates[
-			rt2x00dev->hw->modes[2].num_rates - 1];
+		rate = &rt2x00dev->hwmodes[2].rates[
+			rt2x00dev->hwmodes[2].num_rates - 1];
 	else if (phymode == MODE_IEEE80211B)
-		rate = &rt2x00dev->hw->modes[1].rates[
-			rt2x00dev->hw->modes[1].num_rates - 1];
+		rate = &rt2x00dev->hwmodes[1].rates[
+			rt2x00dev->hwmodes[1].num_rates - 1];
 	else
-		rate = &rt2x00dev->hw->modes[0].rates[
-			rt2x00dev->hw->modes[0].num_rates - 1];
+		rate = &rt2x00dev->hwmodes[0].rates[
+			rt2x00dev->hwmodes[0].num_rates - 1];
 
 	rt73usb_config_rate(rt2x00dev, rate->val2);
 
@@ -1485,10 +1485,10 @@ static int rt73usb_init_channel_time(struct rt2x00_dev *rt2x00dev)
 	 */
 	jiffies_start = jiffies;
 	rt73usb_config_channel(rt2x00dev,
-		rt2x00dev->hw->modes[0].channels[0].val,
-		rt2x00dev->hw->modes[0].channels[0].chan,
-		rt2x00dev->hw->modes[0].channels[0].freq,
-		rt2x00dev->hw->modes[0].channels[0].power_level);
+		rt2x00dev->hwmodes[0].channels[0].val,
+		rt2x00dev->hwmodes[0].channels[0].chan,
+		rt2x00dev->hwmodes[0].channels[0].freq,
+		rt2x00dev->hwmodes[0].channels[0].power_level);
 	jiffies_end = jiffies;
 
 	rt2x00dev->hw->channel_change_time =
@@ -1975,7 +1975,7 @@ static void rt73usb_rxdone(void *data)
 				rt2x00_data_addr(entry), size);
 
 			rt2x00dev->rx_params.rate = device_signal_to_rate(
-				&rt2x00dev->hw->modes[0],
+				&rt2x00dev->hwmodes[0],
 				rt2x00_get_field32(word1, RXD_W1_SIGNAL),
 				rt2x00_get_field32(word0, RXD_W0_OFDM));
 
@@ -3022,7 +3022,6 @@ static void rt73usb_init_hw_rates(struct rt2x00_dev *rt2x00dev,
 
 static int rt73usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 {
-	struct ieee80211_hw *hw = rt2x00dev->hw;
 	int num_modes;
 	int num_channels;
 
@@ -3041,23 +3040,22 @@ static int rt73usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 		num_channels = 38;
 	}
 
-	hw->num_modes = num_modes;
-	hw->modes =
-		kzalloc((sizeof(struct ieee80211_hw_modes) * num_modes),
+	rt2x00dev->hwmodes =
+		kzalloc((sizeof(struct ieee80211_hw_mode) * num_modes),
 		GFP_KERNEL);
-	if (!hw->modes)
+	if (!rt2x00dev->hwmodes)
 		goto exit;
 
-	hw->modes->channels =
+	rt2x00dev->hwmodes[0].channels =
 		kzalloc((sizeof(struct ieee80211_channel) * num_channels),
 		GFP_KERNEL);
-	if (!hw->modes->channels)
+	if (!rt2x00dev->hwmodes[0].channels)
 		goto exit_free_modes;
 
-	hw->modes->rates =
+	rt2x00dev->hwmodes[0].rates =
 		kzalloc((sizeof(struct ieee80211_rate) * 12),
 		GFP_KERNEL);
-	if (!hw->modes->rates)
+	if (!rt2x00dev->hwmodes[0].rates)
 		goto exit_free_channels;
 
 	/*
@@ -3065,20 +3063,20 @@ static int rt73usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	 * Rates: CCK, OFDM.
 	 * Channels: OFDM.
 	 */
-	hw->modes[0].mode = MODE_IEEE80211G;
-	hw->modes[0].num_channels = 14;
-	hw->modes[0].num_rates = 12;
+	rt2x00dev->hwmodes[0].mode = MODE_IEEE80211G;
+	rt2x00dev->hwmodes[0].num_channels = 14;
+	rt2x00dev->hwmodes[0].num_rates = 12;
 
 	/*
 	 * Intitialize 802.11b
 	 * Rates: CCK.
 	 * Channels: OFDM.
 	 */
-	hw->modes[1].mode = MODE_IEEE80211B;
-	hw->modes[1].num_channels = 14;
-	hw->modes[1].num_rates = 4;
-	hw->modes[1].channels = hw->modes[0].channels;
-	hw->modes[1].rates = hw->modes[0].rates;
+	rt2x00dev->hwmodes[1].mode = MODE_IEEE80211B;
+	rt2x00dev->hwmodes[1].num_channels = 14;
+	rt2x00dev->hwmodes[1].num_rates = 4;
+	rt2x00dev->hwmodes[1].channels = rt2x00dev->hwmodes[0].channels;
+	rt2x00dev->hwmodes[1].rates = rt2x00dev->hwmodes[0].rates;
 
 	/*
 	 * Intitialize 802.11a
@@ -3087,25 +3085,25 @@ static int rt73usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	 */
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
-		hw->modes[2].mode = MODE_IEEE80211A;
-		hw->modes[2].num_channels = 38;
-		hw->modes[2].num_rates = 8;
-		hw->modes[2].channels = &hw->modes[0].channels[14];
-		hw->modes[2].rates = &hw->modes[0].rates[4];
+		rt2x00dev->hwmodes[2].mode = MODE_IEEE80211A;
+		rt2x00dev->hwmodes[2].num_channels = 38;
+		rt2x00dev->hwmodes[2].num_rates = 8;
+		rt2x00dev->hwmodes[2].channels = &rt2x00dev->hwmodes[0].channels[14];
+		rt2x00dev->hwmodes[2].rates = &rt2x00dev->hwmodes[0].rates[4];
 	}
 
-	rt73usb_init_hw_channels(rt2x00dev, hw->modes[0].channels);
-	rt73usb_init_hw_rates(rt2x00dev, hw->modes[0].rates);
+	rt73usb_init_hw_channels(rt2x00dev, rt2x00dev->hwmodes[0].channels);
+	rt73usb_init_hw_rates(rt2x00dev, rt2x00dev->hwmodes[0].rates);
 
-	return ieee80211_update_hw(hw);
+	return num_modes;
 
 exit_free_channels:
-	kfree(hw->modes->channels);
-	hw->modes->channels = NULL;
+	kfree(rt2x00dev->hwmodes[0].channels);
+	rt2x00dev->hwmodes[0].channels = NULL;
 
 exit_free_modes:
-	kfree(hw->modes);
-	hw->modes = NULL;
+	kfree(rt2x00dev->hwmodes);
+	rt2x00dev->hwmodes = NULL;
 
 exit:
 	ERROR("Allocation ieee80211 modes failed.\n");
@@ -3115,6 +3113,7 @@ exit:
 static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int status;
+	int i, num_modes;
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return 0;
@@ -3141,12 +3140,20 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->maxssi = MAX_RX_SSI;
 	rt2x00dev->hw->queues = RING_NUM_TX;
 
-	status = rt73usb_init_hw_modes(rt2x00dev);
-	if (status)
-		return status;
+	num_modes = rt73usb_init_hw_modes(rt2x00dev);
+	if (num_modes <= 0)
+		return num_modes;
 
 	if (ieee80211_register_hw(rt2x00dev->hw))
 		return -EIO;
+	for (i = 0; i < num_modes; i++) {
+		status = ieee80211_register_hwmode(rt2x00dev->hw,
+						   &rt2x00dev->hwmodes[i]);
+		if (status) {
+			ieee80211_unregister_hw(rt2x00dev->hw);
+			return status;
+		}
+	}
 
 	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
 
@@ -3177,11 +3184,11 @@ static void rt73usb_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	if (likely(rt2x00dev->hw->modes)) {
-		kfree(rt2x00dev->hw->modes->channels);
-		kfree(rt2x00dev->hw->modes->rates);
-		kfree(rt2x00dev->hw->modes);
-		rt2x00dev->hw->modes = NULL;
+	if (likely(rt2x00dev->hwmodes)) {
+		kfree(rt2x00dev->hwmodes[0].channels);
+		kfree(rt2x00dev->hwmodes[0].rates);
+		kfree(rt2x00dev->hwmodes);
+		rt2x00dev->hwmodes = NULL;
 	}
 }
 
