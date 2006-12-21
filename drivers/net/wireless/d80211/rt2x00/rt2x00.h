@@ -107,17 +107,29 @@ static int rt2x00_debug_level = 0;
 #define CLEAR_FLAGS(__dev)		( (__dev)->flags = 0 )
 
 /*
- * Standard timning and size defines.
+ * Standard timing and size defines.
  */
 #define ACK_SIZE		14
 #define IEEE80211_HEADER	24
 #define PLCP			48
 #define BEACON			100
-#define SIFS			10
 #define PREAMBLE		144
 #define SHORT_PREAMBLE		72
 #define SLOT_TIME		20
 #define SHORT_SLOT_TIME		9
+#define SIFS			10
+#define PIFS			( SIFS + SLOT_TIME )
+#define SHORT_PIFS		( SIFS + SHORT_SLOT_TIME )
+#define DIFS			( PIFS + SLOT_TIME )
+#define SHORT_DIFS		( SHORT_PIFS + SHORT_SLOT_TIME )
+#define EIFS			( SIFS + (8 * (IEEE80211_HEADER + ACK_SIZE)) )
+
+/*
+ * IEEE802.11 header defines
+ */
+#define is_rts_frame(__fc) \
+	( !!((((__fc) &  IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_CTL) && \
+	     (((__fc) &  IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_RTS)) )
 
 /*
  * TX result flags.
@@ -159,6 +171,23 @@ enum ifs {
 	IFS_SIFS = 1,
 	IFS_NEW_BACKOFF = 2,
 	IFS_NONE = 3,
+};
+
+/*
+ * Cipher types for hardware encryption
+ */
+enum cipher {
+	CIPHER_NONE = 0,
+	CIPHER_WEP64 = 1,
+	CIPHER_WEP128 = 2,
+	CIPHER_TKIP = 3,
+	CIPHER_AES = 4,
+/*
+ * The following fields were added by rt61pci and rt73usb.
+ */
+	CIPHER_CKIP64 = 5,
+	CIPHER_CKIP128 = 6,
+	CIPHER_TKIP_NO_MIC = 7,
 };
 
 /*
@@ -376,24 +405,11 @@ struct rt2x00_field32 {
 static inline void rt2x00_set_field32(u32 *reg,
 	const struct rt2x00_field32 field, const u32 value)
 {
-	*reg &= cpu_to_le32(~(field.bit_mask));
-	*reg |= cpu_to_le32((value << field.bit_offset) & field.bit_mask);
-}
-
-static inline void rt2x00_set_field32_nb(u32 *reg,
-	const struct rt2x00_field32 field, const u32 value)
-{
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
 static inline u32 rt2x00_get_field32(const u32 reg,
-	const struct rt2x00_field32 field)
-{
-	return (le32_to_cpu(reg) & field.bit_mask) >> field.bit_offset;
-}
-
-static inline u32 rt2x00_get_field32_nb(const u32 reg,
 	const struct rt2x00_field32 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
@@ -402,24 +418,11 @@ static inline u32 rt2x00_get_field32_nb(const u32 reg,
 static inline void rt2x00_set_field16(u16 *reg,
 	const struct rt2x00_field16 field, const u16 value)
 {
-	*reg &= cpu_to_le16(~(field.bit_mask));
-	*reg |= cpu_to_le16((value << field.bit_offset) & field.bit_mask);
-}
-
-static inline void rt2x00_set_field16_nb(u16 *reg,
-	const struct rt2x00_field16 field, const u16 value)
-{
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
 static inline u16 rt2x00_get_field16(const u16 reg,
-	const struct rt2x00_field16 field)
-{
-	return (le16_to_cpu(reg) & field.bit_mask) >> field.bit_offset;
-}
-
-static inline u16 rt2x00_get_field16_nb(const u16 reg,
 	const struct rt2x00_field16 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
@@ -433,7 +436,7 @@ static inline u16 rt2x00_get_field16_nb(const u16 reg,
 struct rt2x00_chip {
 	u16 rt;
 	u16 rf;
-	u16 rev;
+	u32 rev;
 	u8 fw_h;
 	u8 fw_l;
 };
@@ -442,9 +445,9 @@ struct rt2x00_chip {
  * Set chipset data.
  */
 static inline void rt2x00_set_chip(struct rt2x00_chip *chipset,
-	const u16 rt, const u16 rf, const u16 rev)
+	const u16 rt, const u16 rf, const u32 rev)
 {
-	INFO("Chipset detected - rt: %04x, rf: %04x, rev: %04x.\n",
+	INFO("Chipset detected - rt: %04x, rf: %04x, rev: %08x.\n",
 		rt, rf, rev);
 
 	chipset->rt = rt;
@@ -480,6 +483,20 @@ static inline char* rt2x00_fw(const struct rt2x00_chip *chipset)
 {
 	return chipset->fw_h + "." + chipset->fw_l;
 }
+
+/*
+ * data_desc
+ * Each data entry also contains a descriptor which is used by the
+ * device to determine what should be done with the packet and
+ * what the current status is.
+ * This structure is greatly simplified, but the descriptors
+ * are basically a list of little endian 32 bit values.
+ * Make the array by default 1 word big, this will allow us
+ * to use sizeof() correctly.
+ */
+struct data_desc {
+	__le32 word[1];
+};
 
 /*
  * data_entry
@@ -535,9 +552,10 @@ struct data_entry {
  */
 struct data_ring {
 	/*
-	 * net_device where this ring belongs to.
+	 * Pointer to main rt2x00dev structure where this
+	 * ring belongs to.
 	 */
-	struct net_device *net_dev;
+	struct rt2x00_dev *rt2x00dev;
 
 	/*
 	 * Work structure for bottom half interrupt handling.
@@ -646,6 +664,65 @@ static inline int rt2x00_ring_full(struct data_ring *ring)
 }
 
 /*
+ * To optimize the quality of the link we need to store
+ * the quality of received frames and periodically
+ * optimize the link.
+ */
+struct link {
+	/*
+	 * RSSI statistics.
+	 */
+	u32 count_rssi;
+	u32 total_rssi;
+
+	/*
+	 * Noise statistics.
+	 */
+	u32 curr_noise;
+
+	/*
+	 * Work structure for scheduling periodic link tuning.
+	 */
+	struct work_struct work;
+};
+
+static inline void rt2x00_start_link_tune(struct link *link)
+{
+	link->count_rssi = 0;
+	link->total_rssi = 0;
+	link->curr_noise = 0;
+}
+
+static inline void rt2x00_update_link_rssi(struct link *link, u32 rssi)
+{
+	link->count_rssi++;
+	link->total_rssi += rssi;
+}
+
+static inline void rt2x00_update_link_noise(struct link *link, u32 noise)
+{
+	link->curr_noise = noise;
+}
+
+static inline u32 rt2x00_get_link_rssi(struct link *link)
+{
+	u32 average = 0;
+
+	if (link->count_rssi && link->total_rssi)
+		average = link->total_rssi / link->count_rssi;
+
+	link->count_rssi = 0;
+	link->total_rssi = 0;
+
+	return average;
+}
+
+static inline u32 rt2x00_get_link_noise(struct link *link)
+{
+	return link->curr_noise;
+}
+
+/*
  * Interface structure
  * Configuration details about the current interface.
  */
@@ -687,12 +764,6 @@ struct interface {
 	 * Sequence number for software controled sequence counters.
 	 */
 	u16 sequence;
-
-	/*
-	 * Work structure in case interface configuration
-	 * requires scheduling.
-	 */
-	struct work_struct work;
 };
 
 static inline void rt2x00_add_interface(struct interface *intf,
@@ -706,6 +777,9 @@ static inline void rt2x00_add_interface(struct interface *intf,
 		intf->monitor_count++;
 	} else {
 		intf->id = conf->if_id;
+		intf->type = conf->type;
+		if (conf->type == IEEE80211_IF_TYPE_AP)
+			memcpy(&intf->bssid, conf->mac_addr, ETH_ALEN);
 		intf->promisc = 0;
 		intf->sequence = 0;
 	}
@@ -826,31 +900,37 @@ struct rt2x00_dev {
 #define rt2x00dev_usb(__dev)	( (struct usb_interface*)(__dev)->dev )
 
 	/*
+	 * IEEE80211 control structure.
+	 */
+	struct ieee80211_hw *hw;
+
+	/*
 	 * Device flags.
 	 * In these flags the current status and some
 	 * of the device capabilities are stored.
 	 */
 	unsigned int flags;
 #define DEVICE_ENABLED_RADIO		0x00000001
-#define DEVICE_INITIALIZED		0x00000002
-#define DEVICE_INITIALIZED_HW		0x00000004
-#define DEVICE_INITIALIZED_MAC		0x00000008
-#define FIRMWARE_LOADED			0x00000010
-#define FIRMWARE_FAILED			0x00000020
-#define INTERFACE_INITIALIZED		0x00000040
-#define INTERFACE_ENABLED_MONITOR	0x00000080
-#define INTERFACE_ENABLED_PROMISC	0x00000100
-#define DEVICE_SUPPORT_ATIM		0x00000200
-#define DEVICE_SUPPORT_HW_BUTTON	0x00000400
-#define CONFIG_FRAME_TYPE		0x00000800
-#define CONFIG_RF_SEQUENCE		0x00001000
-#define CONFIG_EXTERNAL_LNA		0x00002000
-#define CONFIG_EXTERNAL_LNA_A		0x00004000
-#define CONFIG_EXTERNAL_LNA_BG		0x00008000
-#define CONFIG_DOUBLE_ANTENNA		0x00010000
-#define CONFIG_DISABLE_BBP_TUNING	0x00020000
+#define DEVICE_ENABLED_RADIO_HW		0x00000002
+#define DEVICE_INITIALIZED		0x00000004
+#define DEVICE_INITIALIZED_HW		0x00000008
 
-#define RT2X00_RX_MAX_SSI		100
+#define FIRMWARE_LOADED			0x00000020
+#define FIRMWARE_FAILED			0x00000040
+#define INTERFACE_INITIALIZED		0x00000080
+#define INTERFACE_INITIALIZED_MONITOR	0x00000100
+#define INTERFACE_ENABLED		0x00000200
+#define INTERFACE_ENABLED_MONITOR	0x00000400
+#define INTERFACE_ENABLED_PROMISC	0x00000800
+#define DEVICE_SUPPORT_ATIM		0x00001000
+#define DEVICE_SUPPORT_HW_BUTTON	0x00002000
+#define CONFIG_FRAME_TYPE		0x00004000
+#define CONFIG_RF_SEQUENCE		0x00008000
+#define CONFIG_EXTERNAL_LNA		0x00010000
+#define CONFIG_EXTERNAL_LNA_A		0x00020000
+#define CONFIG_EXTERNAL_LNA_BG		0x00040000
+#define CONFIG_DOUBLE_ANTENNA		0x00080000
+#define CONFIG_DISABLE_LINK_TUNING	0x00100000
 
 	/*
 	 * Chipset identification.
@@ -863,11 +943,6 @@ struct rt2x00_dev {
 	void __iomem *csr_addr;
 
 	/*
-	 * IEEE80211 Configuration block.
-	 */
-	struct ieee80211_hw hw;
-
-	/*
 	 * Queue for deferred work.
 	 */
 	struct workqueue_struct *workqueue;
@@ -878,9 +953,14 @@ struct rt2x00_dev {
 	struct interface interface;
 
 	/*
-	 * EEPROM BBP data.
+	 * Link quality
 	 */
-	u16 *eeprom;
+	struct link link;
+
+	/*
+	 * EEPROM data.
+	 */
+	__le16 *eeprom;
 
 	/*
 	 * Active RF register values.
@@ -967,19 +1047,40 @@ static inline struct data_ring* rt2x00_get_ring(
 	 * the atim ring.
 	 */
 	if (ring == IEEE80211_TX_QUEUE_BEACON)
-		return &rt2x00dev->ring[rt2x00dev->hw.queues + atim];
+		return &rt2x00dev->ring[rt2x00dev->hw->queues + atim];
 
 	if (ring == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
-		return &rt2x00dev->ring[rt2x00dev->hw.queues];
+		return &rt2x00dev->ring[rt2x00dev->hw->queues];
 
 	/*
 	 * Make sure the requested ring does not exceed
 	 * the maximum number of rings.
 	 */
-	if (ring < rt2x00dev->hw.queues)
+	if (ring < rt2x00dev->hw->queues)
 		return &rt2x00dev->ring[ring];
 
 	return NULL;
+}
+
+static inline void rt2x00_update_tx_stats(struct rt2x00_dev *rt2x00dev,
+	struct ieee80211_tx_status *tx_status, const int status,
+	const int is_ack, const int is_rts)
+{
+	struct ieee80211_low_level_stats *stats = &rt2x00dev->low_level_stats;
+
+	if (is_ack)
+		tx_status->flags |= IEEE80211_TX_STATUS_ACK;
+	tx_status->excessive_retries = (status == TX_FAIL_RETRY);
+
+	if (!is_ack && status == TX_FAIL_RETRY)
+		stats->dot11ACKFailureCount++;
+
+	if (is_rts) {
+		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
+			stats->dot11RTSSuccessCount++;
+		else
+			stats->dot11RTSFailureCount++;
+	}
 }
 
 /*
@@ -1060,6 +1161,39 @@ static inline void device_rate_entry(struct ieee80211_rate *entry,
 	entry->min_rssi_ack_delta = 0;
 }
 
+static inline int device_signal_to_rate(struct ieee80211_hw_modes *mode,
+	u8 signal, u8 ofdm)
+{
+	unsigned int i;
+	u8 plcp;
+	u8 rate;
+
+	for (i = 0; i < mode->num_rates; i++) {
+		/*
+		 * When frame was received with an OFDM bitrate,
+		 * the signal is the PLCP value. If it was received with
+		 * a CCK bitrate the signal is the rate in 0.5kbit/s.
+		 */
+		if (!ofdm) {
+			rate = DEVICE_GET_RATE_FIELD(mode->rates[i].val, RATE);
+			if (rate == signal)
+				return mode->rates[i].val;
+		} else {
+			plcp = DEVICE_GET_RATE_FIELD(mode->rates[i].val, PLCP);
+			if (plcp == signal) {
+				/*
+				 * Check for preamble bit.
+				 */
+				if (signal & 0x08)
+					return mode->rates[i].val2;
+				return mode->rates[i].val;
+			}
+		}
+	}
+
+	return 0;
+}
+
 /*
  * Sequence number handlers.
  */
@@ -1091,7 +1225,7 @@ static inline void rt2x00_set_sequence(struct sk_buff *skb, u16 *seq)
 	 * Set the sequence number for this frame,
 	 * but do not change the fragment number.
 	 */
-	ieee80211hdr->seq_ctrl |= cpu_to_le16((*seq << 4) & 0xfff0);
+	ieee80211hdr->seq_ctrl |= cpu_to_le16(*seq & IEEE80211_SCTL_SEQ);
 
 	/*
 	 * Since the dscape stack sends all packets and
@@ -1101,7 +1235,7 @@ static inline void rt2x00_set_sequence(struct sk_buff *skb, u16 *seq)
 	 * counter should be increased.
 	 */
 	if (!ieee80211_get_morefrag(ieee80211hdr))
-		*seq = (*seq + 1) & 0x0fff;
+		*seq = (*seq + 0x10) & IEEE80211_SCTL_SEQ;
 }
 
 /*

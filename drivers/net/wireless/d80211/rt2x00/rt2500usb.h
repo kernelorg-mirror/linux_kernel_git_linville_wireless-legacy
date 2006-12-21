@@ -43,6 +43,11 @@
 #define RF5222				0x0010
 
 /*
+ * Max RSSI value, required for RSSI <-> dBm conversion.
+ */
+#define MAX_RX_SSI			120
+
+/*
  * Register layout information.
  */
 #define CSR_REG_BASE			0x0400
@@ -265,11 +270,14 @@
 #define TXRX_CSR9			0x0452
 
 /*
- * Auto responder registers.
  * TXRX_CSR10: Auto responder control.
- * TXRX_CSR11: Auto responder basic rate.
  */
 #define TXRX_CSR10			0x0454
+#define TXRX_CSR10_AUTORESPOND_PREAMBLE FIELD16(0x0004)
+
+/*
+ * TXRX_CSR11: Auto responder basic rate.
+ */
 #define TXRX_CSR11			0x0456
 
 /*
@@ -492,13 +500,13 @@
 /*
  * HW MAC address.
  */
-#define EEPROM_MAC_ADDR_0		0x0004
+#define EEPROM_MAC_ADDR_0		0x0002
 #define EEPROM_MAC_ADDR_BYTE0		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE1		FIELD16(0xff00)
-#define EEPROM_MAC_ADDR1		0x0006
+#define EEPROM_MAC_ADDR1		0x0003
 #define EEPROM_MAC_ADDR_BYTE2		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE3		FIELD16(0xff00)
-#define EEPROM_MAC_ADDR_2		0x0008
+#define EEPROM_MAC_ADDR_2		0x0004
 #define EEPROM_MAC_ADDR_BYTE4		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE5		FIELD16(0xff00)
 
@@ -512,7 +520,7 @@
  * HARDWARE_RADIO: 1: Hardware controlled radio. Read GPIO0.
  * RF_TYPE: Rf_type of this adapter.
  */
-#define EEPROM_ANTENNA			0x0016
+#define EEPROM_ANTENNA			0x000b
 #define EEPROM_ANTENNA_NUM		FIELD16(0x0003)
 #define EEPROM_ANTENNA_TX_DEFAULT	FIELD16(0x000c)
 #define EEPROM_ANTENNA_RX_DEFAULT	FIELD16(0x0030)
@@ -527,7 +535,7 @@
  * DYN_BBP_TUNE: 0: enable, 1: disable.
  * CCK_TX_POWER: CCK TX power compensation.
  */
-#define EEPROM_NIC			0x0018
+#define EEPROM_NIC			0x000c
 #define EEPROM_NIC_CARDBUS_ACCEL	FIELD16(0x0001)
 #define EEPROM_NIC_DYN_BBP_TUNE		FIELD16(0x0002)
 #define EEPROM_NIC_CCK_TX_POWER		FIELD16(0x000c)
@@ -536,13 +544,13 @@
  * EEPROM geography.
  * GEO: Default geography setting for device.
  */
-#define EEPROM_GEOGRAPHY		0x001a
+#define EEPROM_GEOGRAPHY		0x000d
 #define EEPROM_GEOGRAPHY_GEO		FIELD16(0x0f00)
 
 /*
  * EEPROM BBP.
  */
-#define EEPROM_BBP_START		0x001c
+#define EEPROM_BBP_START		0x0076
 #define EEPROM_BBP_SIZE			16
 #define EEPROM_BBP_VALUE		FIELD16(0x00ff)
 #define EEPROM_BBP_REG_ID		FIELD16(0xff00)
@@ -550,20 +558,30 @@
 /*
  * EEPROM TXPOWER
  */
-#define EEPROM_TXPOWER_START		0x3c
+#define EEPROM_TXPOWER_START		0x001e
 #define EEPROM_TXPOWER_SIZE		7
 #define EEPROM_TXPOWER_1		FIELD16(0x00ff)
 #define EEPROM_TXPOWER_2		FIELD16(0xff00)
 
 /*
- * Ring defines and data structures.
+ * RSSI <-> dBm offset calibration
  */
+#define EEPROM_CALIBRATE_OFFSET		0x0036
+#define EEPROM_CALIBRATE_OFFSET_RSSI	FIELD16(0x00ff)
+
+/*
+ * DMA descriptor defines.
+ */
+#define TXD_DESC_SIZE			( 5 * sizeof(struct data_desc) )
+#define RXD_DESC_SIZE			( 4 * sizeof(struct data_desc) )
 
 /*
  * TX descriptor format for TX, PRIO, ATIM and Beacon Ring.
  */
-struct txd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define TXD_W0_PACKET_ID		FIELD32(0x0000000f)
 #define TXD_W0_RETRY_LIMIT		FIELD32(0x000000f0)
 #define TXD_W0_MORE_FRAG		FIELD32(0x00000100)
@@ -576,30 +594,39 @@ struct txd {
 #define TXD_W0_CIPHER			FIELD32(0x20000000)
 #define TXD_W0_KEY_ID			FIELD32(0xc0000000)
 
-	__le32 word1;
+/*
+ * Word1
+ */
 #define TXD_W1_IV_OFFSET		FIELD32(0x0000003f)
 #define TXD_W1_AIFS			FIELD32(0x000000c0)
 #define TXD_W1_CWMIN			FIELD32(0x00000f00)
 #define TXD_W1_CWMAX			FIELD32(0x0000f000)
 
-	__le32 word2;
+/*
+ * Word2: PLCP information
+ */
 #define TXD_W2_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W2_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W2_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W2_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32 word3;
+/*
+ * Word3
+ */
 #define TXD_W3_IV			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define TXD_W4_EIV			FIELD32(0xffffffff)
-} __attribute__ ((packed));
 
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd {
-	__le32 word0;
+
+/*
+ * Word0
+ */
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000002)
 #define RXD_W0_MULTICAST		FIELD32(0x00000004)
 #define RXD_W0_BROADCAST		FIELD32(0x00000008)
@@ -611,19 +638,24 @@ struct rxd {
 #define RXD_W0_CI_ERROR			FIELD32(0x00000200)
 #define RXD_W0_DATABYTE_COUNT		FIELD32(0x0fff0000)
 
-	__le32 word1;
-#define RXD_W1_SIGNAL			FIELD32(0x000000ff)
-#define RXD_W1_RSSI			FIELD32(0x0000ff00)
-
-	__le32 word2;
-#define RXD_W2_IV			FIELD32(0xffffffff)
-
-	__le32 word3;
-#define RXD_W3_EIV			FIELD32(0xffffffff)
-} __attribute__ ((packed));
+/*
+ * Word1
+ */
+#define RXD_W1_RSSI			FIELD32(0x000000ff)
+#define RXD_W1_SIGNAL			FIELD32(0x0000ff00)
 
 /*
- * TX ring index number for rt2x00_usb structure.
+ * Word2
+ */
+#define RXD_W2_IV			FIELD32(0xffffffff)
+
+/*
+ * Word3
+ */
+#define RXD_W3_EIV			FIELD32(0xffffffff)
+
+/*
+ * TX ring index number for rt2x00_dev structure.
  */
 enum ring_index {
 	RING_PRIO = 0,
@@ -634,37 +666,6 @@ enum ring_index {
 	RING_NUM = 5,
 	RING_NUM_TX = 2,
 };
-
-/*
- * The location of the descriptor is variating and depends
- * on the fact if it is a TX or RX ring and the length of the packet.
- * We need some small handlers to properly access the descriptors.
- */
-static inline struct urb* rt2x00usb_urb(struct data_entry *entry)
-{
-	return (struct urb*)entry->priv;
-}
-
-static inline void* rt2x00usb_rxdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
-
-static inline void* rt2x00usb_rxdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr +
-		(rt2x00usb_urb(entry)->actual_length - entry->ring->desc_size);
-}
-
-static inline void* rt2x00usb_txdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr + entry->ring->desc_size;
-}
-
-static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value
@@ -689,29 +690,37 @@ static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
 /*
  * IEEE stack callback functions declarations.
  */
-static int rt2500usb_tx(struct net_device *net_dev,
+static int rt2500usb_tx(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
-static int rt2500usb_reset(struct net_device *net_dev);
-static int rt2500usb_add_interface(struct net_device *net_dev,
+static int rt2500usb_reset(struct ieee80211_hw *hw);
+static int rt2500usb_add_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf);
-static void rt2500usb_remove_interface(struct net_device *net_dev,
+static void rt2500usb_remove_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf);
-static int rt2500usb_config(struct net_device *net_dev,
+static int rt2500usb_config(struct ieee80211_hw *hw,
 	struct ieee80211_conf *conf);
-static int rt2500usb_config_interface(struct net_device *net_dev, int if_id,
+static int rt2500usb_config_interface(struct ieee80211_hw *hw, int if_id,
 	struct ieee80211_if_conf *conf);
-static void rt2500usb_set_multicast_list(struct net_device *net_dev,
+static void rt2500usb_set_multicast_list(struct ieee80211_hw *hw,
 	unsigned short flags, int mc_count);
-static int rt2500usb_passive_scan(struct net_device *net_dev,
+static int rt2500usb_passive_scan(struct ieee80211_hw *hw,
 	int state, struct ieee80211_scan_conf *conf);
-static int rt2500usb_get_stats(struct net_device *net_dev,
+static int rt2500usb_get_stats(struct ieee80211_hw *hw,
 	struct ieee80211_low_level_stats *stats);
-static int rt2500usb_conf_tx(struct net_device *net_dev,
+static int rt2500usb_conf_tx(struct ieee80211_hw *hw,
 	int queue, const struct ieee80211_tx_queue_params *params);
-static int rt2500usb_get_tx_stats(struct net_device *net_dev,
+static int rt2500usb_get_tx_stats(struct ieee80211_hw *hw,
 	struct ieee80211_tx_queue_stats *stats);
-static int rt2500usb_beacon_update(struct net_device *net_dev,
+static int rt2500usb_beacon_update(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
+
+/*
+ * LED control functions.
+ */
+static void rt2500usb_enable_led(struct rt2x00_dev *rt2x00dev);
+static void rt2500usb_disable_led(struct rt2x00_dev *rt2x00dev);
+static void rt2500usb_activity_led(struct rt2x00_dev *rt2x00dev,
+	char activity);
 
 /*
  * Radio control functions.

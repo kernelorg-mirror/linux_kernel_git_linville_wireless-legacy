@@ -37,11 +37,8 @@
 #define REGISTER_BUSY_DELAY	100
 
 /*
- * EEPROM operation defines.
+ * Link tuning at 1 second intervals
  */
-#define EEPROM_WIDTH_93C46	6
-#define EEPROM_WIDTH_93C66	8
-#define EEPROM_WRITE_OPCODE	0x05
-#define EEPROM_READ_OPCODE	0x06
+#define LINK_TUNE_INTERVAL	( 1 * HZ )
 
 #endif /* RT2X00PCI_H */

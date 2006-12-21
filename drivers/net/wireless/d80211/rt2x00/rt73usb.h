@@ -41,6 +41,11 @@
 #define RF2527				0x0004
 
 /*
+ * Max RSSI value, required for RSSI <-> dBm conversion.
+ */
+#define MAX_RX_SSI			120
+
+/*
  * Register layout information.
  */
 #define CSR_REG_BASE			0x3000
@@ -499,10 +504,10 @@ struct hw_pairwise_ta_entry {
  */
 
 /*
- * STA_CSR0: RX PLCP error count & RX CRC error count.
+ * STA_CSR0: RX PLCP error count & RX FCS error count.
  */
 #define STA_CSR0			0x30c0
-#define STA_CSR0_CRC_ERROR		FIELD32(0x0000ffff)
+#define STA_CSR0_FCS_ERROR		FIELD32(0x0000ffff)
 #define STA_CSR0_PLCP_ERROR		FIELD32(0xffff0000)
 
 /*
@@ -643,13 +648,13 @@ struct hw_pairwise_ta_entry {
 /*
  * HW MAC address.
  */
-#define EEPROM_MAC_ADDR_0		0x0004
+#define EEPROM_MAC_ADDR_0		0x0002
 #define EEPROM_MAC_ADDR_BYTE0		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE1		FIELD16(0xff00)
-#define EEPROM_MAC_ADDR1		0x0006
+#define EEPROM_MAC_ADDR1		0x0003
 #define EEPROM_MAC_ADDR_BYTE2		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE3		FIELD16(0xff00)
-#define EEPROM_MAC_ADDR_2		0x0008
+#define EEPROM_MAC_ADDR_2		0x0004
 #define EEPROM_MAC_ADDR_BYTE4		FIELD16(0x00ff)
 #define EEPROM_MAC_ADDR_BYTE5		FIELD16(0xff00)
 
@@ -663,7 +668,7 @@ struct hw_pairwise_ta_entry {
  * HARDWARE_RADIO: 1: Hardware controlled radio. Read GPIO0.
  * RF_TYPE: Rf_type of this adapter.
  */
-#define EEPROM_ANTENNA			0x0020
+#define EEPROM_ANTENNA			0x0010
 #define EEPROM_ANTENNA_NUM		FIELD16(0x0003)
 #define EEPROM_ANTENNA_TX_DEFAULT	FIELD16(0x000c)
 #define EEPROM_ANTENNA_RX_DEFAULT	FIELD16(0x0030)
@@ -676,7 +681,7 @@ struct hw_pairwise_ta_entry {
  * EEPROM NIC config.
  * EXTERNAL_LNA: External LNA.
  */
-#define EEPROM_NIC			0x0022
+#define EEPROM_NIC			0x0011
 #define EEPROM_NIC_EXTERNAL_LNA		FIELD16(0x0010)
 
 /*
@@ -684,14 +689,14 @@ struct hw_pairwise_ta_entry {
  * GEO_A: Default geographical setting for 5GHz band
  * GEO: Default geographical setting.
  */
-#define EEPROM_GEOGRAPHY		0x0024
+#define EEPROM_GEOGRAPHY		0x0012
 #define EEPROM_GEOGRAPHY_GEO_A		FIELD16(0x00ff)
 #define EEPROM_GEOGRAPHY_GEO		FIELD16(0xff00)
 
 /*
  * EEPROM BBP.
  */
-#define EEPROM_BBP_START		0x0026
+#define EEPROM_BBP_START		0x0013
 #define EEPROM_BBP_SIZE			16
 #define EEPROM_BBP_VALUE		FIELD16(0x00ff)
 #define EEPROM_BBP_REG_ID		FIELD16(0xff00)
@@ -699,7 +704,7 @@ struct hw_pairwise_ta_entry {
 /*
  * EEPROM TXPOWER 802.11G
  */
-#define EEPROM_TXPOWER_G_START		0x0046
+#define EEPROM_TXPOWER_G_START		0x0023
 #define EEPROM_TXPOWER_G_SIZE		7
 #define EEPROM_TXPOWER_G_1		FIELD16(0x00ff)
 #define EEPROM_TXPOWER_G_2		FIELD16(0xff00)
@@ -707,7 +712,7 @@ struct hw_pairwise_ta_entry {
 /*
  * EEPROM Frequency
  */
-#define EEPROM_FREQ			0x005e
+#define EEPROM_FREQ			0x002f
 #define EEPROM_FREQ_OFFSET		FIELD16(0x00ff)
 #define EEPROM_FREQ_SEQ_MASK		FIELD16(0xff00)
 #define EEPROM_FREQ_SEQ			FIELD16(0x0300)
@@ -724,7 +729,7 @@ struct hw_pairwise_ta_entry {
  * POLARITY_GPIO_4: Polarity GPIO4 setting.
  * LED_MODE: Led mode.
  */
-#define EEPROM_LED			0x0060
+#define EEPROM_LED			0x0030
 #define EEPROM_LED_POLARITY_RDY_G	FIELD16(0x0001)
 #define EEPROM_LED_POLARITY_RDY_A	FIELD16(0x0002)
 #define EEPROM_LED_POLARITY_ACT		FIELD16(0x0004)
@@ -738,21 +743,23 @@ struct hw_pairwise_ta_entry {
 /*
  * EEPROM TXPOWER 802.11A
  */
-#define EEPROM_TXPOWER_A_START		0x0062
+#define EEPROM_TXPOWER_A_START		0x0031
 #define EEPROM_TXPOWER_A_SIZE		12
 #define EEPROM_TXPOWER_A_1		FIELD16(0x00ff)
 #define EEPROM_TXPOWER_A_2		FIELD16(0xff00)
 
 /*
- * Ring defines and data structures.
+ * DMA descriptor defines.
  */
+#define TXD_DESC_SIZE			( 6 * sizeof(struct data_desc) )
+#define RXD_DESC_SIZE			( 6 * sizeof(struct data_desc) )
 
 /*
  * TX descriptor format for TX, PRIO and Beacon Ring.
  */
-struct txd {
+
 /*
- * WORD0
+ * Word0
  * BURST: Next frame belongs to same "burst" event.
  * TKIP_MIC: ASIC appends TKIP MIC if TKIP is used.
  * KEY_TABLE: Use per-client pairwise KEY table.
@@ -764,7 +771,6 @@ struct txd {
  * 12~15 to shared KEY table 3 (BSS3).
  * BURST2: For backward compatibility, set to same value as BURST.
  */
-	__le32 word0;
 #define TXD_W0_BURST			FIELD32(0x00000001)
 #define TXD_W0_VALID			FIELD32(0x00000002)
 #define TXD_W0_MORE_FRAG		FIELD32(0x00000004)
@@ -781,12 +787,11 @@ struct txd {
 #define TXD_W0_CIPHER_ALG		FIELD32(0xe0000000)
 
 /*
- * WORD1
+ * Word1
  * HOST_Q_ID: EDCA/HCCA queue ID.
  * HW_SEQUENCE: MAC overwrites the frame sequence number.
  * BUFFER_COUNT: Number of buffers in this TXD.
  */
-	__le32 word1;
 #define TXD_W1_HOST_Q_ID		FIELD32(0x0000000f)
 #define TXD_W1_AIFSN			FIELD32(0x000000f0)
 #define TXD_W1_CWMIN			FIELD32(0x00000f00)
@@ -795,42 +800,45 @@ struct txd {
 #define TXD_W1_HW_SEQUENCE		FIELD32(0x10000000)
 #define TXD_W1_BUFFER_COUNT		FIELD32(0xe0000000)
 
-	__le32 word2;
+/*
+ * Word2: PLCP information
+ */
 #define TXD_W2_PLCP_SIGNAL		FIELD32(0x000000ff)
 #define TXD_W2_PLCP_SERVICE		FIELD32(0x0000ff00)
 #define TXD_W2_PLCP_LENGTH_LOW		FIELD32(0x00ff0000)
 #define TXD_W2_PLCP_LENGTH_HIGH		FIELD32(0xff000000)
 
-	__le32 word3;
+/*
+ * Word3
+ */
 #define TXD_W3_IV			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define TXD_W4_EIV			FIELD32(0xffffffff)
 
 /*
- * WORD5
+ * Word5
  * FRAME_OFFSET: Frame start offset inside ASIC TXFIFO (after TXINFO field).
  * PACKET_ID: Driver assigned packet ID to categorize TXResult in interrupt.
  * WAITING_DMA_DONE_INT: TXD been filled with data
  * and waiting for TxDoneISR housekeeping.
  */
-	__le32 word5;
 #define TXD_W5_FRAME_OFFSET		FIELD32(0x000000ff)
 #define TXD_W5_PACKET_ID		FIELD32(0x0000ff00)
 #define TXD_W5_TX_POWER			FIELD32(0x00ff0000)
 #define TXD_W5_WAITING_DMA_DONE_INT	FIELD32(0x01000000)
-} __attribute__ ((packed));
 
 /*
  * RX descriptor format for RX Ring.
  */
-struct rxd {
+
 /*
- * WORD0
+ * Word0
  * CIPHER_ERROR: 1:ICV error, 2:MIC error, 3:invalid key.
  * KEY_INDEX: Decryption key actually used.
  */
-	__le32 word0;
 #define RXD_W0_OWNER_NIC		FIELD32(0x00000001)
 #define RXD_W0_DROP			FIELD32(0x00000002)
 #define RXD_W0_UNICAST_TO_ME		FIELD32(0x00000004)
@@ -846,29 +854,28 @@ struct rxd {
 
 /*
  * WORD1
- * PLCP_SIGNAL: RX raw data rate reported by BBP.
- * PLCP_RSSI: RSSI reported by BBP.
+ * SIGNAL: RX raw data rate reported by BBP.
+ * RSSI: RSSI reported by BBP.
  */
-	__le32 word1;
 #define RXD_W1_SIGNAL			FIELD32(0x000000ff)
 #define RXD_W1_RSSI			FIELD32(0x0000ff00)
 #define RXD_W1_FRAME_OFFSET		FIELD32(0x7f000000)
 
 /*
- * WORD2
+ * Word2
  * IV: Received IV of originally encrypted.
  */
-	__le32 word2;
 #define RXD_W2_IV			FIELD32(0xffffffff)
 
 /*
- * WORD3
+ * Word3
  * EIV: Received EIV of originally encrypted.
  */
-	__le32 word3;
 #define RXD_W3_EIV			FIELD32(0xffffffff)
 
-	__le32 word4;
+/*
+ * Word4
+ */
 #define RXD_W4_RESERVED			FIELD32(0xffffffff)
 
 /*
@@ -877,54 +884,26 @@ struct rxd {
  * The following fields are for DMA block and HOST usage only.
  * Can't be touched by ASIC MAC block.
  */
-	__le32 word5;
-#define RXD_W5_RESERVED			FIELD32(0xffffffff)
-} __attribute__ ((packed));
 
 /*
- * TX ring index number for rt2x00_usb structure.
+ * Word5
+ */
+#define RXD_W5_RESERVED			FIELD32(0xffffffff)
+
+/*
+ * TX ring index number for rt2x00_dev structure.
  */
 enum ring_index {
-	RING_AC_BK = 0,
-	RING_AC_BE = 1,
-	RING_AC_VI = 2,
-	RING_AC_VO = 3,
+	RING_AC_VO = 0,
+	RING_AC_VI = 1,
+	RING_AC_BE = 2,
+	RING_AC_BK = 3,
 	RING_PRIO = 4,
 	RING_BEACON = 5,
 	RING_RX = 6,
 	RING_NUM = 7,
 	RING_NUM_TX = 5,
 };
-
-/*
- * The location of the descriptor is variating and depends
- * on the fact if it is a TX or RX ring and the length of the packet.
- * We need some small handlers to properly access the descriptors.
- */
-static inline struct urb* rt2x00usb_urb(struct data_entry *entry)
-{
-	return (struct urb*)entry->priv;
-}
-
-static inline void* rt2x00usb_rxdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr + entry->ring->desc_size;
-}
-
-static inline void* rt2x00usb_rxdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
-
-static inline void* rt2x00usb_txdata_addr(struct data_entry *entry)
-{
-	return entry->data_addr + entry->ring->desc_size;
-}
-
-static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
-{
-	return entry->data_addr;
-}
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value
@@ -949,33 +928,40 @@ static inline void* rt2x00usb_txdesc_addr(struct data_entry *entry)
 /*
  * IEEE stack callback functions declarations.
  */
-static int rt73usb_tx(struct net_device *net_dev,
+static int rt73usb_tx(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
-static int rt73usb_reset(struct net_device *net_dev);
-static int rt73usb_add_interface(struct net_device *net_dev,
+static int rt73usb_reset(struct ieee80211_hw *hw);
+static int rt73usb_add_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf);
-static void rt73usb_remove_interface(struct net_device *net_dev,
+static void rt73usb_remove_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf);
-static int rt73usb_config(struct net_device *net_dev,
+static int rt73usb_config(struct ieee80211_hw *hw,
 	struct ieee80211_conf *conf);
-static int rt73usb_config_interface(struct net_device *net_dev, int if_id,
+static int rt73usb_config_interface(struct ieee80211_hw *hw, int if_id,
 	struct ieee80211_if_conf *conf);
-static void rt73usb_set_multicast_list(struct net_device *net_dev,
+static void rt73usb_set_multicast_list(struct ieee80211_hw *hw,
 	unsigned short flags, int mc_count);
-static int rt73usb_passive_scan(struct net_device *net_dev,
+static int rt73usb_passive_scan(struct ieee80211_hw *hw,
 	int state, struct ieee80211_scan_conf *conf);
-static int rt73usb_get_stats(struct net_device *net_dev,
+static int rt73usb_get_stats(struct ieee80211_hw *hw,
 	struct ieee80211_low_level_stats *stats);
-static int rt73usb_set_retry_limit(struct net_device *net_dev,
+static int rt73usb_set_retry_limit(struct ieee80211_hw *hw,
 	u32 short_retry, u32 long_retry);
-static int rt73usb_conf_tx(struct net_device *net_dev,
+static int rt73usb_conf_tx(struct ieee80211_hw *hw,
 	int queue, const struct ieee80211_tx_queue_params *params);
-static int rt73usb_get_tx_stats(struct net_device *net_dev,
+static int rt73usb_get_tx_stats(struct ieee80211_hw *hw,
 	struct ieee80211_tx_queue_stats *stats);
-static u64 rt73usb_get_tsf(struct net_device *net_dev);
-static void rt73usb_reset_tsf(struct net_device *net_dev);
-static int rt73usb_beacon_update(struct net_device *net_dev,
+static u64 rt73usb_get_tsf(struct ieee80211_hw *hw);
+static void rt73usb_reset_tsf(struct ieee80211_hw *hw);
+static int rt73usb_beacon_update(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control);
+
+/*
+ * LED control functions.
+ */
+static void rt73usb_enable_led(struct rt2x00_dev *rt2x00dev);
+static void rt73usb_disable_led(struct rt2x00_dev *rt2x00dev);
+static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
 
 /*
  * Radio control functions.

@@ -36,7 +36,6 @@
 #include <linux/etherdevice.h>
 #include <linux/wireless.h>
 #include <linux/firmware.h>
-#include <linux/ethtool.h>
 
 #include <net/iw_handler.h>
 #include <net/d80211.h>
@@ -54,8 +53,9 @@
 
 #include "rt2x00.h"
 #include "rt2x00pci.h"
-#include "rt2x00crc.h"
 #include "rt61pci.h"
+#include "crc-itu-t.h"
+#include "eeprom_93cx6.h"
 
 /*
  * Register access.
@@ -69,45 +69,43 @@
  * between each attampt. When the busy bit is still set at that time,
  * the access attempt is considered to have failed,
  * and we will print an error.
- * The caller to these register access functions, should take precautions
- * for the correct byte ordering of the values.
  */
 static inline void rt2x00_register_read(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	*value = readl((void*)(rt2x00dev->csr_addr + offset));
+	__le32 reg;
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	reg = (__force __le32)readl(rt2x00dev->csr_addr + offset);
+	*value = le32_to_cpu(reg);
 }
 
 static inline void rt2x00_register_multiread(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value, const u16 length)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	memcpy_fromio(
-		(void*)value, (void*)(rt2x00dev->csr_addr + offset), length);
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	memcpy_fromio(value, rt2x00dev->csr_addr + offset, length);
 }
 
 static inline void rt2x00_register_write(
 	const struct rt2x00_dev *rt2x00dev,
-	const unsigned long offset, const u32 value)
+	const unsigned long offset, u32 value)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	writel(value, (void*)(rt2x00dev->csr_addr + offset));
+	__le32 reg = cpu_to_le32(value);
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	writel((__force u32)reg, rt2x00dev->csr_addr + offset);
 }
 
 static inline void rt2x00_register_multiwrite(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value, const u16 length)
 {
-	readl((void*)(rt2x00dev->csr_addr + MAC_CSR0));
-	memcpy_toio(
-		(void*)(rt2x00dev->csr_addr + offset), (void*)value, length);
+	readl(rt2x00dev->csr_addr + MAC_CSR0);
+	memcpy_toio(rt2x00dev->csr_addr + offset, value, length);
 }
 
-static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
-	const u8 reg_id, const u8 value)
+static u32 rt2x00_bbp_check(const struct rt2x00_dev *rt2x00dev)
 {
 	u32 reg;
 	unsigned int i;
@@ -115,14 +113,29 @@ static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_register_read(rt2x00dev, PHY_CSR3, &reg);
 		if (!rt2x00_get_field32(reg, PHY_CSR3_BUSY))
-			goto bbp_write;
+			return reg;
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("PHY_CSR3 register busy. Write failed.\n");
-	return;
+	return 0xffff;
+}
 
-bbp_write:
+static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
+	const u8 reg_id, const u8 value)
+{
+	u32 reg;
+
+	/*
+	 *  Wait untill the BBP becomes ready.
+	 */
+	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
+		ERROR("PHY_CSR3 register busy. Write failed.\n");
+		return;
+	}
+
+	/*
+	 * Write the data into the BBP.
+	 */
 	reg = 0;
 	rt2x00_set_field32(&reg, PHY_CSR3_VALUE, value);
 	rt2x00_set_field32(&reg, PHY_CSR3_REGNUM, reg_id);
@@ -136,10 +149,17 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	const u8 reg_id, u8 *value)
 {
 	u32 reg;
-	unsigned int i;
 
 	/*
-	 * First request the register we wish to read from.
+	 *  Wait untill the BBP becomes ready.
+	 */
+	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
+		ERROR("PHY_CSR3 register busy. Read failed.\n");
+		return;
+	}
+
+	/*
+	 * Write the request into the BBP.
 	 */
 	reg =0;
 	rt2x00_set_field32(&reg, PHY_CSR3_REGNUM, reg_id);
@@ -148,17 +168,14 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_register_write(rt2x00dev, PHY_CSR3, reg);
 
-	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
-		rt2x00_register_read(rt2x00dev, PHY_CSR3, &reg);
-		if (!rt2x00_get_field32(reg, PHY_CSR3_BUSY)) {
-			*value = rt2x00_get_field32(reg, PHY_CSR3_VALUE);
-			return;
-		}
-		udelay(REGISTER_BUSY_DELAY);
-	}
+	/*
+	 *  Wait untill the BBP becomes ready.
+	 */
+	reg = rt2x00_bbp_check(rt2x00dev);
+	if (reg == 0xffff)
+		ERROR("PHY_CSR3 register busy. Read failed.\n");
 
-	ERROR("PHY_CSR3 register busy. Read failed.\n");
-	*value = 0xff;
+	*value = rt2x00_get_field32(reg, PHY_CSR3_VALUE);
 }
 
 static void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
@@ -174,11 +191,12 @@ static void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("RFCSR register busy. Write failed.\n");
+	ERROR("PHY_CSR4 register busy. Write failed.\n");
 	return;
 
 rf_write:
-	reg = value;
+	reg = 0;
+	rt2x00_set_field32(&reg, PHY_CSR4_VALUE, value);
 	rt2x00_set_field32(&reg, PHY_CSR4_NUMBER_OF_BITS, 21);
 	rt2x00_set_field32(&reg, PHY_CSR4_IF_SELECT, 0);
 	rt2x00_set_field32(&reg, PHY_CSR4_BUSY, 1);
@@ -214,239 +232,49 @@ static void rt2x00_mcu_request(const struct rt2x00_dev *rt2x00dev,
 /*
  * EEPROM access.
  * The EEPROM is being accessed by word index.
- * rt2x00_eeprom_read is the main access function,
- * which should be called from the rest of the module.
- * It will take the index number of the eeprom word
- * and the value in which the data should be stored.
- * This function does assume the bus_width attribute
- * within rt2x00_dev has been correctly set.
  */
-static inline void rt2x00_eeprom_pulse_high(const struct rt2x00_dev *rt2x00dev,
-	u32 *flags)
+static void* rt2x00_eeprom_addr(const struct rt2x00_dev *rt2x00dev,
+	const u8 word)
 {
-	rt2x00_set_field32(flags, E2PROM_CSR_DATA_CLOCK, 1);
-	rt2x00_register_write(rt2x00dev, E2PROM_CSR, *flags);
-	udelay(1);
-}
-
-static inline void rt2x00_eeprom_pulse_low(const struct rt2x00_dev *rt2x00dev,
-	u32 *flags)
-{
-	rt2x00_set_field32(flags, E2PROM_CSR_DATA_CLOCK, 0);
-	rt2x00_register_write(rt2x00dev, E2PROM_CSR, *flags);
-	udelay(1);
-}
-
-static void rt2x00_eeprom_shift_out_bits(const struct rt2x00_dev *rt2x00dev,
-	const u16 data, const u16 count)
-{
-	u32 flags;
-	u32 mask =  1 << (count - 1);
-
-	rt2x00_register_read(rt2x00dev, E2PROM_CSR, &flags);
-
-	/*
-	 * Clear data flags.
-	 */
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 0);
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_OUT, 0);
-
-	/*
-	 * Start writing all bits.
-	 */
-	do {
-		/*
-		 * Set the data_in bit only when required.
-		 */
-		if (data & mask)
-			rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 1);
-		else
-			rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 0);
-
-		rt2x00_register_write(rt2x00dev, E2PROM_CSR, flags);
-
-		rt2x00_eeprom_pulse_high(rt2x00dev, &flags);
-		rt2x00_eeprom_pulse_low(rt2x00dev, &flags);
-
-		/*
-		 * Shift to next bit.
-		 */
-		mask >>= 1;
-	} while (mask);
-
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 0);
-	rt2x00_register_write(rt2x00dev, E2PROM_CSR, flags);
-}
-
-static void rt2x00_eeprom_shift_in_bits(const struct rt2x00_dev *rt2x00dev,
-	u16 *data)
-{
-	u32 flags;
-	unsigned int i;
-
-	rt2x00_register_read(rt2x00dev, E2PROM_CSR, &flags);
-
-	/*
-	 * Clear data flags.
-	 */
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 0);
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_OUT, 0);
-
-	/*
-	 * Start reading all 16 bits.
-	 */
-	for (i = 0; i < 16; i++) {
-		/*
-		 * Shift to the next bit.
-		 */
-		*data <<= 1;
-
-		rt2x00_eeprom_pulse_high(rt2x00dev, &flags);
-
-		rt2x00_register_read(rt2x00dev, E2PROM_CSR, &flags);
-
-		/*
-		 * Clear data_in flag.
-		 */
-		rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 0);
-
-		/*
-		 * Set the data bit to 1 when the data_out flag is set.
-		 */
-		if (rt2x00_get_field32(flags, E2PROM_CSR_DATA_OUT))
-			*data |= 1;
-
-		rt2x00_eeprom_pulse_low(rt2x00dev, &flags);
-	}
+	return (void*)&rt2x00dev->eeprom[word];
 }
 
 static void rt2x00_eeprom_read(const struct rt2x00_dev *rt2x00dev,
 	const u8 word, u16 *data)
 {
-	u32 flags;
-
-	/*
-	 * Clear all flags, and enable chip select.
-	 */
-	rt2x00_register_read(rt2x00dev, E2PROM_CSR, &flags);
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 0);
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_OUT, 0);
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_CLOCK, 0);
-	rt2x00_set_field32(&flags, E2PROM_CSR_CHIP_SELECT, 1);
-	rt2x00_register_write(rt2x00dev, E2PROM_CSR, flags);
-
-	/*
-	 * kick a pulse.
-	 */
-	rt2x00_eeprom_pulse_high(rt2x00dev, &flags);
-	rt2x00_eeprom_pulse_low(rt2x00dev, &flags);
-
-	/*
-	 * Select the read opcode and bus_width.
-	 */
-	rt2x00_eeprom_shift_out_bits(rt2x00dev, EEPROM_READ_OPCODE, 3);
-	rt2x00_eeprom_shift_out_bits(rt2x00dev, word, rt2x00dev->eeprom_width);
-
-	rt2x00_eeprom_shift_in_bits(rt2x00dev, data);
-
-	/*
-	 * Clear chip_select and data_in flags.
-	 */
-	rt2x00_register_read(rt2x00dev, E2PROM_CSR, &flags);
-	rt2x00_set_field32(&flags, E2PROM_CSR_DATA_IN, 0);
-	rt2x00_set_field32(&flags, E2PROM_CSR_CHIP_SELECT, 0);
-	rt2x00_register_write(rt2x00dev, E2PROM_CSR, flags);
-
-	/*
-	 * kick a pulse.
-	 */
-	rt2x00_eeprom_pulse_high(rt2x00dev, &flags);
-	rt2x00_eeprom_pulse_low(rt2x00dev, &flags);
+	*data = le16_to_cpu(rt2x00dev->eeprom[word]);
 }
 
-static void rt2x00_eeprom_multiread(const struct rt2x00_dev *rt2x00dev,
-	const u8 word, u16 *data, const u16 length)
+static void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
+	const u8 word, u16 data)
 {
-	unsigned int i;
-
-	for (i = 0; i < (length / sizeof(u16)); i++)
-		rt2x00_eeprom_read(rt2x00dev, word + i, data++);
+	rt2x00dev->eeprom[word] = cpu_to_le16(data);
 }
 
 /*
- * Ethtool handlers.
+ * TX/RX Descriptor access functions.
  */
-static void rt61pci_get_drvinfo(struct net_device *net_dev,
-	struct ethtool_drvinfo *drvinfo)
+static inline void* rt2x00_data_addr(struct data_entry *entry)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
-
-	strcpy(drvinfo->driver, DRV_NAME);
-	strcpy(drvinfo->version, DRV_VERSION);
-	strcpy(drvinfo->fw_version, rt2x00_fw(&rt2x00dev->chip));
-	strcpy(drvinfo->bus_info, pci_name(rt2x00dev_pci(rt2x00dev)));
-	drvinfo->eedump_len = EEPROM_SIZE;
-	drvinfo->regdump_len = CSR_REG_SIZE;
+	return entry->data_addr;
 }
 
-static int rt61pci_get_regs_len(struct net_device *net_dev)
+static inline struct data_desc* rt2x00_desc_addr(struct data_entry *entry)
 {
-	return CSR_REG_SIZE;
+	return entry->priv;
 }
 
-static void rt61pci_get_regs(struct net_device *net_dev,
-	struct ethtool_regs *regs, void *data)
+static inline void rt2x00_desc_read(struct data_desc *desc,
+	const u8 word, u32 *value)
 {
-	struct rt2x00_dev	*rt2x00dev = ieee80211_dev_hw_data(net_dev);
-
-	rt2x00_register_multiread(rt2x00dev, CSR_REG_BASE, data, CSR_REG_SIZE);
-	regs->version = rt2x00_rev(&rt2x00dev->chip);
-	regs->len = CSR_REG_SIZE;
+	*value = le32_to_cpu(desc->word[word]);
 }
 
-#ifdef CONFIG_RT61PCI_DEBUG
-static u32 rt61pci_get_msglevel(struct net_device *net_dev)
+static inline void rt2x00_desc_write(struct data_desc *desc,
+	const u8 word, const u32 value)
 {
-	return rt2x00_debug_level;
+	desc->word[word] = cpu_to_le32(value);
 }
-
-static void rt61pci_set_msglevel(struct net_device *net_dev, u32 msg)
-{
-	rt2x00_debug_level = !!msg;
-}
-#endif /* CONFIG_RT61PCI_DEBUG */
-
-static int rt61pci_get_eeprom_len(struct net_device *net_dev)
-{
-	return EEPROM_SIZE;
-}
-
-static int rt61pci_get_eeprom(struct net_device *net_dev,
-	struct ethtool_eeprom *eeprom, u8 *data)
-{
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
-
-	eeprom->magic = 0xbad;
-
-	rt2x00_eeprom_multiread(rt2x00dev,
-		eeprom->offset / sizeof(u16), (void*)data, eeprom->len);
-
-	return 0;
-}
-
-static struct ethtool_ops rt61pci_ethtool_ops = {
-	.get_drvinfo	= rt61pci_get_drvinfo,
-	.get_regs_len	= rt61pci_get_regs_len,
-	.get_regs	= rt61pci_get_regs,
-#ifdef CONFIG_RT61PCI_DEBUG
-	.get_msglevel	= rt61pci_get_msglevel,
-	.set_msglevel	= rt61pci_set_msglevel,
-#endif /* CONFIG_RT61PCI_DEBUG */
-	.get_link	= ethtool_op_get_link,
-	.get_eeprom_len	= rt61pci_get_eeprom_len,
-	.get_eeprom	= rt61pci_get_eeprom,
-	.get_perm_addr	= ethtool_op_get_perm_addr,
-};
 
 /*
  * Configuration handlers.
@@ -455,14 +283,13 @@ static void rt61pci_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 {
 	u32 reg[2] = { 0, 0 };
 
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE0, *(bssid));
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE1, *(bssid + 1));
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE2, *(bssid + 2));
-	rt2x00_set_field32(&reg[0], MAC_CSR4_BYTE3, *(bssid + 3));
-	rt2x00_set_field32(&reg[1], MAC_CSR5_BYTE4, *(bssid + 4));
-	rt2x00_set_field32(&reg[1], MAC_CSR5_BYTE5, *(bssid + 5));
+	/*
+	 * The BSSID is passed to us as an array of bytes,
+	 * that array is little endian, so no need for byte ordering.
+	 * We only need to set the BSS ID MASK at the correct offset.
+	 */
+	memcpy(&reg, bssid, ETH_ALEN);
 	rt2x00_set_field32(&reg[1], MAC_CSR5_BSS_ID_MASK, 3);
-
 	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR4, &reg[0], sizeof(reg));
 }
 
@@ -490,9 +317,10 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (type == rt2x00dev->interface.type ||
-	    (rt2x00dev->interface.monitor_count ^
-	    GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+	if (!(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED) ^
+	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
+	    !(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
+	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
 		return;
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR9, 0);
@@ -502,14 +330,14 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
 
-	if (type == IEEE80211_IF_TYPE_IBSS ||
-	    type == IEEE80211_IF_TYPE_STA)
+	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+	    (type == IEEE80211_IF_TYPE_IBSS || type == IEEE80211_IF_TYPE_STA))
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_TO_DS, 1);
 	else
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_TO_DS, 0);
 
 	rt2x00_set_field32(&reg, TXRX_CSR0_DROP_CRC, 1);
-	if (rt2x00dev->interface.monitor_count) {
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_PHYSICAL, 0);
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_CONTROL, 0);
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_VERSION_ERROR, 0);
@@ -527,14 +355,14 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Enable promisc mode when in monitor mode.
 	 */
-	if (rt2x00dev->interface.monitor_count)
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
 		rt61pci_config_promisc(rt2x00dev, 1);
 
 	/*
 	 * Enable synchronisation.
 	 */
 	rt2x00_register_read(rt2x00dev, TXRX_CSR9, &reg);
-	if (type != IEEE80211_IF_TYPE_MNTR) {
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
 		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_INTERVAL, 100 * 16);
 		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_TICKING, 1);
 		rt2x00_set_field32(&reg, TXRX_CSR9_TBTT_ENABLE, 1);
@@ -548,22 +376,27 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	} else if (type == IEEE80211_IF_TYPE_AP) {
 		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC_MODE, 0);
 		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_GEN, 1);
-	} else if (type == IEEE80211_IF_TYPE_MNTR) {
+	} else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+		   !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
 		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC_MODE, 0);
 		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_GEN, 0);
 	}
 	rt2x00_register_write(rt2x00dev, TXRX_CSR9, reg);
 
 	/*
-	 * Update working mode.
+	 * Change flags of enabled interfaces.
 	 */
-	if (type != IEEE80211_IF_TYPE_MNTR)
-		rt2x00dev->interface.type = type;
-
-	if (rt2x00dev->interface.monitor_count)
-		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
-	else
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+	if (type != IEEE80211_IF_TYPE_MNTR) {
+		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
+		else
+			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+	} else {
+		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+		else
+			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+	}
 }
 
 static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
@@ -585,128 +418,128 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	txpower = TXPOWER_TO_DEV(txpower);
 
 	if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE) || channel <= 14)
-		rf1 = cpu_to_le32(0x00002ccc);
+		rf1 = 0x00002ccc;
 	else if (channel == 36 ||
 		(channel >= 100 && channel <= 116) ||
 		channel >= 157)
-		rf1 = cpu_to_le32(0x00002cd4);
+		rf1 = 0x00002cd4;
 	else
-		rf1 = cpu_to_le32(0x00002cd0);
+		rf1 = 0x00002cd0;
 
 	if (channel <= 14) {
-		rf3 = cpu_to_le32(0x00068455);
+		rf3 = 0x00068455;
 	} else if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE)) {
 		if (channel >= 36 && channel <= 48)
-			rf3 = cpu_to_le32(0x0009be55);
+			rf3 = 0x0009be55;
 		else if (channel >= 52 && channel <= 64)
-			rf3 = cpu_to_le32(0x0009ae55);
+			rf3 = 0x0009ae55;
 		else if (channel >= 100 && channel <= 112)
-			rf3 = cpu_to_le32(0x000bae55);
+			rf3 = 0x000bae55;
 		else
-			rf3 = cpu_to_le32(0x000bbe55);
+			rf3 = 0x000bbe55;
 	} else {
 		switch (channel) {
 			case 36:
 			case 40:
 			case 44:
-				rf3 = cpu_to_le32(0x00098455);
+				rf3 = 0x00098455;
 				break;
 			case 48:
-				rf3 = cpu_to_le32(0x00098655);
+				rf3 = 0x00098655;
 				break;
 			case 52:
-				rf3 = cpu_to_le32(0x00098855);
+				rf3 = 0x00098855;
 				break;
 			case 56:
-				rf3 = cpu_to_le32(0x00098c55);
+				rf3 = 0x00098c55;
 
 			case 60:
-				rf3 = cpu_to_le32(0x00098e55);
+				rf3 = 0x00098e55;
 				break;
 			case 64:
-				rf3 = cpu_to_le32(0x00099255);
+				rf3 = 0x00099255;
 				break;
 			case 100:
 			case 104:
 			case 108:
-				rf3 = cpu_to_le32(0x000b9855);
+				rf3 = 0x000b9855;
 				break;
 			case 112:
 			case 116:
 			case 120:
 			case 124:
-				rf3 = cpu_to_le32(0x000b9a55);
+				rf3 = 0x000b9a55;
 				break;
 			case 128:
 			case 132:
-				rf3 = cpu_to_le32(0x000b9c55);
+				rf3 = 0x000b9c55;
 				break;
 			case 136:
 			case 140:
-				rf3 = cpu_to_le32(0x000b9e55);
+				rf3 = 0x000b9e55;
 				break;
 			case 149:
 			case 153:
 			case 157:
 			case 161:
 			case 165:
-				rf3 = cpu_to_le32(0x000ba255);
+				rf3 = 0x000ba255;
 				break;
 		}
 	}
 
 	if (channel < 14) {
 		if (channel & 1)
-			rf4 = cpu_to_le32(0x000ffa0b);
+			rf4 = 0x000ffa0b;
 		else
-			rf4 = cpu_to_le32(0x000ffa1f);
+			rf4 = 0x000ffa1f;
 	} else if (channel == 14) {
-		rf4 = cpu_to_le32(0x000ffa13);
+		rf4 = 0x000ffa13;
 	} else if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE)) {
 		switch (channel) {
 			case 36:
 			case 56:
 			case 116:
 			case 136:
-				rf4 = cpu_to_le32(0x000ffa23);
+				rf4 = 0x000ffa23;
 				break;
 			case 40:
 			case 60:
 			case 100:
 			case 120:
 			case 140:
-				rf4 = cpu_to_le32(0x000ffa03);
+				rf4 = 0x000ffa03;
 				break;
 			case 44:
 			case 64:
 			case 104:
 			case 124:
-				rf4 = cpu_to_le32(0x000ffa0b);
+				rf4 = 0x000ffa0b;
 				break;
 			case 48:
 			case 108:
 			case 128:
-				rf4 = cpu_to_le32(0x000ffa13);
+				rf4 = 0x000ffa13;
 				break;
 			case 52:
 			case 112:
 			case 132:
-				rf4 = cpu_to_le32(0x000ffa1b);
+				rf4 = 0x000ffa1b;
 				break;
 			case 149:
-				rf4 = cpu_to_le32(0x000ffa1f);
+				rf4 = 0x000ffa1f;
 				break;
 			case 153:
-				rf4 = cpu_to_le32(0x000ffa27);
+				rf4 = 0x000ffa27;
 				break;
 			case 157:
-				rf4 = cpu_to_le32(0x000ffa07);
+				rf4 = 0x000ffa07;
 				break;
 			case 161:
-				rf4 = cpu_to_le32(0x000ffa0f);
+				rf4 = 0x000ffa0f;
 				break;
 			case 165:
-				rf4 = cpu_to_le32(0x000ffa17);
+				rf4 = 0x000ffa17;
 				break;
 		}
 	} else {
@@ -721,31 +554,31 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 			case 112:
 			case 116:
 			case 120:
-				rf4 = cpu_to_le32(0x000c0a03);
+				rf4 = 0x000c0a03;
 				break;
 			case 44:
 			case 64:
 			case 124:
 			case 149:
-				rf4 = cpu_to_le32(0x000c0a1b);
+				rf4 = 0x000c0a1b;
 				break;
 			case 48:
 			case 128:
 			case 153:
-				rf4 = cpu_to_le32(0x000c0a0b);
+				rf4 = 0x000c0a0b;
 				break;
 			case 52:
 			case 132:
-				rf4 = cpu_to_le32(0x000c0a23);
+				rf4 = 0x000c0a23;
 				break;
 			case 56:
 			case 136:
-				rf4 = cpu_to_le32(0x000c0a13);
+				rf4 = 0x000c0a13;
 				break;
 			case 157:
 			case 161:
 			case 165:
-				rf4 = cpu_to_le32(0x000c0a17);
+				rf4 = 0x000c0a17;
 				break;
 		}
 	}
@@ -765,21 +598,21 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_rf_write(rt2x00dev, rf1);
 	rt2x00_rf_write(rt2x00dev, rf2);
-	rt2x00_rf_write(rt2x00dev, rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rf1);
 	rt2x00_rf_write(rt2x00dev, rf2);
-	rt2x00_rf_write(rt2x00dev, rf3 | cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rf3 | 0x00000004);
 	rt2x00_rf_write(rt2x00dev, rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rf1);
 	rt2x00_rf_write(rt2x00dev, rf2);
-	rt2x00_rf_write(rt2x00dev, rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rf4);
 
 	rt2x00_bbp_read(rt2x00dev, 3, &reg);
@@ -823,21 +656,21 @@ static void rt61pci_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 | cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 | 0x00000004);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
 
 	udelay(200);
 
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf1);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~cpu_to_le32(0x00000004));
+	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf3 & ~0x00000004);
 	rt2x00_rf_write(rt2x00dev, rt2x00dev->rf4);
 
 	rt2x00dev->tx_power = txpower;
@@ -987,7 +820,6 @@ static void rt61pci_config_duration(struct rt2x00_dev *rt2x00dev,
 	int short_slot_time)
 {
 	u32 reg;
-	u32 value;
 
 	short_slot_time = short_slot_time ? SHORT_SLOT_TIME : SLOT_TIME;
 
@@ -998,8 +830,7 @@ static void rt61pci_config_duration(struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_read(rt2x00dev, MAC_CSR8, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR8_SIFS, SIFS);
 	rt2x00_set_field32(&reg, MAC_CSR8_SIFS_AFTER_RX_OFDM, 3);
-	value = SIFS + get_duration(IEEE80211_HEADER + ACK_SIZE, 10);
-	rt2x00_set_field32(&reg, MAC_CSR8_EIFS, value);
+	rt2x00_set_field32(&reg, MAC_CSR8_EIFS, EIFS);
 	rt2x00_register_write(rt2x00dev, MAC_CSR8, reg);
 
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
@@ -1013,8 +844,7 @@ static void rt61pci_config_duration(struct rt2x00_dev *rt2x00dev,
 
 static void rt61pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 {
-	struct ieee80211_conf *conf = ieee80211_get_hw_conf(
-		pci_get_drvdata(rt2x00dev_pci(rt2x00dev)));
+	struct ieee80211_conf *conf = &rt2x00dev->hw->conf;
 	u32 reg;
 	u32 value;
 	u32 preamble;
@@ -1029,14 +859,12 @@ static void rt61pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 	 */
 	reg = DEVICE_GET_RATE_FIELD(rate, RATEMASK) & DEV_BASIC_RATE;
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR5, cpu_to_le32(reg));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR5, reg);
 
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
-	value = SIFS + PLCP
-		+ (2 * ((conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME) ?
-			SHORT_SLOT_TIME : SLOT_TIME))
-		+ preamble
-		+ get_duration(ACK_SIZE, 10);
+	value = ((conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME) ?
+		 SHORT_DIFS :  DIFS) +
+		PLCP + preamble + get_duration(ACK_SIZE, 10);
 	rt2x00_set_field32(&reg, TXRX_CSR0_RX_ACK_TIMEOUT, value);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
 
@@ -1062,14 +890,14 @@ static void rt61pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	if (phymode == MODE_IEEE80211A &&
 	    (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)))
-		rate = &rt2x00dev->hw.modes[2].rates[
-			rt2x00dev->hw.modes[2].num_rates - 1];
+		rate = &rt2x00dev->hw->modes[2].rates[
+			rt2x00dev->hw->modes[2].num_rates - 1];
 	else if (phymode == MODE_IEEE80211B)
-		rate = &rt2x00dev->hw.modes[1].rates[
-			rt2x00dev->hw.modes[1].num_rates - 1];
+		rate = &rt2x00dev->hw->modes[1].rates[
+			rt2x00dev->hw->modes[1].num_rates - 1];
 	else
-		rate = &rt2x00dev->hw.modes[0].rates[
-			rt2x00dev->hw.modes[0].num_rates - 1];
+		rate = &rt2x00dev->hw->modes[0].rates[
+			rt2x00dev->hw->modes[0].num_rates - 1];
 
 	rt61pci_config_rate(rt2x00dev, rate->val2);
 
@@ -1084,27 +912,44 @@ static void rt61pci_config_mac_address(struct rt2x00_dev *rt2x00dev,
 {
 	u32 reg[2] = { 0, 0 };
 
-	rt2x00_set_field32(&reg[0], MAC_CSR2_BYTE0, ((u8*)addr)[0]);
-	rt2x00_set_field32(&reg[0], MAC_CSR2_BYTE1, ((u8*)addr)[1]);
-	rt2x00_set_field32(&reg[0], MAC_CSR2_BYTE2, ((u8*)addr)[2]);
-	rt2x00_set_field32(&reg[0], MAC_CSR2_BYTE3, ((u8*)addr)[3]);
-	rt2x00_set_field32(&reg[1], MAC_CSR3_BYTE4, ((u8*)addr)[4]);
-	rt2x00_set_field32(&reg[1], MAC_CSR3_BYTE5, ((u8*)addr)[5]);
+	/*
+	 * The MAC address is passed to us as an array of bytes,
+	 * that array is little endian, so no need for byte ordering.
+	 * We only need to set the MAC_CSR3_UNICAST_TO_ME_MASK
+	 * at the correct offset.
+	 */
+	memcpy(&reg, addr, ETH_ALEN);
 	rt2x00_set_field32(&reg[1], MAC_CSR3_UNICAST_TO_ME_MASK, 0xff);
-
 	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR2, &reg[0], sizeof(reg));
 }
 
 /*
  * Link tuning
  */
-static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, char rssi)
+static void rt61pci_link_tuner(void *data)
 {
+	struct rt2x00_dev *rt2x00dev = data;
 	u32 reg;
+	u32 rssi;
 	u8 reg_r17;
 	u8 up_bound;
 	u8 low_bound;
 
+	/*
+	 * Retreive link quality.
+	 */
+	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
+	if (!rssi)
+		goto exit;
+
+	/*
+	 * Update LED.
+	 */
+	rt61pci_activity_led(rt2x00dev, rssi);
+
+	/*
+	 * Determine upper and lower limit for BBP17 register.
+	 */
 	if (rt2x00dev->rx_params.phymode == MODE_IEEE80211A) {
 		up_bound = 0x48;
 		low_bound = 0x28;
@@ -1118,24 +963,24 @@ static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, char rssi)
 	if (rssi >= 85) {
 		if (reg_r17 != 0x60)
 			rt2x00_bbp_write(rt2x00dev, 17, 0x60);
-		return;
+		goto exit;
 	} else if (rssi >= 62) {
 		if (reg_r17 != up_bound)
 			rt2x00_bbp_write(rt2x00dev, 17, up_bound);
-		return;
+		goto exit;
 	} else if (rssi >= 54) {
 		low_bound += 0x10;
 		if (reg_r17 != low_bound)
 			rt2x00_bbp_write(rt2x00dev, 17, low_bound);
-		return;
+		goto exit;
 	} else if (rssi >= 46) {
 		low_bound += 0x08;
 		if (reg_r17 != low_bound)
 			rt2x00_bbp_write(rt2x00dev, 17, low_bound);
-		return;
+		goto exit;
 	} else if (reg_r17 >= up_bound) {
 		rt2x00_bbp_write(rt2x00dev, 17, up_bound);
-		return;
+		goto exit;
 	}
 
 	rt2x00_register_read(rt2x00dev, STA_CSR1, &reg);
@@ -1145,6 +990,13 @@ static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, char rssi)
 		rt2x00_bbp_write(rt2x00dev, 17, ++reg_r17);
 	else if (reg < 100 && reg_r17 > low_bound)
 		rt2x00_bbp_write(rt2x00dev, 17, --reg_r17);
+
+exit:
+	if (reg_r17)
+		rt2x00_update_link_noise(&rt2x00dev->link, reg_r17);
+
+	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
+		LINK_TUNE_INTERVAL);
 }
 
 /*
@@ -1235,21 +1087,14 @@ static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_write(rt2x00dev, MAC_CSR12, reg);
 
 	if (put_to_sleep) {
-		rt2x00_register_write(rt2x00dev,
-			SOFT_RESET_CSR, cpu_to_le32(0x00000005));
-		rt2x00_register_write(rt2x00dev,
-			IO_CNTL_CSR, cpu_to_le32(0x0000001c));
-		rt2x00_register_write(rt2x00dev,
-			PCI_USEC_CSR, cpu_to_le32(0x00000060));
-
+		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000005);
+		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x0000001c);
+		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000060);
 		rt2x00_mcu_request(rt2x00dev, MCU_SLEEP, 0xff, 0x00, 0x00);
 	} else {
-		rt2x00_register_write(rt2x00dev,
-			SOFT_RESET_CSR, cpu_to_le32(0x00000007));
-		rt2x00_register_write(rt2x00dev,
-			IO_CNTL_CSR, cpu_to_le32(0x00000018));
-		rt2x00_register_write(rt2x00dev,
-			PCI_USEC_CSR, cpu_to_le32(0x00000020));
+		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000007);
+		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x00000018);
+		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000020);
 		rt2x00_mcu_request(rt2x00dev, MCU_WAKEUP, 0xff, 0x00, 0x00);
 	}
 
@@ -1337,8 +1182,8 @@ static void rt61pci_init_firmware_cont(const struct firmware *fw,
 	 * and set those 2 bytes to 0 when calculating CRC.
 	 */
 	reg = 0;
-	crc = rt2x00crc(0, fw->data, fw->size - 2);
-	crc = rt2x00crc(crc, (u8*)&reg, 2);
+	crc = crc_itu_t(0, fw->data, fw->size - 2);
+	crc = crc_itu_t(crc, (u8*)&reg, 2);
 
 	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
 		ERROR("Firmware CRC error.\n");
@@ -1447,7 +1292,7 @@ static int rt61pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Allocate all ring entries.
 	 */
-	ring->entry = kmalloc(ring->stats.limit * sizeof(struct data_entry),
+	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
 		GFP_KERNEL);
 	if (!ring->entry)
 		return -ENOMEM;
@@ -1467,6 +1312,7 @@ static int rt61pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	 * addresses.
 	 */
 	for (i = 0; i < ring->stats.limit; i++) {
+		ring->entry[i].flags = 0;
 		ring->entry[i].ring = ring;
 		ring->entry[i].skb = NULL;
 		ring->entry[i].priv = ring->data_addr
@@ -1501,25 +1347,25 @@ static int rt61pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 {
 	if (rt61pci_alloc_dma_ring(rt2x00dev, RING_RX,
 		rt61pci_rxdone, RX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct rxd)) ||
-	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_BK,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
-	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_BE,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
-	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_VI,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		RXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_VO,
 		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		TXD_DESC_SIZE) ||
+	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_VI,
+		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
+		TXD_DESC_SIZE) ||
+	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_BE,
+		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
+		TXD_DESC_SIZE) ||
+	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_BK,
+		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
+		TXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_PRIO,
 		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		sizeof(struct txd)) ||
+		TXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_BEACON,
 		rt61pci_beacondone, BEACON_ENTRIES, MGMT_FRAME_SIZE,
-		sizeof(struct txd)) ) {
+		TXD_DESC_SIZE) ) {
 		return -ENOMEM;
 	}
 
@@ -1529,10 +1375,10 @@ static int rt61pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 static void rt61pci_free_rings(struct rt2x00_dev *rt2x00dev)
 {
 	rt61pci_free_ring(rt2x00dev, RING_RX);
-	rt61pci_free_ring(rt2x00dev, RING_AC_BK);
-	rt61pci_free_ring(rt2x00dev, RING_AC_BE);
-	rt61pci_free_ring(rt2x00dev, RING_AC_VI);
 	rt61pci_free_ring(rt2x00dev, RING_AC_VO);
+	rt61pci_free_ring(rt2x00dev, RING_AC_VI);
+	rt61pci_free_ring(rt2x00dev, RING_AC_BE);
+	rt61pci_free_ring(rt2x00dev, RING_AC_BK);
 	rt61pci_free_ring(rt2x00dev, RING_PRIO);
 	rt61pci_free_ring(rt2x00dev, RING_BEACON);
 }
@@ -1541,19 +1387,25 @@ static void rt61pci_init_rxring(struct rt2x00_dev *rt2x00dev,
 	enum ring_index ring_type)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-	struct rxd *rxd;
+	struct data_desc *rxd;
 	unsigned int i;
+	u32 word;
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
 	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++) {
-		rxd = rt2x00pci_desc_addr(&ring->entry[i]);
+		rxd = rt2x00_desc_addr(&ring->entry[i]);
 
-		rt2x00_set_field32(&rxd->word0, RXD_W0_OWNER_NIC, 1);
-		rt2x00_set_field32(&rxd->word5, RXD_W5_BUFFER_PHYSICAL_ADDRESS,
+		rt2x00_desc_read(rxd, 5, &word);
+		rt2x00_set_field32(&word, RXD_W5_BUFFER_PHYSICAL_ADDRESS,
 			ring->entry[i].data_dma);
+		rt2x00_desc_write(rxd, 5, word);
+
+		rt2x00_desc_read(rxd, 0, &word);
+		rt2x00_set_field32(&word, RXD_W0_OWNER_NIC, 1);
+		rt2x00_desc_write(rxd, 0, word);
 	}
 
 	rt2x00_ring_index_clear(ring);
@@ -1563,23 +1415,35 @@ static void rt61pci_init_txring(struct rt2x00_dev *rt2x00dev,
 	enum ring_index ring_type)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-	struct txd *txd;
+	struct data_desc *txd;
 	unsigned int i;
+	u32 word;
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
 	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++) {
-		txd = rt2x00pci_desc_addr(&ring->entry[i]);
+		txd = rt2x00_desc_addr(&ring->entry[i]);
 
-		rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
-		rt2x00_set_field32(&txd->word0, TXD_W0_OWNER_NIC, 0);
-		rt2x00_set_field32(&txd->word1, TXD_W1_BUFFER_COUNT, 1);
-		rt2x00_set_field32(&txd->word6, TXD_W6_BUFFER_PHYSICAL_ADDRESS,
+		rt2x00_desc_read(txd, 1, &word);
+		rt2x00_set_field32(&word, TXD_W1_BUFFER_COUNT, 1);
+		rt2x00_desc_write(txd, 1, word);
+
+		rt2x00_desc_read(txd, 5, &word);
+		rt2x00_set_field32(&word, TXD_W5_PID_TYPE, ring_type);
+		rt2x00_set_field32(&word, TXD_W5_PID_SUBTYPE, i);
+		rt2x00_desc_write(txd, 5, word);
+
+		rt2x00_desc_read(txd, 6, &word);
+		rt2x00_set_field32(&word, TXD_W6_BUFFER_PHYSICAL_ADDRESS,
 			ring->entry[i].data_dma);
-		rt2x00_set_field32(&txd->word5, TXD_W5_PID_TYPE, ring_type);
-		rt2x00_set_field32(&txd->word5, TXD_W5_PID_SUBTYPE, i);
+		rt2x00_desc_write(txd, 6, word);
+
+		rt2x00_desc_read(txd, 0, &word);
+		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
+		rt2x00_set_field32(&word, TXD_W0_OWNER_NIC, 0);
+		rt2x00_desc_write(txd, 0, word);
 	}
 
 	rt2x00_ring_index_clear(ring);
@@ -1593,10 +1457,10 @@ static int rt61pci_init_rings(struct rt2x00_dev *rt2x00dev)
 	 * Initialize rings.
 	 */
 	rt61pci_init_rxring(rt2x00dev, RING_RX);
-	rt61pci_init_txring(rt2x00dev, RING_AC_BK);
-	rt61pci_init_txring(rt2x00dev, RING_AC_BE);
-	rt61pci_init_txring(rt2x00dev, RING_AC_VI);
 	rt61pci_init_txring(rt2x00dev, RING_AC_VO);
+	rt61pci_init_txring(rt2x00dev, RING_AC_VI);
+	rt61pci_init_txring(rt2x00dev, RING_AC_BE);
+	rt61pci_init_txring(rt2x00dev, RING_AC_BK);
 	rt61pci_init_txring(rt2x00dev, RING_PRIO);
 	rt61pci_init_txring(rt2x00dev, RING_BEACON);
 
@@ -1605,40 +1469,40 @@ static int rt61pci_init_rings(struct rt2x00_dev *rt2x00dev)
 	 */
 	reg = 0;
 	rt2x00_set_field32(&reg, TX_RING_CSR0_AC0_RING_SIZE,
-		rt2x00dev->ring[RING_AC_BK].stats.limit);
-	rt2x00_set_field32(&reg, TX_RING_CSR0_AC1_RING_SIZE,
-		rt2x00dev->ring[RING_AC_BE].stats.limit);
-	rt2x00_set_field32(&reg, TX_RING_CSR0_AC2_RING_SIZE,
-		rt2x00dev->ring[RING_AC_VI].stats.limit);
-	rt2x00_set_field32(&reg, TX_RING_CSR0_AC3_RING_SIZE,
 		rt2x00dev->ring[RING_AC_VO].stats.limit);
+	rt2x00_set_field32(&reg, TX_RING_CSR0_AC1_RING_SIZE,
+		rt2x00dev->ring[RING_AC_VI].stats.limit);
+	rt2x00_set_field32(&reg, TX_RING_CSR0_AC2_RING_SIZE,
+		rt2x00dev->ring[RING_AC_BE].stats.limit);
+	rt2x00_set_field32(&reg, TX_RING_CSR0_AC3_RING_SIZE,
+		rt2x00dev->ring[RING_AC_BK].stats.limit);
 	rt2x00_register_write(rt2x00dev, TX_RING_CSR0, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, TX_RING_CSR1_MGMT_RING_SIZE,
 		rt2x00dev->ring[RING_PRIO].stats.limit);
 	rt2x00_set_field32(&reg, TX_RING_CSR1_TXD_SIZE,
-		rt2x00dev->ring[RING_AC_BK].desc_size / 4);
+		rt2x00dev->ring[RING_AC_VO].desc_size / 4);
 	rt2x00_register_write(rt2x00dev, TX_RING_CSR1, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, AC0_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_BK].data_dma);
+		rt2x00dev->ring[RING_AC_VO].data_dma);
 	rt2x00_register_write(rt2x00dev, AC0_BASE_CSR, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, AC1_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_BE].data_dma);
+		rt2x00dev->ring[RING_AC_VI].data_dma);
 	rt2x00_register_write(rt2x00dev, AC1_BASE_CSR, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, AC2_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_VI].data_dma);
+		rt2x00dev->ring[RING_AC_BE].data_dma);
 	rt2x00_register_write(rt2x00dev, AC2_BASE_CSR, reg);
 
 	reg = 0;
 	rt2x00_set_field32(&reg, AC3_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_VO].data_dma);
+		rt2x00dev->ring[RING_AC_BK].data_dma);
 	rt2x00_register_write(rt2x00dev, AC3_BASE_CSR, reg);
 
 	reg = 0;
@@ -1659,11 +1523,9 @@ static int rt61pci_init_rings(struct rt2x00_dev *rt2x00dev)
 		rt2x00dev->ring[RING_RX].data_dma);
 	rt2x00_register_write(rt2x00dev, RX_BASE_CSR, reg);
 
-	rt2x00_register_write(rt2x00dev, TX_DMA_DST_CSR,
-		cpu_to_le32(0x000000aa));
-	rt2x00_register_write(rt2x00dev, LOAD_TX_RING_CSR,
-		cpu_to_le32(0x0000001f));
-	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, cpu_to_le32(0x00000002));
+	rt2x00_register_write(rt2x00dev, TX_DMA_DST_CSR, 0x000000aa);
+	rt2x00_register_write(rt2x00dev, LOAD_TX_RING_CSR, 0x0000001f);
+	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, 0x00000002);
 
 	return 0;
 }
@@ -1675,22 +1537,22 @@ static int rt61pci_init_registers(struct rt2x00_dev *rt2x00dev)
 	if (rt61pci_set_state(rt2x00dev, STATE_AWAKE))
 		return -EBUSY;
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR10, cpu_to_le32(0x00000718));
+	rt2x00_register_write(rt2x00dev, MAC_CSR10, 0x00000718);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR0, cpu_to_le32(0x025eb032));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR0, 0x025eb032);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR1, cpu_to_le32(0x9eb39eb3));
-	rt2x00_register_write(rt2x00dev, TXRX_CSR2, cpu_to_le32(0x8a8b8c8d));
-	rt2x00_register_write(rt2x00dev, TXRX_CSR3, cpu_to_le32(0x00858687));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR1, 0x9eb39eb3);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR2, 0x8a8b8c8d);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR3, 0x00858687);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR7, cpu_to_le32(0x2e31353b));
-	rt2x00_register_write(rt2x00dev, TXRX_CSR8, cpu_to_le32(0x2a2a2a2c));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR7, 0x2e31353b);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR8, 0x2a2a2a2c);
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR15, cpu_to_le32(0x0000000f));
+	rt2x00_register_write(rt2x00dev, TXRX_CSR15, 0x0000000f);
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR6, cpu_to_le32(0x00000fff));
+	rt2x00_register_write(rt2x00dev, MAC_CSR6, 0x00000fff);
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR13, cpu_to_le32(0x0000e000));
+	rt2x00_register_write(rt2x00dev, MAC_CSR13, 0x0000e000);
 
 	rt2x00_register_write(rt2x00dev, SEC_CSR0, 0x00000000);
 	rt2x00_register_write(rt2x00dev, SEC_CSR1, 0x00000000);
@@ -1714,18 +1576,16 @@ static int rt61pci_init_registers(struct rt2x00_dev *rt2x00dev)
 	rt2x00_set_field32(&reg, TXRX_CSR0_AUTO_TX_SEQ, 1);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
 
-	rt2x00_register_write(rt2x00dev, PHY_CSR1, cpu_to_le32(0x000023b0));
-	rt2x00_register_write(rt2x00dev, PHY_CSR5, cpu_to_le32(0x060a100c));
-	rt2x00_register_write(rt2x00dev, PHY_CSR6, cpu_to_le32(0x00080606));
-	rt2x00_register_write(rt2x00dev, PHY_CSR7, cpu_to_le32(0x00000a08));
+	rt2x00_register_write(rt2x00dev, PHY_CSR1, 0x000023b0);
+	rt2x00_register_write(rt2x00dev, PHY_CSR5, 0x060a100c);
+	rt2x00_register_write(rt2x00dev, PHY_CSR6, 0x00080606);
+	rt2x00_register_write(rt2x00dev, PHY_CSR7, 0x00000a08);
 
-	rt2x00_register_write(rt2x00dev, PCI_CFG_CSR, cpu_to_le32(0x28ca4404));
+	rt2x00_register_write(rt2x00dev, PCI_CFG_CSR, 0x28ca4404);
 
-	rt2x00_register_write(rt2x00dev, TEST_MODE_CSR,
-		cpu_to_le32(0x00000200));
+	rt2x00_register_write(rt2x00dev, TEST_MODE_CSR, 0x00000200);
 
-	rt2x00_register_write(rt2x00dev, M2H_CMD_DONE_CSR,
-		cpu_to_le32(0xffffffff));
+	rt2x00_register_write(rt2x00dev, M2H_CMD_DONE_CSR, 0xffffffff);
 
 	/*
 	 * We must clear the error counters.
@@ -1758,9 +1618,10 @@ static int rt61pci_init_registers(struct rt2x00_dev *rt2x00dev)
 
 static int rt61pci_init_bbp(struct rt2x00_dev *rt2x00dev)
 {
+	unsigned int i;
+	u16 eeprom;
 	u8 reg_id;
 	u8 value;
-	unsigned int i;
 
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2x00_bbp_read(rt2x00dev, 0, &value);
@@ -1801,12 +1662,11 @@ continue_csr_init:
 
 	DEBUG("Start initialization from EEPROM...\n");
 	for (i = 0; i < EEPROM_BBP_SIZE; i++) {
-		if (rt2x00dev->eeprom[i] != 0xffff &&
-		    rt2x00dev->eeprom[i] != 0x0000) {
-			reg_id = rt2x00_get_field16(
-				rt2x00dev->eeprom[i], EEPROM_BBP_REG_ID);
-			value = rt2x00_get_field16(
-				rt2x00dev->eeprom[i], EEPROM_BBP_VALUE);
+		rt2x00_eeprom_read(rt2x00dev, EEPROM_BBP_START + i, &eeprom);
+
+		if (eeprom != 0xffff && eeprom != 0x0000) {
+			reg_id = rt2x00_get_field16(eeprom, EEPROM_BBP_REG_ID);
+			value = rt2x00_get_field16(eeprom, EEPROM_BBP_VALUE);
 			DEBUG("BBP: 0x%02x, value: 0x%02x.\n", reg_id, value);
 			rt2x00_bbp_write(rt2x00dev, reg_id, value);
 		}
@@ -1822,23 +1682,36 @@ static int rt61pci_init_channel_time(struct rt2x00_dev *rt2x00dev)
 	unsigned long jiffies_end;
 
 	/*
+	 * Only initialize the channel_change_time
+	 * if it has not been set previously.
+	 */
+	if (rt2x00dev->hw->channel_change_time)
+		return 0;
+
+	/*
+	 * Invalidate the rx_params.channel value to make sure
+	 * the config channel will be correctly executed.
+	 */
+	rt2x00dev->rx_params.channel = 0;
+
+	/*
 	 * Determine channel_change_time
 	 * by measuring the time it takes
 	 * to switch the channel.
 	 */
 	jiffies_start = jiffies;
 	rt61pci_config_channel(rt2x00dev,
-		rt2x00dev->hw.modes[0].channels[0].val,
-		rt2x00dev->hw.modes[0].channels[0].chan,
-		rt2x00dev->hw.modes[0].channels[0].freq,
-		rt2x00dev->hw.modes[0].channels[0].power_level);
+		rt2x00dev->hw->modes[0].channels[0].val,
+		rt2x00dev->hw->modes[0].channels[0].chan,
+		rt2x00dev->hw->modes[0].channels[0].freq,
+		rt2x00dev->hw->modes[0].channels[0].power_level);
 	jiffies_end = jiffies;
 
-	rt2x00dev->hw.channel_change_time =
+	rt2x00dev->hw->channel_change_time =
 		jiffies_to_usecs((long)jiffies_end - (long)jiffies_start);
 
 	NOTICE("Channel change time has been set to %d.\n",
-		rt2x00dev->hw.channel_change_time);
+		rt2x00dev->hw->channel_change_time);
 
 	return 0;
 }
@@ -1848,8 +1721,6 @@ static int rt61pci_init_channel_time(struct rt2x00_dev *rt2x00dev)
  */
 static int rt61pci_initialize(struct rt2x00_dev *rt2x00dev)
 {
-	struct net_device *net_dev = pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
-
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
 		return 0;
 
@@ -1869,26 +1740,17 @@ static int rt61pci_initialize(struct rt2x00_dev *rt2x00dev)
 	}
 
 	/*
-	 * Initialize all registers.
+	 * Reset the channel_change_time value
+	 * to make sure it will be correctly initialized
+	 * after the radio has been enabled.
 	 */
-	if (rt61pci_init_rings(rt2x00dev) ||
-	    rt61pci_init_registers(rt2x00dev) ||
-	    rt61pci_init_bbp(rt2x00dev)) {
-		ERROR("Register initialization failed.\n");
-		goto exit_fail;
-	}
-
-	/*
-	 * Determine channel change time.
-	 */
-	if (rt61pci_init_channel_time(rt2x00dev))
-		goto exit_fail;
+	rt2x00dev->hw->channel_change_time = 0;
 
 	/*
 	 * Register interrupt handler.
 	 */
 	if (request_irq(rt2x00dev_pci(rt2x00dev)->irq, rt61pci_interrupt,
-		IRQF_SHARED, net_dev->name, rt2x00dev)) {
+		IRQF_SHARED, DRV_NAME, rt2x00dev)) {
 		ERROR("IRQ %d allocation failed.\n",
 			rt2x00dev_pci(rt2x00dev)->irq);
 		goto exit_fail;
@@ -1938,29 +1800,31 @@ static void rt61pci_uninitialize(struct rt2x00_dev *rt2x00dev)
  */
 static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	struct net_device *net_dev = pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
 	u32 reg;
 
 	/*
 	 * Don't enable the radio twice.
+	 * or if the hardware button has been disabled.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
+	    !GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO_HW))
 		return 0;
 
 	/*
-	 * Check if the hardware has been initialized,
-	 * if not then do it now.
+	 * Initialize all registers.
 	 */
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		if (rt61pci_initialize(rt2x00dev))
-			return -EIO;
-
-	rt2x00_register_write(rt2x00dev, MAC_CSR10, cpu_to_le32(0x00000718));
+	if (rt61pci_init_rings(rt2x00dev) ||
+	    rt61pci_init_registers(rt2x00dev) ||
+	    rt61pci_init_bbp(rt2x00dev)) {
+		ERROR("Register initialization failed.\n");
+		goto exit_fail;
+	}
 
 	/*
-	 * Initialize rings.
+	 * Determine channel change time.
 	 */
-	rt61pci_init_rings(rt2x00dev);
+	if (rt61pci_init_channel_time(rt2x00dev))
+		goto exit_fail;
 
 	/*
 	 * Clear interrupts.
@@ -1970,6 +1834,8 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00_register_read(rt2x00dev, MCU_INT_SOURCE_CSR, &reg);
 	rt2x00_register_write(rt2x00dev, MCU_INT_SOURCE_CSR, reg);
+
+	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	/*
 	 * Enable interrupts.
@@ -1984,7 +1850,7 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Enable RX.
 	 */
-	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, cpu_to_le32(0x00000001));
+	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, 0x00000001);
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
 	rt2x00_set_field32(&reg, TXRX_CSR0_DISABLE_RX, 0);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
@@ -1994,24 +1860,25 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt61pci_enable_led(rt2x00dev);
 
-	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
-
-	ieee80211_start_queues(net_dev);
-	ieee80211_netif_oper(net_dev, NETIF_WAKE);
+	ieee80211_start_queues(rt2x00dev->hw);
+	ieee80211_netif_oper(rt2x00dev->hw, NETIF_WAKE);
 
 	return 0;
+
+exit_fail:
+	rt61pci_uninitialize(rt2x00dev);
+	return -EIO;
 }
 
 static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	struct net_device *net_dev = pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
 	u32 reg;
 
 	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
 		return;
 
-	ieee80211_netif_oper(net_dev, NETIF_STOP);
-	ieee80211_stop_queues(net_dev);
+	ieee80211_netif_oper(rt2x00dev->hw, NETIF_STOP);
+	ieee80211_stop_queues(rt2x00dev->hw);
 
 	/*
 	 * Disable LED
@@ -2020,7 +1887,7 @@ static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
-	rt2x00_register_write(rt2x00dev, MAC_CSR10, cpu_to_le32(0x00001818));
+	rt2x00_register_write(rt2x00dev, MAC_CSR10, 0x00001818);
 
 	/*
 	 * Disable synchronisation.
@@ -2075,7 +1942,7 @@ static struct sk_buff* rt61pci_create_rts(struct rt2x00_dev *rt2x00dev,
 	frame_control = IEEE80211_FTYPE_CTL | IEEE80211_STYPE_RTS;
 	ieee80211hdr->frame_control = cpu_to_le16(frame_control);
 
-	ieee80211hdr->duration_id += cpu_to_le16(duration);
+	ieee80211hdr->duration_id = cpu_to_le16(duration);
 
 	ieee80211hdr->seq_ctrl = 0;
 
@@ -2086,103 +1953,107 @@ static struct sk_buff* rt61pci_create_rts(struct rt2x00_dev *rt2x00dev,
  * TX descriptor initialization
  */
 static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct txd *txd, struct sk_buff *skb,
+	struct data_desc *txd, struct sk_buff *skb,
 	struct ieee80211_tx_control *control)
 {
 	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
 	struct data_ring *ring;
+	int tx_rate;
+	u32 word;
 	u32 length;
 	u32 residual;
 	u16 length_high;
 	u16 length_low;
-	u16 signal;
-	u16 service;
 	u16 frame_control;
+	u16 seq_ctrl;
+	char rts_frame;
+	char ofdm_rate;
+	char req_timestamp;
+	char more_frag;
+	char req_seq;
+	char ifs;
+	char queue;
+	u8 signal;
+	u8 service;
 	u8 bitrate;
-	int tx_rate;
 
 	/*
-	 * Check which rate should be used for this frame.
+	 * We require the ring structure this packet is being send to.
 	 */
-	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
-	if ((frame_control & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_RTS &&
-	    control->rts_cts_rate)
-		tx_rate = control->rts_cts_rate;
-	else
-		tx_rate = control->tx_rate;
-
-	rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 1);
-	rt2x00_set_field32(&txd->word0, TXD_W0_ACK,
-		       	   !(control->flags & IEEE80211_TXCTL_NO_ACK));
-
 	ring = rt2x00_get_ring(rt2x00dev, control->queue);
 	if (unlikely(!ring))
 		return;
 
-	if (control->queue == IEEE80211_TX_QUEUE_BEACON)
-		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 1);
-	else
-		rt2x00_set_field32(&txd->word0, TXD_W0_TIMESTAMP, 0);
+	/*
+	 * Read required fields from ieee80211 header.
+	 */
+	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
+	seq_ctrl = le16_to_cpu(ieee80211hdr->seq_ctrl);
 
 	/*
-	 * Set IFS to IFS_SIFS when the this is not the first fragment,
+	 * Check if this frame is a RTS frame.
+	 */
+	rts_frame = is_rts_frame(frame_control);
+
+	/*
+	 * Check which rate should be used for this frame.
+	 */
+	if (rts_frame && control->rts_cts_rate)
+		tx_rate = control->rts_cts_rate;
+	else
+		tx_rate = control->tx_rate;
+
+	/*
+	 * Are we working with OFDM rates.
+	 */
+	ofdm_rate = !!(DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) &
+		       DEV_OFDM_RATE);
+
+	/*
+	 * Check if more fragments will follow this frame.
+	 */
+	more_frag = !!(ieee80211_get_morefrag(ieee80211hdr));
+
+	/*
+	 * Check if we require to enable the hw sequence counter.
+	 */
+	req_seq = !!(rt2x00_require_sequence(ieee80211hdr));
+
+	/*
+	 * Beacons and probe responses require the tsf timestamp
+	 * to be inserted into the frame.
+	 */
+	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
+		  	   control->pkt_type == PKT_PROBE_RESP);
+
+	/*
+	 * Determine with what IFS priority this frame should be send.
+	 * Set ifs to IFS_SIFS when the this is not the first fragment,
 	 * or this fragment came after RTS/CTS.
 	 */
-	if (((le16_to_cpu(ieee80211hdr->seq_ctrl) & IEEE80211_SCTL_FRAG) > 0) ||
-	    (control->flags & IEEE80211_TXCTL_USE_RTS_CTS))
-		rt2x00_set_field32(&txd->word0, TXD_W0_IFS, IFS_SIFS);
+	if (((seq_ctrl & IEEE80211_SCTL_FRAG) > 0) || rts_frame)
+		ifs = IFS_SIFS;
 	else
-		rt2x00_set_field32(&txd->word0, TXD_W0_IFS, IFS_BACKOFF);
+		ifs = IFS_BACKOFF;
 
 	/*
-	 * TODO: How can we determine if we want long retry or short retry?
+	 * Determine queue identification number.
 	 */
-	rt2x00_set_field32(&txd->word0, TXD_W0_RETRY_MODE, 0);
-
-	if (ieee80211_get_morefrag(ieee80211hdr))
-		rt2x00_set_field32(&txd->word0, TXD_W0_MORE_FRAG, 1);
+	if (control->queue < rt2x00dev->hw->queues)
+		queue = control->queue;
 	else
-		rt2x00_set_field32(&txd->word0, TXD_W0_MORE_FRAG, 0);
-
-	rt2x00_set_field32(&txd->word0, TXD_W0_DATABYTE_COUNT, skb->len);
-	rt2x00_set_field32(&txd->word11, TXD_W11_BUFFER_LENGTH0, skb->len);
-
-	if (control->queue == IEEE80211_TX_QUEUE_BEACON)
-		rt2x00_set_field32(&txd->word1,
-			TXD_W1_HOST_Q_ID, 15);
-	else if (control->queue == IEEE80211_TX_QUEUE_SVP)
-		rt2x00_set_field32(&txd->word1,
-			TXD_W1_HOST_Q_ID, 13);
-	else
-		rt2x00_set_field32(&txd->word1,
-			TXD_W1_HOST_Q_ID, control->queue);
-
-	if (rt2x00_require_sequence(ieee80211hdr))
-		rt2x00_set_field32(&txd->word1, TXD_W1_HW_SEQUENCE, 1);
-	else
-		rt2x00_set_field32(&txd->word1, TXD_W1_HW_SEQUENCE, 0);
-
-	rt2x00_set_field32(&txd->word1, TXD_W1_AIFSN, ring->tx_params.aifs);
-	rt2x00_set_field32(&txd->word1, TXD_W1_CWMIN, ring->tx_params.cw_min);
-	rt2x00_set_field32(&txd->word1, TXD_W1_CWMAX, ring->tx_params.cw_max);
-
-	rt2x00_set_field32(&txd->word5, TXD_W5_TX_POWER,
-		TXPOWER_TO_DEV(control->power_level));
+		queue = 15;
 
 	/*
 	 * Add 4 bytes for FCS.
 	 */
-	length = skb->len + 4;
+	length = skb->len + FCS_LEN;
 
 	/*
-	 * Check if we are working with an OFDM rate.
+	 * How the length should be processed depends
+	 * on if we are working with OFDM rates or not.
 	 */
-	if (DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) & DEV_OFDM_RATE) {
-		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 1);
-
-		/*
-		 * Convert length to microseconds.
-		 */
+	if (ofdm_rate) {
 		residual = 0;
 		length_high = (length >> 6) & 0x3f;
 		length_low = (length & 0x3f);
@@ -2190,8 +2061,9 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	} else {
 		bitrate = DEVICE_GET_RATE_FIELD(tx_rate, RATE);
 
-		rt2x00_set_field32(&txd->word0, TXD_W0_OFDM, 0);
-
+		/*
+		 * Convert length to microseconds.
+		 */
 		residual = get_duration_res(length, bitrate);
 		length = get_duration(length, bitrate);
 
@@ -2202,25 +2074,60 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		length_low = length & 0xff;
 	}
 
-	signal = 0x8500 | DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
+	/*
+	 * Create the signal and service values.
+	 */
+	signal = DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
 	if (DEVICE_GET_RATE_FIELD(tx_rate, PREAMBLE))
-		signal |= 0x0008;
+		signal |= 0x08;
 
 	service = 0x04;
 	if (residual <= (8 % 11))
 		service |= 0x80;
 
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_SIGNAL, signal);
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_SERVICE, service);
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_LENGTH_LOW, length_low);
-	rt2x00_set_field32(&txd->word2, TXD_W2_PLCP_LENGTH_HIGH, length_high);
-
 	/*
-	 * Set this last, after this the device can start
-	 * transmitting the packet.
+	 * Start writing the descriptor words.
 	 */
-	rt2x00_set_field32(&txd->word5, TXD_W5_WAITING_DMA_DONE_INT, 1);
-	rt2x00_set_field32(&txd->word0, TXD_W0_OWNER_NIC, 1);
+	rt2x00_desc_read(txd, 1, &word);
+	rt2x00_set_field32(&word, TXD_W1_HOST_Q_ID, queue);
+	rt2x00_set_field32(&word, TXD_W1_AIFSN, ring->tx_params.aifs);
+	rt2x00_set_field32(&word, TXD_W1_CWMIN, ring->tx_params.cw_min);
+	rt2x00_set_field32(&word, TXD_W1_CWMAX, ring->tx_params.cw_max);
+	rt2x00_set_field32(&word, TXD_W1_IV_OFFSET, IEEE80211_HEADER);
+	rt2x00_set_field32(&word, TXD_W1_HW_SEQUENCE, req_seq);
+	rt2x00_desc_write(txd, 1, word);
+
+	rt2x00_desc_read(txd, 2, &word);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SIGNAL, signal);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SERVICE, service);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_LOW, length_low);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_HIGH, length_high);
+	rt2x00_desc_write(txd, 2, word);
+
+	rt2x00_desc_read(txd, 5, &word);
+	rt2x00_set_field32(&word, TXD_W5_TX_POWER,
+		TXPOWER_TO_DEV(control->power_level));
+	rt2x00_set_field32(&word, TXD_W5_WAITING_DMA_DONE_INT, 1);
+	rt2x00_desc_write(txd, 5, word);
+
+	rt2x00_desc_read(txd, 11, &word);
+	rt2x00_set_field32(&word, TXD_W11_BUFFER_LENGTH0, skb->len);
+	rt2x00_desc_write(txd, 11, word);
+
+	rt2x00_desc_read(txd, 0, &word);
+	rt2x00_set_field32(&word, TXD_W0_OWNER_NIC, 1);
+	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
+	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG, more_frag);
+	rt2x00_set_field32(&word, TXD_W0_ACK,
+		!(control->flags & IEEE80211_TXCTL_NO_ACK));
+	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP, req_timestamp);
+	rt2x00_set_field32(&word, TXD_W0_OFDM, ofdm_rate);
+	rt2x00_set_field32(&word, TXD_W0_IFS, ifs);
+	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
+	rt2x00_set_field32(&word, TXD_W0_TKIP_MIC, 0);
+	rt2x00_set_field32(&word, TXD_W0_DATABYTE_COUNT, skb->len);
+	rt2x00_set_field32(&word, TXD_W0_CIPHER_ALG, CIPHER_NONE);
+	rt2x00_desc_write(txd, 0, word);
 }
 
 /*
@@ -2229,17 +2136,16 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 static void rt61pci_beacondone(void *data)
 {
 	struct data_ring *ring = data;
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
-	struct data_entry *entry = rt2x00_get_data_entry(
-		&rt2x00dev->ring[RING_BEACON]);
+	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
+	struct data_entry *entry = rt2x00_get_data_entry(ring);
 	struct sk_buff *skb;
 
-	skb = ieee80211_beacon_get(ring->net_dev,
+	skb = ieee80211_beacon_get(rt2x00dev->hw,
 		rt2x00dev->interface.id, &entry->tx_status.control);
 	if (!skb)
 		return;
 
-	rt61pci_beacon_update(ring->net_dev, skb, &entry->tx_status.control);
+	rt61pci_beacon_update(rt2x00dev->hw, skb, &entry->tx_status.control);
 
 	dev_kfree_skb_any(skb);
 }
@@ -2247,100 +2153,90 @@ static void rt61pci_beacondone(void *data)
 static void rt61pci_rxdone(void *data)
 {
 	struct data_ring *ring = data;
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
+	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry;
 	struct sk_buff *skb;
-	struct rxd *rxd;
+	struct data_desc *rxd;
+	u32 word0;
+	u32 word1;
 	u16 size;
-	u8 rssi_count;
-	char total_rssi;
-
-	/*
-	 * Initialize variable for average RSSI calculation.
-	 */
-	rssi_count = 0;
-	total_rssi = 0;
 
 	while (1) {
 		entry = rt2x00_get_data_entry(ring);
-		rxd = rt2x00pci_desc_addr(entry);
+		rxd = rt2x00_desc_addr(entry);
+		rt2x00_desc_read(rxd, 0, &word0);
+		rt2x00_desc_read(rxd, 1, &word1);
 
-		if (rt2x00_get_field32(rxd->word0, RXD_W0_OWNER_NIC))
+		if (rt2x00_get_field32(word0, RXD_W0_OWNER_NIC))
 			break;
 
-		size = rt2x00_get_field32(rxd->word0, RXD_W0_DATABYTE_COUNT);
+		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
 
 		/*
 		 * TODO: Don't we need to keep statistics
 		 * updated about events like CRC and physical errors?
 		 */
-		if (!rt2x00_get_field32(rxd->word0, RXD_W0_CRC)) {
+		if (!rt2x00_get_field32(word0, RXD_W0_CRC)) {
 			skb = dev_alloc_skb(size + NET_IP_ALIGN);
 			if (!skb)
 				return;
 
 			skb_reserve(skb, NET_IP_ALIGN);
 
-			memcpy(skb_put(skb, size), rt2x00pci_data_addr(entry),
+			memcpy(skb_put(skb, size), rt2x00_data_addr(entry),
 				size);
 
+			rt2x00dev->rx_params.rate = device_signal_to_rate(
+				&rt2x00dev->hw->modes[0],
+				rt2x00_get_field32(word1, RXD_W1_SIGNAL),
+				rt2x00_get_field32(word0, RXD_W0_OFDM));
+
 			rt2x00dev->rx_params.ssi =
-				rt2x00_get_field32(rxd->word1, RXD_W1_RSSI);
+				rt2x00_get_field32(word1, RXD_W1_RSSI);
 
-/* FIXME: The following set of assignments supply additional data for wireless statistics. The
-	  necessary quantities are (1) the "noise" value in dBm, and (2) the "signal" value in dBm.
-	  The present code supplies dummy values for these quantities. */
+			/*
+			 * The following set of assignments supply
+			 * additional data for wireless statistics. The
+			 * necessary quantities are (1) the "noise" value
+			 * in dBm, and (2) the "signal" value in dBm.
+			 */
+			rt2x00dev->rx_params.noise =
+				rt2x00_get_link_noise(&rt2x00dev->link);
+			rt2x00dev->rx_params.signal = rt2x00dev->rx_params.ssi
+				- rt2x00dev->hw->maxssi;
 
-			rt2x00dev->rx_params.noise = -85;   /* FIXME */
-			rt2x00dev->rx_params.signal =
-				rt2x00dev->rx_params.ssi - RT2X00_RX_MAX_SSI; /* FIXME */
-
-			__ieee80211_rx(ring->net_dev,
+			__ieee80211_rx(rt2x00dev->hw,
 				skb, &rt2x00dev->rx_params);
 
-			rssi_count++;
-			total_rssi += rt2x00dev->rx_params.ssi;
+			/*
+			 * Update link statistics
+			 */
+			rt2x00_update_link_rssi(&rt2x00dev->link,
+				rt2x00dev->rx_params.ssi);
 		}
-		rt2x00_set_field32(&rxd->word0, RXD_W0_OWNER_NIC, 1);
-
+		rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
+		rt2x00_desc_write(rxd, 0, word0);
 		rt2x00_ring_index_inc(ring);
 	}
-
-	/*
-	 * Tune link for optimal performance.
-	 */
-	if (total_rssi && rssi_count)
-		rt61pci_link_tuner(rt2x00dev, total_rssi / rssi_count);
-
-	/*
-	 * Update LED.
-	 */
-	rt61pci_activity_led(rt2x00dev, total_rssi);
 }
 
 static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 {
-	struct rt2x00_dev *rt2x00dev =
-		ieee80211_dev_hw_data(entry->ring->net_dev);
-	struct txd *txd;
+	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
+	struct data_desc *txd;
+	u32 word;
 	int tx_status;
 	int ack;
-	int ring_full;
+	int rts;
 
-	txd = rt2x00pci_desc_addr(entry);
+	txd = rt2x00_desc_addr(entry);
+	rt2x00_desc_read(txd, 0, &word);
 
-	if (rt2x00_get_field32(txd->word0, TXD_W0_OWNER_NIC) ||
-	    !rt2x00_get_field32(txd->word0, TXD_W0_VALID))
+	if (rt2x00_get_field32(word, TXD_W0_OWNER_NIC) ||
+	    !rt2x00_get_field32(word, TXD_W0_VALID))
 		return;
 
-	ack = rt2x00_get_field32(txd->word0, TXD_W0_ACK);
-
 	entry->tx_status.flags = 0;
-	/*
-	 * TODO: How can the IEEE80211_TX_STATUS_TX_FILTERED bit of
-	 * entry->tx_status.flags be set correctly?
-	 */
-
 	entry->tx_status.queue_length = entry->ring->stats.limit;
 	entry->tx_status.queue_number = entry->tx_status.control.queue;
 
@@ -2350,15 +2246,11 @@ static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 	 * ACK response when ACK was requested and status
 	 * was succesfull.
 	 */
+	ack = rt2x00_get_field32(word, TXD_W0_ACK);
+	rts = GET_FLAG(entry, ENTRY_RTS_FRAME);
 	tx_status = rt2x00_get_field32(sta_csr4, STA_CSR4_TX_RESULT);
-	entry->tx_status.excessive_retries = 0;
-	if (ack && (tx_status == TX_SUCCESS ||
-	    tx_status == TX_SUCCESS_RETRY))
-		entry->tx_status.flags |= IEEE80211_TX_STATUS_ACK;
-	else if (ack && tx_status == TX_FAIL_RETRY) {
-		rt2x00dev->low_level_stats.dot11ACKFailureCount++;
-		entry->tx_status.excessive_retries = 1;
-	}
+	rt2x00_update_tx_stats(rt2x00dev, &entry->tx_status, tx_status,
+		ack, rts);
 
 	rt2x00_bbp_read(rt2x00dev, 32,
 		(u8*)&entry->tx_status.ack_signal);
@@ -2366,18 +2258,21 @@ static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 	entry->tx_status.retry_count = rt2x00_get_field32(
 		sta_csr4, STA_CSR4_RETRY_COUNT);
 
-	if (!GET_FLAG(entry, ENTRY_RTS_FRAME))
-		ieee80211_tx_status(entry->ring->net_dev,
+	/*
+	 * If this is not an RTS frame send the tx_status to d80211,
+	 * that method also cleans up the skb structure. When this
+	 * is a RTS frame, that it is our job to clean this structure up.
+	 */
+	if (!rts)
+		ieee80211_tx_status(rt2x00dev->hw,
 			entry->skb, &entry->tx_status);
+	else
+		dev_kfree_skb(entry->skb);
 
-	rt2x00_set_field32(&txd->word0, TXD_W0_VALID, 0);
+	rt2x00_set_field32(&word, TXD_W0_VALID, 0);
+	rt2x00_desc_write(txd, 0, word);
 	CLEAR_FLAG(entry, ENTRY_RTS_FRAME);
 	entry->skb = NULL;
-
-	/*
-	 * Store the current status of the ring.
-	 */
-	ring_full = rt2x00_ring_full(entry->ring);
 
 	rt2x00_ring_index_done_inc(entry->ring);
 
@@ -2386,15 +2281,15 @@ static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 	 * we must make sure the packet queue in the d80211 stack
 	 * is reenabled when the txdone handler has finished.
 	 */
-	if (ring_full && !rt2x00_ring_full(entry->ring))
-		ieee80211_wake_queue(entry->ring->net_dev,
+	if (!rt2x00_ring_full(entry->ring))
+		ieee80211_wake_queue(rt2x00dev->hw,
 			entry->tx_status.control.queue);
 }
 
 static void rt61pci_txdone(void *data)
 {
 	struct data_ring *ring = data;
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(ring->net_dev);
+	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	int index;
 	int reg;
 
@@ -2441,10 +2336,10 @@ static void rt61pci_txdone(void *data)
 	 * to start scanning.
 	 */
 	if (rt2x00dev->scan &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_AC_BK]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_AC_BE]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_AC_VI]) &&
 	    rt2x00_ring_empty(&rt2x00dev->ring[RING_AC_VO]) &&
+	    rt2x00_ring_empty(&rt2x00dev->ring[RING_AC_VI]) &&
+	    rt2x00_ring_empty(&rt2x00dev->ring[RING_AC_BE]) &&
+	    rt2x00_ring_empty(&rt2x00dev->ring[RING_AC_BK]) &&
 	    rt2x00_ring_empty(&rt2x00dev->ring[RING_PRIO]))
 		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_READY);
 }
@@ -2498,7 +2393,7 @@ static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 	 */
 	if (rt2x00_get_field32(reg, INT_SOURCE_CSR_TXDONE))
 		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_AC_BK].irq_work);
+			&rt2x00dev->ring[RING_AC_VO].irq_work);
 
 	return IRQ_HANDLED;
 }
@@ -2506,16 +2401,17 @@ static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 /*
  * IEEE80211 stack callback functions.
  */
-static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
+static int rt61pci_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	struct ieee80211_tx_control *control)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
 	struct data_ring *ring;
 	struct data_entry *entry;
-	struct txd *txd;
+	struct data_desc *txd;
 	struct sk_buff *skb_rts;
 	u16 frame_control;
+	u32 word;
 	u32 reg;
 	int res;
 
@@ -2532,7 +2428,7 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 	}
 
 	if (rt2x00_ring_full(ring)) {
-		ieee80211_stop_queue(net_dev, control->queue);
+		ieee80211_stop_queue(hw, control->queue);
 		return NETDEV_TX_BUSY;
 	}
 
@@ -2542,7 +2438,7 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 	 */
 	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
 	if ((control->flags & IEEE80211_TXCTL_USE_RTS_CTS) &&
-	    (frame_control & IEEE80211_FCTL_STYPE) != IEEE80211_STYPE_RTS) {
+	    !is_rts_frame(frame_control)) {
 		skb_rts = rt61pci_create_rts(rt2x00dev,
 				ieee80211hdr, control->rts_cts_duration);
 		if (!skb_rts) {
@@ -2550,7 +2446,7 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 			return NETDEV_TX_BUSY;
 		}
 
-		res = rt61pci_tx(net_dev, skb_rts, control);
+		res = rt61pci_tx(hw, skb_rts, control);
 		if (res) {
 			WARNING("Failed to send RTS frame.\n");
 			return res;
@@ -2558,29 +2454,29 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 	}
 
 	entry = rt2x00_get_data_entry(ring);
-	txd = rt2x00pci_desc_addr(entry);
+	txd = rt2x00_desc_addr(entry);
+	rt2x00_desc_read(txd, 0, &word);
 
-	if (rt2x00_get_field32(txd->word0, TXD_W0_OWNER_NIC) ||
-	    rt2x00_get_field32(txd->word0, TXD_W0_VALID)) {
+	if (rt2x00_get_field32(word, TXD_W0_OWNER_NIC) ||
+	    rt2x00_get_field32(word, TXD_W0_VALID)) {
 		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
 			"Please file bug report to %s.\n",
 			control->queue, DRV_PROJECT);
-		ieee80211_stop_queue(net_dev, control->queue);
+		ieee80211_stop_queue(hw, control->queue);
 		return NETDEV_TX_BUSY;
 	}
 
-	memcpy(rt2x00pci_data_addr(entry), skb->data, skb->len);
+	memcpy(rt2x00_data_addr(entry), skb->data, skb->len);
 	rt61pci_write_tx_desc(rt2x00dev, txd, skb, control);
 	memcpy(&entry->tx_status.control, control, sizeof(*control));
-	if (((frame_control & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_CTL) &&
-	    ((frame_control & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_RTS))
+	if (is_rts_frame(frame_control))
 		SET_FLAG(entry, ENTRY_RTS_FRAME);
 	entry->skb = skb;
 
 	rt2x00_ring_index_inc(ring);
 
 	if (rt2x00_ring_full(ring))
-		ieee80211_stop_queue(net_dev, control->queue);
+		ieee80211_stop_queue(hw, control->queue);
 
 	rt2x00_register_read(rt2x00dev, TX_CNTL_CSR, &reg);
 	if (control->queue == IEEE80211_TX_QUEUE_DATA0)
@@ -2598,18 +2494,19 @@ static int rt61pci_tx(struct net_device *net_dev, struct sk_buff *skb,
 	return NETDEV_TX_OK;
 }
 
-static int rt61pci_reset(struct net_device *net_dev)
+static int rt61pci_reset(struct ieee80211_hw *hw)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt61pci_disable_radio(rt2x00dev);
 	return rt61pci_enable_radio(rt2x00dev);
 }
 
-static int rt61pci_add_interface(struct net_device *net_dev,
+static int rt61pci_add_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
+	int status;
 
 	/*
 	 * We only support 1 non-monitor interface.
@@ -2619,46 +2516,55 @@ static int rt61pci_add_interface(struct net_device *net_dev,
 		return -ENOBUFS;
 
 	/*
-	 * Enable configuration.
-	 */
-	rt61pci_config_type(rt2x00dev, conf->type);
-	rt61pci_config_mac_address(rt2x00dev, conf->mac_addr);
-
-	/*
-	 * In case of master mode, set the BSSID to our MAC.
-	 */
-	if (conf->type == IEEE80211_IF_TYPE_AP) {
-		memcpy(&rt2x00dev->interface.bssid, conf->mac_addr, ETH_ALEN);
-		rt61pci_config_bssid(rt2x00dev, conf->mac_addr);
-	}
-
-	/*
 	 * Add the new interface.
 	 */
 	rt2x00_add_interface(&rt2x00dev->interface, conf);
 
 	/*
-	 * When this is a non-monitor mode,
-	 * set the INTERFACE_INITIALIZED FLAG to prevent
-	 * new non-monitor interfaces to be added.
+	 * Initialize interface, and enable the radio when this
+	 * is the first interface that is brought up.
 	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
-		SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
+	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
+		/*
+		 * Before doing anything else, the MAC address
+		 * of this device should be initialized correctly.
+		 */
+		rt61pci_config_mac_address(rt2x00dev, conf->mac_addr);
 
-	/*
-	 * Enable radio when this is the first
-	 * interface that is brought up.
-	 */
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
-		return rt61pci_enable_radio(rt2x00dev);
+		/*
+		 * Initialize the device.
+		 */
+		status = rt61pci_initialize(rt2x00dev);
+		if (status)
+			return status;
+
+		/*
+		 * Enable radio.
+		 */
+		status = rt61pci_enable_radio(rt2x00dev);
+		if (status)
+			return status;
+
+		/*
+		 * Enable periodic link tuning if this is a non-monitor
+		 * interface. Also set the INTERFACE_INITIALIZED FLAG
+		 * to prevent new non-monitor interfaces to be added.
+		 */
+		if (conf->type != IEEE80211_IF_TYPE_MNTR) {
+			queue_delayed_work(rt2x00dev->workqueue,
+				&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+			SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
+		} else
+			SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR);
+	}
 
 	return 0;
 }
 
-static void rt61pci_remove_interface(struct net_device *net_dev,
+static void rt61pci_remove_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
 	 * We only support 1 non-monitor interface.
@@ -2674,25 +2580,44 @@ static void rt61pci_remove_interface(struct net_device *net_dev,
 
 	/*
 	 * When this is a non-monitor mode,
-	 * clear the INTERFACE_INITIALIZED FLAG to allow
+	 * stop the periodic link tuning,
+	 * and clear the INTERFACE_INITIALIZED FLAG to allow
 	 * new non-monitor interfaces to be added.
 	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
+	if (conf->type != IEEE80211_IF_TYPE_MNTR) {
+		cancel_rearming_delayed_workqueue(rt2x00dev->workqueue,
+			&rt2x00dev->link.work);
 		CLEAR_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
+	}
 
 	/*
 	 * Disable radio if this was the last interface
 	 * that was working with this device.
 	 */
-	if (!rt2x00dev->interface.monitor_count &&
+	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
 	    !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
 		rt61pci_disable_radio(rt2x00dev);
+
+	/*
+	 * Check if we still have 1 non-monitor or a monitor
+	 * interface enabled. In that case we should update the
+	 * registers.
+	 */
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
+	    GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
+		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+			rt61pci_config_type(rt2x00dev,
+				rt2x00dev->interface.type);
+		else
+			rt61pci_config_type(rt2x00dev,
+				IEEE80211_IF_TYPE_MNTR);
+	}
 }
 
-static int rt61pci_config(struct net_device *net_dev,
+static int rt61pci_config(struct ieee80211_hw *hw,
 	struct ieee80211_conf *conf)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	u32 reg;
 
 	/*
@@ -2715,7 +2640,7 @@ static int rt61pci_config(struct net_device *net_dev,
 	rt61pci_config_txpower(rt2x00dev, conf->power_level);
 	rt61pci_config_antenna(rt2x00dev, conf->antenna_sel, conf->phymode);
 	rt61pci_config_duration(rt2x00dev,
-				conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME);
+		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME));
 	rt61pci_config_phymode(rt2x00dev, conf->phymode);
 
 	/*
@@ -2731,33 +2656,42 @@ static int rt61pci_config(struct net_device *net_dev,
 	return 0;
 }
 
-static int rt61pci_config_interface(struct net_device *net_dev, int if_id,
+static int rt61pci_config_interface(struct ieee80211_hw *hw, int if_id,
 	struct ieee80211_if_conf *conf)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
-	 * When configuring monitor mode, we are done now.
-	 * but if we are configuring another mode it must be
-	 * equal to the interface that has been added.
+	 * Monitor mode does not need configuring.
+	 * If the given type does not match the configured type,
+	 * there has been a problem.
 	 */
 	if (conf->type == IEEE80211_IF_TYPE_MNTR)
 		return 0;
 	else if (conf->type != rt2x00dev->interface.type)
 		return -EINVAL;
 
-	if (conf->bssid) {
+	/*
+	 * If the interface does not work in master mode,
+	 * then the bssid value in the interface structure
+	 * should now be set.
+	 */
+	if (conf->type != IEEE80211_IF_TYPE_AP)
 		memcpy(&rt2x00dev->interface.bssid, conf->bssid, ETH_ALEN);
-		rt61pci_config_bssid(rt2x00dev, conf->bssid);
-	}
+
+	/*
+	 * Enable configuration.
+	 */
+	rt61pci_config_type(rt2x00dev, conf->type);
+	rt61pci_config_bssid(rt2x00dev, &rt2x00dev->interface.bssid[0]);
 
 	return 0;
 }
 
-static void rt61pci_set_multicast_list(struct net_device *net_dev,
+static void rt61pci_set_multicast_list(struct ieee80211_hw *hw,
 	unsigned short flags, int mc_count)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int update = 0;
 
 	if (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC)) {
@@ -2776,7 +2710,7 @@ static void rt61pci_set_multicast_list(struct net_device *net_dev,
 	 * Monitor mode works with PROMISC mode forced on,
 	 * so there is nothing to be done here.
 	 */
-	if (update && !rt2x00dev->interface.monitor_count)
+	if (update && !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
 		rt61pci_config_promisc(rt2x00dev,
 			rt2x00dev->interface.promisc);
 }
@@ -2824,10 +2758,10 @@ exit:
 	rt2x00dev->scan = NULL;
 }
 
-static int rt61pci_passive_scan(struct net_device *net_dev,
+static int rt61pci_passive_scan(struct ieee80211_hw *hw,
 	int state, struct ieee80211_scan_conf *conf)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
 	 * Check if we are not busy with the previous
@@ -2845,7 +2779,7 @@ static int rt61pci_passive_scan(struct net_device *net_dev,
 	/*
 	 * Allocate scanning structure to store scanning info.
 	 */
-	rt2x00dev->scan = kmalloc(sizeof(struct scanning), GFP_ATOMIC);
+	rt2x00dev->scan = kzalloc(sizeof(struct scanning), GFP_ATOMIC);
 	if (!rt2x00dev->scan)
 		return -ENOMEM;
 
@@ -2854,7 +2788,7 @@ static int rt61pci_passive_scan(struct net_device *net_dev,
 	 * channel switch.
 	 */
 	if (conf->skb) {
-		if (rt61pci_tx(net_dev, conf->skb, conf->tx_control))
+		if (rt61pci_tx(hw, conf->skb, conf->tx_control))
 			goto exit;
 	}
 
@@ -2879,27 +2813,30 @@ exit:
 	return -EIO;
 }
 
-static int rt61pci_get_stats(struct net_device *net_dev,
+static int rt61pci_get_stats(struct ieee80211_hw *hw,
 	struct ieee80211_low_level_stats *stats)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
+	u32 reg;
 
 	/*
-	 * The dot11ACKFailureCount is updated in interrupt time.
-	 * TODO: dot11FCSErrorCount, dot11RTSFailureCount and
-	 * dot11RTSSuccessCount are never updated,
-	 * we need to find a method to see where we can update
-	 * those statistics from.
+	 * Update FCS error count from register.
+	 * The dot11ACKFailureCount, dot11RTSFailureCount and
+	 * dot11RTSSuccessCount are updated in interrupt time.
 	 */
+	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
+	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
+		rt2x00_get_field32(reg, STA_CSR0_FCS_ERROR);
+
 	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
 
 	return 0;
 }
 
-static int rt61pci_set_retry_limit(struct net_device *net_dev,
+static int rt61pci_set_retry_limit(struct ieee80211_hw *hw,
 	u32 short_retry, u32 long_retry)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	u32 reg;
 
 	rt2x00_register_read(rt2x00dev, TXRX_CSR4, &reg);
@@ -2910,17 +2847,15 @@ static int rt61pci_set_retry_limit(struct net_device *net_dev,
 	return 0;
 }
 
-static int rt61pci_conf_tx(struct net_device *net_dev,
+static int rt61pci_conf_tx(struct ieee80211_hw *hw,
 	int queue, const struct ieee80211_tx_queue_params *params)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct data_ring *ring;
 
 	ring = rt2x00_get_ring(rt2x00dev, queue);
-	if (unlikely(!ring)) {
-		NOTICE("Ignoring configuration for queue %d.\n", queue);
+	if (unlikely(!ring))
 		return -EINVAL;
-	}
 
 	memcpy(&ring->tx_params, params, sizeof(*params));
 
@@ -2941,26 +2876,30 @@ static int rt61pci_conf_tx(struct net_device *net_dev,
 	if (!params->aifs)
 		ring->tx_params.aifs = 2;
 
+	INFO("Configured TX ring %d - CWmin: %d, CWmax: %d, Aifs: %d.\n",
+		queue, ring->tx_params.cw_min, ring->tx_params.cw_max,
+		ring->tx_params.aifs);
+
 	return 0;
 }
 
-static int rt61pci_get_tx_stats(struct net_device *net_dev,
+static int rt61pci_get_tx_stats(struct ieee80211_hw *hw,
 	struct ieee80211_tx_queue_stats *stats)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA0],
-		&rt2x00dev->ring[RING_AC_BK].stats,
-		sizeof(rt2x00dev->ring[RING_AC_BK].stats));
-	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA1],
-		&rt2x00dev->ring[RING_AC_BE].stats,
-		sizeof(rt2x00dev->ring[RING_AC_BE].stats));
-	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA2],
-		&rt2x00dev->ring[RING_AC_VI].stats,
-		sizeof(rt2x00dev->ring[RING_AC_VI].stats));
-	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA3],
 		&rt2x00dev->ring[RING_AC_VO].stats,
 		sizeof(rt2x00dev->ring[RING_AC_VO].stats));
+	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA1],
+		&rt2x00dev->ring[RING_AC_VI].stats,
+		sizeof(rt2x00dev->ring[RING_AC_VI].stats));
+	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA2],
+		&rt2x00dev->ring[RING_AC_BE].stats,
+		sizeof(rt2x00dev->ring[RING_AC_BE].stats));
+	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA3],
+		&rt2x00dev->ring[RING_AC_BK].stats,
+		sizeof(rt2x00dev->ring[RING_AC_BK].stats));
 	memcpy(&stats->data[IEEE80211_TX_QUEUE_DATA4],
 		&rt2x00dev->ring[RING_PRIO].stats,
 		sizeof(rt2x00dev->ring[RING_PRIO].stats));
@@ -2968,9 +2907,9 @@ static int rt61pci_get_tx_stats(struct net_device *net_dev,
 	return 0;
 }
 
-static u64 rt61pci_get_tsf(struct net_device *net_dev)
+static u64 rt61pci_get_tsf(struct ieee80211_hw *hw)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	u64 tsf;
 	u32 reg;
 
@@ -2982,19 +2921,18 @@ static u64 rt61pci_get_tsf(struct net_device *net_dev)
 	return tsf;
 }
 
-static void rt61pci_reset_tsf(struct net_device *net_dev)
+static void rt61pci_reset_tsf(struct ieee80211_hw *hw)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
-	u32 reg = 0;
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
-	rt2x00_register_write(rt2x00dev, TXRX_CSR12, reg);
-	rt2x00_register_write(rt2x00dev, TXRX_CSR13, reg);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR12, 0);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR13, 0);
 }
 
-static int rt61pci_beacon_update(struct net_device *net_dev,
+static int rt61pci_beacon_update(struct ieee80211_hw *hw,
 	struct sk_buff *skb, struct ieee80211_tx_control *control)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct data_entry *entry;
 
 	entry = rt2x00_get_data_entry(&rt2x00dev->ring[RING_BEACON]);
@@ -3006,16 +2944,102 @@ static int rt61pci_beacon_update(struct net_device *net_dev,
 	 */
 	control->queue = IEEE80211_TX_QUEUE_BEACON;
 
-	memcpy(rt2x00pci_data_addr(entry), skb->data, skb->len);
-	rt61pci_write_tx_desc(rt2x00dev, rt2x00pci_desc_addr(entry),
+	/*
+	 * Update the beacon entry.
+	 */
+	memcpy(rt2x00_data_addr(entry), skb->data, skb->len);
+	rt61pci_write_tx_desc(rt2x00dev, rt2x00_desc_addr(entry),
 		skb, control);
 
 	return 0;
 }
 
+static struct ieee80211_ops rt61pci_d80211_ops = {
+	.tx			= rt61pci_tx,
+	.reset			= rt61pci_reset,
+	.add_interface		= rt61pci_add_interface,
+	.remove_interface	= rt61pci_remove_interface,
+	.config			= rt61pci_config,
+	.config_interface	= rt61pci_config_interface,
+	.set_multicast_list	= rt61pci_set_multicast_list,
+	.passive_scan		= rt61pci_passive_scan,
+	.get_stats		= rt61pci_get_stats,
+	.set_retry_limit	= rt61pci_set_retry_limit,
+	.conf_tx		= rt61pci_conf_tx,
+	.get_tx_stats		= rt61pci_get_tx_stats,
+	.get_tsf		= rt61pci_get_tsf,
+	.reset_tsf		= rt61pci_reset_tsf,
+	.beacon_update		= rt61pci_beacon_update,
+};
+
 /*
  * Device initialization functions.
  */
+static void rt61pci_eepromregister_read(struct eeprom_93cx6 *eeprom)
+{
+	struct rt2x00_dev *rt2x00dev = eeprom->data;
+	u32 reg;
+
+	rt2x00_register_read(rt2x00dev, E2PROM_CSR, &reg);
+
+	eeprom->reg_data_in = !!rt2x00_get_field32(reg,
+		E2PROM_CSR_DATA_IN);
+	eeprom->reg_data_out = !!rt2x00_get_field32(reg,
+		E2PROM_CSR_DATA_OUT);
+	eeprom->reg_data_clock = !!rt2x00_get_field32(reg,
+		E2PROM_CSR_DATA_CLOCK);
+	eeprom->reg_chip_select = !!rt2x00_get_field32(reg,
+		E2PROM_CSR_CHIP_SELECT);
+}
+
+static void rt61pci_eepromregister_write(struct eeprom_93cx6 *eeprom)
+{
+	struct rt2x00_dev *rt2x00dev = eeprom->data;
+	u32 reg = 0;
+
+	rt2x00_set_field32(&reg, E2PROM_CSR_DATA_IN,
+		!!eeprom->reg_data_in);
+	rt2x00_set_field32(&reg, E2PROM_CSR_DATA_OUT,
+		!!eeprom->reg_data_out);
+	rt2x00_set_field32(&reg, E2PROM_CSR_DATA_CLOCK,
+		!!eeprom->reg_data_clock);
+	rt2x00_set_field32(&reg, E2PROM_CSR_CHIP_SELECT,
+		!!eeprom->reg_chip_select);
+
+	rt2x00_register_write(rt2x00dev, E2PROM_CSR, reg);
+}
+
+static int rt61pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
+{
+	struct eeprom_93cx6 eeprom;
+	u32 reg;
+
+	/*
+	 * Allocate the eeprom memory, check the eeprom width
+	 * and copy the entire eeprom into this allocated memory.
+	 */
+	rt2x00dev->eeprom = kzalloc(EEPROM_SIZE, GFP_KERNEL);
+	if (!rt2x00dev->eeprom)
+		return -ENOMEM;
+
+	rt2x00_register_read(rt2x00dev, E2PROM_CSR, &reg);
+
+	eeprom.data = rt2x00dev;
+	eeprom.register_read = rt61pci_eepromregister_read;
+	eeprom.register_write = rt61pci_eepromregister_write;
+	eeprom.width = rt2x00_get_field32(reg, E2PROM_CSR_TYPE_93C46) ?
+		PCI_EEPROM_WIDTH_93C46 : PCI_EEPROM_WIDTH_93C66;
+	eeprom.reg_data_in = 0;
+	eeprom.reg_data_out = 0;
+	eeprom.reg_data_clock = 0;
+	eeprom.reg_chip_select = 0;
+
+	eeprom_93cx6_multiread(&eeprom, EEPROM_BASE, rt2x00dev->eeprom,
+		EEPROM_SIZE);
+
+	return 0;
+}
+
 static int rt61pci_alloc_rings(struct rt2x00_dev *rt2x00dev)
 {
 	unsigned int i;
@@ -3028,11 +3052,7 @@ static int rt61pci_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	}
 
 	for (i = 0; i < RING_NUM; i++) {
-		/*
-		 *Set device structure.
-		 */
-		rt2x00dev->ring[i].net_dev =
-			pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
+		rt2x00dev->ring[i].rt2x00dev = rt2x00dev;
 
 		/*
 		 * Initialize ring parameters.
@@ -3049,29 +3069,18 @@ static int rt61pci_alloc_rings(struct rt2x00_dev *rt2x00dev)
 
 static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 {
-	struct ieee80211_conf *conf = ieee80211_get_hw_conf(
-		pci_get_drvdata(rt2x00dev_pci(rt2x00dev)));
 	u32 reg;
 	u16 value;
 	u16 eeprom;
 	u16 device;
 
 	/*
-	 * 1 - Detect EEPROM width.
-	 */
-	rt2x00_register_read(rt2x00dev, E2PROM_CSR, &reg);
-	if (rt2x00_get_field32(reg, E2PROM_CSR_TYPE_93C46))
-		rt2x00dev->eeprom_width = EEPROM_WIDTH_93C46;
-	else
-		rt2x00dev->eeprom_width = EEPROM_WIDTH_93C66;
-
-	/*
-	 * 2 - Read EEPROM word for configuration.
+	 * Read EEPROM word for configuration.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &eeprom);
 
 	/*
-	 * 3 - Identify RF chipset.
+	 * Identify RF chipset.
 	 * To determine the RT chip we have to read the
 	 * PCI header of the device.
 	 */
@@ -3088,28 +3097,34 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 		return -ENODEV;
 
 	/*
-	 * 4 - Identify default antenna configuration.
+	 * Identify default antenna configuration.
 	 * Ralink devices have have antenna options for both TX as RX.
 	 * The ieee80211 stack currently only provide the user to set
 	 * 1 antenna, by default this is considered to be the TX antenna.
 	 */
-	conf->antenna_sel = rt2x00_get_field16(eeprom,
-				EEPROM_ANTENNA_TX_DEFAULT);
+	rt2x00dev->hw->conf.antenna_sel = rt2x00_get_field16(eeprom,
+		EEPROM_ANTENNA_TX_DEFAULT);
 
 	/*
-	 * 5 - Read the Frame type.
+	 * Read the Frame type.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_FRAME_TYPE))
 		SET_FLAG(rt2x00dev, CONFIG_FRAME_TYPE);
 
 	/*
-	 * 6 - Determine number of antenna's.
+	 * Determine number of antenna's.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_NUM) == 2)
 		SET_FLAG(rt2x00dev, CONFIG_DOUBLE_ANTENNA);
 
 	/*
-	 * 7 - Read frequency offset and RF programming sequence.
+	 * Detect if this device has an hardware controlled radio.
+	 */
+	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
+		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
+
+	/*
+	 * Read frequency offset and RF programming sequence.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_FREQ, &eeprom);
 	if (rt2x00_get_field16(eeprom, EEPROM_FREQ_SEQ_MASK) != 0xff &&
@@ -3117,12 +3132,12 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 		SET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE);
 
 	rt2x00dev->freq_offset = rt2x00_get_field16(eeprom,
-					EEPROM_FREQ_OFFSET);
+		EEPROM_FREQ_OFFSET);
 	if (rt2x00dev->freq_offset == 0xff)
 		rt2x00dev->freq_offset = 0;
 
 	/*
-	 * 8 - Read external LNA informations.
+	 * Read external LNA informations.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &eeprom);
 	if (eeprom == 0xffff)
@@ -3133,14 +3148,11 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 		SET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_BG);
 
 	/*
-	 * 9 - Store led settings, for correct led behaviour.
-	 */
-	rt2x00_eeprom_read(rt2x00dev, EEPROM_LED, &eeprom);
-
-	/*
+	 * Store led settings, for correct led behaviour.
 	 * If the eeprom value is invalid,
 	 * switch to default led mode.
 	 */
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_LED, &eeprom);
 	if (eeprom == 0xffff)
 		rt2x00dev->led_mode = LED_MODE_DEFAULT;
 	else
@@ -3166,112 +3178,35 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_READY_A,
 		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_RDY_A));
 
-	/*
-	 * 10 - Detect if this device has an hardware controlled radio.
-	 */
-	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
-		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
-
-	/*
-	 * 11 - Read BBP data from EEPROM and store in private structure.
-	 */
-	rt2x00dev->eeprom = kzalloc(EEPROM_BBP_SIZE * sizeof(u16), GFP_KERNEL);
-	if (!rt2x00dev->eeprom)
-		return -ENOMEM;
-
-	rt2x00_eeprom_multiread(rt2x00dev, EEPROM_BBP_START,
-		rt2x00dev->eeprom, EEPROM_BBP_SIZE * sizeof(u16));
-
 	return 0;
 }
 
-static int rt61pci_init_mac(struct rt2x00_dev *rt2x00dev)
+static int rt61pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
 {
-	struct net_device *net_dev = pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
-
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_MAC))
-		return 0;
-
-	memset(&net_dev->perm_addr[0], 0, sizeof(net_dev->perm_addr));
+	u8 *addr;
 
 	/*
-	 * Read MAC address from EEPROM.
+	 * Get the pointer to the MAC address in the EEPROM.
 	 */
-	rt2x00_eeprom_multiread(rt2x00dev, EEPROM_MAC_ADDR_0,
-		(u16*)&net_dev->perm_addr[0], 6);
+	addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
 
 	/*
-	 * Check if a valid MAC address has been read.
+	 * Check if a valid MAC address is present.
 	 */
-	if (!is_valid_ether_addr(&net_dev->perm_addr[0]))
+	if (!is_valid_ether_addr(addr)) {
+		ERROR("Invalid MAC address: " MAC_FMT ".\n", MAC_ARG(addr));
 		return -EINVAL;
-
-	/*
-	 * Copy to perm_addr to dev_addr structure.
-	 */
-	memcpy(&net_dev->dev_addr[0], &net_dev->perm_addr[0],
-		sizeof(net_dev->perm_addr));
-	net_dev->addr_len = 6;
+	}
 
 	/*
 	 * Write MAC address to register.
 	 */
-	rt61pci_config_mac_address(rt2x00dev, &net_dev->perm_addr[0]);
-
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_MAC);
-	return 0;
-}
-
-static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
-{
-	struct net_device *net_dev = pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
-	struct ieee80211_hw *hw = &rt2x00dev->hw;
-
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return 0;
+	rt61pci_config_mac_address(rt2x00dev, addr);
 
 	/*
-	 * IEEE80211 Function callbacks.
+	 * Copy MAC address to the hw structure.
 	 */
-	hw->tx			= rt61pci_tx;
-	hw->reset		= rt61pci_reset;
-	hw->add_interface	= rt61pci_add_interface;
-	hw->remove_interface	= rt61pci_remove_interface;
-	hw->config		= rt61pci_config;
-	hw->config_interface	= rt61pci_config_interface;
-	hw->set_multicast_list	= rt61pci_set_multicast_list;
-	hw->passive_scan	= rt61pci_passive_scan;
-	hw->get_stats		= rt61pci_get_stats;
-	hw->set_retry_limit	= rt61pci_set_retry_limit;
-	hw->conf_tx		= rt61pci_conf_tx;
-	hw->get_tx_stats	= rt61pci_get_tx_stats;
-	hw->get_tsf		= rt61pci_get_tsf;
-	hw->reset_tsf		= rt61pci_reset_tsf;
-	hw->beacon_update	= rt61pci_beacon_update;
-
-	/*
-	 * IEEE80211 Variables.
-	 */
-	hw->version = IEEE80211_VERSION;
-	hw->name = DRV_NAME;
-	hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
-		    IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
-		    IEEE80211_HW_WEP_INCLUDE_IV |
-		    IEEE80211_HW_DATA_NULLFUNC_ACK |
-		    IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
-		    IEEE80211_HW_MONITOR_DURING_OPER;
-	hw->extra_tx_headroom = 0;
-	hw->maxssi = RT2X00_RX_MAX_SSI;
-
-	/*
-	 * We have full WMM capabilities.
-	 */
-	hw->queues = RING_NUM_TX;
-
-	if (ieee80211_register_hw(net_dev, hw))
-		return -EIO;
-
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+	memcpy(&rt2x00dev->hw->perm_addr, addr, ETH_ALEN);
 
 	return 0;
 }
@@ -3330,7 +3265,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		};
 
 		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = cpu_to_le32(vals[i]);
+			channels[i].val = vals[i];
 
 		if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 		    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
@@ -3346,7 +3281,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 			struct ieee80211_channel *chan = channels + 14;
 
 			for (i = 0; i < ARRAY_SIZE(vals); i++)
-				(chan++)->val = cpu_to_le32(vals[i]);
+				(chan++)->val = vals[i];
 		}
 	} else {
 		static const u32 vals[] = {
@@ -3357,7 +3292,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		};
 
 		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = cpu_to_le32(vals[i]);
+			channels[i].val = vals[i];
 
 		if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 		    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
@@ -3373,7 +3308,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 			struct ieee80211_channel *chan = channels + 14;
 
 			for (i = 0; i < ARRAY_SIZE(vals); i++)
-				(chan++)->val = cpu_to_le32(vals[i]);
+				(chan++)->val = vals[i];
 		}
 	}
 
@@ -3394,7 +3329,7 @@ static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-		for (; i < EEPROM_TXPOWER_A_SIZE; i++) {
+		for (i = 0; i < EEPROM_TXPOWER_A_SIZE; i++) {
 			rt2x00_eeprom_read(rt2x00dev,
 				EEPROM_TXPOWER_A_START + i, &eeprom);
 
@@ -3431,8 +3366,7 @@ static void rt61pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
 
 static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 {
-	struct net_device *net_dev = pci_get_drvdata(rt2x00dev_pci(rt2x00dev));
-	struct ieee80211_hw *hw = &rt2x00dev->hw;
+	struct ieee80211_hw *hw = rt2x00dev->hw;
 	int num_modes;
 	int num_channels;
 
@@ -3507,7 +3441,7 @@ static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	rt61pci_init_hw_channels(rt2x00dev, hw->modes[0].channels);
 	rt61pci_init_hw_rates(rt2x00dev, hw->modes[0].rates);
 
-	return ieee80211_update_hw(net_dev, hw);
+	return ieee80211_update_hw(hw);
 
 exit_free_channels:
 	kfree(hw->modes->channels);
@@ -3522,9 +3456,56 @@ exit:
 	return -ENOMEM;
 }
 
-static void rt61pci_free_dev(struct net_device *net_dev)
+static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	int status;
+
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+		return 0;
+
+	rt2x00dev->hw->dev = &rt2x00dev_pci(rt2x00dev)->dev;
+
+	/*
+	 * Read MAC address from EEPROM.
+	 */
+	status = rt61pci_init_hw_mac(rt2x00dev);
+	if (status)
+		return status;
+
+	/*
+	 * Initialize all hw fields.
+	 */
+	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
+		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
+		IEEE80211_HW_WEP_INCLUDE_IV |
+		IEEE80211_HW_DATA_NULLFUNC_ACK |
+		IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
+		IEEE80211_HW_MONITOR_DURING_OPER;
+	rt2x00dev->hw->extra_tx_headroom = 0;
+	rt2x00dev->hw->maxssi = MAX_RX_SSI;
+	rt2x00dev->hw->queues = RING_NUM_TX;
+
+	status = rt61pci_init_hw_modes(rt2x00dev);
+	if (status)
+		return status;
+
+	if (ieee80211_register_hw(rt2x00dev->hw))
+		return -EIO;
+
+	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+
+	return 0;
+}
+
+static void rt61pci_free_dev(struct rt2x00_dev *rt2x00dev)
+{
+	/*
+	 * Free workqueue.
+	 */
+	if (likely(rt2x00dev->workqueue)) {
+		destroy_workqueue(rt2x00dev->workqueue);
+		rt2x00dev->workqueue = NULL;
+	}
 
 	/*
 	 * Free ring structures.
@@ -3546,31 +3527,27 @@ static void rt61pci_free_dev(struct net_device *net_dev)
 	}
 
 	/*
-	 * Free workqueue.
-	 */
-	if (likely(rt2x00dev->workqueue)) {
-		destroy_workqueue(rt2x00dev->workqueue);
-		rt2x00dev->workqueue = NULL;
-	}
-
-	/*
 	 * Free ieee80211_hw memory.
 	 */
-	if (likely(rt2x00dev->hw.modes)) {
-		kfree(rt2x00dev->hw.modes->channels);
-		kfree(rt2x00dev->hw.modes->rates);
-		kfree(rt2x00dev->hw.modes);
-		rt2x00dev->hw.modes = NULL;
+	if (likely(rt2x00dev->hw->modes)) {
+		kfree(rt2x00dev->hw->modes->channels);
+		kfree(rt2x00dev->hw->modes->rates);
+		kfree(rt2x00dev->hw->modes);
+		rt2x00dev->hw->modes = NULL;
 	}
 }
 
 static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
-	struct net_device *net_dev)
+	struct ieee80211_hw *hw)
 {
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = pci_dev;
+	rt2x00dev->hw = hw;
 
+	/*
+	 * Allocate the CSR memory.
+	 */
 	rt2x00dev->csr_addr = ioremap(
 		pci_resource_start(rt2x00dev_pci(rt2x00dev), 0),
 		pci_resource_len(rt2x00dev_pci(rt2x00dev), 0));
@@ -3579,9 +3556,23 @@ static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
 		return -ENOMEM;
 	}
 
+	/*
+	 * Allocate eeprom data.
+	 */
+	if (rt61pci_alloc_eeprom(rt2x00dev))
+		goto exit;
+
+	/*
+	 * Create workqueue.
+	 */
 	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
 	if (!rt2x00dev->workqueue)
 		goto exit;
+
+	/*
+	 * Initialize configuration work.
+	 */
+	INIT_WORK(&rt2x00dev->link.work, rt61pci_link_tuner, rt2x00dev);
 
 	/*
 	 * Reset current working type.
@@ -3603,9 +3594,7 @@ static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
 	 * Initialize hardware.
 	 */
 	if (rt61pci_init_eeprom(rt2x00dev) ||
-	    rt61pci_init_mac(rt2x00dev) ||
-	    rt61pci_init_hw(rt2x00dev) ||
-	    rt61pci_init_hw_modes(rt2x00dev)) {
+	    rt61pci_init_hw(rt2x00dev)) {
 		ERROR("Failed to initialize device.\n");
 		goto exit;
 	}
@@ -3618,7 +3607,7 @@ static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
 	return 0;
 
 exit:
-	rt61pci_free_dev(net_dev);
+	rt61pci_free_dev(rt2x00dev);
 
 	return -ENODEV;
 }
@@ -3629,7 +3618,7 @@ exit:
 static int rt61pci_probe(struct pci_dev *pci_dev,
 	const struct pci_device_id *id)
 {
-	struct net_device *net_dev;
+	struct ieee80211_hw *hw;
 	int status;
 
 	status = pci_request_regions(pci_dev, pci_name(pci_dev));
@@ -3656,30 +3645,28 @@ static int rt61pci_probe(struct pci_dev *pci_dev,
 		goto exit_disable_device;
 	}
 
-	net_dev = ieee80211_alloc_hw(sizeof(struct rt2x00_dev), NULL);
-	if (!net_dev) {
+	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev),
+		&rt61pci_d80211_ops);
+	if (!hw) {
 		ERROR("Failed to allocate hardware.\n");
 		status = -ENOMEM;
 		goto exit_disable_device;
 	}
 
-	SET_ETHTOOL_OPS(net_dev, &rt61pci_ethtool_ops);
-	SET_NETDEV_DEV(net_dev, &pci_dev->dev);
+	pci_set_drvdata(pci_dev, hw);
 
-	pci_set_drvdata(pci_dev, net_dev);
-
-	status = rt61pci_alloc_dev(pci_dev, net_dev);
+	status = rt61pci_alloc_dev(pci_dev, hw);
 	if (status) {
 		ERROR("Failed to allocate device.\n");
 		goto exit_free_device;
 	}
 
-	ieee80211_netif_oper(net_dev, NETIF_ATTACH);
+	ieee80211_netif_oper(hw, NETIF_ATTACH);
 
 	return 0;
 
 exit_free_device:
-	ieee80211_free_hw(net_dev);
+	ieee80211_free_hw(hw);
 
 exit_disable_device:
 	if (status != -EBUSY)
@@ -3695,42 +3682,47 @@ exit_release_regions:
 
 static void rt61pci_remove(struct pci_dev *pci_dev)
 {
-	struct net_device *net_dev = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 
+	ieee80211_netif_oper(hw, NETIF_DETACH);
+
+	/*
+	 * Uninitialize and free the rt61pci driver data.
+	 */
 	rt61pci_disable_radio(rt2x00dev);
-
-	ieee80211_netif_oper(net_dev, NETIF_DETACH);
-
 	rt61pci_uninitialize(rt2x00dev);
+	rt61pci_free_dev(rt2x00dev);
 
-	rt61pci_free_dev(net_dev);
+	/*
+	 * Uninitialize and free the 80211 stack data.
+	 */
+	ieee80211_unregister_hw(hw);
+	ieee80211_free_hw(hw);
 
-	ieee80211_unregister_hw(net_dev);
-
-	ieee80211_free_hw(net_dev);
-
+	/*
+	 * Free the PCI device data.
+	 */
 	pci_set_drvdata(pci_dev, NULL);
-
 	pci_disable_device(pci_dev);
-
 	pci_release_regions(pci_dev);
 }
 
 #ifdef CONFIG_PM
 static int rt61pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 {
-	struct net_device *net_dev = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int status;
 
 	NOTICE("Going to sleep.\n");
+
+	ieee80211_netif_oper(hw, NETIF_DETACH);
 
 	/*
 	 * Disable the radio.
 	 */
 	rt61pci_disable_radio(rt2x00dev);
-	ieee80211_netif_oper(net_dev, NETIF_DETACH);
 
 	/*
 	 * Set device mode to sleep for power management.
@@ -3740,14 +3732,10 @@ static int rt61pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 		return status;
 
 	/*
-	 * Uninitialize device.
+	 * Uninitialize device and hardware.
 	 */
 	rt61pci_uninitialize(rt2x00dev);
-
-	/*
-	 * Uninitialize hardware.
-	 */
-	rt61pci_free_dev(net_dev);
+	rt61pci_free_dev(rt2x00dev);
 
 	/*
 	 * Disable PCI.
@@ -3759,8 +3747,8 @@ static int rt61pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 
 static int rt61pci_resume(struct pci_dev *pci_dev)
 {
-	struct net_device *net_dev = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = ieee80211_dev_hw_data(net_dev);
+	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int status;
 
 	NOTICE("Waking up.\n");
@@ -3778,7 +3766,7 @@ static int rt61pci_resume(struct pci_dev *pci_dev)
 	/*
 	 * Initialize hardware.
 	 */
-	status = rt61pci_alloc_dev(pci_dev, net_dev);
+	status = rt61pci_alloc_dev(pci_dev, hw);
 	if (status) {
 		ERROR("Failed to allocate device.\n");
 		return status;
@@ -3791,7 +3779,7 @@ static int rt61pci_resume(struct pci_dev *pci_dev)
 	if (status)
 		return status;
 
-	ieee80211_netif_oper(net_dev, NETIF_ATTACH);
+	ieee80211_netif_oper(hw, NETIF_ATTACH);
 
 	return 0;
 }
