@@ -246,10 +246,10 @@ p54u_alloc_int_urb(struct p54u *p54u,
 static int isl_process_interrupt(struct islsm *islsm);
 
 static void
-p54u_new_int_bh(void *data)
+p54u_new_int_bh(struct work_struct *work)
 {
-	struct islsm *islsm = data;
-	struct p54u *p54u = P54U_OF_ISLSM(islsm);
+	struct p54u *p54u = container_of(work, struct p54u, int_bh);
+	struct islsm *islsm = usb_get_intfdata(p54u->interface);
 	struct urb *urb = p54u->int_urb;
 	int pending = *(u32*)urb->transfer_buffer;
 	int err = 0;
@@ -274,14 +274,13 @@ int
 p54u_int_queue_init(struct p54u * p54u,
 		    const struct usb_endpoint_descriptor *desc) {
 	/* FIXME: fix this mess, use the standard hierarchy */
-	struct islsm *islsm = usb_get_intfdata(p54u->interface);
 	struct urb *urb;
 	urb = p54u_alloc_int_urb(p54u,desc);
 	if (!urb)
 		return -ENOMEM;
 
 	p54u->int_urb = urb;
-	INIT_WORK(&p54u->int_bh, p54u_new_int_bh, islsm);
+	INIT_WORK(&p54u->int_bh, p54u_new_int_bh);
 	return 0;
 }
 
