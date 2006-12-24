@@ -216,7 +216,7 @@ int p54_parse_eeprom(struct ieee80211_hw *dev, void *eeprom, int len)
 			while ((u8 *)tmp < entry->data + data_len) {
 				struct bootrec_exp_if *exp_if = tmp;
 				if (exp_if->if_id == 0xF)
-					priv->rxhw = exp_if->variant & __constant_cpu_to_le16(0x07);
+					priv->rxhw = exp_if->variant & cpu_to_le16(0x07);
 				tmp += sizeof(struct bootrec_exp_if);
 			}
 			break;
@@ -266,8 +266,8 @@ void p54_fill_eeprom_readback(struct p54_control_hdr *hdr)
 {
 	struct p54_eeprom_lm86 *eeprom_hdr;
 
-	hdr->magic1 = __constant_cpu_to_le16(0x8000);
-	hdr->len = __constant_cpu_to_le16(sizeof(*eeprom_hdr) + 0x2000);
+	hdr->magic1 = cpu_to_le16(0x8000);
+	hdr->len = cpu_to_le16(sizeof(*eeprom_hdr) + 0x2000);
 	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
 	hdr->retry1 = hdr->retry2 = 0;
 	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
@@ -473,9 +473,9 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	hdr = (struct p54_control_hdr *) skb_push(skb, sizeof(*hdr));
 
 	if (padding)
-		hdr->magic1 = __constant_cpu_to_le16(0x4010);
+		hdr->magic1 = cpu_to_le16(0x4010);
 	else
-		hdr->magic1 = __constant_cpu_to_le16(0x0010);
+		hdr->magic1 = cpu_to_le16(0x0010);
 	hdr->len = cpu_to_le16(len);
 	hdr->type = (control->flags & IEEE80211_TXCTL_NO_ACK) ? 0 : 1;
 	hdr->retry1 = hdr->retry2 = control->retry_limit;
@@ -485,11 +485,11 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	memset(txhdr->rateset, control->tx_rate, 8);
 	txhdr->wep_key_present = 0;
 	txhdr->wep_key_len = 0;
-	txhdr->frame_type = __constant_cpu_to_le32(0x4);
+	txhdr->frame_type = cpu_to_le32(0x4);
 	txhdr->magic4 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
-			 0 : __constant_cpu_to_le32(0x7f020000);
+			 0 : cpu_to_le32(0x7f020000);
 	txhdr->magic5 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
-			 0 : __constant_cpu_to_le32(0x23);
+			 0 : cpu_to_le32(0x23);
 	if (padding)
 		txhdr->align[0] = padding;
 
@@ -513,8 +513,8 @@ static int p54_set_filter(struct ieee80211_hw *dev, u16 filter_type,
 	hdr = (void *)hdr + priv->tx_hdr_len;
 
 	filter = (struct p54_tx_control_filter *) hdr->data;
-	hdr->magic1 = __constant_cpu_to_le16(0x8001);
-	hdr->len = __constant_cpu_to_le16(sizeof(*filter));
+	hdr->magic1 = cpu_to_le16(0x8001);
+	hdr->len = cpu_to_le16(sizeof(*filter));
 	p54_assign_address(dev, NULL, hdr, sizeof(*hdr) + sizeof(*filter), NULL);
 	hdr->type = P54_CONTROL_TYPE_FILTER_SET;
 
@@ -556,13 +556,13 @@ static int p54_set_freq(struct ieee80211_hw *dev, __le16 freq)
 
 	chan = (struct p54_tx_control_channel *) hdr->data;
 
-	hdr->magic1 = __constant_cpu_to_le16(0x8001);
-	hdr->len = __constant_cpu_to_le16(sizeof(*chan));
+	hdr->magic1 = cpu_to_le16(0x8001);
+	hdr->len = cpu_to_le16(sizeof(*chan));
 	hdr->type = P54_CONTROL_TYPE_CHANNEL_CHANGE;
 	p54_assign_address(dev, NULL, hdr, sizeof(*hdr) + payload_len, NULL);
 
-	chan->magic1 = __constant_cpu_to_le16(0x1);
-	chan->magic2 = __constant_cpu_to_le16(0x0);
+	chan->magic1 = cpu_to_le16(0x1);
+	chan->magic2 = cpu_to_le16(0x0);
 
 	for (i = 0; i < priv->iq_autocal_len; i++) {
 		if (priv->iq_autocal[i].freq != freq)

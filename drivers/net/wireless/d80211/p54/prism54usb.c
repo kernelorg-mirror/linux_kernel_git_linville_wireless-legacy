@@ -218,9 +218,9 @@ static void p54u_tx_net2280(struct ieee80211_hw *dev, struct p54_control_hdr *da
 		return;
 	}
 
-	reg->port = __constant_cpu_to_le16(NET2280_DEV_U32);
-	reg->addr = __constant_cpu_to_le32(P54U_DEV_BASE);
-	reg->val = __constant_cpu_to_le32(ISL38XX_DEV_INT_DATA);
+	reg->port = cpu_to_le16(NET2280_DEV_U32);
+	reg->addr = cpu_to_le32(P54U_DEV_BASE);
+	reg->val = cpu_to_le32(ISL38XX_DEV_INT_DATA);
 
 	len += sizeof(*data);
 	hdr = (void *)data - sizeof(*hdr);
@@ -322,9 +322,9 @@ static int p54u_read_eeprom(struct ieee80211_hw *dev)
 		}
 	} else {
 		struct net2280_reg_write *reg = buf;
-		reg->port = __constant_cpu_to_le16(NET2280_DEV_U32);
-		reg->addr = __constant_cpu_to_le32(P54U_DEV_BASE);
-		reg->val = __constant_cpu_to_le32(ISL38XX_DEV_INT_DATA);
+		reg->port = cpu_to_le16(NET2280_DEV_U32);
+		reg->addr = cpu_to_le32(P54U_DEV_BASE);
+		reg->val = cpu_to_le32(ISL38XX_DEV_INT_DATA);
 		err = p54u_bulk_msg(priv, P54U_PIPE_DEV, buf, sizeof(*reg));
 		if (err) {
 			printk(KERN_ERR "prism54usb: dev_int send failed\n");
@@ -338,7 +338,7 @@ static int p54u_read_eeprom(struct ieee80211_hw *dev)
 	if (priv->common.tx_hdr_len) {
 		struct net2280_tx_hdr *tx_hdr = buf;
 		tx_hdr->device_addr = hdr->req_id;
-		tx_hdr->len = __constant_cpu_to_le16(EEPROM_READBACK_LEN);
+		tx_hdr->len = cpu_to_le16(EEPROM_READBACK_LEN);
 	}
 
 	/* we can just pretend to send 0x2000 bytes of nothing in the headers */
@@ -407,7 +407,7 @@ static int p54u_upload_firmware_3887(struct ieee80211_hw *dev)
 
 	hdr = (struct x2_header *)(buf + strlen(start_string));
 	memcpy(hdr->signature, X2_SIGNATURE, X2_SIGNATURE_SIZE);
-	hdr->fw_load_addr = __constant_cpu_to_le32(ISL38XX_DEV_FIRMWARE_ADDR);
+	hdr->fw_load_addr = cpu_to_le32(ISL38XX_DEV_FIRMWARE_ADDR);
 	hdr->fw_length = cpu_to_le32(fw_entry->size);
 	hdr->crc = cpu_to_le32(~crc32_le(~0, (void *)&hdr->fw_load_addr,
 					 sizeof(u32)*2));
@@ -534,7 +534,7 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 #define P54U_WRITE(type, addr, data) \
 	do {\
 		err = p54u_write(priv, buf, type,\
-				 __constant_cpu_to_le32(addr), data);\
+				 cpu_to_le32(addr), data);\
 		if (err) \
 			goto fail;\
 	} while (0)
@@ -542,86 +542,86 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 #define P54U_READ(type, addr) \
 	do {\
 		err = p54u_read(priv, buf, type,\
-				__constant_cpu_to_le32(addr), &reg);\
+				cpu_to_le32(addr), &reg);\
 		if (err)\
 			goto fail;\
 	} while (0)
 
 	/* power down net2280 bridge */
 	P54U_READ(NET2280_BRG_U32, NET2280_GPIOCTL);
-	reg |= __constant_cpu_to_le32(P54U_BRG_POWER_DOWN);
-	reg &= __constant_cpu_to_le32(~P54U_BRG_POWER_UP);
+	reg |= cpu_to_le32(P54U_BRG_POWER_DOWN);
+	reg &= cpu_to_le32(~P54U_BRG_POWER_UP);
 	P54U_WRITE(NET2280_BRG_U32, NET2280_GPIOCTL, reg);
 
 	mdelay(100);
 
 	/* power up bridge */
-	reg |= __constant_cpu_to_le32(P54U_BRG_POWER_UP);
-	reg &= __constant_cpu_to_le32(~P54U_BRG_POWER_DOWN);
+	reg |= cpu_to_le32(P54U_BRG_POWER_UP);
+	reg &= cpu_to_le32(~P54U_BRG_POWER_DOWN);
 	P54U_WRITE(NET2280_BRG_U32, NET2280_GPIOCTL, reg);
 
 	mdelay(100);
 
 	P54U_WRITE(NET2280_BRG_U32, NET2280_DEVINIT,
-		   __constant_cpu_to_le32(NET2280_CLK_30Mhz |
-					  NET2280_PCI_ENABLE |
-					  NET2280_PCI_SOFT_RESET));
+		   cpu_to_le32(NET2280_CLK_30Mhz |
+			       NET2280_PCI_ENABLE |
+			       NET2280_PCI_SOFT_RESET));
 
 	mdelay(20);
 
 	P54U_WRITE(NET2280_BRG_CFG_U16, PCI_COMMAND,
-		   __constant_cpu_to_le32(PCI_COMMAND_MEMORY |
-					  PCI_COMMAND_MASTER));
+		   cpu_to_le32(PCI_COMMAND_MEMORY |
+			       PCI_COMMAND_MASTER));
 
 	P54U_WRITE(NET2280_BRG_CFG_U32, PCI_BASE_ADDRESS_0,
-		   __constant_cpu_to_le32(NET2280_BASE));
+		   cpu_to_le32(NET2280_BASE));
 
 	P54U_READ(NET2280_BRG_CFG_U16, PCI_STATUS);
-	reg |= __constant_cpu_to_le32(PCI_STATUS_REC_MASTER_ABORT);
+	reg |= cpu_to_le32(PCI_STATUS_REC_MASTER_ABORT);
 	P54U_WRITE(NET2280_BRG_CFG_U16, PCI_STATUS, reg);
 
 	// TODO: we really need this?
 	P54U_READ(NET2280_BRG_U32, NET2280_RELNUM);
 
 	P54U_WRITE(NET2280_BRG_U32, NET2280_EPA_RSP,
-		   __constant_cpu_to_le32(NET2280_CLEAR_NAK_OUT_PACKETS_MODE));
+		   cpu_to_le32(NET2280_CLEAR_NAK_OUT_PACKETS_MODE));
 	P54U_WRITE(NET2280_BRG_U32, NET2280_EPC_RSP,
-		   __constant_cpu_to_le32(NET2280_CLEAR_NAK_OUT_PACKETS_MODE));
+		   cpu_to_le32(NET2280_CLEAR_NAK_OUT_PACKETS_MODE));
 
 	P54U_WRITE(NET2280_BRG_CFG_U32, PCI_BASE_ADDRESS_2,
-		   __constant_cpu_to_le32(NET2280_BASE2));
+		   cpu_to_le32(NET2280_BASE2));
 
 	/* finally done setting up the bridge */
 
 	P54U_WRITE(NET2280_DEV_CFG_U16, 0x10000 | PCI_COMMAND,
-		   __constant_cpu_to_le32(PCI_COMMAND_MEMORY |
-					  PCI_COMMAND_MASTER));
+		   cpu_to_le32(PCI_COMMAND_MEMORY |
+			       PCI_COMMAND_MASTER));
 
 	P54U_WRITE(NET2280_DEV_CFG_U16, 0x10000 | 0x40 /* TRDY timeout */, 0);
 	P54U_WRITE(NET2280_DEV_CFG_U32, 0x10000 | PCI_BASE_ADDRESS_0,
-		   __constant_cpu_to_le32(P54U_DEV_BASE));
+		   cpu_to_le32(P54U_DEV_BASE));
 
 	P54U_WRITE(NET2280_BRG_U32, NET2280_USBIRQENB1, 0);
 	P54U_WRITE(NET2280_BRG_U32, NET2280_IRQSTAT1,
-		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
+		   cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
 
 	/* do romboot */
 	P54U_WRITE(NET2280_DEV_U32, &devreg->int_enable, 0);
 
 	P54U_READ(NET2280_DEV_U32, &devreg->ctrl_stat);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RAMBOOT);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RAMBOOT);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
 	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
 
 	mdelay(20);
 
-	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
+	reg |= cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
 	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
 
 	mdelay(20);
 
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
 	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
 
 	mdelay(100);
@@ -646,7 +646,7 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 		}
 
 		P54U_WRITE(NET2280_DEV_U32, &devreg->direct_mem_base,
-			   __constant_cpu_to_le32(0xc0000f00));
+			   cpu_to_le32(0xc0000f00));
 
 		P54U_WRITE(NET2280_DEV_U32,
 			   0x0020 | (u32)&devreg->direct_mem_win, 0);
@@ -661,7 +661,7 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 			   cpu_to_le32(offset));
 
 		P54U_WRITE(NET2280_DEV_U32, &devreg->dma_addr,
-			   __constant_cpu_to_le32(NET2280_EPA_FIFO_PCI_ADDR));
+			   cpu_to_le32(NET2280_EPA_FIFO_PCI_ADDR));
 		P54U_WRITE(NET2280_DEV_U32, &devreg->dma_len,
 			   cpu_to_le32(block_len >> 2));
 		P54U_WRITE(NET2280_DEV_U32, &devreg->dma_ctrl,
@@ -671,15 +671,15 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 
 		P54U_READ(NET2280_DEV_U32,
 			  0x002C | (u32)&devreg->direct_mem_win);
-		if (!(reg & __constant_cpu_to_le32(ISL38XX_DMA_STATUS_DONE)) ||
-		    !(reg & __constant_cpu_to_le32(ISL38XX_DMA_STATUS_READY))) {
+		if (!(reg & cpu_to_le32(ISL38XX_DMA_STATUS_DONE)) ||
+		    !(reg & cpu_to_le32(ISL38XX_DMA_STATUS_READY))) {
 			printk(KERN_ERR "prism54usb: firmware DMA transfer "
 			       "failed\n");
 			goto fail;
 		}
 
 		P54U_WRITE(NET2280_BRG_U32, NET2280_EPA_STAT,
-			   __constant_cpu_to_le32(NET2280_FIFO_FLUSH));
+			   cpu_to_le32(NET2280_FIFO_FLUSH));
 
 		remains -= block_len;
 		data += block_len;
@@ -688,17 +688,17 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 
 	/* do ramboot */
 	P54U_READ(NET2280_DEV_U32, &devreg->ctrl_stat);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
-	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RAMBOOT);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
+	reg |= cpu_to_le32(ISL38XX_CTRL_STAT_RAMBOOT);
 	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
 
 	mdelay(20);
 
-	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
+	reg |= cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
 	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
 
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
 	P54U_WRITE(NET2280_DEV_U32, &devreg->ctrl_stat, reg);
 
 	mdelay(100);
@@ -708,17 +708,17 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 
 	/* start up the firmware */
 	P54U_WRITE(NET2280_DEV_U32, &devreg->int_enable,
-		   __constant_cpu_to_le32(ISL38XX_INT_IDENT_INIT));
+		   cpu_to_le32(ISL38XX_INT_IDENT_INIT));
 
 	P54U_WRITE(NET2280_BRG_U32, NET2280_IRQSTAT1,
-		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
+		   cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
 
 	P54U_WRITE(NET2280_BRG_U32, NET2280_USBIRQENB1,
-		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT_ENABLE |
-					  NET2280_USB_INTERRUPT_ENABLE));
+		   cpu_to_le32(NET2280_PCI_INTA_INTERRUPT_ENABLE |
+			       NET2280_USB_INTERRUPT_ENABLE));
 
 	P54U_WRITE(NET2280_DEV_U32, &devreg->dev_int,
-		   __constant_cpu_to_le32(ISL38XX_DEV_INT_RESET));
+		   cpu_to_le32(ISL38XX_DEV_INT_RESET));
 
 	err = usb_interrupt_msg(priv->udev,
 				usb_rcvbulkpipe(priv->udev, P54U_PIPE_INT),
@@ -729,12 +729,12 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 	P54U_READ(NET2280_DEV_U32, &devreg->int_ident);
 	P54U_WRITE(NET2280_DEV_U32, &devreg->int_ack, reg);
 
-	if (!(reg & __constant_cpu_to_le32(ISL38XX_INT_IDENT_INIT)))
+	if (!(reg & cpu_to_le32(ISL38XX_INT_IDENT_INIT)))
 		err = -EINVAL;
 
 	P54U_WRITE(NET2280_BRG_U32, NET2280_USBIRQENB1, 0);
 	P54U_WRITE(NET2280_BRG_U32, NET2280_IRQSTAT1,
-		   __constant_cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
+		   cpu_to_le32(NET2280_PCI_INTA_INTERRUPT));
 
 #undef P54U_WRITE
 #undef P54U_READ
