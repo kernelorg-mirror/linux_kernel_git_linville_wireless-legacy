@@ -334,7 +334,8 @@ static void p54_rx_frame_sent(struct ieee80211_hw *dev, struct sk_buff *skb)
 		entry = entry->next;
 	}
 		
-	if (skb_queue_empty(&priv->tx_queue))
+	if (freed >= IEEE80211_MAX_RTS_THRESHOLD + 0x170 +
+	    sizeof(struct p54_control_hdr))
 		ieee80211_wake_queue(dev, 0);
 }
 
@@ -404,19 +405,18 @@ static void p54_assign_address(struct ieee80211_hw *dev, struct sk_buff *skb,
 
 	spin_lock_irqsave(&priv->tx_queue.lock, flags);
 	left = skb_queue_len(&priv->tx_queue);
-	while (left > 0) {
+	while (left--) {
 		u32 hole_size;
 		range = (struct memrecord *)&entry->cb;
 		hole_size = range->start_addr - last_addr;
 		if (!target_skb && hole_size >= len) {
 			target_skb = entry->prev;
 			hole_size -= len;
-			target_addr = range->end_addr;
+			target_addr = last_addr;
 		}
 		largest_hole = max(largest_hole, hole_size);
 		last_addr = range->end_addr;
 		entry = entry->next;
-		left--;
 	}
 	if (!target_skb && priv->rx_end - last_addr >= len) {
 		target_skb = priv->tx_queue.prev;
