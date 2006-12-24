@@ -450,7 +450,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	struct p54_control_hdr *hdr;
 	struct p54_tx_control_allocdata *txhdr;
 	struct ieee80211_tx_control *control_copy;
-	size_t padding;
+	size_t padding, len;
 
 	if (skb_headroom(skb) < dev->extra_tx_headroom) {
 		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr) + 4, 0, GFP_ATOMIC)) {
@@ -462,6 +462,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	}
 
 	padding = (unsigned long)(skb->data - (sizeof(*hdr) + sizeof(*txhdr))) & 3;
+	len = skb->len;
 
 	control_copy = kmalloc(sizeof(*control), GFP_ATOMIC);
 	if (control_copy)
@@ -475,7 +476,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 		hdr->magic1 = __constant_cpu_to_le16(0x4010);
 	else
 		hdr->magic1 = __constant_cpu_to_le16(0x0010);
-	hdr->len = cpu_to_le16(skb->len - sizeof(*hdr));
+	hdr->len = cpu_to_le16(len);
 	hdr->type = (control->flags & IEEE80211_TXCTL_NO_ACK) ? 0 : 1;
 	hdr->retry1 = hdr->retry2 = control->retry_limit;
 	p54_assign_address(dev, skb, hdr, skb->len, control_copy);
