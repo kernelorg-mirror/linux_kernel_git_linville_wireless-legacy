@@ -223,6 +223,13 @@ struct p54_tx_control_channel {
 	/* additional padding/data after curve_data */
 } __attribute__ ((packed));
 
+struct p54_tx_control_led {
+	__le16 mode;
+	__le16 led_temporary;
+	__le16 led_permanent;
+	__le16 duration;
+} __attribute__ ((packed));
+
 static const struct ieee80211_rate p54_rates[] = {
 	{ .rate = 10,
 	  .val = 1,
