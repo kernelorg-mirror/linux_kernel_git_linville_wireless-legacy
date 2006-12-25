@@ -278,14 +278,14 @@ EXPORT_SYMBOL_GPL(p54_fill_eeprom_readback);
 
 static void p54_rx_data(struct ieee80211_hw *dev, struct sk_buff *skb)
 {
-	struct p54_common *priv = dev->priv;
 	struct p54_rx_hdr *hdr = (struct p54_rx_hdr *) skb->data;
 	struct ieee80211_rx_status rx_status = {0};
+	u16 freq = le16_to_cpu(hdr->freq);
 
 	rx_status.ssi = hdr->rssi;	/* TODO: check this */
 	rx_status.rate = min(hdr->rate + 1, 12);	/* TODO: check this */
-	rx_status.channel = priv->channel;
-	rx_status.freq = p54_channels[priv->channel - 1].freq;
+	rx_status.channel = freq == 2484 ? 14 : (freq - 2407)/5;
+	rx_status.freq = freq;
 
 	skb_pull(skb, sizeof(*hdr));
 	skb_trim(skb, le16_to_cpu(hdr->len));
@@ -671,8 +671,6 @@ static void p54_remove_interface(struct ieee80211_hw *dev,
 
 static int p54_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 {
-	struct p54_common *priv = dev->priv;
-	priv->channel = conf->channel;
 	p54_set_freq(dev, cpu_to_le16(conf->freq));
 	return 0;
 }
@@ -720,7 +718,6 @@ struct ieee80211_hw *p54_init_common(size_t priv_data_len)
 
 	priv = dev->priv;
 	priv->mode = IEEE80211_IF_TYPE_MGMT;
-	priv->channel = 1;
 	skb_queue_head_init(&priv->tx_queue);
 	memcpy(priv->channels, p54_channels, sizeof(p54_channels));
 	memcpy(priv->rates, p54_rates, sizeof(p54_rates));
