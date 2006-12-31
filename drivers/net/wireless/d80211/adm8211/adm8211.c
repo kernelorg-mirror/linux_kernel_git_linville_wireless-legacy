@@ -557,6 +557,7 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 
 			rx_status.channel = priv->channel;
 			rx_status.freq = adm8211_channels[priv->channel - 1].freq;
+			rx_status.phymode = MODE_IEEE80211B;
 
 			/* remove FCS */
 			/* TODO: remove this and set flag in ieee80211_hw instead? */
