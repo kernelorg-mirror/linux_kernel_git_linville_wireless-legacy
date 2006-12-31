@@ -334,7 +334,7 @@ static int p54u_read_eeprom(struct ieee80211_hw *dev)
 
 	hdr = buf + priv->common.tx_hdr_len;
 	p54_fill_eeprom_readback(hdr);
-	hdr->req_id = priv->common.rx_start;
+	hdr->req_id = cpu_to_le32(priv->common.rx_start);
 	if (priv->common.tx_hdr_len) {
 		struct net2280_tx_hdr *tx_hdr = buf;
 		tx_hdr->device_addr = hdr->req_id;
@@ -651,7 +651,8 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 		P54U_WRITE(NET2280_DEV_U32,
 			   0x0020 | (u32)&devreg->direct_mem_win, 0);
 		P54U_WRITE(NET2280_DEV_U32,
-			   0x0020 | (u32)&devreg->direct_mem_win, 1);
+			   0x0020 | (u32)&devreg->direct_mem_win,
+			   cpu_to_le32(1));
 
 		P54U_WRITE(NET2280_DEV_U32,
 			   0x0024 | (u32)&devreg->direct_mem_win,

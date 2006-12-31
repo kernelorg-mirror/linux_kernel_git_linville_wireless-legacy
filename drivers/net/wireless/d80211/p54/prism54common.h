@@ -15,8 +15,8 @@
  */
 
 struct bootrec {
-	u32 code;
-	u32 len;
+	__le32 code;
+	__le32 len;
 	u32 data[];
 } __attribute__((packed));
 
@@ -46,8 +46,8 @@ struct bootrec_exp_if {
 /* PDA defines are Copyright (C) 2005 Nokia Corporation (taken from islsm_pda.h) */
 
 struct pda_entry {
-	u16 len;	/* includes both code and data */
-	u16 code;
+	__le16 len;	/* includes both code and data */
+	__le16 code;
 	u8 data[0];
 } __attribute__ ((packed));
 

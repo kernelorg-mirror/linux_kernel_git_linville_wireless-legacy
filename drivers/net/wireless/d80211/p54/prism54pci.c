@@ -188,7 +188,7 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 
 	hdr = eeprom + 0x2010;
 	p54_fill_eeprom_readback(hdr);
-	hdr->req_id = priv->common.rx_start;
+	hdr->req_id = cpu_to_le32(priv->common.rx_start);
 
 	rx_mapping = pci_map_single(priv->pdev, eeprom,
 				    0x2010, PCI_DMA_FROMDEVICE);
@@ -216,7 +216,8 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 			 0x2010, PCI_DMA_FROMDEVICE);
 
 	alen = le16_to_cpu(priv->ring_control->rx_mgmt[0].len);
-	if (priv->ring_control->device_idx[2] != 1 || alen < 0x10) {
+	if (le32_to_cpu(priv->ring_control->device_idx[2]) != 1 ||
+	    alen < 0x10) {
 		printk(KERN_ERR "%s (prism54pci): Cannot read eeprom!\n",
 		       pci_name(priv->pdev));
 		err = -EINVAL;
@@ -261,7 +262,7 @@ static void p54p_refill_rx_ring(struct ieee80211_hw *dev)
 						 PCI_DMA_FROMDEVICE);
 			desc->host_addr = cpu_to_le32(mapping);
 			desc->device_addr = 0;	// FIXME: necessary?
-			desc->len = cpu_to_le32(MAX_RX_SIZE);
+			desc->len = cpu_to_le16(MAX_RX_SIZE);
 			desc->flags = 0;
 			priv->rx_buf[idx] = skb;
 		}
@@ -341,7 +342,7 @@ static irqreturn_t p54p_interrupt(int irq, void *dev_id)
 				desc->host_addr = 0;
 			} else {
 				skb_trim(skb, 0);
-				desc->len = cpu_to_le32(MAX_RX_SIZE);
+				desc->len = cpu_to_le16(MAX_RX_SIZE);
 			}
 
 			i++;
@@ -456,7 +457,7 @@ static int p54p_open(struct ieee80211_hw *dev)
 	udelay(10);
 
 	memcpy(startup_packet, p54p_magic_packet, sizeof(p54p_magic_packet));
-	startup_packet->req_id = priv->common.rx_start;
+	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
 
 	p54p_tx(dev, startup_packet, sizeof(p54p_magic_packet), 1);
 
