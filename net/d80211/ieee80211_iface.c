@@ -231,6 +231,7 @@ void ieee80211_if_reinit(struct net_device *dev)
 					    local->keys[i], 0);
 #endif
 		ieee80211_key_free(sdata->keys[i]);
+		sdata->keys[i] = NULL;
 	}
 
 	/* Shouldn't be necessary but won't hurt */
