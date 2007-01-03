@@ -35,6 +35,7 @@
 #include <linux/etherdevice.h>
 #include <linux/wireless.h>
 #include <linux/firmware.h>
+#include <linux/crc-itu-t.h>
 
 #include <net/iw_handler.h>
 #include <net/d80211.h>
@@ -51,7 +52,6 @@
 #include "rt2x00.h"
 #include "rt2x00usb.h"
 #include "rt73usb.h"
-#include "crc-itu-t.h"
 
 /*
  * Register access.

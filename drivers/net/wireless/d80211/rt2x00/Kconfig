@@ -81,11 +81,3 @@ config RT73USB_DEBUG
 	depends on RT73USB
 	---help---
 	Enable debugging output.
-
-config CRC_ITU_T
-	tristate "CRC ITU-T V.41 functions"
-	help
-	  This option is provided for the case where no in-kernel-tree
-	  modules require CRC ITU-T V.41 functions, but a module built outside
-	  the kernel tree does. Such modules that use library CRC ITU-T V.41
-	  functions require M here.

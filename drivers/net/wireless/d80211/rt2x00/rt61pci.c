@@ -37,6 +37,7 @@
 #include <linux/wireless.h>
 #include <linux/eeprom_93cx6.h>
 #include <linux/firmware.h>
+#include <linux/crc-itu-t.h>
 
 #include <net/iw_handler.h>
 #include <net/d80211.h>
@@ -55,7 +56,6 @@
 #include "rt2x00.h"
 #include "rt2x00pci.h"
 #include "rt61pci.h"
-#include "crc-itu-t.h"
 
 /*
  * Register access.
