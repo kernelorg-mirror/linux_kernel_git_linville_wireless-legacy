@@ -15,8 +15,8 @@
  */
 
 struct bootrec {
-	u32 code;
-	u32 len;
+	__le32 code;
+	__le32 len;
 	u32 data[];
 } __attribute__((packed));
 
@@ -46,8 +46,8 @@ struct bootrec_exp_if {
 /* PDA defines are Copyright (C) 2005 Nokia Corporation (taken from islsm_pda.h) */
 
 struct pda_entry {
-	u16 len;	/* includes both code and data */
-	u16 code;
+	__le16 len;	/* includes both code and data */
+	__le16 code;
 	u8 data[0];
 } __attribute__ ((packed));
 
@@ -221,6 +221,13 @@ struct p54_tx_control_channel {
 	u8 val_64qam;
 	struct pda_pa_curve_data_sample_rev1 curve_data[0];
 	/* additional padding/data after curve_data */
+} __attribute__ ((packed));
+
+struct p54_tx_control_led {
+	__le16 mode;
+	__le16 led_temporary;
+	__le16 led_permanent;
+	__le16 duration;
 } __attribute__ ((packed));
 
 static const struct ieee80211_rate p54_rates[] = {

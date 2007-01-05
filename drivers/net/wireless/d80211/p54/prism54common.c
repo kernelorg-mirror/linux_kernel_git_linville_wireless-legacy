@@ -16,6 +16,7 @@
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/firmware.h>
+#include <linux/etherdevice.h>
 
 #include <net/d80211.h>
 
@@ -143,16 +144,17 @@ int p54_parse_eeprom(struct ieee80211_hw *dev, void *eeprom, int len)
 	struct eeprom_pda_wrap *wrap = NULL;
 	struct pda_entry *entry;
 	int i = 0;
-	unsigned int data_len;
+	unsigned int data_len, entry_len;
 	void *tmp;
 	int err;
 
 	wrap = (struct eeprom_pda_wrap *) eeprom;
 	entry = (void *)wrap->data + wrap->len;
 	i += 2;
-	i += entry->len*2;
+	i += le16_to_cpu(entry->len)*2;
 	while (i < len) {
-		data_len = ((le16_to_cpu(entry->len) - 1) << 1);
+		entry_len = le16_to_cpu(entry->len);
+		data_len = ((entry_len - 1) << 1);
 		switch (le16_to_cpu(entry->code)) {
 		case PDR_MAC_ADDRESS:
 			memcpy(dev->perm_addr, entry->data, ETH_ALEN);
@@ -215,8 +217,8 @@ int p54_parse_eeprom(struct ieee80211_hw *dev, void *eeprom, int len)
 			tmp = entry->data;
 			while ((u8 *)tmp < entry->data + data_len) {
 				struct bootrec_exp_if *exp_if = tmp;
-				if (exp_if->if_id == 0xF)
-					priv->rxhw = exp_if->variant & __constant_cpu_to_le16(0x07);
+				if (le16_to_cpu(exp_if->if_id) == 0xF)
+					priv->rxhw = exp_if->variant & cpu_to_le16(0x07);
 				tmp += sizeof(struct bootrec_exp_if);
 			}
 			break;
@@ -228,9 +230,9 @@ int p54_parse_eeprom(struct ieee80211_hw *dev, void *eeprom, int len)
 			break;
 		}
 
-		entry = (void *)entry + (entry->len + 1)*2;
+		entry = (void *)entry + (entry_len + 1)*2;
 		i += 2;
-		i += entry->len*2;
+		i += entry_len*2;
 	}
 
 	if (!priv->iq_autocal || !priv->output_limit || !priv->curve_data) {
@@ -266,26 +268,27 @@ void p54_fill_eeprom_readback(struct p54_control_hdr *hdr)
 {
 	struct p54_eeprom_lm86 *eeprom_hdr;
 
-	hdr->magic1 = __constant_cpu_to_le16(0x8000);
-	hdr->len = __constant_cpu_to_le16(sizeof(*eeprom_hdr) + 0x2000);
-	hdr->type = P54_CONTROL_TYPE_EEPROM_READBACK;
+	hdr->magic1 = cpu_to_le16(0x8000);
+	hdr->len = cpu_to_le16(sizeof(*eeprom_hdr) + 0x2000);
+	hdr->type = cpu_to_le16(P54_CONTROL_TYPE_EEPROM_READBACK);
 	hdr->retry1 = hdr->retry2 = 0;
 	eeprom_hdr = (struct p54_eeprom_lm86 *) hdr->data;
 	eeprom_hdr->offset = 0x0;
-	eeprom_hdr->len = 0x2000;
+	eeprom_hdr->len = cpu_to_le16(0x2000);
 }
 EXPORT_SYMBOL_GPL(p54_fill_eeprom_readback);
 
 static void p54_rx_data(struct ieee80211_hw *dev, struct sk_buff *skb)
 {
-	struct p54_common *priv = dev->priv;
 	struct p54_rx_hdr *hdr = (struct p54_rx_hdr *) skb->data;
 	struct ieee80211_rx_status rx_status = {0};
+	u16 freq = le16_to_cpu(hdr->freq);
 
 	rx_status.ssi = hdr->rssi;	/* TODO: check this */
 	rx_status.rate = min(hdr->rate + 1, 12);	/* TODO: check this */
-	rx_status.channel = priv->channel;
-	rx_status.freq = p54_channels[priv->channel - 1].freq;
+	rx_status.channel = freq == 2484 ? 14 : (freq - 2407)/5;
+	rx_status.freq = freq;
+	rx_status.phymode = MODE_IEEE80211G;
 
 	skb_pull(skb, sizeof(*hdr));
 	skb_trim(skb, le16_to_cpu(hdr->len));
@@ -323,7 +326,7 @@ static void p54_rx_frame_sent(struct ieee80211_hw *dev, struct sk_buff *skb)
 			memcpy(&status.control, range->control,
 			       sizeof(status.control));
 			kfree(range->control);
-			if ((payload->status >> 8) & 1)
+			if ((le16_to_cpu(payload->status) >> 8) & 1)
 				status.flags |= IEEE80211_TX_STATUS_ACK;
 			status.ack_signal = le16_to_cpu(payload->ack_rssi);
 			skb_pull(entry, sizeof(*hdr) + sizeof(struct p54_tx_control_allocdata));
@@ -334,7 +337,8 @@ static void p54_rx_frame_sent(struct ieee80211_hw *dev, struct sk_buff *skb)
 		entry = entry->next;
 	}
 		
-	if (skb_queue_empty(&priv->tx_queue))
+	if (freed >= IEEE80211_MAX_RTS_THRESHOLD + 0x170 +
+	    sizeof(struct p54_control_hdr))
 		ieee80211_wake_queue(dev, 0);
 }
 
@@ -357,7 +361,7 @@ static void p54_rx_control(struct ieee80211_hw *dev, struct sk_buff *skb)
 /* returns zero if skb can be reused */
 int p54_rx(struct ieee80211_hw *dev, struct sk_buff *skb)
 {
-	u8 type = le16_to_cpu(*((u16 *)skb->data)) >> 8;
+	u8 type = le16_to_cpu(*((__le16 *)skb->data)) >> 8;
 	switch (type) {
 	case 0x00:
 	case 0x01:
@@ -404,19 +408,18 @@ static void p54_assign_address(struct ieee80211_hw *dev, struct sk_buff *skb,
 
 	spin_lock_irqsave(&priv->tx_queue.lock, flags);
 	left = skb_queue_len(&priv->tx_queue);
-	while (left > 0) {
+	while (left--) {
 		u32 hole_size;
 		range = (struct memrecord *)&entry->cb;
 		hole_size = range->start_addr - last_addr;
 		if (!target_skb && hole_size >= len) {
 			target_skb = entry->prev;
 			hole_size -= len;
-			target_addr = range->end_addr;
+			target_addr = last_addr;
 		}
 		largest_hole = max(largest_hole, hole_size);
 		last_addr = range->end_addr;
 		entry = entry->next;
-		left--;
 	}
 	if (!target_skb && priv->rx_end - last_addr >= len) {
 		target_skb = priv->tx_queue.prev;
@@ -450,7 +453,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	struct p54_control_hdr *hdr;
 	struct p54_tx_control_allocdata *txhdr;
 	struct ieee80211_tx_control *control_copy;
-	size_t padding;
+	size_t padding, len;
 
 	if (skb_headroom(skb) < dev->extra_tx_headroom) {
 		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr) + 4, 0, GFP_ATOMIC)) {
@@ -462,6 +465,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	}
 
 	padding = (unsigned long)(skb->data - (sizeof(*hdr) + sizeof(*txhdr))) & 3;
+	len = skb->len;
 
 	control_copy = kmalloc(sizeof(*control), GFP_ATOMIC);
 	if (control_copy)
@@ -472,11 +476,11 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	hdr = (struct p54_control_hdr *) skb_push(skb, sizeof(*hdr));
 
 	if (padding)
-		hdr->magic1 = __constant_cpu_to_le16(0x4010);
+		hdr->magic1 = cpu_to_le16(0x4010);
 	else
-		hdr->magic1 = __constant_cpu_to_le16(0x0010);
-	hdr->len = cpu_to_le16(skb->len - sizeof(*hdr));
-	hdr->type = (control->flags & IEEE80211_TXCTL_NO_ACK) ? 0 : 1;
+		hdr->magic1 = cpu_to_le16(0x0010);
+	hdr->len = cpu_to_le16(len);
+	hdr->type = (control->flags & IEEE80211_TXCTL_NO_ACK) ? 0 : cpu_to_le16(1);
 	hdr->retry1 = hdr->retry2 = control->retry_limit;
 	p54_assign_address(dev, skb, hdr, skb->len, control_copy);
 
@@ -484,11 +488,11 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	memset(txhdr->rateset, control->tx_rate, 8);
 	txhdr->wep_key_present = 0;
 	txhdr->wep_key_len = 0;
-	txhdr->frame_type = __constant_cpu_to_le32(0x4);
+	txhdr->frame_type = cpu_to_le32(0x4);
 	txhdr->magic4 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
-			 0 : __constant_cpu_to_le32(0x7f020000);
+			 0 : cpu_to_le32(0x7f020000);
 	txhdr->magic5 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
-			 0 : __constant_cpu_to_le32(0x23);
+			 0 : cpu_to_le32(0x23);
 	if (padding)
 		txhdr->align[0] = padding;
 
@@ -512,10 +516,10 @@ static int p54_set_filter(struct ieee80211_hw *dev, u16 filter_type,
 	hdr = (void *)hdr + priv->tx_hdr_len;
 
 	filter = (struct p54_tx_control_filter *) hdr->data;
-	hdr->magic1 = __constant_cpu_to_le16(0x8001);
-	hdr->len = __constant_cpu_to_le16(sizeof(*filter));
+	hdr->magic1 = cpu_to_le16(0x8001);
+	hdr->len = cpu_to_le16(sizeof(*filter));
 	p54_assign_address(dev, NULL, hdr, sizeof(*hdr) + sizeof(*filter), NULL);
-	hdr->type = P54_CONTROL_TYPE_FILTER_SET;
+	hdr->type = cpu_to_le16(P54_CONTROL_TYPE_FILTER_SET);
 
 	filter->filter_type = cpu_to_le16(filter_type);
 	memcpy(filter->dst, dst, ETH_ALEN);
@@ -524,7 +528,7 @@ static int p54_set_filter(struct ieee80211_hw *dev, u16 filter_type,
 	else
 		memcpy(filter->src, src, ETH_ALEN);
 	filter->antenna = antenna;
-	filter->magic3 = cpu_to_le16(magic3);
+	filter->magic3 = cpu_to_le32(magic3);
 	filter->rx_addr = cpu_to_le32(priv->rx_end);
 	filter->max_rx = cpu_to_le16(0x0620);	/* FIXME: for usb ver 1.. maybe */
 	filter->rxhw = priv->rxhw;
@@ -555,13 +559,13 @@ static int p54_set_freq(struct ieee80211_hw *dev, __le16 freq)
 
 	chan = (struct p54_tx_control_channel *) hdr->data;
 
-	hdr->magic1 = __constant_cpu_to_le16(0x8001);
-	hdr->len = __constant_cpu_to_le16(sizeof(*chan));
-	hdr->type = P54_CONTROL_TYPE_CHANNEL_CHANGE;
+	hdr->magic1 = cpu_to_le16(0x8001);
+	hdr->len = cpu_to_le16(sizeof(*chan));
+	hdr->type = cpu_to_le16(P54_CONTROL_TYPE_CHANNEL_CHANGE);
 	p54_assign_address(dev, NULL, hdr, sizeof(*hdr) + payload_len, NULL);
 
-	chan->magic1 = __constant_cpu_to_le16(0x1);
-	chan->magic2 = __constant_cpu_to_le16(0x0);
+	chan->magic1 = cpu_to_le16(0x1);
+	chan->magic2 = cpu_to_le16(0x0);
 
 	for (i = 0; i < priv->iq_autocal_len; i++) {
 		if (priv->iq_autocal[i].freq != freq)
@@ -616,6 +620,34 @@ static int p54_set_freq(struct ieee80211_hw *dev, __le16 freq)
 	return -EINVAL;
 }
 
+static int p54_set_leds(struct ieee80211_hw *dev, int mode, int link, int act)
+{
+	struct p54_common *priv = dev->priv;
+	struct p54_control_hdr *hdr;
+	struct p54_tx_control_led *led;
+
+	hdr = kzalloc(sizeof(*hdr) + sizeof(*led) +
+		      priv->tx_hdr_len, GFP_KERNEL);
+	if (!hdr)
+		return -ENOMEM;
+
+	hdr = (void *)hdr + priv->tx_hdr_len;
+	hdr->magic1 = cpu_to_le16(0x8001);
+	hdr->len = cpu_to_le16(sizeof(*led));
+	hdr->type = cpu_to_le16(P54_CONTROL_TYPE_LED);
+	p54_assign_address(dev, NULL, hdr, sizeof(*hdr) + sizeof(*led), NULL);
+
+	led = (struct p54_tx_control_led *) hdr->data;
+	led->mode = cpu_to_le16(mode);
+	led->led_permanent = cpu_to_le16(link);
+	led->led_temporary = cpu_to_le16(act);
+	led->duration = cpu_to_le16(1000);
+
+	priv->tx(dev, hdr, sizeof(*hdr) + sizeof(*led), 1);
+
+	return 0;
+}
+
 static int p54_add_interface(struct ieee80211_hw *dev,
 			     struct ieee80211_if_init_conf *conf)
 {
@@ -650,6 +682,8 @@ static int p54_add_interface(struct ieee80211_hw *dev,
 		break;
 	}
 
+	p54_set_leds(dev, 1, 0, 0);
+
 	return 0;
 }
 
@@ -670,8 +704,6 @@ static void p54_remove_interface(struct ieee80211_hw *dev,
 
 static int p54_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 {
-	struct p54_common *priv = dev->priv;
-	priv->channel = conf->channel;
 	p54_set_freq(dev, cpu_to_le16(conf->freq));
 	return 0;
 }
@@ -681,6 +713,7 @@ static int p54_config_interface(struct ieee80211_hw *dev, int if_id,
 {
 	p54_set_filter(dev, 0, dev->perm_addr, conf->bssid, 0, 1, 0, 0xF642);
 	p54_set_filter(dev, 0, dev->perm_addr, conf->bssid, 2, 0, 0, 0);
+	p54_set_leds(dev, 1, !is_multicast_ether_addr(conf->bssid), 0);
 	return 0;
 }
 
@@ -719,7 +752,6 @@ struct ieee80211_hw *p54_init_common(size_t priv_data_len)
 
 	priv = dev->priv;
 	priv->mode = IEEE80211_IF_TYPE_MGMT;
-	priv->channel = 1;
 	skb_queue_head_init(&priv->tx_queue);
 	memcpy(priv->channels, p54_channels, sizeof(p54_channels));
 	memcpy(priv->rates, p54_rates, sizeof(p54_rates));
