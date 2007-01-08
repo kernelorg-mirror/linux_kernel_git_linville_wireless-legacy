@@ -691,9 +691,12 @@ static void rt2500pci_config_mac_address(struct rt2x00_dev *rt2x00dev,
 /*
  * Link tuning
  */
-static void rt2500pci_link_tuner(void *data)
+static void rt2500pci_link_tuner(struct work_struct *work)
 {
-	struct rt2x00_dev *rt2x00dev = data;
+	struct link *link =
+		container_of(work, struct link, work.work);
+	struct rt2x00_dev *rt2x00dev =
+		container_of(link, struct rt2x00_dev, link);
 	u32 reg;
 	u32 rssi;
 	u8 reg_r17;
@@ -847,7 +850,7 @@ static int rt2500pci_set_state(struct rt2x00_dev *rt2x00dev,
  * Initialization functions.
  */
 static int rt2500pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, void (*handler)(void *),
+	enum ring_index ring_type, void (*handler)(struct work_struct *),
 	const u16 max_entries, const u16 data_size, const u16 desc_size)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
@@ -856,7 +859,7 @@ static int rt2500pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Initialize work structure for deferred work.
 	 */
-	INIT_WORK(&ring->irq_work, handler, ring);
+	INIT_WORK(&ring->irq_work, handler);
 
 	ring->stats.limit = max_entries;
 	ring->data_size = data_size;
@@ -1662,9 +1665,10 @@ static void rt2500pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 /*
  * Interrupt functions.
  */
-static void rt2500pci_beacondone(void *data)
+static void rt2500pci_beacondone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry = rt2x00_get_data_entry(ring);
 	struct sk_buff *skb;
@@ -1679,9 +1683,10 @@ static void rt2500pci_beacondone(void *data)
 	dev_kfree_skb_any(skb);
 }
 
-static void rt2500pci_rxdone(void *data)
+static void rt2500pci_rxdone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry;
 	struct sk_buff *skb;
@@ -1755,9 +1760,10 @@ static void rt2500pci_rxdone(void *data)
 	rt2500pci_activity_led(rt2x00dev, 0);
 }
 
-static void rt2500pci_txdone(void *data)
+static void rt2500pci_txdone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry;
 	struct data_desc *txd;
@@ -2220,11 +2226,13 @@ static void rt2500pci_set_multicast_list(struct ieee80211_hw *hw,
 			rt2x00dev->interface.promisc);
 }
 
-static void rt2500pci_scan(void *data)
+static void rt2500pci_scan(struct work_struct *work)
 {
-	struct rt2x00_dev *rt2x00dev = data;
+	struct scanning *scan =
+		container_of(work, struct scanning, work);
+	struct rt2x00_dev *rt2x00dev = scan->rt2x00dev;
 
-	if (unlikely(!rt2x00dev->scan))
+	if (unlikely(!rt2x00dev))
 		return;
 
 	/*
@@ -2232,34 +2240,34 @@ static void rt2500pci_scan(void *data)
 	 * we need to wait untill all TX rings are empty to
 	 * guarentee that all frames are send on the correct channel.
 	 */
-	if (rt2x00_wait_scan(rt2x00dev->scan))
+	if (rt2x00_wait_scan(scan))
 		goto exit;
 
 	/*
 	 * Switch channel and update active info for RX.
 	 */
-	if (rt2x00dev->scan->state == IEEE80211_SCAN_START) {
+	if (scan->state == IEEE80211_SCAN_START) {
 		rt2500pci_config_phymode(rt2x00dev,
-			rt2x00dev->scan->conf.scan_phymode);
+			scan->conf.scan_phymode);
 
 		rt2500pci_config_channel(rt2x00dev,
-			rt2x00dev->scan->conf.scan_channel_val,
-			rt2x00dev->scan->conf.scan_channel,
-			rt2x00dev->scan->conf.scan_freq,
-			rt2x00dev->scan->conf.scan_power_level);
+			scan->conf.scan_channel_val,
+			scan->conf.scan_channel,
+			scan->conf.scan_freq,
+			scan->conf.scan_power_level);
 	} else {
 		rt2500pci_config_phymode(rt2x00dev,
-			rt2x00dev->scan->conf.running_phymode);
+			scan->conf.running_phymode);
 
 		rt2500pci_config_channel(rt2x00dev,
-			rt2x00dev->scan->conf.running_channel_val,
-			rt2x00dev->scan->conf.running_channel,
-			rt2x00dev->scan->conf.running_freq,
-			rt2x00dev->scan->conf.scan_power_level);
+			scan->conf.running_channel_val,
+			scan->conf.running_channel,
+			scan->conf.running_freq,
+			scan->conf.scan_power_level);
 	}
 
 exit:
-	kfree(rt2x00dev->scan);
+	kfree(scan);
 	rt2x00dev->scan = NULL;
 }
 
@@ -2300,12 +2308,13 @@ static int rt2500pci_passive_scan(struct ieee80211_hw *hw,
 	/*
 	 * Initialize Scanning structure.
 	 */
+	rt2x00dev->scan->rt2x00dev = rt2x00dev;
 	rt2x00_start_scan(rt2x00dev->scan, conf, state);
 
 	/*
 	 * Queue work.
 	 */
-	INIT_WORK(&rt2x00dev->scan->work, rt2500pci_scan, rt2x00dev);
+	INIT_WORK(&rt2x00dev->scan->work, rt2500pci_scan);
 	if (!queue_work(rt2x00dev->workqueue, &rt2x00dev->scan->work))
 		goto exit;
 
@@ -3050,7 +3059,7 @@ static int rt2500pci_alloc_dev(struct pci_dev *pci_dev,
 	/*
 	 * Initialize configuration work.
 	 */
-	INIT_WORK(&rt2x00dev->link.work, rt2500pci_link_tuner, rt2x00dev);
+	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2500pci_link_tuner);
 
 	/*
 	 * Reset current working type.

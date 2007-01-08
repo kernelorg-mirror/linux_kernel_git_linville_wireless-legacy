@@ -686,7 +686,7 @@ struct link {
 	/*
 	 * Work structure for scheduling periodic link tuning.
 	 */
-	struct work_struct work;
+	struct delayed_work work;
 };
 
 static inline void rt2x00_start_link_tune(struct link *link)
@@ -816,6 +816,12 @@ static inline void rt2x00_remove_interface(struct interface *intf,
  * channel switch.
  */
 struct scanning {
+	/*
+	 * Pointer to main rt2x00dev structure where this
+	 * scanning structure belongs to.
+	 */
+	struct rt2x00_dev *rt2x00dev;
+
 	/*
 	 * Completion structure if an packet needs to be send.
 	 */

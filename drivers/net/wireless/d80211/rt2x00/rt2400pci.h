@@ -959,9 +959,9 @@ static void rt2400pci_disable_radio(struct rt2x00_dev *rt2x00dev);
 /*
  * Interrupt functions.
  */
-static void rt2400pci_beacondone(void *data);
-static void rt2400pci_rxdone(void *data);
-static void rt2400pci_txdone(void *data);
+static void rt2400pci_beacondone(struct work_struct *work);
+static void rt2400pci_rxdone(struct work_struct *work);
+static void rt2400pci_txdone(struct work_struct *work);
 static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance);
 
 #endif /* RT2400PCI_H */

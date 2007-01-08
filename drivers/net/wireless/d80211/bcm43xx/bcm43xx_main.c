@@ -2557,9 +2557,10 @@ static int estimate_periodic_work_badness(unsigned int state)
 	return badness;
 }
 
-static void bcm43xx_periodic_work_handler(void *d)
+static void bcm43xx_periodic_work_handler(struct work_struct *work)
 {
-	struct bcm43xx_private *bcm = d;
+	struct bcm43xx_private *bcm =
+		container_of(work, struct bcm43xx_private, periodic_work.work);
 	unsigned long flags;
 	u32 savedirqs = 0;
 	int badness;
@@ -2608,11 +2609,11 @@ static void bcm43xx_periodic_tasks_delete(struct bcm43xx_private *bcm)
 
 static void bcm43xx_periodic_tasks_setup(struct bcm43xx_private *bcm)
 {
-	struct work_struct *work = &(bcm->periodic_work);
+	struct delayed_work *work = &bcm->periodic_work;
 
 	assert(bcm43xx_status(bcm) == BCM43xx_STAT_INITIALIZED);
-	INIT_WORK(work, bcm43xx_periodic_work_handler, bcm);
-	schedule_work(work);
+	INIT_DELAYED_WORK(work, bcm43xx_periodic_work_handler);
+	schedule_delayed_work(work, 0);
 }
 
 static void bcm43xx_shutdown_all_wireless_cores(struct bcm43xx_private *bcm)
@@ -2847,7 +2848,7 @@ static void bcm43xx_free_modes(struct bcm43xx_private *bcm)
 {
 	struct ssb_core *core;
 	struct bcm43xx_corepriv_80211 *wlpriv;
-	struct bcm43xx_phy *phy;
+	struct bcm43xx_phyinfo *phy;
 	int i;
 
 	for (i = 0; i < bcm->nr_80211_available; i++) {
@@ -2863,7 +2864,7 @@ static void bcm43xx_free_modes(struct bcm43xx_private *bcm)
 }
 
 static int bcm43xx_append_mode(struct bcm43xx_private *bcm,
-			       struct bcm43xx_phy *phy,
+			       struct bcm43xx_phyinfo *phy,
 			       int mode_id,
 			       int nr_channels,
 			       const struct ieee80211_channel *channels,
@@ -4012,9 +4013,10 @@ static void __devexit bcm43xx_remove_one(struct pci_dev *pdev)
 /* Hard-reset the chip. Do not call this directly.
  * Use bcm43xx_controller_restart()
  */
-static void bcm43xx_chip_reset(void *_bcm)
+static void bcm43xx_chip_reset(struct work_struct *work)
 {
-	struct bcm43xx_private *bcm = _bcm;
+	struct bcm43xx_private *bcm =
+		container_of(work, struct bcm43xx_private, restart_work);
 	struct bcm43xx_phyinfo *phy;
 	int err = -ENODEV;
 
@@ -4042,7 +4044,7 @@ void bcm43xx_controller_restart(struct bcm43xx_private *bcm, const char *reason)
 	if (bcm43xx_status(bcm) != BCM43xx_STAT_INITIALIZED)
 		return;
 	printk(KERN_ERR PFX "Controller RESET (%s) ...\n", reason);
-	INIT_WORK(&bcm->restart_work, bcm43xx_chip_reset, bcm);
+	INIT_WORK(&bcm->restart_work, bcm43xx_chip_reset);
 	schedule_work(&bcm->restart_work);
 }
 
