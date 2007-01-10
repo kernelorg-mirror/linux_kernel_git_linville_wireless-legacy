@@ -1000,8 +1000,7 @@ static struct genl_ops nl80211_ops[] = {
 void *nl80211hdr_put(struct sk_buff *skb, u32 pid, u32 seq, int flags, u8 cmd)
 {
 	/* since there is no private header just add the generic one */
-	return genlmsg_put(skb, pid, seq, nl80211_fam.id, 0,
-			   flags, cmd, nl80211_fam.version);
+	return genlmsg_put(skb, pid, seq, &nl80211_fam, flags, cmd);
 }
 EXPORT_SYMBOL_GPL(nl80211hdr_put);
 

@@ -590,8 +590,8 @@ static void rt2400pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	if (rt2x00dev->rx_params.phymode == phymode)
 		return;
 
-	rate = &rt2x00dev->hw->modes[0].rates[
-		rt2x00dev->hw->modes[0].num_rates - 1];
+	rate = &rt2x00dev->hwmodes[0].rates[
+		rt2x00dev->hwmodes[0].num_rates - 1];
 
 	rt2400pci_config_rate(rt2x00dev, rate->val2);
 
@@ -617,9 +617,12 @@ static void rt2400pci_config_mac_address(struct rt2x00_dev *rt2x00dev,
 /*
  * Link tuning
  */
-static void rt2400pci_link_tuner(void *data)
+static void rt2400pci_link_tuner(struct work_struct *work)
 {
-	struct rt2x00_dev *rt2x00dev = data;
+	struct link *link =
+		container_of(work, struct link, work.work);
+	struct rt2x00_dev *rt2x00dev =
+		container_of(link, struct rt2x00_dev, link);
 	u8 reg;
 	char false_cca_delta;
 
@@ -754,7 +757,7 @@ static int rt2400pci_set_state(struct rt2x00_dev *rt2x00dev,
  * Initialization functions.
  */
 static int rt2400pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, void (*handler)(void *),
+	enum ring_index ring_type, void (*handler)(struct work_struct *),
 	const u16 max_entries, const u16 data_size, const u16 desc_size)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
@@ -763,7 +766,7 @@ static int rt2400pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Initialize work structure for deferred work.
 	 */
-	INIT_WORK(&ring->irq_work, handler, ring);
+	INIT_WORK(&ring->irq_work, handler);
 
 	ring->stats.limit = max_entries;
 	ring->data_size = data_size;
@@ -1140,9 +1143,9 @@ static int rt2400pci_init_channel_time(struct rt2x00_dev *rt2x00dev)
 	 */
 	jiffies_start = jiffies;
 	rt2400pci_config_channel(rt2x00dev,
-		rt2x00dev->hw->modes[0].channels[0].val,
-		rt2x00dev->hw->modes[0].channels[0].chan,
-		rt2x00dev->hw->modes[0].channels[0].freq);
+		rt2x00dev->hwmodes[0].channels[0].val,
+		rt2x00dev->hwmodes[0].channels[0].chan,
+		rt2x00dev->hwmodes[0].channels[0].freq);
 	jiffies_end = jiffies;
 
 	rt2x00dev->hw->channel_change_time =
@@ -1428,7 +1431,7 @@ static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * to be inserted into the frame.
 	 */
 	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
-		  	   control->pkt_type == PKT_PROBE_RESP);
+			   is_probe_resp(frame_control));
 
 	/*
 	 * Determine with what IFS priority this frame should be send.
@@ -1504,9 +1507,10 @@ static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 /*
  * Interrupt functions.
  */
-static void rt2400pci_beacondone(void *data)
+static void rt2400pci_beacondone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry = rt2x00_get_data_entry(ring);
 	struct sk_buff *skb;
@@ -1521,9 +1525,10 @@ static void rt2400pci_beacondone(void *data)
 	dev_kfree_skb_any(skb);
 }
 
-static void rt2400pci_rxdone(void *data)
+static void rt2400pci_rxdone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry;
 	struct sk_buff *skb;
@@ -1559,7 +1564,7 @@ static void rt2400pci_rxdone(void *data)
 				size);
 
 			rt2x00dev->rx_params.rate = device_signal_to_rate(
-				&rt2x00dev->hw->modes[0],
+				&rt2x00dev->hwmodes[0],
 				rt2x00_get_field32(word2, RXD_W2_SIGNAL),
 				0);
 
@@ -1591,9 +1596,10 @@ static void rt2400pci_rxdone(void *data)
 	rt2400pci_activity_led(rt2x00dev, 0);
 }
 
-static void rt2400pci_txdone(void *data)
+static void rt2400pci_txdone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry;
 	struct data_desc *txd;
@@ -2055,11 +2061,13 @@ static void rt2400pci_set_multicast_list(struct ieee80211_hw *hw,
 			rt2x00dev->interface.promisc);
 }
 
-static void rt2400pci_scan(void *data)
+static void rt2400pci_scan(struct work_struct *work)
 {
-	struct rt2x00_dev *rt2x00dev = data;
+	struct scanning *scan =
+		container_of(work, struct scanning, work);
+	struct rt2x00_dev *rt2x00dev = scan->rt2x00dev;
 
-	if (unlikely(!rt2x00dev->scan))
+	if (unlikely(!rt2x00dev))
 		return;
 
 	/*
@@ -2067,38 +2075,38 @@ static void rt2400pci_scan(void *data)
 	 * we need to wait untill all TX rings are empty to
 	 * guarentee that all frames are send on the correct channel.
 	 */
-	if (rt2x00_wait_scan(rt2x00dev->scan))
+	if (rt2x00_wait_scan(scan))
 		goto exit;
 
 	/*
 	 * Switch channel and update active info for RX.
 	 */
-	if (rt2x00dev->scan->state == IEEE80211_SCAN_START) {
+	if (scan->state == IEEE80211_SCAN_START) {
 		rt2400pci_config_phymode(rt2x00dev,
-			rt2x00dev->scan->conf.scan_phymode);
+			scan->conf.scan_phymode);
 
 		rt2400pci_config_channel(rt2x00dev,
-			rt2x00dev->scan->conf.scan_channel_val,
-			rt2x00dev->scan->conf.scan_channel,
-			rt2x00dev->scan->conf.scan_freq);
+			scan->conf.scan_channel_val,
+			scan->conf.scan_channel,
+			scan->conf.scan_freq);
 
 		rt2400pci_config_txpower(rt2x00dev,
-			rt2x00dev->scan->conf.scan_power_level);
+			scan->conf.scan_power_level);
 	} else {
 		rt2400pci_config_phymode(rt2x00dev,
-			rt2x00dev->scan->conf.running_phymode);
+			scan->conf.running_phymode);
 
 		rt2400pci_config_channel(rt2x00dev,
-			rt2x00dev->scan->conf.running_channel_val,
-			rt2x00dev->scan->conf.running_channel,
-			rt2x00dev->scan->conf.running_freq);
+			scan->conf.running_channel_val,
+			scan->conf.running_channel,
+			scan->conf.running_freq);
 
 		rt2400pci_config_txpower(rt2x00dev,
-			rt2x00dev->scan->conf.running_power_level);
+			scan->conf.running_power_level);
 	}
 
 exit:
-	kfree(rt2x00dev->scan);
+	kfree(scan);
 	rt2x00dev->scan = NULL;
 }
 
@@ -2139,12 +2147,13 @@ static int rt2400pci_passive_scan(struct ieee80211_hw *hw,
 	/*
 	 * Initialize Scanning structure.
 	 */
+	rt2x00dev->scan->rt2x00dev = rt2x00dev;
 	rt2x00_start_scan(rt2x00dev->scan, conf, state);
 
 	/*
 	 * Queue work.
 	 */
-	INIT_WORK(&rt2x00dev->scan->work, rt2400pci_scan, rt2x00dev);
+	INIT_WORK(&rt2x00dev->scan->work, rt2400pci_scan);
 	if (!queue_work(rt2x00dev->workqueue, &rt2x00dev->scan->work))
 		goto exit;
 
@@ -2576,47 +2585,43 @@ static void rt2400pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
 
 static int rt2400pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 {
-	struct ieee80211_hw *hw = rt2x00dev->hw;
-
 	/*
 	 * RT2400 only supports 802.11b.
 	 * Allocate memory for 14 OFDM channels and 4 CCK rates.
 	 */
-	hw->num_modes = 1;
-	hw->modes =
-		kzalloc(sizeof(struct ieee80211_hw_modes), GFP_KERNEL);
-	if (!hw->modes)
+	rt2x00dev->hwmodes =
+		kzalloc(sizeof(struct ieee80211_hw_mode), GFP_KERNEL);
+	if (!rt2x00dev->hwmodes)
 		goto exit;
 
-	hw->modes->num_channels = 14;
-	hw->modes->channels =
+	rt2x00dev->hwmodes[0].num_channels = 14;
+	rt2x00dev->hwmodes[0].channels =
 		kzalloc(sizeof(struct ieee80211_channel) * 14, GFP_KERNEL);
-	if (!hw->modes->channels)
+	if (!rt2x00dev->hwmodes[0].channels)
 		goto exit_free_modes;
 
-	hw->modes->num_rates = 4;
-	hw->modes->rates =
+	rt2x00dev->hwmodes[0].num_rates = 4;
+	rt2x00dev->hwmodes[0].rates =
 		kzalloc(sizeof(struct ieee80211_rate) * 4, GFP_KERNEL);
-	if (!hw->modes->rates)
+	if (!rt2x00dev->hwmodes[0].rates)
 		goto exit_free_channels;
 
 	/*
 	 * Initialize modes.
 	 */
-	hw->modes->mode = MODE_IEEE80211B;
+	rt2x00dev->hwmodes[0].mode = MODE_IEEE80211B;
 
-	rt2400pci_init_hw_channels(rt2x00dev, hw->modes->channels);
-	rt2400pci_init_hw_rates(rt2x00dev, hw->modes->rates);
+	rt2400pci_init_hw_channels(rt2x00dev, rt2x00dev->hwmodes[0].channels);
+	rt2400pci_init_hw_rates(rt2x00dev, rt2x00dev->hwmodes[0].rates);
 
-	return ieee80211_update_hw(hw);
+	return 0;
 
 exit_free_channels:
-	kfree(hw->modes->channels);
-	hw->modes->channels = NULL;
+	kfree(rt2x00dev->hwmodes[0].channels);
+	rt2x00dev->hwmodes[0].channels = NULL;
 
 exit_free_modes:
-	kfree(hw->modes);
-	hw->modes = NULL;
+	kfree(rt2x00dev->hwmodes);
 
 exit:
 	ERROR("Allocation ieee80211 modes failed.\n");
@@ -2625,6 +2630,7 @@ exit:
 
 static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
+	int err;
 	int status;
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
@@ -2658,6 +2664,11 @@ static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
 
 	if (ieee80211_register_hw(rt2x00dev->hw))
 		return -EIO;
+	err = ieee80211_register_hwmode(rt2x00dev->hw, &rt2x00dev->hwmodes[0]);
+	if (err) {
+		ieee80211_unregister_hw(rt2x00dev->hw);
+		return err;
+	}
 
 	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
 
@@ -2696,11 +2707,10 @@ static void rt2400pci_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	if (likely(rt2x00dev->hw->modes)) {
-		kfree(rt2x00dev->hw->modes->channels);
-		kfree(rt2x00dev->hw->modes->rates);
-		kfree(rt2x00dev->hw->modes);
-		rt2x00dev->hw->modes = NULL;
+	if (likely(rt2x00dev->hwmodes)) {
+		kfree(rt2x00dev->hwmodes[0].channels);
+		kfree(rt2x00dev->hwmodes[0].rates);
+		kfree(rt2x00dev->hwmodes);
 	}
 }
 
@@ -2739,7 +2749,7 @@ static int rt2400pci_alloc_dev(struct pci_dev *pci_dev,
 	/*
 	 * Initialize configuration work.
 	 */
-	INIT_WORK(&rt2x00dev->link.work, rt2400pci_link_tuner, rt2x00dev);
+	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2400pci_link_tuner);
 
 	/*
 	 * Reset current working type.

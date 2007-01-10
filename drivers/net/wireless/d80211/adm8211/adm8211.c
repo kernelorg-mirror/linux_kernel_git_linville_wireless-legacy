@@ -557,6 +557,7 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 
 			rx_status.channel = priv->channel;
 			rx_status.freq = adm8211_channels[priv->channel - 1].freq;
+			rx_status.phymode = MODE_IEEE80211B;
 
 			/* remove FCS */
 			/* TODO: remove this and set flag in ieee80211_hw instead? */
@@ -2034,8 +2035,6 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 	dev->channel_change_time = 1000;
 	dev->maxssi = ADM8211_RX_MAX_SSI;// FIXME - This is an approximation
 
-	dev->num_modes = 1;
-	dev->modes = priv->modes;
 	priv->modes[0].mode = MODE_IEEE80211B;
 	/* channel info filled in by adm8211_read_eeprom */
 	memcpy(priv->rates, adm8211_rates, sizeof(adm8211_rates));
@@ -2067,6 +2066,12 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 	}
 
 	priv->channel = priv->modes[0].channels[0].chan;
+
+	err = ieee80211_register_hwmode(dev, &priv->modes[0]);
+	if (err) {
+		printk(KERN_ERR "%s (adm8211): Cannot register hwmode\n", pci_name(pdev));
+		goto err_free_desc;
+	}
 
 	err = ieee80211_register_hw(dev);
 	if (err) {

@@ -57,18 +57,18 @@ static int p54p_upload_firmware(struct ieee80211_hw *dev)
 	udelay(10);
 
 	reg = P54P_READ(ctrl_stat);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RAMBOOT);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RAMBOOT);
 	P54P_WRITE(ctrl_stat, reg);
 	P54P_READ(ctrl_stat);
 	udelay(10);
 
-	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
+	reg |= cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
 	P54P_WRITE(ctrl_stat, reg);
 	wmb();
 	udelay(10);
 
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
 	P54P_WRITE(ctrl_stat, reg);
 	wmb();
 
@@ -105,19 +105,19 @@ static int p54p_upload_firmware(struct ieee80211_hw *dev)
 	release_firmware(fw_entry);
 
 	reg = P54P_READ(ctrl_stat);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
-	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RAMBOOT);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_CLKRUN);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg |= cpu_to_le32(ISL38XX_CTRL_STAT_RAMBOOT);
 	P54P_WRITE(ctrl_stat, reg);
 	P54P_READ(ctrl_stat);
 	udelay(10);
 
-	reg |= __constant_cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
+	reg |= cpu_to_le32(ISL38XX_CTRL_STAT_RESET);
 	P54P_WRITE(ctrl_stat, reg);
 	wmb();
 	udelay(10);
 
-	reg &= __constant_cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
+	reg &= cpu_to_le32(~ISL38XX_CTRL_STAT_RESET);
 	P54P_WRITE(ctrl_stat, reg);
 	wmb();
 	udelay(10);
@@ -170,11 +170,11 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 	P54P_READ(ring_control_base);
 	udelay(10);
 
-	P54P_WRITE(int_enable, __constant_cpu_to_le32(ISL38XX_INT_IDENT_INIT));
+	P54P_WRITE(int_enable, cpu_to_le32(ISL38XX_INT_IDENT_INIT));
 	P54P_READ(int_enable);
 	udelay(10);
 
-	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_RESET));
+	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_RESET));
 
 	if (!wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ)) {
 		printk(KERN_ERR "%s (prism54pci): Cannot boot firmware!\n",
@@ -183,12 +183,12 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 		goto out;
 	}
 
-	P54P_WRITE(int_enable, __constant_cpu_to_le32(ISL38XX_INT_IDENT_UPDATE));
+	P54P_WRITE(int_enable, cpu_to_le32(ISL38XX_INT_IDENT_UPDATE));
 	P54P_READ(int_enable);
 
 	hdr = eeprom + 0x2010;
 	p54_fill_eeprom_readback(hdr);
-	hdr->req_id = priv->common.rx_start;
+	hdr->req_id = cpu_to_le32(priv->common.rx_start);
 
 	rx_mapping = pci_map_single(priv->pdev, eeprom,
 				    0x2010, PCI_DMA_FROMDEVICE);
@@ -196,16 +196,16 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 				    EEPROM_READBACK_LEN, PCI_DMA_TODEVICE);
 
 	priv->ring_control->rx_mgmt[0].host_addr = cpu_to_le32(rx_mapping);
-	priv->ring_control->rx_mgmt[0].len = __constant_cpu_to_le16(0x2010);
+	priv->ring_control->rx_mgmt[0].len = cpu_to_le16(0x2010);
 	priv->ring_control->tx_data[0].host_addr = cpu_to_le32(tx_mapping);
 	priv->ring_control->tx_data[0].device_addr = hdr->req_id;
-	priv->ring_control->tx_data[0].len = __constant_cpu_to_le16(EEPROM_READBACK_LEN);
+	priv->ring_control->tx_data[0].len = cpu_to_le16(EEPROM_READBACK_LEN);
 
-	priv->ring_control->host_idx[2] = __constant_cpu_to_le32(1);
-	priv->ring_control->host_idx[1] = __constant_cpu_to_le32(1);
+	priv->ring_control->host_idx[2] = cpu_to_le32(1);
+	priv->ring_control->host_idx[1] = cpu_to_le32(1);
 
 	wmb();
-	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
+	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
 
 	wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ);
 	wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ);
@@ -216,7 +216,8 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 			 0x2010, PCI_DMA_FROMDEVICE);
 
 	alen = le16_to_cpu(priv->ring_control->rx_mgmt[0].len);
-	if (priv->ring_control->device_idx[2] != 1 || alen < 0x10) {
+	if (le32_to_cpu(priv->ring_control->device_idx[2]) != 1 ||
+	    alen < 0x10) {
 		printk(KERN_ERR "%s (prism54pci): Cannot read eeprom!\n",
 		       pci_name(priv->pdev));
 		err = -EINVAL;
@@ -231,7 +232,7 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 	P54P_READ(int_enable);
 	udelay(10);
 	free_irq(priv->pdev->irq, priv);
-	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_RESET));
+	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_RESET));
 	return err;
 }
 
@@ -261,7 +262,7 @@ static void p54p_refill_rx_ring(struct ieee80211_hw *dev)
 						 PCI_DMA_FROMDEVICE);
 			desc->host_addr = cpu_to_le32(mapping);
 			desc->device_addr = 0;	// FIXME: necessary?
-			desc->len = __constant_cpu_to_le32(MAX_RX_SIZE);
+			desc->len = cpu_to_le16(MAX_RX_SIZE);
 			desc->flags = 0;
 			priv->rx_buf[idx] = skb;
 		}
@@ -292,7 +293,7 @@ static irqreturn_t p54p_interrupt(int irq, void *dev_id)
 
 	reg &= P54P_READ(int_enable);
 
-	if (reg & __constant_cpu_to_le32(ISL38XX_INT_IDENT_UPDATE)) {
+	if (reg & cpu_to_le32(ISL38XX_INT_IDENT_UPDATE)) {
 		struct p54p_desc *desc;
 		u32 idx, i;
 		i = priv->tx_idx;
@@ -341,7 +342,7 @@ static irqreturn_t p54p_interrupt(int irq, void *dev_id)
 				desc->host_addr = 0;
 			} else {
 				skb_trim(skb, 0);
-				desc->len = __constant_cpu_to_le32(MAX_RX_SIZE);
+				desc->len = cpu_to_le16(MAX_RX_SIZE);
 			}
 
 			i++;
@@ -351,8 +352,8 @@ static irqreturn_t p54p_interrupt(int irq, void *dev_id)
 		p54p_refill_rx_ring(dev);
 
 		wmb();
-		P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
-	} else if (reg & __constant_cpu_to_le32(ISL38XX_INT_IDENT_INIT))
+		P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
+	} else if (reg & cpu_to_le32(ISL38XX_INT_IDENT_INIT))
 		complete(&priv->boot_comp);
 
 	spin_unlock(&priv->lock);
@@ -390,7 +391,7 @@ static void p54p_tx(struct ieee80211_hw *dev, struct p54_control_hdr *data,
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 
-	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
+	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
 	P54P_READ(dev_int);
 
 	/* FIXME: unlikely to happen because the device usually runs out of
@@ -430,12 +431,12 @@ static int p54p_open(struct ieee80211_hw *dev)
 	wmb();
 	udelay(10);
 
-	P54P_WRITE(int_enable, __constant_cpu_to_le32(ISL38XX_INT_IDENT_INIT));
+	P54P_WRITE(int_enable, cpu_to_le32(ISL38XX_INT_IDENT_INIT));
 	P54P_READ(int_enable);
 	wmb();
 	udelay(10);
 
-	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_RESET));
+	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_RESET));
 	P54P_READ(dev_int);
 
 	if (!wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ)) {
@@ -445,18 +446,18 @@ static int p54p_open(struct ieee80211_hw *dev)
 		return -ETIMEDOUT;
 	}
 
-	P54P_WRITE(int_enable, __constant_cpu_to_le32(ISL38XX_INT_IDENT_UPDATE));
+	P54P_WRITE(int_enable, cpu_to_le32(ISL38XX_INT_IDENT_UPDATE));
 	P54P_READ(int_enable);
 	wmb();
 	udelay(10);
 
-	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
+	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
 	P54P_READ(dev_int);
 	wmb();
 	udelay(10);
 
 	memcpy(startup_packet, p54p_magic_packet, sizeof(p54p_magic_packet));
-	startup_packet->req_id = priv->common.rx_start;
+	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
 
 	p54p_tx(dev, startup_packet, sizeof(p54p_magic_packet), 1);
 
@@ -475,7 +476,7 @@ static void p54p_stop(struct ieee80211_hw *dev)
 
 	free_irq(priv->pdev->irq, dev);
 
-	P54P_WRITE(dev_int, __constant_cpu_to_le32(ISL38XX_DEV_INT_RESET));
+	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_RESET));
 
 	for (i = 0; i < ARRAY_SIZE(priv->rx_buf); i++) {
 		desc = &priv->ring_control->rx_data[i];

@@ -890,14 +890,14 @@ static void rt61pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	if (phymode == MODE_IEEE80211A &&
 	    (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)))
-		rate = &rt2x00dev->hw->modes[2].rates[
-			rt2x00dev->hw->modes[2].num_rates - 1];
+		rate = &rt2x00dev->hwmodes[2].rates[
+			rt2x00dev->hwmodes[2].num_rates - 1];
 	else if (phymode == MODE_IEEE80211B)
-		rate = &rt2x00dev->hw->modes[1].rates[
-			rt2x00dev->hw->modes[1].num_rates - 1];
+		rate = &rt2x00dev->hwmodes[1].rates[
+			rt2x00dev->hwmodes[1].num_rates - 1];
 	else
-		rate = &rt2x00dev->hw->modes[0].rates[
-			rt2x00dev->hw->modes[0].num_rates - 1];
+		rate = &rt2x00dev->hwmodes[0].rates[
+			rt2x00dev->hwmodes[0].num_rates - 1];
 
 	rt61pci_config_rate(rt2x00dev, rate->val2);
 
@@ -926,9 +926,12 @@ static void rt61pci_config_mac_address(struct rt2x00_dev *rt2x00dev,
 /*
  * Link tuning
  */
-static void rt61pci_link_tuner(void *data)
+static void rt61pci_link_tuner(struct work_struct *work)
 {
-	struct rt2x00_dev *rt2x00dev = data;
+	struct link *link =
+		container_of(work, struct link, work.work);
+	struct rt2x00_dev *rt2x00dev =
+		container_of(link, struct rt2x00_dev, link);
 	u32 reg;
 	u32 rssi;
 	u8 reg_r17;
@@ -1274,7 +1277,7 @@ static int rt61pci_init_firmware(struct rt2x00_dev *rt2x00dev)
 }
 
 static int rt61pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, void (*handler)(void *),
+	enum ring_index ring_type, void (*handler)(struct work_struct *work),
 	const u16 max_entries, const u16 data_size, const u16 desc_size)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
@@ -1283,7 +1286,7 @@ static int rt61pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Initialize work structure for deferred work.
 	 */
-	INIT_WORK(&ring->irq_work, handler, ring);
+	INIT_WORK(&ring->irq_work, handler);
 
 	ring->stats.limit = max_entries;
 	ring->data_size = data_size;
@@ -1701,10 +1704,10 @@ static int rt61pci_init_channel_time(struct rt2x00_dev *rt2x00dev)
 	 */
 	jiffies_start = jiffies;
 	rt61pci_config_channel(rt2x00dev,
-		rt2x00dev->hw->modes[0].channels[0].val,
-		rt2x00dev->hw->modes[0].channels[0].chan,
-		rt2x00dev->hw->modes[0].channels[0].freq,
-		rt2x00dev->hw->modes[0].channels[0].power_level);
+		rt2x00dev->hwmodes[0].channels[0].val,
+		rt2x00dev->hwmodes[0].channels[0].chan,
+		rt2x00dev->hwmodes[0].channels[0].freq,
+		rt2x00dev->hwmodes[0].channels[0].power_level);
 	jiffies_end = jiffies;
 
 	rt2x00dev->hw->channel_change_time =
@@ -2024,7 +2027,7 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * to be inserted into the frame.
 	 */
 	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
-		  	   control->pkt_type == PKT_PROBE_RESP);
+			   is_probe_resp(frame_control));
 
 	/*
 	 * Determine with what IFS priority this frame should be send.
@@ -2133,9 +2136,10 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 /*
  * Interrupt functions.
  */
-static void rt61pci_beacondone(void *data)
+static void rt61pci_beacondone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry = rt2x00_get_data_entry(ring);
 	struct sk_buff *skb;
@@ -2150,9 +2154,10 @@ static void rt61pci_beacondone(void *data)
 	dev_kfree_skb_any(skb);
 }
 
-static void rt61pci_rxdone(void *data)
+static void rt61pci_rxdone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_entry *entry;
 	struct sk_buff *skb;
@@ -2187,7 +2192,7 @@ static void rt61pci_rxdone(void *data)
 				size);
 
 			rt2x00dev->rx_params.rate = device_signal_to_rate(
-				&rt2x00dev->hw->modes[0],
+				&rt2x00dev->hwmodes[0],
 				rt2x00_get_field32(word1, RXD_W1_SIGNAL),
 				rt2x00_get_field32(word0, RXD_W0_OFDM));
 
@@ -2286,9 +2291,10 @@ static void rt61pci_txdone_entry(struct data_entry *entry, u32 sta_csr4)
 			entry->tx_status.control.queue);
 }
 
-static void rt61pci_txdone(void *data)
+static void rt61pci_txdone(struct work_struct *work)
 {
-	struct data_ring *ring = data;
+	struct data_ring *ring =
+		container_of(work, struct data_ring, irq_work);
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	int index;
 	int reg;
@@ -2715,11 +2721,13 @@ static void rt61pci_set_multicast_list(struct ieee80211_hw *hw,
 			rt2x00dev->interface.promisc);
 }
 
-static void rt61pci_scan(void *data)
+static void rt61pci_scan(struct work_struct *work)
 {
-	struct rt2x00_dev *rt2x00dev = data;
+	struct scanning *scan =
+		container_of(work, struct scanning, work);
+	struct rt2x00_dev *rt2x00dev = scan->rt2x00dev;
 
-	if (unlikely(!rt2x00dev->scan))
+	if (unlikely(!rt2x00dev))
 		return;
 
 	/*
@@ -2727,34 +2735,34 @@ static void rt61pci_scan(void *data)
 	 * we need to wait untill all TX rings are empty to
 	 * guarentee that all frames are send on the correct channel.
 	 */
-	if (rt2x00_wait_scan(rt2x00dev->scan))
+	if (rt2x00_wait_scan(scan))
 		goto exit;
 
 	/*
 	 * Switch channel and update active info for RX.
 	 */
-	if (rt2x00dev->scan->state == IEEE80211_SCAN_START) {
+	if (scan->state == IEEE80211_SCAN_START) {
 		rt61pci_config_phymode(rt2x00dev,
-			rt2x00dev->scan->conf.scan_phymode);
+			scan->conf.scan_phymode);
 
 		rt61pci_config_channel(rt2x00dev,
-			rt2x00dev->scan->conf.scan_channel_val,
-			rt2x00dev->scan->conf.scan_channel,
-			rt2x00dev->scan->conf.scan_freq,
-			rt2x00dev->scan->conf.scan_power_level);
+			scan->conf.scan_channel_val,
+			scan->conf.scan_channel,
+			scan->conf.scan_freq,
+			scan->conf.scan_power_level);
 	} else {
 		rt61pci_config_phymode(rt2x00dev,
-			rt2x00dev->scan->conf.running_phymode);
+			scan->conf.running_phymode);
 
 		rt61pci_config_channel(rt2x00dev,
-			rt2x00dev->scan->conf.running_channel_val,
-			rt2x00dev->scan->conf.running_channel,
-			rt2x00dev->scan->conf.running_freq,
-			rt2x00dev->scan->conf.scan_power_level);
+			scan->conf.running_channel_val,
+			scan->conf.running_channel,
+			scan->conf.running_freq,
+			scan->conf.scan_power_level);
 	}
 
 exit:
-	kfree(rt2x00dev->scan);
+	kfree(scan);
 	rt2x00dev->scan = NULL;
 }
 
@@ -2795,12 +2803,13 @@ static int rt61pci_passive_scan(struct ieee80211_hw *hw,
 	/*
 	 * Initialize Scanning structure.
 	 */
+	rt2x00dev->scan->rt2x00dev = rt2x00dev;
 	rt2x00_start_scan(rt2x00dev->scan, conf, state);
 
 	/*
 	 * Queue work.
 	 */
-	INIT_WORK(&rt2x00dev->scan->work, rt61pci_scan, rt2x00dev);
+	INIT_WORK(&rt2x00dev->scan->work, rt61pci_scan);
 	if (!queue_work(rt2x00dev->workqueue, &rt2x00dev->scan->work))
 		goto exit;
 
@@ -3366,7 +3375,6 @@ static void rt61pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
 
 static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 {
-	struct ieee80211_hw *hw = rt2x00dev->hw;
 	int num_modes;
 	int num_channels;
 
@@ -3385,23 +3393,22 @@ static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 		num_channels = 38;
 	}
 
-	hw->num_modes = num_modes;
-	hw->modes =
-		kzalloc((sizeof(struct ieee80211_hw_modes) * num_modes),
+	rt2x00dev->hwmodes =
+		kzalloc((sizeof(struct ieee80211_hw_mode) * num_modes),
 		GFP_KERNEL);
-	if (!hw->modes)
+	if (!rt2x00dev->hwmodes)
 		goto exit;
 
-	hw->modes->channels =
+	rt2x00dev->hwmodes[0].channels =
 		kzalloc((sizeof(struct ieee80211_channel) * num_channels),
 		GFP_KERNEL);
-	if (!hw->modes->channels)
+	if (!rt2x00dev->hwmodes[0].channels)
 		goto exit_free_modes;
 
-	hw->modes->rates =
+	rt2x00dev->hwmodes[0].rates =
 		kzalloc((sizeof(struct ieee80211_rate) * 12),
 		GFP_KERNEL);
-	if (!hw->modes->rates)
+	if (!rt2x00dev->hwmodes[0].rates)
 		goto exit_free_channels;
 
 	/*
@@ -3409,20 +3416,20 @@ static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	 * Rates: CCK, OFDM.
 	 * Channels: OFDM.
 	 */
-	hw->modes[0].mode = MODE_IEEE80211G;
-	hw->modes[0].num_channels = 14;
-	hw->modes[0].num_rates = 12;
+	rt2x00dev->hwmodes[0].mode = MODE_IEEE80211G;
+	rt2x00dev->hwmodes[0].num_channels = 14;
+	rt2x00dev->hwmodes[0].num_rates = 12;
 
 	/*
 	 * Intitialize 802.11b
 	 * Rates: CCK.
 	 * Channels: OFDM.
 	 */
-	hw->modes[1].mode = MODE_IEEE80211B;
-	hw->modes[1].num_channels = 14;
-	hw->modes[1].num_rates = 4;
-	hw->modes[1].channels = hw->modes[0].channels;
-	hw->modes[1].rates = hw->modes[0].rates;
+	rt2x00dev->hwmodes[1].mode = MODE_IEEE80211B;
+	rt2x00dev->hwmodes[1].num_channels = 14;
+	rt2x00dev->hwmodes[1].num_rates = 4;
+	rt2x00dev->hwmodes[1].channels = rt2x00dev->hwmodes[0].channels;
+	rt2x00dev->hwmodes[1].rates = rt2x00dev->hwmodes[0].rates;
 
 	/*
 	 * Intitialize 802.11a
@@ -3431,25 +3438,25 @@ static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	 */
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-		hw->modes[2].mode = MODE_IEEE80211A;
-		hw->modes[2].num_channels = 38;
-		hw->modes[2].num_rates = 8;
-		hw->modes[2].channels = &hw->modes[0].channels[14];
-		hw->modes[2].rates = &hw->modes[0].rates[4];
+		rt2x00dev->hwmodes[2].mode = MODE_IEEE80211A;
+		rt2x00dev->hwmodes[2].num_channels = 38;
+		rt2x00dev->hwmodes[2].num_rates = 8;
+		rt2x00dev->hwmodes[2].channels = &rt2x00dev->hwmodes[0].channels[14];
+		rt2x00dev->hwmodes[2].rates = &rt2x00dev->hwmodes[0].rates[4];
 	}
 
-	rt61pci_init_hw_channels(rt2x00dev, hw->modes[0].channels);
-	rt61pci_init_hw_rates(rt2x00dev, hw->modes[0].rates);
+	rt61pci_init_hw_channels(rt2x00dev, rt2x00dev->hwmodes[0].channels);
+	rt61pci_init_hw_rates(rt2x00dev, rt2x00dev->hwmodes[0].rates);
 
-	return ieee80211_update_hw(hw);
+	return num_modes;
 
 exit_free_channels:
-	kfree(hw->modes->channels);
-	hw->modes->channels = NULL;
+	kfree(rt2x00dev->hwmodes[0].channels);
+	rt2x00dev->hwmodes[0].channels = NULL;
 
 exit_free_modes:
-	kfree(hw->modes);
-	hw->modes = NULL;
+	kfree(rt2x00dev->hwmodes);
+	rt2x00dev->hwmodes = NULL;
 
 exit:
 	ERROR("Allocation ieee80211 modes failed.\n");
@@ -3459,6 +3466,7 @@ exit:
 static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int status;
+	int i, num_modes;
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return 0;
@@ -3485,12 +3493,20 @@ static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->maxssi = MAX_RX_SSI;
 	rt2x00dev->hw->queues = RING_NUM_TX;
 
-	status = rt61pci_init_hw_modes(rt2x00dev);
-	if (status)
-		return status;
+	num_modes = rt61pci_init_hw_modes(rt2x00dev);
+	if (num_modes <= 0)
+		return num_modes;
 
 	if (ieee80211_register_hw(rt2x00dev->hw))
 		return -EIO;
+	for (i = 0; i < num_modes; i++) {
+		status = ieee80211_register_hwmode(rt2x00dev->hw,
+						   &rt2x00dev->hwmodes[i]);
+		if (status) {
+			ieee80211_unregister_hw(rt2x00dev->hw);
+			return status;
+		}
+	}
 
 	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
 
@@ -3529,11 +3545,11 @@ static void rt61pci_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	if (likely(rt2x00dev->hw->modes)) {
-		kfree(rt2x00dev->hw->modes->channels);
-		kfree(rt2x00dev->hw->modes->rates);
-		kfree(rt2x00dev->hw->modes);
-		rt2x00dev->hw->modes = NULL;
+	if (likely(rt2x00dev->hwmodes)) {
+		kfree(rt2x00dev->hwmodes[0].channels);
+		kfree(rt2x00dev->hwmodes[0].rates);
+		kfree(rt2x00dev->hwmodes);
+		rt2x00dev->hwmodes = NULL;
 	}
 }
 
@@ -3572,7 +3588,7 @@ static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
 	/*
 	 * Initialize configuration work.
 	 */
-	INIT_WORK(&rt2x00dev->link.work, rt61pci_link_tuner, rt2x00dev);
+	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt61pci_link_tuner);
 
 	/*
 	 * Reset current working type.

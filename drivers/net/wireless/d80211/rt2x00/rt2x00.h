@@ -130,6 +130,9 @@ static int rt2x00_debug_level = 0;
 #define is_rts_frame(__fc) \
 	( !!((((__fc) &  IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_CTL) && \
 	     (((__fc) &  IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_RTS)) )
+#define is_probe_resp(__fc) \
+	( !!((((__fc) & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_MGMT) && \
+	     (((__fc) & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_PROBE_RESP)) )
 
 /*
  * TX result flags.
@@ -683,7 +686,7 @@ struct link {
 	/*
 	 * Work structure for scheduling periodic link tuning.
 	 */
-	struct work_struct work;
+	struct delayed_work work;
 };
 
 static inline void rt2x00_start_link_tune(struct link *link)
@@ -814,6 +817,12 @@ static inline void rt2x00_remove_interface(struct interface *intf,
  */
 struct scanning {
 	/*
+	 * Pointer to main rt2x00dev structure where this
+	 * scanning structure belongs to.
+	 */
+	struct rt2x00_dev *rt2x00dev;
+
+	/*
 	 * Completion structure if an packet needs to be send.
 	 */
 	struct completion completion;
@@ -903,6 +912,7 @@ struct rt2x00_dev {
 	 * IEEE80211 control structure.
 	 */
 	struct ieee80211_hw *hw;
+	struct ieee80211_hw_mode *hwmodes;
 
 	/*
 	 * Device flags.
@@ -1161,7 +1171,7 @@ static inline void device_rate_entry(struct ieee80211_rate *entry,
 	entry->min_rssi_ack_delta = 0;
 }
 
-static inline int device_signal_to_rate(struct ieee80211_hw_modes *mode,
+static inline int device_signal_to_rate(struct ieee80211_hw_mode *mode,
 	u8 signal, u8 ofdm)
 {
 	unsigned int i;
