@@ -1,7 +1,7 @@
 #ifndef BCM43xx_DEBUGFS_H_
 #define BCM43xx_DEBUGFS_H_
 
-struct bcm43xx_private;
+struct bcm43xx_wldev;
 struct bcm43xx_txstatus;
 
 #ifdef CONFIG_BCM43XX_D80211_DEBUG
@@ -25,7 +25,7 @@ struct bcm43xx_dfsentry {
 	struct dentry *dentry_txstat;
 	struct dentry *dentry_restart;
 
-	struct bcm43xx_private *bcm;
+	struct bcm43xx_wldev *dev;
 
 	struct bcm43xx_txstatus_log txstatlog;
 };
@@ -37,9 +37,9 @@ struct bcm43xx_debugfs {
 
 void bcm43xx_debugfs_init(void);
 void bcm43xx_debugfs_exit(void);
-void bcm43xx_debugfs_add_device(struct bcm43xx_private *bcm);
-void bcm43xx_debugfs_remove_device(struct bcm43xx_private *bcm);
-void bcm43xx_debugfs_log_txstat(struct bcm43xx_private *bcm,
+void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev);
+void bcm43xx_debugfs_remove_device(struct bcm43xx_wldev *dev);
+void bcm43xx_debugfs_log_txstat(struct bcm43xx_wldev *dev,
 				const struct bcm43xx_txstatus *status);
 
 /* Debug helper: Dump binary data through printk. */
@@ -65,11 +65,11 @@ void bcm43xx_debugfs_init(void) { }
 static inline
 void bcm43xx_debugfs_exit(void) { }
 static inline
-void bcm43xx_debugfs_add_device(struct bcm43xx_private *bcm) { }
+void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev) { }
 static inline
-void bcm43xx_debugfs_remove_device(struct bcm43xx_private *bcm) { }
+void bcm43xx_debugfs_remove_device(struct bcm43xx_wldev *dev) { }
 static inline
-void bcm43xx_debugfs_log_txstat(struct bcm43xx_private *bcm,
+void bcm43xx_debugfs_log_txstat(struct bcm43xx_wldev *dev,
 				const struct bcm43xx_txstatus *status) { }
 
 static inline

@@ -11,7 +11,9 @@
 #include <asm/atomic.h>
 #include <asm/io.h>
 
-#include <linux/ssb.h>
+#include <linux/ssb/ssb.h>
+#include <linux/ssb/ssb_driver_chipcommon.h>
+
 #include <linux/wireless.h>
 #include <net/d80211.h>
 
@@ -43,7 +45,8 @@
 #define BCM43xx_MMIO_DMA4_IRQ_MASK	0x44
 #define BCM43xx_MMIO_DMA5_REASON	0x48
 #define BCM43xx_MMIO_DMA5_IRQ_MASK	0x4C
-#define BCM43xx_MMIO_STATUS_BITFIELD	0x120
+#define BCM43xx_MMIO_MACCTL		0x120
+#define BCM43xx_MMIO_STATUS_BITFIELD	0x120//TODO replace all instances by MACCTL
 #define BCM43xx_MMIO_STATUS2_BITFIELD	0x124
 #define BCM43xx_MMIO_GEN_IRQ_REASON	0x128
 #define BCM43xx_MMIO_GEN_IRQ_MASK	0x12C
@@ -81,6 +84,7 @@
 
 #define BCM43xx_MMIO_PHY_VER		0x3E0
 #define BCM43xx_MMIO_PHY_RADIO		0x3E2
+#define BCM43xx_MMIO_PHY0		0x3E6
 #define BCM43xx_MMIO_ANTENNA		0x3E8
 #define BCM43xx_MMIO_CHANNEL		0x3F0
 #define BCM43xx_MMIO_CHANNEL_EXT	0x3F4
@@ -224,6 +228,17 @@ enum {
 #define BCM43xx_SHM_SC_LCFB		0x0018 /* Long frame transmit count threshold for rate fallback */
 
 
+/* MicrocodeFlagsBitfield (addr + lo-word values?)*/
+#define BCM43xx_UCODEFLAGS_OFFSET	0x005E//FIXME remove
+
+#define BCM43xx_UCODEFLAG_AUTODIV	0x0001
+#define BCM43xx_UCODEFLAG_UNKBGPHY	0x0002
+#define BCM43xx_UCODEFLAG_UNKBPHY	0x0004
+#define BCM43xx_UCODEFLAG_UNKGPHY	0x0020
+#define BCM43xx_UCODEFLAG_UNKPACTRL	0x0040
+#define BCM43xx_UCODEFLAG_JAPAN		0x0080
+
+
 /* HostFlags. See bcm43xx_hf_read/write() */
 #define BCM43xx_HF_ANTDIVHELP		0x00000001 /* ucode antenna div helper */
 #define BCM43xx_HF_SYMW			0x00000002 /* G-PHY SYM workaround */
@@ -296,7 +311,33 @@ enum {
 /* RadioRegisters */
 #define BCM43xx_RADIOCTL_ID		0x01
 
-/* StatusBitField */
+/* MAC Control bitfield */
+#define BCM43xx_MACCTL_ENABLED		0x00000001 /* MAC Enabled */
+#define BCM43xx_MACCTL_PSM_RUN		0x00000002 /* Run Microcode */
+#define BCM43xx_MACCTL_PSM_JMP0		0x00000004 /* Microcode jump to 0 */
+#define BCM43xx_MACCTL_SHM_ENABLED	0x00000100 /* SHM Enabled */
+#define BCM43xx_MACCTL_SHM_UPPER	0x00000200 /* SHM Upper */
+#define BCM43xx_MACCTL_IHR_ENABLED	0x00000400 /* IHR Region Enabled */
+#define BCM43xx_MACCTL_PSM_DBG		0x00002000 /* Microcode debugging enabled */
+#define BCM43xx_MACCTL_GPOUTSMSK	0x0000C000 /* GPOUT Select Mask */
+#define BCM43xx_MACCTL_BE		0x00010000 /* Big Endian mode */
+#define BCM43xx_MACCTL_INFRA		0x00020000 /* Infrastructure mode */
+#define BCM43xx_MACCTL_AP		0x00040000 /* AccessPoint mode */
+#define BCM43xx_MACCTL_RADIOLOCK	0x00080000 /* Radio lock */
+#define BCM43xx_MACCTL_BEACPROMISC	0x00100000 /* Beacon Promiscuous */
+#define BCM43xx_MACCTL_KEEP_BADPLCP	0x00200000 /* Keep frames with bad PLCP */
+#define BCM43xx_MACCTL_KEEP_CTL		0x00400000 /* Keep control frames */
+#define BCM43xx_MACCTL_KEEP_BAD		0x00800000 /* Keep bad frames (FCS) */
+#define BCM43xx_MACCTL_PROMISC		0x01000000 /* Promiscuous mode */
+#define BCM43xx_MACCTL_HWPS		0x02000000 /* Hardware Power Saving */
+#define BCM43xx_MACCTL_AWAKE		0x04000000 /* Device is awake */
+#define BCM43xx_MACCTL_CLOSEDNET	0x08000000 /* Closed net (no SSID bcast) */
+#define BCM43xx_MACCTL_TBTTHOLD		0x10000000 /* TBTT Hold */
+#define BCM43xx_MACCTL_DISCTXSTAT	0x20000000 /* Discard TX status */
+#define BCM43xx_MACCTL_DISCPMQ		0x40000000 /* Discard Power Management Queue */
+#define BCM43xx_MACCTL_GMODE		0x80000000 /* G Mode */
+
+/* StatusBitField *///FIXME rename these all
 #define BCM43xx_SBF_MAC_ENABLED		0x00000001
 #define BCM43xx_SBF_2			0x00000002 /*FIXME: fix name*/
 #define BCM43xx_SBF_CORE_READY		0x00000004
@@ -315,15 +356,17 @@ enum {
 #define BCM43xx_SBF_TIME_UPDATE		0x10000000
 #define BCM43xx_SBF_80000000		0x80000000 /*FIXME: fix name*/
 
-/* MicrocodeFlagsBitfield (addr + lo-word values?)*/
-#define BCM43xx_UCODEFLAGS_OFFSET	0x005E
+/* 802.11 core specific TM State Low flags */
+#define BCM43xx_TMSLOW_GMODE		0x20000000 /* G Mode Enable */
+#define BCM43xx_TMSLOW_PLLREFSEL	0x00200000 /* PLL Frequency Reference Select */
+#define BCM43xx_TMSLOW_MACPHYCLKEN	0x00100000 /* MAC PHY Clock Control Enable (rev >= 5) */
+#define BCM43xx_TMSLOW_PHYRESET		0x00080000 /* PHY Reset */
+#define BCM43xx_TMSLOW_PHYCLKEN		0x00040000 /* PHY Clock Enable */
 
-#define BCM43xx_UCODEFLAG_AUTODIV	0x0001
-#define BCM43xx_UCODEFLAG_UNKBGPHY	0x0002
-#define BCM43xx_UCODEFLAG_UNKBPHY	0x0004
-#define BCM43xx_UCODEFLAG_UNKGPHY	0x0020
-#define BCM43xx_UCODEFLAG_UNKPACTRL	0x0040
-#define BCM43xx_UCODEFLAG_JAPAN		0x0080
+/* 802.11 core specific TM State High flags */
+#define BCM43xx_TMSHIGH_FCLOCK		0x00040000 /* Fast Clock Available (rev >= 5)*/
+#define BCM43xx_TMSHIGH_APHY		0x00020000 /* A-PHY available (rev >= 5) */
+#define BCM43xx_TMSHIGH_GPHY		0x00010000 /* G-PHY available (rev >= 5) */
 
 /* Generic-Interrupt reasons. */
 #define BCM43xx_IRQ_MAC_SUSPENDED	0x00000001
@@ -363,13 +406,6 @@ enum {
 					 BCM43xx_IRQ_UCODE_DEBUG |	\
 					 BCM43xx_IRQ_RFKILL |		\
 					 BCM43xx_IRQ_TX_OK)
-
-/* Bus type PCI. */
-#define BCM43xx_BUSTYPE_PCI	0
-/* Bus type Silicone Backplane Bus. */
-#define BCM43xx_BUSTYPE_SB	1
-/* Bus type PCMCIA. */
-#define BCM43xx_BUSTYPE_PCMCIA	2
 
 /* Rate values. */
 #define BCM43xx_CCK_RATE_1MB		0x02
@@ -462,7 +498,28 @@ enum bcm43xx_firmware_compat {
 	BCM43xx_FW_4, /* Firmware from v4.x drivers */
 };
 
+enum bcm43xx_bandfreq {
+	BCM43xx_BANDFREQ_2400,	/* 2.4 Ghz PHY */
+	BCM43xx_BANDFREQ_5000,	/* 5 Ghz PHY */
+};
+
+#define BCM43xx_PHYMODE(phytype)	(1 << (phytype))
+#define BCM43xx_PHYMODE_A		BCM43xx_PHYMODE(BCM43xx_PHYTYPE_A)
+#define BCM43xx_PHYMODE_B		BCM43xx_PHYMODE(BCM43xx_PHYTYPE_B)
+#define BCM43xx_PHYMODE_G		BCM43xx_PHYMODE(BCM43xx_PHYTYPE_G)
+
 struct bcm43xx_phy {
+	/* Frequency band for this PHY */
+	enum bcm43xx_bandfreq band;//FIXME need this?
+	/* Possible PHYMODEs on this PHY */
+	u8 possible_phymodes;
+	/* GMODE bit enabled? */
+	u8 gmode;
+	/* Possible ieee80211 subsystem hwmodes for this PHY.
+	 * Which mode is selected, depends on thr GMODE enabled bit */
+#define BCM43xx_MAX_PHYHWMODES	2
+	struct ieee80211_hw_mode hwmodes[BCM43xx_MAX_PHYHWMODES];
+
 	/* PHY version number. */
 	u8 version;
 	/* BCM43xx_PHYTYPE_ */
@@ -480,8 +537,6 @@ struct bcm43xx_phy {
 	u8 radio_on:1;		/* Radio switched on/off */
 	u8 locked:1;		/* Only used in bcm43xx_phy_{un}lock() */
 	u8 dyn_tssi_tbl:1;	/* tssi2dbm is kmalloc()ed. */
-
-	//TODO add "gmode enabled" bit?
 
 	/* ACI (adjacent channel interference) flags. */
 	u8 aci_enable:1;
@@ -545,7 +600,6 @@ struct bcm43xx_phy {
 
 	/* current channel */
 	u8 channel;
-	u8 initial_channel;
 
 	u16 lofcal;
 
@@ -559,7 +613,6 @@ struct bcm43xx_phy {
 	enum bcm43xx_firmware_compat fw;
 	/* The TX header length. This depends on the firmware. */
 	size_t txhdr_size;
-	struct ieee80211_hw_mode hwmode;
 };
 
 /* Data structures for DMA transmission, per 80211 core. */
@@ -583,24 +636,8 @@ struct bcm43xx_pio {
 	struct bcm43xx_pioqueue *queue3;
 };
 
-#define BCM43xx_MAX_80211_CORES		2
-
-/* Additional information for each 80211 core. */
-struct bcm43xx_corepriv_80211 {
-	u8 initialized:1;
-	/* PHY/Radio device. */
-	struct bcm43xx_phy phy;
-	union {
-		/* DMA context. */
-		struct bcm43xx_dma dma;
-		/* PIO context. */
-		struct bcm43xx_pio pio;
-	};
-};
-
 /* Context information for a noise calculation (Link Quality). */
 struct bcm43xx_noise_calculation {
-	struct ssb_core *core_at_start;
 	u8 channel_at_start;
 	u8 calculation_running:1;
 	u8 nr_samples;
@@ -620,7 +657,23 @@ struct bcm43xx_key {
 	u8 address[6];
 };
 
-struct bcm43xx_interface {
+struct bcm43xx_wldev;
+
+/* Data structure for the WLAN parts (802.11 cores) of the bcm43xx chip. */
+struct bcm43xx_wl {
+	/* Pointer to the active wireless device on this chip */
+	struct bcm43xx_wldev *current_dev;
+	/* Pointer to the ieee80211 hardware data structure */
+	struct ieee80211_hw *hw;
+
+	spinlock_t irq_lock;
+	struct mutex mutex;
+	spinlock_t leds_lock;
+
+	/* We can only have one operating interface (802.11 core)
+	 * at a time. General information about this interface follows.
+	 */
+
 	/* Opaque ID of the operating interface (!= monitor
 	 * interface) from the ieee80211 subsystem.
 	 * Do not modify.
@@ -630,9 +683,8 @@ struct bcm43xx_interface {
 	u8 *mac_addr;
 	/* Current BSSID (if any). */
 	u8 *bssid;
-
 	/* Interface type. (IEEE80211_IF_TYPE_XXX) */
-	int type;
+	int if_type;
 	/* Counter of active monitor interfaces. */
 	int monitor;
 	/* Is the card operating in AP, STA or IBSS mode? */
@@ -641,9 +693,16 @@ struct bcm43xx_interface {
 	 * Note that (monitor != 0) implies promisc.
 	 */
 	unsigned int promisc:1;
+	/* Stats about the wireless interface */
+	struct ieee80211_low_level_stats ieee_stats;
+
+	/* List of all wireless devices on this chip */
+	struct list_head devlist;
+	u8 nr_devs;
+	u8 suspend_cnt;
 };
 
-/* Driver initialization status. */
+/* Device (802.11 core) initialization status. */
 enum {
 	BCM43xx_STAT_UNINIT,		/* Uninitialized. */
 	BCM43xx_STAT_INITIALIZING,	/* init_board() in progress. */
@@ -658,7 +717,7 @@ enum {
 					} while (0)
 
 /*    *** THEORY OF LOCKING ***
- *
+ *FIXME
  * We have two different locks in the bcm43xx driver.
  * => bcm->mutex:    General sleeping mutex. Protects struct bcm43xx_private
  *                   and the device registers. This mutex does _not_ protect
@@ -670,22 +729,18 @@ enum {
  * Most times you want to take _both_ locks.
  */
 
-struct bcm43xx_private {
-	/* The Sonics Silicon Backplane. */
-	struct ssb ssb;
-
-	struct ieee80211_hw *ieee;
-	struct ieee80211_low_level_stats ieee_stats;
-
-	unsigned int irq;
-
-	spinlock_t irq_lock;
-	struct mutex mutex;
+/* Data structure for one wireless device (802.11 core) */
+struct bcm43xx_wldev {
+	struct ssb_device *dev;
+	struct bcm43xx_wl *wl;
 
 	/* Driver initialization status BCM43xx_STAT_*** */
 	atomic_t init_status;
+	/* Interface started? (bcm43xx_wireless_core_start()) */
+	u8 started;
 
-	u16 was_initialized:1,		/* for PCI suspend/resume. */
+	u16 was_initialized:1,		/* for suspend/resume. */
+	    was_started:1,		/* for suspend/resume. */
 	    __using_pio:1,		/* Internal, use bcm43xx_using_pio(). */
 	    bad_frames_preempt:1,	/* Use "Bad Frames Preemption" (default off) */
 	    reg124_set_0x4:1,		/* Some variable to keep track of IRQ stuff. */
@@ -693,41 +748,20 @@ struct bcm43xx_private {
 	    short_slot:1,		/* TRUE, if short slot timing is enabled. */
 	    firmware_norelease:1;	/* Do not release the firmware. Used on suspend. */
 
-	/* One physical device can have one operating interface
-	 * and a virtually infinite amount of monitoring interfaces.
-	 * This keeps track of the interfaces and the corresponding
-	 * hardware modes.
-	 */
-	struct bcm43xx_interface interface;
+	/* PHY/Radio device. */
+	struct bcm43xx_phy phy;
+	union {
+		/* DMA engines. */
+		struct bcm43xx_dma dma;
+		/* PIO engines. */
+		struct bcm43xx_pio pio;
+	};
+
 	/* Various statistics about the physical device. */
 	struct bcm43xx_stats stats;
 
-	/* Bus type we are connected to.
-	 * This is currently always BCM43xx_BUSTYPE_PCI
-	 */
-	u8 bustype;
-
-	u16 board_vendor;
-	u16 board_type;
-	u16 board_revision;
-
-	struct ssb_sprom sprom;
 #define BCM43xx_NR_LEDS		4
 	struct bcm43xx_led leds[BCM43xx_NR_LEDS];
-	spinlock_t leds_lock;
-
-	/* Pointers to the available cores.
-	 * If a core is not available, this is NULL.
-	 */
-	struct ssb_core *wlcores[ BCM43xx_MAX_80211_CORES ];
-	struct ssb_core *wlcore; /* Active 802.11 core */
-	struct ssb_core *chipcommoncore;
-	struct ssb_core *pcicore;
-
-	/* Additional information, specific to the 80211 cores. */
-	struct bcm43xx_corepriv_80211 corepriv_80211[ BCM43xx_MAX_80211_CORES ];
-	/* Number of available 80211 cores. */
-	int nr_80211_available;
 
 	/* Reason code of the last interrupt. */
 	u32 irq_reason;
@@ -762,6 +796,9 @@ struct bcm43xx_private {
 	struct bcm43xx_vstack genstack;
 #define BCM43xx_GENSTACK_SIZE	23
 
+	/* Devicelist in struct bcm43xx_wl (all 802.11 cores) */
+	struct list_head list;
+
 	/* Debugging stuff follows. */
 #ifdef CONFIG_BCM43XX_D80211_DEBUG
 	struct bcm43xx_dfsentry *dfsentry;
@@ -770,15 +807,9 @@ struct bcm43xx_private {
 
 
 static inline
-struct bcm43xx_private * bcm43xx_priv(struct ieee80211_hw *hw)
+struct bcm43xx_wl * hw_to_bcm43xx_wl(struct ieee80211_hw *hw)
 {
 	return hw->priv;
-}
-
-static inline
-struct bcm43xx_private * ssb_to_bcm43xx(struct ssb *ssb)
-{
-	return container_of(ssb, struct bcm43xx_private, ssb);
 }
 
 /* Helper function, which returns a boolean.
@@ -786,19 +817,19 @@ struct bcm43xx_private * ssb_to_bcm43xx(struct ssb *ssb)
  */
 #if defined(CONFIG_BCM43XX_D80211_DMA) && defined(CONFIG_BCM43XX_D80211_PIO)
 static inline
-int bcm43xx_using_pio(struct bcm43xx_private *bcm)
+int bcm43xx_using_pio(struct bcm43xx_wldev *dev)
 {
-	return bcm->__using_pio;
+	return dev->__using_pio;
 }
 #elif defined(CONFIG_BCM43XX_D80211_DMA)
 static inline
-int bcm43xx_using_pio(struct bcm43xx_private *bcm)
+int bcm43xx_using_pio(struct bcm43xx_wldev *dev)
 {
 	return 0;
 }
 #elif defined(CONFIG_BCM43XX_D80211_PIO)
 static inline
-int bcm43xx_using_pio(struct bcm43xx_private *bcm)
+int bcm43xx_using_pio(struct bcm43xx_wldev *dev)
 {
 	return 1;
 }
@@ -806,98 +837,47 @@ int bcm43xx_using_pio(struct bcm43xx_private *bcm)
 # error "Using neither DMA nor PIO? Confused..."
 #endif
 
-/* Helper functions to access data structures private to the 80211 cores.
- * Note that we _must_ have an 80211 core mapped when calling
- * any of these functions.
- */
-static inline
-struct bcm43xx_corepriv_80211 *
-bcm43xx_current_80211_priv(struct bcm43xx_private *bcm)
-{
-	assert(bcm->wlcore);
-	return bcm->wlcore->priv;
-}
-static inline
-struct bcm43xx_pio * bcm43xx_current_pio(struct bcm43xx_private *bcm)
-{
-	assert(bcm43xx_using_pio(bcm));
-	return &(bcm43xx_current_80211_priv(bcm)->pio);
-}
-static inline
-struct bcm43xx_dma * bcm43xx_current_dma(struct bcm43xx_private *bcm)
-{
-	assert(!bcm43xx_using_pio(bcm));
-	return &(bcm43xx_current_80211_priv(bcm)->dma);
-}
-static inline
-struct bcm43xx_phy * bcm43xx_current_phy(struct bcm43xx_private *bcm)
-{
-	return &(bcm43xx_current_80211_priv(bcm)->phy);
-}
-
 
 static inline
-struct bcm43xx_private * dev_to_bcm(struct device *dev)
+struct bcm43xx_wldev * dev_to_bcm43xx_wldev(struct device *dev)
 {
-	return dev_get_drvdata(dev);
+	struct ssb_device *ssb_dev;
+	ssb_dev = container_of(dev, struct ssb_device, dev);
+	return ssb_get_drvdata(ssb_dev);
 }
 
 /* Is the device operating in a specified mode (IEEE80211_IF_TYPE_XXX). */
 static inline
-int bcm43xx_is_mode(struct bcm43xx_private *bcm, int type)
+int bcm43xx_is_mode(struct bcm43xx_wl *wl, int type)
 {
 	if (type == IEEE80211_IF_TYPE_MNTR)
-		return !!bcm->interface.monitor;
-	return (bcm->interface.operating &&
-		bcm->interface.type == type);
+		return !!(wl->monitor);
+	return (wl->operating &&
+		wl->if_type == type);
 }
 
 static inline
-u16 bcm43xx_read16(struct ssb_core *core, u16 offset)
+u16 bcm43xx_read16(struct bcm43xx_wldev *dev, u16 offset)
 {
-	return ssb_read16(core, offset);
+	return ssb_read16(dev->dev, offset);
 }
 
 static inline
-void bcm43xx_write16(struct ssb_core *core, u16 offset, u16 value)
+void bcm43xx_write16(struct bcm43xx_wldev *dev, u16 offset, u16 value)
 {
-	ssb_write16(core, offset, value);
+	ssb_write16(dev->dev, offset, value);
 }
 
 static inline
-u32 bcm43xx_read32(struct ssb_core *core, u16 offset)
+u32 bcm43xx_read32(struct bcm43xx_wldev *dev, u16 offset)
 {
-	return ssb_read32(core, offset);
+	return ssb_read32(dev->dev, offset);
 }
 
 static inline
-void bcm43xx_write32(struct ssb_core *core, u16 offset, u32 value)
+void bcm43xx_write32(struct bcm43xx_wldev *dev, u16 offset, u32 value)
 {
-	ssb_write32(core, offset, value);
-}
-
-static inline
-int bcm43xx_pci_read_config16(struct bcm43xx_private *bcm, int offset, u16 *value)
-{
-	return pci_read_config_word(bcm->ssb.pci_dev, offset, value);
-}
-
-static inline
-int bcm43xx_pci_read_config32(struct bcm43xx_private *bcm, int offset, u32 *value)
-{
-	return pci_read_config_dword(bcm->ssb.pci_dev, offset, value);
-}
-
-static inline
-int bcm43xx_pci_write_config16(struct bcm43xx_private *bcm, int offset, u16 value)
-{
-	return pci_write_config_word(bcm->ssb.pci_dev, offset, value);
-}
-
-static inline
-int bcm43xx_pci_write_config32(struct bcm43xx_private *bcm, int offset, u32 value)
-{
-	return pci_write_config_dword(bcm->ssb.pci_dev, offset, value);
+	ssb_write32(dev->dev, offset, value);
 }
 
 /** Limit a value between two limits */

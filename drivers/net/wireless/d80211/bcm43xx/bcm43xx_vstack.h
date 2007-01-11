@@ -8,7 +8,7 @@
  * backup random values and restore them in random order.
  */
 
-struct bcm43xx_private;
+struct bcm43xx_wldev;
 
 enum bcm43xx_vstack_type {
 	BCM43xx_VSTACK_PHY	= 0x0,
@@ -24,7 +24,7 @@ struct bcm43xx_vstack_item {
 
 struct bcm43xx_vstack {
 	struct bcm43xx_vstack_item *items;
-	struct bcm43xx_private *bcm;
+	struct bcm43xx_wldev *dev;
 	u8 nr_items;
 	u8 top;
 };
@@ -44,7 +44,7 @@ struct bcm43xx_vstack {
 /* Dynamic allocation.
  * Note that size must be < 255.
  */
-int bcm43xx_vstack_alloc(struct bcm43xx_private *bcm,
+int bcm43xx_vstack_alloc(struct bcm43xx_wldev *dev,
 			 struct bcm43xx_vstack *stack,
 			 u8 size,
 			 gfp_t gfp_flags);

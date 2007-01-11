@@ -3,7 +3,7 @@
 
 #include "bcm43xx_phy.h"
 
-struct bcm43xx_private;
+struct bcm43xx_wldev;
 
 /* Local Oscillator control value-pair. */
 struct bcm43xx_loctl {
@@ -56,33 +56,33 @@ struct bcm43xx_txpower_lo_control {
 
 
 /* Measure the BPHY Local Oscillator. */
-void bcm43xx_lo_b_measure(struct bcm43xx_private *bcm);
+void bcm43xx_lo_b_measure(struct bcm43xx_wldev *dev);
 /* Measure the BPHY/GPHY Local Oscillator. */
-void bcm43xx_lo_g_measure(struct bcm43xx_private *bcm);
+void bcm43xx_lo_g_measure(struct bcm43xx_wldev *dev);
 
 /* Adjust the Local Oscillator to the saved attenuation
  * and txctl values.
  */
-void bcm43xx_lo_adjust(struct bcm43xx_private *bcm);
+void bcm43xx_lo_adjust(struct bcm43xx_wldev *dev);
 /* Adjust to specific values. */
-void bcm43xx_lo_adjust_to(struct bcm43xx_private *bcm,
+void bcm43xx_lo_adjust_to(struct bcm43xx_wldev *dev,
 			  u16 rfatt, u16 bbatt, u16 txctl1);
 
 /* Returns the bcm43xx_loctl corresponding to the current
  * attenuation values.
  */
-struct bcm43xx_loctl * bcm43xx_loctl_current(struct bcm43xx_private *bcm);
+struct bcm43xx_loctl * bcm43xx_loctl_current(struct bcm43xx_wldev *dev);
 /* Mark all possible bcm43xx_loctl as "unused" */
-void bcm43xx_loctl_mark_all_unused(struct bcm43xx_private *bcm);
+void bcm43xx_loctl_mark_all_unused(struct bcm43xx_wldev *dev);
 /* Mark the bcm43xx_loctl corresponding to the current
  * attenuation values as used.
  */
-void bcm43xx_loctl_mark_cur_used(struct bcm43xx_private *bcm);
+void bcm43xx_loctl_mark_cur_used(struct bcm43xx_wldev *dev);
 
 /* Get a reference to a LO Control value pair in the
  * TX Power LO Control Array.
  */
-struct bcm43xx_loctl * bcm43xx_get_loctl(struct bcm43xx_private *bcm,
+struct bcm43xx_loctl * bcm43xx_get_loctl(struct bcm43xx_wldev *dev,
 					 const struct bcm43xx_rfatt *rfatt,
 					 const struct bcm43xx_bbatt *bbatt);
 

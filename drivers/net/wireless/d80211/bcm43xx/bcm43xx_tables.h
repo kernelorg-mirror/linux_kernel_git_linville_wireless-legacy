@@ -22,7 +22,7 @@ extern const u16 bcm43xx_tab_noisescaleg1[];
 extern const u16 bcm43xx_tab_noisescaleg2[];
 extern const u16 bcm43xx_tab_noisescaleg3[];
 #define BCM43xx_TAB_SIGMASQR_SIZE	53
-extern const u16 bcm43xx_tab_sigmasqr1[BCM43xx_TAB_SIGMASQR_SIZE];
-extern const u16 bcm43xx_tab_sigmasqr2[BCM43xx_TAB_SIGMASQR_SIZE];
+extern const u16 bcm43xx_tab_sigmasqr1[];
+extern const u16 bcm43xx_tab_sigmasqr2[];
 
 #endif /* BCM43xx_TABLES_H_ */

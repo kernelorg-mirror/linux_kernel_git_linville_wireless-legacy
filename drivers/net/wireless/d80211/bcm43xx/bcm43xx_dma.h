@@ -266,7 +266,7 @@ struct bcm43xx_dmaring {
 	u8 dma64;
 	/* Boolean. Is this ring stopped at ieee80211 level? */
 	u8 stopped;
-	struct bcm43xx_private *bcm;
+	struct bcm43xx_wldev *dev;
 #ifdef CONFIG_BCM43XX_D80211_DEBUG
 	/* Maximum number of used slots. */
 	int max_used_slots;
@@ -278,24 +278,24 @@ static inline
 u32 bcm43xx_dma_read(struct bcm43xx_dmaring *ring,
 		     u16 offset)
 {
-	return bcm43xx_read32(ring->bcm->wlcore, ring->mmio_base + offset);
+	return bcm43xx_read32(ring->dev, ring->mmio_base + offset);
 }
 
 static inline
 void bcm43xx_dma_write(struct bcm43xx_dmaring *ring,
 		       u16 offset, u32 value)
 {
-	bcm43xx_write32(ring->bcm->wlcore, ring->mmio_base + offset, value);
+	bcm43xx_write32(ring->dev, ring->mmio_base + offset, value);
 }
 
 
-int bcm43xx_dma_init(struct bcm43xx_private *bcm);
-void bcm43xx_dma_free(struct bcm43xx_private *bcm);
+int bcm43xx_dma_init(struct bcm43xx_wldev *dev);
+void bcm43xx_dma_free(struct bcm43xx_wldev *dev);
 
-int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_private *bcm,
+int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_wldev *dev,
 				   u16 dmacontroller_mmio_base,
 				   int dma64);
-int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_private *bcm,
+int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_wldev *dev,
 				   u16 dmacontroller_mmio_base,
 				   int dma64);
 
@@ -304,13 +304,13 @@ u16 bcm43xx_dmacontroller_base(int dma64bit, int dmacontroller_idx);
 void bcm43xx_dma_tx_suspend(struct bcm43xx_dmaring *ring);
 void bcm43xx_dma_tx_resume(struct bcm43xx_dmaring *ring);
 
-void bcm43xx_dma_get_tx_stats(struct bcm43xx_private *bcm,
+void bcm43xx_dma_get_tx_stats(struct bcm43xx_wldev *dev,
 			      struct ieee80211_tx_queue_stats *stats);
 
-int bcm43xx_dma_tx(struct bcm43xx_private *bcm,
+int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 		   struct sk_buff *skb,
 		   struct ieee80211_tx_control *ctl);
-void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
+void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 				 const struct bcm43xx_txstatus *status);
 
 void bcm43xx_dma_rx(struct bcm43xx_dmaring *ring);
@@ -319,42 +319,42 @@ void bcm43xx_dma_rx(struct bcm43xx_dmaring *ring);
 
 
 static inline
-int bcm43xx_dma_init(struct bcm43xx_private *bcm)
+int bcm43xx_dma_init(struct bcm43xx_wldev *dev)
 {
 	return 0;
 }
 static inline
-void bcm43xx_dma_free(struct bcm43xx_private *bcm)
+void bcm43xx_dma_free(struct bcm43xx_wldev *dev)
 {
 }
 static inline
-int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_private *bcm,
+int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_wldev *dev,
 				   u16 dmacontroller_mmio_base,
 				   int dma64)
 {
 	return 0;
 }
 static inline
-int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_private *bcm,
+int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_wldev *dev,
 				   u16 dmacontroller_mmio_base,
 				   int dma64)
 {
 	return 0;
 }
 static inline
-void bcm43xx_dma_get_tx_stats(struct bcm43xx_private *bcm,
+void bcm43xx_dma_get_tx_stats(struct bcm43xx_wldev *dev,
 			      struct ieee80211_tx_queue_stats *stats)
 {
 }
 static inline
-int bcm43xx_dma_tx(struct bcm43xx_private *bcm,
+int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 		   struct sk_buff *skb,
 		   struct ieee80211_tx_control *ctl)
 {
 	return 0;
 }
 static inline
-void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
+void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 				 const struct bcm43xx_txstatus *status)
 {
 }

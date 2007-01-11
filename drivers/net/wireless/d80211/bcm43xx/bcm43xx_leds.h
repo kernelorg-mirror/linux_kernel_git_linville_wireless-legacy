@@ -9,11 +9,11 @@ struct bcm43xx_led {
 	u8 behaviour:7;
 	u8 activelow:1;
 
-	struct bcm43xx_private *bcm;
+	struct bcm43xx_wldev *dev;
 	struct timer_list blink_timer;
 	unsigned long blink_interval;
 };
-#define bcm43xx_led_index(led)	((int)((led) - (led)->bcm->leds))
+#define bcm43xx_led_index(led)	((int)((led) - (led)->dev->leds))
 
 /* Delay between state changes when blinking in jiffies */
 #define BCM43xx_LEDBLINK_SLOW		(HZ / 1)
@@ -48,9 +48,9 @@ enum { /* LED behaviour values */
 	BCM43xx_LED_TEST_BLINKFAST,
 };
 
-int bcm43xx_leds_init(struct bcm43xx_private *bcm);
-void bcm43xx_leds_exit(struct bcm43xx_private *bcm);
-void bcm43xx_leds_update(struct bcm43xx_private *bcm, int activity);
-void bcm43xx_leds_switch_all(struct bcm43xx_private *bcm, int on);
+int bcm43xx_leds_init(struct bcm43xx_wldev *dev);
+void bcm43xx_leds_exit(struct bcm43xx_wldev *dev);
+void bcm43xx_leds_update(struct bcm43xx_wldev *dev, int activity);
+void bcm43xx_leds_switch_all(struct bcm43xx_wldev *dev, int on);
 
 #endif /* BCM43xx_LEDS_H_ */

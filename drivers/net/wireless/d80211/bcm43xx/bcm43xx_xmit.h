@@ -145,7 +145,7 @@ struct bcm43xx_txhdr_fw3 {
 #define BCM43xx_TXHDR_WSEC_ALGO_MASK		0x0003
 #define BCM43xx_TXHDR_WSEC_ALGO_SHIFT		0
 
-void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
+void bcm43xx_generate_txhdr(struct bcm43xx_wldev *dev,
 			    u8 *txhdr,
 			    const unsigned char *fragment_data,
 			    unsigned int fragment_len,
@@ -277,14 +277,14 @@ u8 bcm43xx_plcp_get_ratecode_ofdm(const u8 bitrate);
 void bcm43xx_generate_plcp_hdr(struct bcm43xx_plcp_hdr4 *plcp,
 			       const u16 octets, const u8 bitrate);
 
-void bcm43xx_rx(struct bcm43xx_private *bcm,
+void bcm43xx_rx(struct bcm43xx_wldev *dev,
 		struct sk_buff *skb,
 		const void *_rxhdr);
 
-void bcm43xx_handle_txstatus(struct bcm43xx_private *bcm,
+void bcm43xx_handle_txstatus(struct bcm43xx_wldev *dev,
 			     const struct bcm43xx_txstatus *status);
 
-void bcm43xx_handle_hwtxstatus(struct bcm43xx_private *bcm,
+void bcm43xx_handle_hwtxstatus(struct bcm43xx_wldev *dev,
 			       const struct bcm43xx_hwtxstatus *hw);
 
 #endif /* BCM43xx_XMIT_H_ */

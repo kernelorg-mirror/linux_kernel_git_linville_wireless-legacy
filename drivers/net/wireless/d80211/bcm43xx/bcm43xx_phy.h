@@ -3,6 +3,8 @@
 
 #include <linux/types.h>
 
+struct bcm43xx_wldev;
+
 
 /*** PHY Registers ***/
 
@@ -131,11 +133,11 @@
 #define BCM43xx_OFDMTAB_DACOFF		BCM43xx_OFDMTAB(0x17, 0)
 #define BCM43xx_OFDMTAB_DCBIAS		BCM43xx_OFDMTAB(0x18, 0)
 
-u16 bcm43xx_ofdmtab_read16(struct bcm43xx_private *bcm, u16 table, u16 offset);
-void bcm43xx_ofdmtab_write16(struct bcm43xx_private *bcm, u16 table,
+u16 bcm43xx_ofdmtab_read16(struct bcm43xx_wldev *dev, u16 table, u16 offset);
+void bcm43xx_ofdmtab_write16(struct bcm43xx_wldev *dev, u16 table,
 			     u16 offset, u16 value);
-u32 bcm43xx_ofdmtab_read32(struct bcm43xx_private *bcm, u16 table, u16 offset);
-void bcm43xx_ofdmtab_write32(struct bcm43xx_private *bcm, u16 table,
+u32 bcm43xx_ofdmtab_read32(struct bcm43xx_wldev *dev, u16 table, u16 offset);
+void bcm43xx_ofdmtab_write32(struct bcm43xx_wldev *dev, u16 table,
 			     u16 offset, u32 value);
 
 
@@ -145,8 +147,8 @@ void bcm43xx_ofdmtab_write32(struct bcm43xx_private *bcm, u16 table,
 #define BCM43xx_GTAB_TRFEMW		BCM43xx_GTAB(0x0C, 0x120)
 #define BCM43xx_GTAB_ORIGTR		BCM43xx_GTAB(0x2E, 0x298)
 
-u16 bcm43xx_gtab_read(struct bcm43xx_private *bcm, u16 table, u16 offset);	//TODO implement
-void bcm43xx_gtab_write(struct bcm43xx_private *bcm, u16 table,
+u16 bcm43xx_gtab_read(struct bcm43xx_wldev *dev, u16 table, u16 offset);	//TODO implement
+void bcm43xx_gtab_write(struct bcm43xx_wldev *dev, u16 table,
 			u16 offset, u16 value);					//TODO implement
 
 
@@ -172,34 +174,32 @@ enum {
 };
 
 
-struct bcm43xx_private;
-
-void bcm43xx_raw_phy_lock(struct bcm43xx_private *bcm);
-#define bcm43xx_phy_lock(bcm, flags) \
+void bcm43xx_raw_phy_lock(struct bcm43xx_wldev *dev);
+#define bcm43xx_phy_lock(dev, flags) \
 	do {					\
 		local_irq_save(flags);		\
-		bcm43xx_raw_phy_lock(bcm);	\
+		bcm43xx_raw_phy_lock(dev);	\
 	} while (0)
-void bcm43xx_raw_phy_unlock(struct bcm43xx_private *bcm);
-#define bcm43xx_phy_unlock(bcm, flags) \
+void bcm43xx_raw_phy_unlock(struct bcm43xx_wldev *dev);
+#define bcm43xx_phy_unlock(dev, flags) \
 	do {					\
-		bcm43xx_raw_phy_unlock(bcm);	\
+		bcm43xx_raw_phy_unlock(dev);	\
 		local_irq_restore(flags);	\
 	} while (0)
 
-u16 bcm43xx_phy_read(struct bcm43xx_private *bcm, u16 offset);
-void bcm43xx_phy_write(struct bcm43xx_private *bcm, u16 offset, u16 val);
+u16 bcm43xx_phy_read(struct bcm43xx_wldev *dev, u16 offset);
+void bcm43xx_phy_write(struct bcm43xx_wldev *dev, u16 offset, u16 val);
 
-int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_private *bcm);
-int bcm43xx_phy_init(struct bcm43xx_private *bcm);
+int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_wldev *dev);
+int bcm43xx_phy_init(struct bcm43xx_wldev *dev);
 
-void bcm43xx_set_rx_antenna(struct bcm43xx_private *bcm, int antenna);
+void bcm43xx_set_rx_antenna(struct bcm43xx_wldev *dev, int antenna);
 
-void bcm43xx_phy_calibrate(struct bcm43xx_private *bcm);
-int bcm43xx_phy_connect(struct bcm43xx_private *bcm, int connect);
+void bcm43xx_phy_calibrate(struct bcm43xx_wldev *dev);
+int bcm43xx_phy_connect(struct bcm43xx_wldev *dev, int connect);
 
-void bcm43xx_phy_xmitpower(struct bcm43xx_private *bcm);
-void bcm43xx_gphy_dc_lt_init(struct bcm43xx_private *bcm);
+void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev);
+void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev);
 
 /* Returns the boolean whether the board has HardwarePowerControl */
 #define has_hardware_pctl(phy) \
@@ -234,54 +234,54 @@ struct bcm43xx_bbatt_list {
 };
 
 /* Write BasebandAttenuation value to the device. */
-void bcm43xx_phy_set_baseband_attenuation(struct bcm43xx_private *bcm,
+void bcm43xx_phy_set_baseband_attenuation(struct bcm43xx_wldev *dev,
 					  u16 baseband_attenuation);
 
 
 extern const u8 bcm43xx_radio_channel_codes_bg[];
 
-void bcm43xx_radio_lock(struct bcm43xx_private *bcm);
-void bcm43xx_radio_unlock(struct bcm43xx_private *bcm);
+void bcm43xx_radio_lock(struct bcm43xx_wldev *dev);
+void bcm43xx_radio_unlock(struct bcm43xx_wldev *dev);
 
-u16 bcm43xx_radio_read16(struct bcm43xx_private *bcm, u16 offset);
-void bcm43xx_radio_write16(struct bcm43xx_private *bcm, u16 offset, u16 val);
+u16 bcm43xx_radio_read16(struct bcm43xx_wldev *dev, u16 offset);
+void bcm43xx_radio_write16(struct bcm43xx_wldev *dev, u16 offset, u16 val);
 
-u16 bcm43xx_radio_init2050(struct bcm43xx_private *bcm);
-void bcm43xx_radio_init2060(struct bcm43xx_private *bcm);
+u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev);
+void bcm43xx_radio_init2060(struct bcm43xx_wldev *dev);
 
-void bcm43xx_radio_turn_on(struct bcm43xx_private *bcm);
-void bcm43xx_radio_turn_off(struct bcm43xx_private *bcm);
+void bcm43xx_radio_turn_on(struct bcm43xx_wldev *dev);
+void bcm43xx_radio_turn_off(struct bcm43xx_wldev *dev);
 
-int bcm43xx_radio_selectchannel(struct bcm43xx_private *bcm, u8 channel,
+int bcm43xx_radio_selectchannel(struct bcm43xx_wldev *dev, u8 channel,
 				int synthetic_pu_workaround);
 
-void bcm43xx_radio_set_txpower_a(struct bcm43xx_private *bcm, u16 txpower);
+void bcm43xx_radio_set_txpower_a(struct bcm43xx_wldev *dev, u16 txpower);
 /* Set the txpower on device. If the values are < 0, use the saved ones. */
-void bcm43xx_radio_set_txpower_bg(struct bcm43xx_private *bcm,
+void bcm43xx_radio_set_txpower_bg(struct bcm43xx_wldev *dev,
 				  s16 baseband_attenuation,
 				  s16 radio_attenuation,
 				  s16 txctl1);
 
-u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_private *bcm);
-u16 bcm43xx_default_radio_attenuation(struct bcm43xx_private *bcm);
-u16 bcm43xx_default_txctl1(struct bcm43xx_private *bcm);
+u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_wldev *dev);
+u16 bcm43xx_default_radio_attenuation(struct bcm43xx_wldev *dev);
+u16 bcm43xx_default_txctl1(struct bcm43xx_wldev *dev);
 
-void bcm43xx_radio_clear_tssi(struct bcm43xx_private *bcm);
+void bcm43xx_radio_clear_tssi(struct bcm43xx_wldev *dev);
 
-u8 bcm43xx_radio_aci_detect(struct bcm43xx_private *bcm, u8 channel);
-u8 bcm43xx_radio_aci_scan(struct bcm43xx_private *bcm);
+u8 bcm43xx_radio_aci_detect(struct bcm43xx_wldev *dev, u8 channel);
+u8 bcm43xx_radio_aci_scan(struct bcm43xx_wldev *dev);
 
-int bcm43xx_radio_set_interference_mitigation(struct bcm43xx_private *bcm, int mode);
+int bcm43xx_radio_set_interference_mitigation(struct bcm43xx_wldev *dev, int mode);
 
-void bcm43xx_calc_nrssi_slope(struct bcm43xx_private *bcm);
-void bcm43xx_calc_nrssi_threshold(struct bcm43xx_private *bcm);
-s16 bcm43xx_nrssi_hw_read(struct bcm43xx_private *bcm, u16 offset);
-void bcm43xx_nrssi_hw_write(struct bcm43xx_private *bcm, u16 offset, s16 val);
-void bcm43xx_nrssi_hw_update(struct bcm43xx_private *bcm, u16 val);
-void bcm43xx_nrssi_mem_update(struct bcm43xx_private *bcm);
+void bcm43xx_calc_nrssi_slope(struct bcm43xx_wldev *dev);
+void bcm43xx_calc_nrssi_threshold(struct bcm43xx_wldev *dev);
+s16 bcm43xx_nrssi_hw_read(struct bcm43xx_wldev *dev, u16 offset);
+void bcm43xx_nrssi_hw_write(struct bcm43xx_wldev *dev, u16 offset, s16 val);
+void bcm43xx_nrssi_hw_update(struct bcm43xx_wldev *dev, u16 val);
+void bcm43xx_nrssi_mem_update(struct bcm43xx_wldev *dev);
 
-void bcm43xx_radio_set_tx_iq(struct bcm43xx_private *bcm);
-u16 bcm43xx_radio_calibrationvalue(struct bcm43xx_private *bcm);
+void bcm43xx_radio_set_tx_iq(struct bcm43xx_wldev *dev);
+u16 bcm43xx_radio_calibrationvalue(struct bcm43xx_wldev *dev);
 
 
 #endif /* BCM43xx_PHY_H_ */

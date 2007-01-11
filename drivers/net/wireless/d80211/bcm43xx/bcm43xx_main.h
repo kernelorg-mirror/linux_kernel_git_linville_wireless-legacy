@@ -59,10 +59,10 @@ u8 bcm43xx_freq_to_channel_bg(int freq)
 	return channel;
 }
 static inline
-u8 bcm43xx_freq_to_channel(struct bcm43xx_private *bcm,
+u8 bcm43xx_freq_to_channel(struct bcm43xx_wldev *dev,
 			   int freq)
 {
-	if (bcm43xx_current_phy(bcm)->type == BCM43xx_PHYTYPE_A)
+	if (dev->phy.type == BCM43xx_PHYTYPE_A)
 		return bcm43xx_freq_to_channel_a(freq);
 	return bcm43xx_freq_to_channel_bg(freq);
 }
@@ -86,10 +86,10 @@ int bcm43xx_channel_to_freq_bg(u8 channel)
 	return freq;
 }
 static inline
-int bcm43xx_channel_to_freq(struct bcm43xx_private *bcm,
+int bcm43xx_channel_to_freq(struct bcm43xx_wldev *dev,
 			    u8 channel)
 {
-	if (bcm43xx_current_phy(bcm)->type == BCM43xx_PHYTYPE_A)
+	if (dev->phy.type == BCM43xx_PHYTYPE_A)
 		return bcm43xx_channel_to_freq_a(channel);
 	return bcm43xx_channel_to_freq_bg(channel);
 }
@@ -109,36 +109,34 @@ int bcm43xx_is_ofdm_rate(int rate)
 	return !bcm43xx_is_cck_rate(rate);
 }
 
-void bcm43xx_tsf_read(struct bcm43xx_private *bcm, u64 *tsf);
-void bcm43xx_tsf_write(struct bcm43xx_private *bcm, u64 tsf);
+void bcm43xx_tsf_read(struct bcm43xx_wldev *dev, u64 *tsf);
+void bcm43xx_tsf_write(struct bcm43xx_wldev *dev, u64 tsf);
 
-void bcm43xx_set_iwmode(struct bcm43xx_private *bcm,
+void bcm43xx_set_iwmode(struct bcm43xx_wldev *dev,
 			int iw_mode);
 
-u32 bcm43xx_shm_read32(struct bcm43xx_private *bcm,
+u32 bcm43xx_shm_read32(struct bcm43xx_wldev *dev,
 		       u16 routing, u16 offset);
-u16 bcm43xx_shm_read16(struct bcm43xx_private *bcm,
+u16 bcm43xx_shm_read16(struct bcm43xx_wldev *dev,
 		       u16 routing, u16 offset);
-void bcm43xx_shm_write32(struct bcm43xx_private *bcm,
+void bcm43xx_shm_write32(struct bcm43xx_wldev *dev,
 			 u16 routing, u16 offset,
 			 u32 value);
-void bcm43xx_shm_write16(struct bcm43xx_private *bcm,
+void bcm43xx_shm_write16(struct bcm43xx_wldev *dev,
 			 u16 routing, u16 offset,
 			 u16 value);
 
-u32 bcm43xx_hf_read(struct bcm43xx_private *bcm);
-void bcm43xx_hf_write(struct bcm43xx_private *bcm, u32 value);
+u32 bcm43xx_hf_read(struct bcm43xx_wldev *dev);
+void bcm43xx_hf_write(struct bcm43xx_wldev *dev, u32 value);
 
-void bcm43xx_dummy_transmission(struct bcm43xx_private *bcm);
+void bcm43xx_dummy_transmission(struct bcm43xx_wldev *dev);
 
-int bcm43xx_select_wireless_core(struct bcm43xx_private *bcm,
+int bcm43xx_select_wireless_core(struct bcm43xx_wldev *dev,
 				 int phytype);
 
-void bcm43xx_wireless_core_reset(struct bcm43xx_private *bcm, int connect_phy);
+void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev);
+void bcm43xx_mac_enable(struct bcm43xx_wldev *dev);
 
-void bcm43xx_mac_suspend(struct bcm43xx_private *bcm);
-void bcm43xx_mac_enable(struct bcm43xx_private *bcm);
-
-void bcm43xx_controller_restart(struct bcm43xx_private *bcm, const char *reason);
+void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason);
 
 #endif /* BCM43xx_MAIN_H_ */

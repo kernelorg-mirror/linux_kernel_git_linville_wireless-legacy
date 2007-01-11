@@ -80,7 +80,7 @@ static void tx_data(struct bcm43xx_pioqueue *queue,
 		    const u8 *packet,
 		    unsigned int octets)
 {
-	struct bcm43xx_phy *phy = bcm43xx_current_phy(queue->bcm);
+	struct bcm43xx_phy *phy = &queue->dev->phy;
 	u16 data;
 	unsigned int i = 0;
 
@@ -149,11 +149,11 @@ static u16 generate_cookie(struct bcm43xx_pioqueue *queue,
 }
 
 static
-struct bcm43xx_pioqueue * parse_cookie(struct bcm43xx_private *bcm,
+struct bcm43xx_pioqueue * parse_cookie(struct bcm43xx_wldev *dev,
 				       u16 cookie,
 				       struct bcm43xx_pio_txpacket **packet)
 {
-	struct bcm43xx_pio *pio = bcm43xx_current_pio(bcm);
+	struct bcm43xx_pio *pio = &dev->pio;
 	struct bcm43xx_pioqueue *queue = NULL;
 	int packetindex;
 
@@ -194,7 +194,7 @@ static void pio_tx_write_fragment(struct bcm43xx_pioqueue *queue,
 	u8 *txhdr = NULL;
 	unsigned int octets;
 
-	switch (bcm43xx_current_phy(queue->bcm)->fw) {
+	switch (queue->dev->phy.fw) {
 	case BCM43xx_FW_3:
 		txhdr = (u8 *)(&txhdr_data.txhdr_fw3);
 		break;
@@ -206,7 +206,7 @@ static void pio_tx_write_fragment(struct bcm43xx_pioqueue *queue,
 	}
 
 	assert(skb_shinfo(skb)->nr_frags == 0);
-	bcm43xx_generate_txhdr(queue->bcm,
+	bcm43xx_generate_txhdr(queue->dev,
 			       txhdr, skb->data, skb->len,
 			       &packet->txstat.control,
 			       generate_cookie(queue, packet));
@@ -237,7 +237,7 @@ static void free_txpacket(struct bcm43xx_pio_txpacket *packet,
 static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 {
 	struct bcm43xx_pioqueue *queue = packet->queue;
-	struct bcm43xx_phy *phy = bcm43xx_current_phy(queue->bcm);
+	struct bcm43xx_phy *phy = &queue->dev->phy;
 	struct sk_buff *skb = packet->skb;
 	u16 octets;
 
@@ -279,13 +279,13 @@ static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 static void tx_tasklet(unsigned long d)
 {
 	struct bcm43xx_pioqueue *queue = (struct bcm43xx_pioqueue *)d;
-	struct bcm43xx_private *bcm = queue->bcm;
+	struct bcm43xx_wldev *dev = queue->dev;
 	unsigned long flags;
 	struct bcm43xx_pio_txpacket *packet, *tmp_packet;
 	int err;
 	u16 txctl;
 
-	spin_lock_irqsave(&bcm->irq_lock, flags);
+	spin_lock_irqsave(&dev->wl->irq_lock, flags);
 	if (queue->tx_frozen)
 		goto out_unlock;
 	txctl = bcm43xx_pio_read(queue, BCM43xx_PIO_TXCTL);
@@ -305,7 +305,7 @@ static void tx_tasklet(unsigned long d)
 			break;
 	}
 out_unlock:
-	spin_unlock_irqrestore(&bcm->irq_lock, flags);
+	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 }
 
 static void setup_txqueues(struct bcm43xx_pioqueue *queue)
@@ -325,7 +325,7 @@ static void setup_txqueues(struct bcm43xx_pioqueue *queue)
 }
 
 static
-struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_private *bcm,
+struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_wldev *dev,
 						 u16 pio_mmio_base)
 {
 	struct bcm43xx_pioqueue *queue;
@@ -336,9 +336,9 @@ struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_private *bcm,
 	if (!queue)
 		goto out;
 
-	queue->bcm = bcm;
+	queue->dev = dev;
 	queue->mmio_base = pio_mmio_base;
-	queue->need_workarounds = (bcm->wlcore->rev < 3);
+	queue->need_workarounds = (dev->dev->id.revision < 3);
 
 	INIT_LIST_HEAD(&queue->txfree);
 	INIT_LIST_HEAD(&queue->txqueue);
@@ -346,11 +346,11 @@ struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_private *bcm,
 	tasklet_init(&queue->txtask, tx_tasklet,
 		     (unsigned long)queue);
 
-	value = bcm43xx_read32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD);
+	value = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
 	value &= ~BCM43xx_SBF_XFER_REG_BYTESWAP;
-	bcm43xx_write32(bcm->wlcore, BCM43xx_MMIO_STATUS_BITFIELD, value);
+	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, value);
 
-	qsize = bcm43xx_read16(bcm->wlcore, queue->mmio_base + BCM43xx_PIO_TXQBUFSIZE);
+	qsize = bcm43xx_read16(dev, queue->mmio_base + BCM43xx_PIO_TXQBUFSIZE);
 	if (qsize == 0) {
 		printk(KERN_ERR PFX "ERROR: This card does not support PIO "
 				    "operation mode. Please use DMA mode "
@@ -397,13 +397,13 @@ static void bcm43xx_destroy_pioqueue(struct bcm43xx_pioqueue *queue)
 	kfree(queue);
 }
 
-void bcm43xx_pio_free(struct bcm43xx_private *bcm)
+void bcm43xx_pio_free(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_pio *pio;
 
-	if (!bcm43xx_using_pio(bcm))
+	if (!bcm43xx_using_pio(dev))
 		return;
-	pio = bcm43xx_current_pio(bcm);
+	pio = &dev->pio;
 
 	bcm43xx_destroy_pioqueue(pio->queue3);
 	pio->queue3 = NULL;
@@ -415,34 +415,34 @@ void bcm43xx_pio_free(struct bcm43xx_private *bcm)
 	pio->queue0 = NULL;
 }
 
-int bcm43xx_pio_init(struct bcm43xx_private *bcm)
+int bcm43xx_pio_init(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_pio *pio = bcm43xx_current_pio(bcm);
+	struct bcm43xx_pio *pio = &dev->pio;
 	struct bcm43xx_pioqueue *queue;
 	int err = -ENOMEM;
 
-	queue = bcm43xx_setup_pioqueue(bcm, BCM43xx_MMIO_PIO1_BASE);
+	queue = bcm43xx_setup_pioqueue(dev, BCM43xx_MMIO_PIO1_BASE);
 	if (!queue)
 		goto out;
 	pio->queue0 = queue;
 
-	queue = bcm43xx_setup_pioqueue(bcm, BCM43xx_MMIO_PIO2_BASE);
+	queue = bcm43xx_setup_pioqueue(dev, BCM43xx_MMIO_PIO2_BASE);
 	if (!queue)
 		goto err_destroy0;
 	pio->queue1 = queue;
 
-	queue = bcm43xx_setup_pioqueue(bcm, BCM43xx_MMIO_PIO3_BASE);
+	queue = bcm43xx_setup_pioqueue(dev, BCM43xx_MMIO_PIO3_BASE);
 	if (!queue)
 		goto err_destroy1;
 	pio->queue2 = queue;
 
-	queue = bcm43xx_setup_pioqueue(bcm, BCM43xx_MMIO_PIO4_BASE);
+	queue = bcm43xx_setup_pioqueue(dev, BCM43xx_MMIO_PIO4_BASE);
 	if (!queue)
 		goto err_destroy2;
 	pio->queue3 = queue;
 
-	if (bcm->wlcore->rev < 3)
-		bcm->irq_savedstate |= BCM43xx_IRQ_PIO_WORKAROUND;
+	if (dev->dev->id.revision < 3)
+		dev->irq_savedstate |= BCM43xx_IRQ_PIO_WORKAROUND;
 
 	dprintk(KERN_INFO PFX "PIO initialized\n");
 	err = 0;
@@ -461,11 +461,11 @@ err_destroy0:
 	goto out;
 }
 
-int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
+int bcm43xx_pio_tx(struct bcm43xx_wldev *dev,
 		   struct sk_buff *skb,
 		   struct ieee80211_tx_control *ctl)
 {
-	struct bcm43xx_pioqueue *queue = bcm43xx_current_pio(bcm)->queue1;
+	struct bcm43xx_pioqueue *queue = dev->pio.queue1;
 	struct bcm43xx_pio_txpacket *packet;
 
 	assert(!queue->tx_suspended);
@@ -487,14 +487,14 @@ int bcm43xx_pio_tx(struct bcm43xx_private *bcm,
 	return 0;
 }
 
-void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
+void bcm43xx_pio_handle_txstatus(struct bcm43xx_wldev *dev,
 				 const struct bcm43xx_txstatus *status)
 {
-	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_pioqueue *queue;
 	struct bcm43xx_pio_txpacket *packet;
 
-	queue = parse_cookie(bcm, status->cookie, &packet);
+	queue = parse_cookie(dev, status->cookie, &packet);
 	assert(queue);
 
 	queue->tx_devq_packets--;
@@ -503,7 +503,7 @@ void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
 	if (status->acked)
 		packet->txstat.flags |= IEEE80211_TX_STATUS_ACK;
 	packet->txstat.retry_count = status->frame_count - 1;
-	ieee80211_tx_status_irqsafe(bcm->ieee, packet->skb,
+	ieee80211_tx_status_irqsafe(dev->wl->hw, packet->skb,
 				    &(packet->txstat));
 	packet->skb = NULL;
 
@@ -515,10 +515,10 @@ void bcm43xx_pio_handle_txstatus(struct bcm43xx_private *bcm,
 		tasklet_schedule(&queue->txtask);
 }
 
-void bcm43xx_pio_get_tx_stats(struct bcm43xx_private *bcm,
+void bcm43xx_pio_get_tx_stats(struct bcm43xx_wldev *dev,
 			      struct ieee80211_tx_queue_stats *stats)
 {
-	struct bcm43xx_pio *pio = bcm43xx_current_pio(bcm);
+	struct bcm43xx_pio *pio = &dev->pio;
 	struct bcm43xx_pioqueue *queue;
 	struct ieee80211_tx_queue_stats_data *data;
 
@@ -602,7 +602,7 @@ data_ready:
 		struct bcm43xx_hwtxstatus *hw;
 
 		hw = (struct bcm43xx_hwtxstatus *)(preamble + 1);
-		bcm43xx_handle_hwtxstatus(queue->bcm, hw);
+		bcm43xx_handle_hwtxstatus(queue->dev, hw);
 
 		return;
 	}
@@ -631,12 +631,12 @@ data_ready:
 			skb->data[0] = (tmp & 0xFF00) >> 8;
 #endif
 	}
-	bcm43xx_rx(queue->bcm, skb, rxhdr);
+	bcm43xx_rx(queue->dev, skb, rxhdr);
 }
 
 void bcm43xx_pio_tx_suspend(struct bcm43xx_pioqueue *queue)
 {
-	bcm43xx_power_saving_ctl_bits(queue->bcm, -1, 1);
+	bcm43xx_power_saving_ctl_bits(queue->dev, -1, 1);
 	bcm43xx_pio_write(queue, BCM43xx_PIO_TXCTL,
 			  bcm43xx_pio_read(queue, BCM43xx_PIO_TXCTL)
 			  | BCM43xx_PIO_TXCTL_SUSPEND);
@@ -647,28 +647,28 @@ void bcm43xx_pio_tx_resume(struct bcm43xx_pioqueue *queue)
 	bcm43xx_pio_write(queue, BCM43xx_PIO_TXCTL,
 			  bcm43xx_pio_read(queue, BCM43xx_PIO_TXCTL)
 			  & ~BCM43xx_PIO_TXCTL_SUSPEND);
-	bcm43xx_power_saving_ctl_bits(queue->bcm, -1, -1);
+	bcm43xx_power_saving_ctl_bits(queue->dev, -1, -1);
 	tasklet_schedule(&queue->txtask);
 }
 
-void bcm43xx_pio_freeze_txqueues(struct bcm43xx_private *bcm)
+void bcm43xx_pio_freeze_txqueues(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_pio *pio;
 
-	assert(bcm43xx_using_pio(bcm));
-	pio = bcm43xx_current_pio(bcm);
+	assert(bcm43xx_using_pio(dev));
+	pio = &dev->pio;
 	pio->queue0->tx_frozen = 1;
 	pio->queue1->tx_frozen = 1;
 	pio->queue2->tx_frozen = 1;
 	pio->queue3->tx_frozen = 1;
 }
 
-void bcm43xx_pio_thaw_txqueues(struct bcm43xx_private *bcm)
+void bcm43xx_pio_thaw_txqueues(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_pio *pio;
 
-	assert(bcm43xx_using_pio(bcm));
-	pio = bcm43xx_current_pio(bcm);
+	assert(bcm43xx_using_pio(dev));
+	pio = &dev->pio;
 	pio->queue0->tx_frozen = 0;
 	pio->queue1->tx_frozen = 0;
 	pio->queue2->tx_frozen = 0;

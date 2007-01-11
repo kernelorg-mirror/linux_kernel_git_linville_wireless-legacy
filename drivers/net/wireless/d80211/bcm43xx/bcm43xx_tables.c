@@ -327,50 +327,50 @@ static inline void assert_sizes(void)
 }
 
 
-u16 bcm43xx_ofdmtab_read16(struct bcm43xx_private *bcm, u16 table, u16 offset)
+u16 bcm43xx_ofdmtab_read16(struct bcm43xx_wldev *dev, u16 table, u16 offset)
 {
 	assert_sizes();
 
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_OTABLECTL, table + offset);
-	return bcm43xx_phy_read(bcm, BCM43xx_PHY_OTABLEI);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_OTABLECTL, table + offset);
+	return bcm43xx_phy_read(dev, BCM43xx_PHY_OTABLEI);
 }
 
-void bcm43xx_ofdmtab_write16(struct bcm43xx_private *bcm, u16 table,
+void bcm43xx_ofdmtab_write16(struct bcm43xx_wldev *dev, u16 table,
 			     u16 offset, u16 value)
 {
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_OTABLECTL, table + offset);
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_OTABLEI, value);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_OTABLECTL, table + offset);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_OTABLEI, value);
 }
 
-u32 bcm43xx_ofdmtab_read32(struct bcm43xx_private *bcm, u16 table, u16 offset)
+u32 bcm43xx_ofdmtab_read32(struct bcm43xx_wldev *dev, u16 table, u16 offset)
 {
 	u32 ret;
 
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_OTABLECTL, table + offset);
-	ret = bcm43xx_phy_read(bcm, BCM43xx_PHY_OTABLEQ);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_OTABLECTL, table + offset);
+	ret = bcm43xx_phy_read(dev, BCM43xx_PHY_OTABLEQ);
 	ret <<= 16;
-	ret |= bcm43xx_phy_read(bcm, BCM43xx_PHY_OTABLEI);
+	ret |= bcm43xx_phy_read(dev, BCM43xx_PHY_OTABLEI);
 
 	return ret;
 }
 
-void bcm43xx_ofdmtab_write32(struct bcm43xx_private *bcm, u16 table,
+void bcm43xx_ofdmtab_write32(struct bcm43xx_wldev *dev, u16 table,
 			     u16 offset, u32 value)
 {
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_OTABLECTL, table + offset);
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_OTABLEI, value);
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_OTABLEQ, (value >> 16));
+	bcm43xx_phy_write(dev, BCM43xx_PHY_OTABLECTL, table + offset);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_OTABLEI, value);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_OTABLEQ, (value >> 16));
 }
 
-u16 bcm43xx_gtab_read(struct bcm43xx_private *bcm, u16 table, u16 offset)
+u16 bcm43xx_gtab_read(struct bcm43xx_wldev *dev, u16 table, u16 offset)
 {
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_GTABCTL, table + offset);
-	return bcm43xx_phy_read(bcm, BCM43xx_PHY_GTABDATA);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_GTABCTL, table + offset);
+	return bcm43xx_phy_read(dev, BCM43xx_PHY_GTABDATA);
 }
 
-void bcm43xx_gtab_write(struct bcm43xx_private *bcm, u16 table,
+void bcm43xx_gtab_write(struct bcm43xx_wldev *dev, u16 table,
 			u16 offset, u16 value)
 {
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_GTABCTL, table + offset);
-	bcm43xx_phy_write(bcm, BCM43xx_PHY_GTABDATA, value);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_GTABCTL, table + offset);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_GTABDATA, value);
 }

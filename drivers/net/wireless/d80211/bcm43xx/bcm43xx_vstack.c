@@ -46,7 +46,7 @@ void bcm43xx_vstack_cleanup(struct bcm43xx_vstack *stack)
 	stack->top = 0;
 }
 
-int bcm43xx_vstack_alloc(struct bcm43xx_private *bcm,
+int bcm43xx_vstack_alloc(struct bcm43xx_wldev *dev,
 			 struct bcm43xx_vstack *stack,
 			 u8 size,
 			 gfp_t gfp_flags)
@@ -58,7 +58,7 @@ int bcm43xx_vstack_alloc(struct bcm43xx_private *bcm,
 		return -ENOMEM;
 	assert(size <= 254);
 	stack->nr_items = size;
-	stack->bcm = bcm;
+	stack->dev = dev;
 	bcm43xx_vstack_cleanup(stack);
 
 	return 0;
@@ -126,7 +126,7 @@ void bcm43xx_phy_stacksave(struct bcm43xx_vstack *stack,
 {
 	u16 v;
 
-	v = bcm43xx_phy_read(stack->bcm, offset);
+	v = bcm43xx_phy_read(stack->dev, offset);
 	bcm43xx_vstack_save(stack, BCM43xx_VSTACK_PHY,
 			    offset, v);
 }
@@ -138,7 +138,7 @@ void bcm43xx_phy_stackrestore(struct bcm43xx_vstack *stack,
 
 	v = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_PHY,
 				   offset);
-	bcm43xx_phy_write(stack->bcm, offset, v);
+	bcm43xx_phy_write(stack->dev, offset, v);
 }
 
 void bcm43xx_radio_stacksave(struct bcm43xx_vstack *stack,
@@ -146,7 +146,7 @@ void bcm43xx_radio_stacksave(struct bcm43xx_vstack *stack,
 {
 	u16 v;
 
-	v = bcm43xx_radio_read16(stack->bcm, offset);
+	v = bcm43xx_radio_read16(stack->dev, offset);
 	bcm43xx_vstack_save(stack, BCM43xx_VSTACK_RADIO,
 			    offset, v);
 }
@@ -158,7 +158,7 @@ void bcm43xx_radio_stackrestore(struct bcm43xx_vstack *stack,
 
 	v = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_RADIO,
 				   offset);
-	bcm43xx_radio_write16(stack->bcm, offset, v);
+	bcm43xx_radio_write16(stack->dev, offset, v);
 }
 
 void bcm43xx_ilt_stacksave(struct bcm43xx_vstack *stack,
@@ -166,7 +166,7 @@ void bcm43xx_ilt_stacksave(struct bcm43xx_vstack *stack,
 {
 	u16 v;
 
-	v = bcm43xx_ofdmtab_read16(stack->bcm, offset, 0);
+	v = bcm43xx_ofdmtab_read16(stack->dev, offset, 0);
 	bcm43xx_vstack_save(stack, BCM43xx_VSTACK_ILT,
 			    offset, v);
 }
@@ -178,7 +178,7 @@ void bcm43xx_ilt_stackrestore(struct bcm43xx_vstack *stack,
 
 	v = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_ILT,
 				   offset);
-	bcm43xx_ofdmtab_write16(stack->bcm, offset, 0, v);
+	bcm43xx_ofdmtab_write16(stack->dev, offset, 0, v);
 }
 
 void bcm43xx_mmio_stacksave(struct bcm43xx_vstack *stack,
@@ -186,7 +186,7 @@ void bcm43xx_mmio_stacksave(struct bcm43xx_vstack *stack,
 {
 	u16 v;
 
-	v = bcm43xx_read16(stack->bcm->wlcore, offset);
+	v = bcm43xx_read16(stack->dev, offset);
 	bcm43xx_vstack_save(stack, BCM43xx_VSTACK_MMIO,
 			    offset, v);
 }
@@ -198,5 +198,5 @@ void bcm43xx_mmio_stackrestore(struct bcm43xx_vstack *stack,
 
 	v = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_MMIO,
 				   offset);
-	bcm43xx_write16(stack->bcm->wlcore, offset, v);
+	bcm43xx_write16(stack->dev, offset, v);
 }

@@ -274,14 +274,14 @@ assert(dur);
 		*flags |= BCM43xx_TXHDRFLAG_RTSCTSFALLBACK_OFDM;
 }
 
-static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
+static void generate_txhdr_fw3(struct bcm43xx_wldev *dev,
 			       struct bcm43xx_txhdr_fw3 *txhdr,
 			       const unsigned char *fragment_data,
 			       unsigned int fragment_len,
 			       const struct ieee80211_tx_control *txctl,
 			       u16 cookie)
 {
-	const struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
+	const struct bcm43xx_phy *phy = &dev->phy;
 	const struct ieee80211_hdr *wireless_header = (const struct ieee80211_hdr *)fragment_data;
 	u16 fctl = le16_to_cpu(wireless_header->frame_control);
 	u8 bitrate;
@@ -325,7 +325,7 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 	/* Set the CONTROL field */
 	if (ofdm_modulation)
 		control |= BCM43xx_TXHDRCTL_OFDM;
-	if (bcm->short_preamble)
+	if (dev->short_preamble)
 		control |= BCM43xx_TXHDRCTL_SHORT_PREAMBLE;
 	switch (txctl->antenna_sel) {
 	case 0:
@@ -372,14 +372,14 @@ static void generate_txhdr_fw3(struct bcm43xx_private *bcm,
 	txhdr->wsec_rate = cpu_to_le16(wsec_rate);
 }
 
-static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
+static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 			       struct bcm43xx_txhdr_fw4 *txhdr,
 			       const unsigned char *fragment_data,
 			       unsigned int fragment_len,
 			       const struct ieee80211_tx_control *txctl,
 			       u16 cookie)
 {
-	const struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
+	const struct bcm43xx_phy *phy = &dev->phy;
 	const struct ieee80211_hdr *wlhdr = (const struct ieee80211_hdr *)fragment_data;
 	int use_encryption = ((!(txctl->flags & IEEE80211_TXCTL_DO_NOT_ENCRYPT)) &&
 			      (txctl->key_idx >= 0));
@@ -414,8 +414,8 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 		int wlhdr_len;
 		size_t iv_len;
 
-		assert(key_idx < bcm->max_nr_keys);
-		key = &(bcm->key[key_idx]);
+		assert(key_idx < dev->max_nr_keys);
+		key = &(dev->key[key_idx]);
 
 		if (key->enabled) {
 			/* Hardware appends ICV. */
@@ -454,7 +454,7 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 	/* PHY TX Control word */
 	if (rate_ofdm)
 		phy_ctl |= BCM43xx_TX4_PHY_OFDM;
-	if (bcm->short_preamble)
+	if (dev->short_preamble)
 		phy_ctl |= BCM43xx_TX4_PHY_SHORTPRMBL;
 	switch (txctl->antenna_sel) {
 	case 0:
@@ -494,23 +494,23 @@ static void generate_txhdr_fw4(struct bcm43xx_private *bcm,
 	txhdr->extra_ft = extra_ft;
 }
 
-void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
+void bcm43xx_generate_txhdr(struct bcm43xx_wldev *dev,
 			    u8 *txhdr,
 			    const unsigned char *fragment_data,
 			    unsigned int fragment_len,
 			    const struct ieee80211_tx_control *txctl,
 			    u16 cookie)
 {
-	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = &dev->phy;
 
 	switch (phy->fw) {
 	case BCM43xx_FW_3:
-		generate_txhdr_fw3(bcm, (struct bcm43xx_txhdr_fw3 *)txhdr,
+		generate_txhdr_fw3(dev, (struct bcm43xx_txhdr_fw3 *)txhdr,
 				   fragment_data, fragment_len,
 				   txctl, cookie);
 		break;
 	case BCM43xx_FW_4:
-		generate_txhdr_fw4(bcm, (struct bcm43xx_txhdr_fw4 *)txhdr,
+		generate_txhdr_fw4(dev, (struct bcm43xx_txhdr_fw4 *)txhdr,
 				   fragment_data, fragment_len,
 				   txctl, cookie);
 		break;
@@ -519,11 +519,11 @@ void bcm43xx_generate_txhdr(struct bcm43xx_private *bcm,
 	}
 }
 
-static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
+static s8 bcm43xx_rssi_postprocess(struct bcm43xx_wldev *dev,
 				   u8 in_rssi, int ofdm,
 				   int adjust_2053, int adjust_2050)
 {
-	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = &dev->phy;
 	s32 tmp;
 
 	switch (phy->radio_ver) {
@@ -539,7 +539,7 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 			else
 				tmp -= 3;
 		} else {
-			if (bcm->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI) {
+			if (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI) {
 				if (in_rssi > 63)
 					in_rssi = 63;
 				tmp = phy->nrssi_lt[in_rssi];
@@ -581,23 +581,23 @@ static s8 bcm43xx_rssi_postprocess(struct bcm43xx_private *bcm,
 
 //TODO
 #if 0
-static s8 bcm43xx_rssinoise_postprocess(struct bcm43xx_private *bcm,
+static s8 bcm43xx_rssinoise_postprocess(struct bcm43xx_wldev *dev,
 					u8 in_rssi)
 {
-	struct bcm43xx_phy *phy = bcm43xx_current_phy(bcm);
+	struct bcm43xx_phy *phy = &dev->phy;
 	s8 ret;
 
 	if (phy->type == BCM43xx_PHYTYPE_A) {
 		//TODO: Incomplete specs.
 		ret = 0;
 	} else
-		ret = bcm43xx_rssi_postprocess(bcm, in_rssi, 0, 1, 1);
+		ret = bcm43xx_rssi_postprocess(dev, in_rssi, 0, 1, 1);
 
 	return ret;
 }
 #endif
 
-void bcm43xx_rx(struct bcm43xx_private *bcm,
+void bcm43xx_rx(struct bcm43xx_wldev *dev,
 		struct sk_buff *skb,
 		const void *_rxhdr)
 {
@@ -614,7 +614,7 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 	memset(&status, 0, sizeof(status));
 
 	/* Get metadata about the frame from the header. */
-	switch (bcm43xx_current_phy(bcm)->fw) {
+	switch (dev->phy.fw) {
 	case BCM43xx_FW_3: {
 		const struct bcm43xx_rxhdr_fw3 *rxhdr = _rxhdr;
 
@@ -643,7 +643,7 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 	}
 
 	if (macstat & BCM43xx_RX_MAC_FCSERR)
-		bcm->ieee_stats.dot11FCSErrorCount++;
+		dev->wl->ieee_stats.dot11FCSErrorCount++;
 
 	/* Skip PLCP and padding */
 	padding = (macstat & BCM43xx_RX_MAC_PADDING) ? 2 : 0;
@@ -668,9 +668,9 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 		 * key index, but the ucode passed it slightly different.
 		 */
 		keyidx += 4;
-		assert((keyidx >= 4) && (keyidx < bcm->max_nr_keys));
+		assert((keyidx >= 4) && (keyidx < dev->max_nr_keys));
 
-		if (bcm->key[keyidx].algorithm != BCM43xx_SEC_ALGO_NONE) {
+		if (dev->key[keyidx].algorithm != BCM43xx_SEC_ALGO_NONE) {
 			/* Remove PROTECTED flag to mark it as decrypted. */
 			assert(fctl & IEEE80211_FCTL_PROTECTED);
 			fctl &= ~IEEE80211_FCTL_PROTECTED;
@@ -698,11 +698,11 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 		}
 	}
 
-	status.signal = bcm43xx_rssi_postprocess(bcm, jssi,
+	status.signal = bcm43xx_rssi_postprocess(dev, jssi,
 					      (phystat0 & BCM43xx_RX_PHYST0_OFDM),
 					      (phystat0 & BCM43xx_RX_PHYST0_GAINCTL),
 					      (phystat3 & BCM43xx_RX_PHYST3_TRSTATE));
-	status.noise = bcm->stats.link_noise;
+	status.noise = dev->stats.link_noise;
 	status.ssi = jssi;
 	if (phystat0 & BCM43xx_RX_PHYST0_OFDM)
 		status.rate = bcm43xx_plcp_get_bitrate_ofdm(plcp);
@@ -732,34 +732,34 @@ void bcm43xx_rx(struct bcm43xx_private *bcm,
 		assert(0);
 	}
 
-	bcm->stats.last_rx = jiffies;
-	ieee80211_rx_irqsafe(bcm->ieee, skb, &status);
+	dev->stats.last_rx = jiffies;
+	ieee80211_rx_irqsafe(dev->wl->hw, skb, &status);
 }
 
-void bcm43xx_handle_txstatus(struct bcm43xx_private *bcm,
+void bcm43xx_handle_txstatus(struct bcm43xx_wldev *dev,
 			     const struct bcm43xx_txstatus *status)
 {
-	bcm43xx_debugfs_log_txstat(bcm, status);
+	bcm43xx_debugfs_log_txstat(dev, status);
 
 	if (status->intermediate)
 		return;
 	if (!status->acked)
-		bcm->ieee_stats.dot11ACKFailureCount++;
+		dev->wl->ieee_stats.dot11ACKFailureCount++;
 	if (status->rts_count) {
 		if (status->rts_count == 0xF) //FIXME
-			bcm->ieee_stats.dot11RTSFailureCount++;
+			dev->wl->ieee_stats.dot11RTSFailureCount++;
 		else
-			bcm->ieee_stats.dot11RTSSuccessCount++;
+			dev->wl->ieee_stats.dot11RTSSuccessCount++;
 	}
 
-	if (bcm43xx_using_pio(bcm))
-		bcm43xx_pio_handle_txstatus(bcm, status);
+	if (bcm43xx_using_pio(dev))
+		bcm43xx_pio_handle_txstatus(dev, status);
 	else
-		bcm43xx_dma_handle_txstatus(bcm, status);
+		bcm43xx_dma_handle_txstatus(dev, status);
 }
 
 /* Handle TX status report as received through DMA/PIO queues */
-void bcm43xx_handle_hwtxstatus(struct bcm43xx_private *bcm,
+void bcm43xx_handle_hwtxstatus(struct bcm43xx_wldev *dev,
 			       const struct bcm43xx_hwtxstatus *hw)
 {
 	struct bcm43xx_txstatus status;
@@ -778,5 +778,5 @@ void bcm43xx_handle_hwtxstatus(struct bcm43xx_private *bcm,
 	status.for_ampdu = !!(tmp & 0x20);
 	status.acked = !!(tmp & 0x02);
 
-	bcm43xx_handle_txstatus(bcm, &status);
+	bcm43xx_handle_txstatus(dev, &status);
 }
