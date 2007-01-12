@@ -532,7 +532,7 @@ struct bcm43xx_phy {
 	u16 radio_ver;		/* Radio version */
 	u8 radio_rev;		/* Radio revision */
 
-	u8 connected:1;		/* PHY is connected */
+	u8 connected:1;		/* PHY is connected FIXME kill this flag as it's buggy. */
 	u8 calibrated:1;	/* PHY is calibrated */
 	u8 radio_on:1;		/* Radio switched on/off */
 	u8 locked:1;		/* Only used in bcm43xx_phy_{un}lock() */
