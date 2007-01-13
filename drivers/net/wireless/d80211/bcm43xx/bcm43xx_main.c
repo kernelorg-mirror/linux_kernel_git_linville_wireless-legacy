@@ -3230,9 +3230,6 @@ static int bcm43xx_add_interface(struct ieee80211_hw *hw,
 	case IEEE80211_IF_TYPE_MNTR:
 		wl->monitor++;
 		break;
-	case IEEE80211_IF_TYPE_AP:
-		bcm43xx_refresh_templates(dev, NULL);
-		/* fallthrough */
 	default:
 		wl->operating = 1;
 		wl->if_id = conf->if_id;
