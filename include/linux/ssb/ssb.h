@@ -304,18 +304,11 @@ void ssb_device_disable(struct ssb_device *dev, u32 core_specific_flags);
 
 /* Translation (routing) bits that need to be ORed to DMA
  * addresses before they are given to a device. */
-static inline u32 ssb_dma_translation(struct ssb_device *dev)
-{
-	switch(dev->bus->bustype) {
-	case SSB_BUSTYPE_SSB:
-		return 0;
-	case SSB_BUSTYPE_PCI:
-		return SSB_PCI_DMA;
-	}
-	return 0;
-}
+extern u32 ssb_dma_translation(struct ssb_device *dev);
 #define SSB_DMA_TRANSLATION_MASK	0xC0000000
 #define SSB_DMA_TRANSLATION_SHIFT	30
+
+extern int ssb_dma_set_mask(struct ssb_device *ssb_dev, u64 mask);
 
 
 #endif /* __KERNEL__ */

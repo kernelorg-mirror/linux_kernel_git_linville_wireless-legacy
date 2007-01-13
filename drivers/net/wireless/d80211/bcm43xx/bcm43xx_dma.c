@@ -845,7 +845,6 @@ int bcm43xx_dma_init(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_dma *dma = &dev->dma;
 	struct bcm43xx_dmaring *ring;
-	struct pci_dev *pdev;
 	int err;
 	u64 dmamask;
 	int dma64 = 0;
@@ -854,22 +853,18 @@ int bcm43xx_dma_init(struct bcm43xx_wldev *dev)
 	if (dmamask == DMA_64BIT_MASK)
 		dma64 = 1;
 
-	pdev = dev->dev->bus->host_pci;
-	if (pdev) {
-		err = pci_set_dma_mask(pdev, dmamask);
-		err |= pci_set_consistent_dma_mask(pdev, dmamask);
-		if (err) {
+	err = ssb_dma_set_mask(dev->dev, dmamask);
+	if (err) {
 #ifdef BCM43XX_D80211_PIO
-			printk(KERN_WARNING PFX "DMA for this device not supported. "
-						"Falling back to PIO\n");
-			dev->__using_pio = 1;
-			return -EAGAIN;
+		printk(KERN_WARNING PFX "DMA for this device not supported. "
+					"Falling back to PIO\n");
+		dev->__using_pio = 1;
+		return -EAGAIN;
 #else
-			printk(KERN_ERR PFX "DMA for this device not supported and "
-					    "no PIO support compiled in\n");
-			return -EOPNOTSUPP;
+		printk(KERN_ERR PFX "DMA for this device not supported and "
+				    "no PIO support compiled in\n");
+		return -EOPNOTSUPP;
 #endif
-		}
 	}
 
 	err = -ENOMEM;
