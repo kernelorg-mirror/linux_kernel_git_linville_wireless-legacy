@@ -81,12 +81,6 @@ struct bcm43xx_dmadesc32 {
 #define BCM43xx_DMA32_DCTL_FRAMEEND		0x40000000
 #define BCM43xx_DMA32_DCTL_FRAMESTART		0x80000000
 
-/* Address field Routing value. */
-#define BCM43xx_DMA32_ROUTING			0xC0000000
-#define BCM43xx_DMA32_ROUTING_SHIFT		30
-#define		BCM43xx_DMA32_NOTRANS		0x00000000
-#define		BCM43xx_DMA32_CLIENTTRANS	0x40000000
-
 
 
 /*** 64-bit DMA Engine. ***/
@@ -162,12 +156,6 @@ struct bcm43xx_dmadesc64 {
 #define BCM43xx_DMA64_DCTL1_ADDREXT_MASK	0x00030000
 #define BCM43xx_DMA64_DCTL1_ADDREXT_SHIFT	16
 
-/* Address field Routing value. */
-#define BCM43xx_DMA64_ROUTING			0xC0000000
-#define BCM43xx_DMA64_ROUTING_SHIFT		30
-#define		BCM43xx_DMA64_NOTRANS		0x00000000
-#define		BCM43xx_DMA64_CLIENTTRANS	0x80000000
-
 
 
 struct bcm43xx_dmadesc_generic {
@@ -240,8 +228,6 @@ struct bcm43xx_dmaring {
 	 * This is NULL for an RX ring.
 	 */
 	u8 *txhdr_cache;
-	/* DMA Routing value. */
-	u32 routing;
 	/* (Unadjusted) DMA base bus-address of the ring memory. */
 	dma_addr_t dmabase;
 	/* Number of descriptor slots in the ring. */

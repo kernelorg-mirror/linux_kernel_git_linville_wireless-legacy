@@ -155,7 +155,6 @@ struct ssb_device {
 	struct ssb_device_id id;
 
 	u8 core_index;
-	u32 dma_routing;	//FIXME assign this! move to bus? Use helper function?
 	unsigned int irq;
 	void *drvdata;		/* Per-device data */
 	void *devtypedata;	/* Per-devicetype (eg 802.11) data */
@@ -302,7 +301,10 @@ int ssb_device_is_enabled(struct ssb_device *dev);
 void ssb_device_enable(struct ssb_device *dev, u32 core_specific_flags);
 void ssb_device_disable(struct ssb_device *dev, u32 core_specific_flags);
 
-static inline dma_addr_t ssb_dma_offset(struct ssb_device *dev)
+
+/* Translation (routing) bits that need to be ORed to DMA
+ * addresses before they are given to a device. */
+static inline u32 ssb_dma_translation(struct ssb_device *dev)
 {
 	switch(dev->bus->bustype) {
 	case SSB_BUSTYPE_SSB:
@@ -312,7 +314,8 @@ static inline dma_addr_t ssb_dma_offset(struct ssb_device *dev)
 	}
 	return 0;
 }
-
+#define SSB_DMA_TRANSLATION_MASK	0xC0000000
+#define SSB_DMA_TRANSLATION_SHIFT	30
 
 
 #endif /* __KERNEL__ */
