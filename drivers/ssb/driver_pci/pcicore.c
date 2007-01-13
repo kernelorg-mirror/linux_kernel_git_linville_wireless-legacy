@@ -76,7 +76,7 @@ static u32 get_cfgspace_addr(struct ssb_pcicore *pc,
 	} else {
 		/* Type 1 translation */
 		pcicore_write32(pc, SSB_PCICORE_SBTOPCI1,
-				SSB_PCICORE_SBTOPCI1_CFG1);
+				SSB_PCICORE_SBTOPCI_CFG1);
 		/* Calculate the address */
 		addr = SSB_PCI_CFG;
 		addr |= (bus << 16);
