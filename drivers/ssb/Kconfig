@@ -2,7 +2,7 @@ menu "Sonics Silicon Backplane"
 
 config SSB
 	tristate "Sonics Silicon Backplane support"
-	depends on PCI
+	depends on EXPERIMENTAL && PCI
 	help
 	  Support for the Sonics Silicon Backplane bus
 
@@ -18,15 +18,13 @@ config SSB_SILENT
 	  Note that you won't be able to identify problems, once
 	  messages are turned off.
 	  This might only be desired for production kernels on
-	  embedded devices.
+	  embedded devices to reduce the kernel size.
 
 	  Say n
 
 config SSB_DEBUG
 	bool "SSB debugging"
 	depends on SSB && !SSB_SILENT
-	# TODO: Default y for now, but change to n later
-	default y
 	help
 	  This turns on additional runtime checks and debugging
 	  messages. Turn this on for SSB troubleshooting.
@@ -38,22 +36,23 @@ config SSB_SERIAL
 	depends on SSB
 	# ChipCommon and ExtIf serial support routines.
 
-config SSB_DRIVER_EXTIF
-	bool "SSB Broadcom EXTIF core driver"
-	help
-	  Driver for the Sonics Silicon Backplane attached
-	  Broadcom EXTIF core
-
-	  If unsure, say n
-
 config SSB_DRIVER_MIPS
 	bool "SSB Broadcom MIPS core driver"
-	depends on SSB
+	depends on SSB && MIPS
 	select SSB_SERIAL
 	select SSB_PCICORE_HOSTMODE
 	help
 	  Driver for the Sonics Silicon Backplane attached
 	  Broadcom MIPS core
+
+	  If unsure, say n
+
+config SSB_DRIVER_EXTIF
+	bool "SSB Broadcom EXTIF core driver"
+	depends on SSB_DRIVER_MIPS
+	help
+	  Driver for the Sonics Silicon Backplane attached
+	  Broadcom EXTIF core
 
 	  If unsure, say n
 
