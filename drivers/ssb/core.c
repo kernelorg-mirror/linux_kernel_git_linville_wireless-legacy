@@ -277,6 +277,8 @@ static int ssb_bus_register(struct ssb_bus *bus,
 	err = ssb_pci_xtal(bus, SSB_GPIO_XTAL | SSB_GPIO_PLL, 1);
 	if (err)
 		goto out;
+	ssb_buses_lock();
+	bus->busnumber = nr_buses;
 	/* Scan for devices (cores) */
 	err = ssb_bus_scan(bus, baseaddr);
 	if (err)
@@ -291,8 +293,6 @@ static int ssb_bus_register(struct ssb_bus *bus,
 	ssb_mipscore_init(&bus->mipscore);
 	ssb_pcicore_init(&bus->pcicore);
 
-	ssb_buses_lock();
-	bus->busnumber = nr_buses;
 	/* Queue it for attach */
 	list_add_tail(&bus->list, &attach_queue);
 	if (!is_early_boot()) {
@@ -309,7 +309,6 @@ out:
 
 err_dequeue:
 	list_del(&bus->list);
-	ssb_buses_unlock();
 err_unmap:
 	bus->mapped_device = NULL;
 	if (bus->bustype == SSB_BUSTYPE_SSB)
@@ -318,6 +317,7 @@ err_unmap:
 		pci_iounmap(bus->host_pci, bus->mmio);
 	bus->mmio = NULL;
 err_disable_xtal:
+	ssb_buses_unlock();
 	ssb_pci_xtal(bus, SSB_GPIO_XTAL | SSB_GPIO_PLL, 0);
 	goto out;
 }
