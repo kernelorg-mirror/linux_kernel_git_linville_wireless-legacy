@@ -2,6 +2,7 @@
 #define LINUX_SSB_PCICORE_H_
 #ifdef __KERNEL__
 
+#ifdef CONFIG_SSB_DRIVER_PCICORE
 
 /* PCI core registers. */
 #define SSB_PCICORE_CTL			0x0000	/* PCI Control */
@@ -83,5 +84,25 @@ extern void ssb_pcicore_init(struct ssb_pcicore *pc);
 extern int ssb_pcicore_dev_irqvecs_enable(struct ssb_pcicore *pc,
 					  struct ssb_device *dev);
 
+
+#else /* CONFIG_SSB_DRIVER_PCICORE */
+
+
+struct ssb_pcicore {
+};
+
+static inline
+void ssb_pcicore_init(struct ssb_pcicore *pc)
+{
+}
+
+static inline
+int ssb_pcicore_dev_irqvecs_enable(struct ssb_pcicore *pc,
+				   struct ssb_device *dev)
+{
+	return 0;
+}
+
+#endif /* CONFIG_SSB_DRIVER_PCICORE */
 #endif /* __KERNEL__ */
 #endif /* LINUX_SSB_PCICORE_H_ */

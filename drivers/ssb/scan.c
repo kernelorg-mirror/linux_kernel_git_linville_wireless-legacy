@@ -304,12 +304,14 @@ int ssb_bus_scan(struct ssb_bus *bus,
 			break;
 		case SSB_DEV_PCI:
 		case SSB_DEV_PCIE:
+#ifdef CONFIG_SSB_DRIVER_PCICORE
 			if (bus->pcicore.dev) {
 				ssb_printk(KERN_WARNING PFX
 					   "WARNING: Multiple PCI(E) cores found\n");
 				break;
 			}
 			bus->pcicore.dev = dev;
+#endif /* CONFIG_SSB_DRIVER_PCICORE */
 			break;
 		default:
 			break;

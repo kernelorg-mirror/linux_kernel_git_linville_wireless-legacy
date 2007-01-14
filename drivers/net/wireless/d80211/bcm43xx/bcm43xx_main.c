@@ -1835,7 +1835,7 @@ out:
 static int bcm43xx_gpio_init(struct bcm43xx_wldev *dev)
 {
 	struct ssb_bus *bus = dev->dev->bus;
-	struct ssb_device *gpiodev;
+	struct ssb_device *gpiodev, *pcidev = NULL;
 	u32 mask, set;
 
 	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
@@ -1870,8 +1870,12 @@ static int bcm43xx_gpio_init(struct bcm43xx_wldev *dev)
 	if (dev->dev->id.revision >= 2)
 		mask  |= 0x0010; /* FIXME: This is redundant. */
 
-	gpiodev = bus->chipco.dev ? : bus->pcicore.dev;
-	assert(gpiodev);
+#ifdef CONFIG_SSB_DRIVER_PCICORE
+	pcidev = bus->pcicore.dev;
+#endif
+	gpiodev = bus->chipco.dev ? : pcidev;
+	if (!gpiodev)
+		return 0;
 	ssb_write32(gpiodev, BCM43xx_GPIO_CONTROL,
 		    (ssb_read32(gpiodev, BCM43xx_GPIO_CONTROL)
 		     & mask) | set);
@@ -1883,10 +1887,14 @@ static int bcm43xx_gpio_init(struct bcm43xx_wldev *dev)
 static void bcm43xx_gpio_cleanup(struct bcm43xx_wldev *dev)
 {
 	struct ssb_bus *bus = dev->dev->bus;
-	struct ssb_device *gpiodev;
+	struct ssb_device *gpiodev, *pcidev = NULL;
 
-	gpiodev = bus->chipco.dev ? : bus->pcicore.dev;
-	assert(gpiodev);
+#ifdef CONFIG_SSB_DRIVER_PCICORE
+	pcidev = bus->pcicore.dev;
+#endif
+	gpiodev = bus->chipco.dev ? : pcidev;
+	if (!gpiodev)
+		return;
 	ssb_write32(gpiodev, BCM43xx_GPIO_CONTROL, 0);
 }
 
@@ -3036,6 +3044,32 @@ static void bcm43xx_bluetooth_coext_disable(struct bcm43xx_wldev *dev)
 {//TODO
 }
 
+static void bcm43xx_imcfglo_timeouts_workaround(struct bcm43xx_wldev *dev)
+{
+#ifdef CONFIG_SSB_DRIVER_PCICORE
+	struct ssb_bus *bus = dev->dev->bus;
+	u32 tmp;
+
+	if (bus->pcicore.dev &&
+	    bus->pcicore.dev->id.coreid == SSB_DEV_PCI &&
+	    bus->pcicore.dev->id.revision <= 5) {
+		/* IMCFGLO timeouts workaround. */
+		tmp = ssb_read32(dev->dev, SSB_IMCFGLO);
+		tmp &= ~SSB_IMCFGLO_REQTO;
+		tmp &= ~SSB_IMCFGLO_SERTO;
+		switch (bus->bustype) {
+		case SSB_BUSTYPE_PCI:
+			tmp |= 0x32;
+			break;
+		case SSB_BUSTYPE_SSB:
+			tmp |= 0x53;
+			break;
+		}
+		ssb_write32(dev->dev, SSB_IMCFGLO, tmp);
+	}
+#endif /* CONFIG_SSB_DRIVER_PCICORE */
+}
+
 /* Shutdown a wireless core */
 static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 {
@@ -3090,25 +3124,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	err = bcm43xx_phy_init_tssi2dbm_table(dev);
 	if (err)
 		goto err_kfree_lo_control;
-	if (bus->pcicore.dev &&
-	    bus->pcicore.dev->id.coreid == SSB_DEV_PCI &&
-	    bus->pcicore.dev->id.revision <= 5) {
-		/* IMCFGLO timeouts workaround. */
-		tmp = ssb_read32(dev->dev, SSB_IMCFGLO);
-		tmp &= ~SSB_IMCFGLO_REQTO;
-		tmp &= ~SSB_IMCFGLO_SERTO;
-		switch (bus->bustype) {
-		case SSB_BUSTYPE_PCI:
-			tmp |= 0x32;
-			break;
-		case SSB_BUSTYPE_SSB:
-			tmp |= 0x53;
-			break;
-		default:
-			assert(0);
-		}
-		ssb_write32(dev->dev, SSB_IMCFGLO, tmp);
-	}
+	bcm43xx_imcfglo_timeouts_workaround(dev);
 	bcm43xx_bluetooth_coext_disable(dev);
 	bcm43xx_phy_calibrate(dev);
 	err = bcm43xx_chip_init(dev);

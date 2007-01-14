@@ -2,13 +2,23 @@ menu "Sonics Silicon Backplane"
 
 config SSB
 	tristate "Sonics Silicon Backplane support"
-	depends on EXPERIMENTAL && PCI
+	depends on EXPERIMENTAL
 	help
 	  Support for the Sonics Silicon Backplane bus
 
 	  The module will be called ssb
 
-	  If unsure, say m
+	  If unsure, say M
+
+config SSB_PCIHOST
+	bool "Support for SSB on PCI-bus host"
+	depends on SSB && PCI
+	default y
+	help
+	  Support for a Sonics Silicon Backplane on top
+	  of a PCI device.
+
+	  If unsure, say Y
 
 config SSB_SILENT
 	bool "No SSB kernel messages"
@@ -20,7 +30,7 @@ config SSB_SILENT
 	  This might only be desired for production kernels on
 	  embedded devices to reduce the kernel size.
 
-	  Say n
+	  Say N
 
 config SSB_DEBUG
 	bool "SSB debugging"
@@ -29,38 +39,46 @@ config SSB_DEBUG
 	  This turns on additional runtime checks and debugging
 	  messages. Turn this on for SSB troubleshooting.
 
-	  If unsure, say n
+	  If unsure, say N
 
 config SSB_SERIAL
 	bool
 	depends on SSB
 	# ChipCommon and ExtIf serial support routines.
 
+config SSB_DRIVER_PCICORE
+	bool "SSB PCI core driver"
+	depends on SSB && SSB_PCIHOST
+	default y
+	help
+	  Driver for the Sonics Silicon Backplane attached
+	  Broadcom PCI core.
+
+	  If unsure, say Y
+
+config SSB_PCICORE_HOSTMODE
+	bool "Hostmode support for SSB PCI core"
+	depends on SSB_DRIVER_PCICORE && SSB_DRIVER_MIPS
+	help
+	  PCIcore hostmode operation (external PCI bus).
+
 config SSB_DRIVER_MIPS
 	bool "SSB Broadcom MIPS core driver"
 	depends on SSB && MIPS
 	select SSB_SERIAL
-	select SSB_PCICORE_HOSTMODE
 	help
 	  Driver for the Sonics Silicon Backplane attached
-	  Broadcom MIPS core
+	  Broadcom MIPS core.
 
-	  If unsure, say n
+	  If unsure, say N
 
 config SSB_DRIVER_EXTIF
 	bool "SSB Broadcom EXTIF core driver"
 	depends on SSB_DRIVER_MIPS
 	help
 	  Driver for the Sonics Silicon Backplane attached
-	  Broadcom EXTIF core
+	  Broadcom EXTIF core.
 
-	  If unsure, say n
-
-config SSB_PCICORE_HOSTMODE
-	bool
-#	help
-#	  PCIcore hostmode operation (external PCI bus)
-#	  Currently depends on MIPS architecture.
-#	  But could be changed, if needed
+	  If unsure, say N
 
 endmenu

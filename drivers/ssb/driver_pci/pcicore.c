@@ -44,7 +44,7 @@ static const struct extbus_whitelist_ent {
 #define CHIPREV_ANY	0xFFFF
 	u8 chip_package;
 #define CHIPPACK_ANY	0xFF
-} extbus_whitelist = {
+} extbus_whitelist[] = {
 	/*TODO implement the list. */
 };
 
@@ -375,14 +375,15 @@ int ssb_pcicore_dev_irqvecs_enable(struct ssb_pcicore *pc,
 				   struct ssb_device *dev)
 {
 	struct ssb_device *pdev = pc->dev;
-	struct ssb_bus *bus = pdev->bus;
+	struct ssb_bus *bus;
 	int err = 0;
 	u32 tmp;
 
 	might_sleep();
 
-	if (!pc)
+	if (!pdev)
 		goto out;
+	bus = pdev->bus;
 
 	/* Enable interrupts for this device. */
 	if (bus->host_pci &&

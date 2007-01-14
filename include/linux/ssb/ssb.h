@@ -292,9 +292,13 @@ struct ssb_bus {
 extern int ssb_bus_ssbbus_register(struct ssb_bus *bus,
 				   unsigned long baseaddr,
 				   void (*fill_sprom)(struct ssb_sprom *sprom));
+#ifdef CONFIG_SSB_PCIHOST
 extern int ssb_bus_pcibus_register(struct ssb_bus *bus,
 				   struct pci_dev *host_pci);
+#endif /* CONFIG_SSB_PCIHOST */
+
 extern void ssb_bus_unregister(struct ssb_bus *bus);
+
 extern u32 ssb_clockspeed(struct ssb_bus *bus);
 
 int ssb_device_is_enabled(struct ssb_device *dev);

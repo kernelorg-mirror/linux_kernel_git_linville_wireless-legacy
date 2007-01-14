@@ -10,6 +10,8 @@ config BCM43XX_D80211
 config BCM43XX_D80211_PCI
 	bool "BCM43xx PCI device support"
 	depends on BCM43XX_D80211 && PCI
+	select SSB_PCIHOST
+	select SSB_DRIVER_PCICORE
 	default y
 	---help---
 	  Broadcom 43xx PCI device support.

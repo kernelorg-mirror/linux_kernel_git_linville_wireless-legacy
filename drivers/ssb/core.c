@@ -11,9 +11,12 @@
 #include "ssb_private.h"
 
 #include <linux/delay.h>
-#include <linux/pci.h>
 #include <linux/ssb/ssb.h>
 #include <linux/ssb/ssb_regs.h>
+
+#ifdef CONFIG_SSB_PCIHOST
+# include <linux/pci.h>
+#endif
 
 
 MODULE_DESCRIPTION("Sonics Silicon Backplane driver");
@@ -264,10 +267,16 @@ static int ssb_bus_register(struct ssb_bus *bus,
 	int err;
 
 	ssb_printk(KERN_INFO PFX "Sonics Silicon Backplane found on ");
-	if (bus->bustype == SSB_BUSTYPE_PCI)
-		ssb_printk("PCI device %s\n", bus->host_pci->dev.bus_id);
-	else
+	switch (bus->bustype) {
+	case SSB_BUSTYPE_SSB:
 		ssb_printk("address 0x%08lX\n", baseaddr);
+		break;
+	case SSB_BUSTYPE_PCI:
+#ifdef CONFIG_SSB_PCIHOST
+		ssb_printk("PCI device %s\n", bus->host_pci->dev.bus_id);
+#endif
+		break;
+	}
 
 	spin_lock_init(&bus->bar_lock);
 	INIT_LIST_HEAD(&bus->list);
@@ -322,6 +331,7 @@ err_disable_xtal:
 	goto out;
 }
 
+#ifdef CONFIG_SSB_PCIHOST
 int ssb_bus_pcibus_register(struct ssb_bus *bus,
 			    struct pci_dev *host_pci)
 {
@@ -335,6 +345,7 @@ int ssb_bus_pcibus_register(struct ssb_bus *bus,
 	return err;
 }
 EXPORT_SYMBOL(ssb_bus_pcibus_register);
+#endif /* CONFIG_SSB_PCIHOST */
 
 int ssb_bus_ssbbus_register(struct ssb_bus *bus,
 			    unsigned long baseaddr,
@@ -697,8 +708,11 @@ int ssb_dma_set_mask(struct ssb_device *ssb_dev, u64 mask)
 {
 	struct device *dev = &ssb_dev->dev;
 
-	if (!dma_supported(dev, mask))
+#ifdef CONFIG_SSB_PCIHOST
+	if (ssb_dev->bus->bustype == SSB_BUSTYPE_PCI &&
+	    !dma_supported(dev, mask))
 		return -EIO;
+#endif
 	dev->coherent_dma_mask = mask;
 	dev->dma_mask = &dev->coherent_dma_mask;
 
