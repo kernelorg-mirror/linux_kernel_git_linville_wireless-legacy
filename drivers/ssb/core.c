@@ -18,6 +18,13 @@
 # include <linux/pci.h>
 #endif
 
+#ifdef CONFIG_SSB_PCMCIAHOST
+# include <pcmcia/cs_types.h>
+# include <pcmcia/cs.h>
+# include <pcmcia/cistpl.h>
+# include <pcmcia/ds.h>
+#endif
+
 
 MODULE_DESCRIPTION("Sonics Silicon Backplane driver");
 MODULE_LICENSE("GPL");
@@ -211,13 +218,7 @@ void ssb_bus_unregister(struct ssb_bus *bus)
 	list_del(&bus->list);
 	ssb_buses_unlock();
 
-	/* Free MMIO */
-	bus->mapped_device = NULL;
-	if (bus->bustype == SSB_BUSTYPE_SSB)
-		iounmap(bus->mmio);
-	else
-		pci_iounmap(bus->host_pci, bus->mmio);
-	bus->mmio = NULL;
+	ssb_iounmap(bus);
 }
 EXPORT_SYMBOL(ssb_bus_unregister);
 
@@ -251,7 +252,7 @@ static int ssb_attach_queued_buses(void)
 }
 
 static void ssb_get_boardtype(struct ssb_bus *bus)
-{
+{//FIXME for pcmcia?
 	if (bus->bustype != SSB_BUSTYPE_PCI) {
 		/* Must set board_vendor, board_type and board_rev
 		 * before calling ssb_bus_*_register() */
@@ -260,6 +261,45 @@ static void ssb_get_boardtype(struct ssb_bus *bus)
 	}
 	ssb_pci_get_boardtype(bus);
 }
+
+static u16 ssb_ssb_read16(struct ssb_device *dev, u16 offset)
+{
+	struct ssb_bus *bus = dev->bus;
+
+	offset += dev->core_index * SSB_CORE_SIZE;
+	return readw(bus->mmio + offset);
+}
+
+static u32 ssb_ssb_read32(struct ssb_device *dev, u16 offset)
+{
+	struct ssb_bus *bus = dev->bus;
+
+	offset += dev->core_index * SSB_CORE_SIZE;
+	return readl(bus->mmio + offset);
+}
+
+static void ssb_ssb_write16(struct ssb_device *dev, u16 offset, u16 value)
+{
+	struct ssb_bus *bus = dev->bus;
+
+	offset += dev->core_index * SSB_CORE_SIZE;
+	writew(value, bus->mmio + offset);
+}
+
+static void ssb_ssb_write32(struct ssb_device *dev, u16 offset, u32 value)
+{
+	struct ssb_bus *bus = dev->bus;
+
+	offset += dev->core_index * SSB_CORE_SIZE;
+	writel(value, bus->mmio + offset);
+}
+
+static const struct ssb_bus_ops ssb_ssb_ops = {
+	.read16		= ssb_ssb_read16,
+	.read32		= ssb_ssb_read32,
+	.write16	= ssb_ssb_write16,
+	.write32	= ssb_ssb_write32,
+};
 
 static int ssb_bus_register(struct ssb_bus *bus,
 			    unsigned long baseaddr)
@@ -274,6 +314,11 @@ static int ssb_bus_register(struct ssb_bus *bus,
 	case SSB_BUSTYPE_PCI:
 #ifdef CONFIG_SSB_PCIHOST
 		ssb_printk("PCI device %s\n", bus->host_pci->dev.bus_id);
+#endif
+		break;
+	case SSB_BUSTYPE_PCMCIA:
+#ifdef CONFIG_SSB_PCMCIAHOST
+		ssb_printk("PCMCIA device %s\n", bus->host_pcmcia->devname);
 #endif
 		break;
 	}
@@ -292,11 +337,16 @@ static int ssb_bus_register(struct ssb_bus *bus,
 	err = ssb_bus_scan(bus, baseaddr);
 	if (err)
 		goto err_disable_xtal;
-	if (bus->bustype == SSB_BUSTYPE_PCI) {
-		err = ssb_pci_sprom_get(bus);
-		if (err)
-			goto err_unmap;
-	}
+
+	/* Init PCI-host device (if any) */
+	err = ssb_pci_init(bus);
+	if (err)
+		goto err_unmap;
+	/* Init PCMCIA-host device (if any) */
+	err = ssb_pcmcia_init(bus);
+	if (err)
+		goto err_unmap;
+
 	/* Initialize basic system devices (if available) */
 	ssb_chipcommon_init(&bus->chipco);
 	ssb_mipscore_init(&bus->mipscore);
@@ -319,12 +369,7 @@ out:
 err_dequeue:
 	list_del(&bus->list);
 err_unmap:
-	bus->mapped_device = NULL;
-	if (bus->bustype == SSB_BUSTYPE_SSB)
-		iounmap(bus->mmio);
-	else
-		pci_iounmap(bus->host_pci, bus->mmio);
-	bus->mmio = NULL;
+	ssb_iounmap(bus);
 err_disable_xtal:
 	ssb_buses_unlock();
 	ssb_pci_xtal(bus, SSB_GPIO_XTAL | SSB_GPIO_PLL, 0);
@@ -339,6 +384,7 @@ int ssb_bus_pcibus_register(struct ssb_bus *bus,
 
 	bus->bustype = SSB_BUSTYPE_PCI;
 	bus->host_pci = host_pci;
+	bus->ops = &ssb_pci_ops;
 
 	err = ssb_bus_register(bus, 0);
 
@@ -347,6 +393,26 @@ int ssb_bus_pcibus_register(struct ssb_bus *bus,
 EXPORT_SYMBOL(ssb_bus_pcibus_register);
 #endif /* CONFIG_SSB_PCIHOST */
 
+#ifdef CONFIG_SSB_PCMCIAHOST
+int ssb_bus_pcmciabus_register(struct ssb_bus *bus,
+			       struct pcmcia_device *pcmcia_dev,
+			       unsigned long baseaddr,
+			       void (*fill_sprom)(struct ssb_sprom *sprom))
+{
+	int err;
+
+	bus->bustype = SSB_BUSTYPE_PCMCIA;
+	bus->host_pcmcia = pcmcia_dev;
+	bus->ops = &ssb_pcmcia_ops;
+	fill_sprom(&bus->sprom);
+
+	err = ssb_bus_register(bus, baseaddr);
+
+	return err;
+}
+EXPORT_SYMBOL(ssb_bus_pcmciabus_register);
+#endif /* CONFIG_SSB_PCMCIAHOST */
+
 int ssb_bus_ssbbus_register(struct ssb_bus *bus,
 			    unsigned long baseaddr,
 			    void (*fill_sprom)(struct ssb_sprom *sprom))
@@ -354,71 +420,12 @@ int ssb_bus_ssbbus_register(struct ssb_bus *bus,
 	int err;
 
 	bus->bustype = SSB_BUSTYPE_SSB;
+	bus->ops = &ssb_ssb_ops;
 	fill_sprom(&bus->sprom);
 	err = ssb_bus_register(bus, baseaddr);
 
 	return err;
 }
-
-static inline
-int do_select_core(struct ssb_bus *bus,
-		   struct ssb_device *dev,
-		   u16 *offset)
-{
-	int err = 0;
-
-	switch (bus->bustype) {
-	case SSB_BUSTYPE_PCI:
-		if (unlikely(dev != bus->mapped_device))
-			err = ssb_pci_switch_core(bus, dev);
-		break;
-	case SSB_BUSTYPE_SSB:
-		*offset += dev->core_index * SSB_CORE_SIZE;
-		break;
-	}
-
-	return err;
-}
-
-u16 ssb_read16(struct ssb_device *dev, u16 offset)
-{
-	struct ssb_bus *bus = dev->bus;
-
-	if (unlikely(do_select_core(bus, dev, &offset)))
-		return 0xFFFF;
-	return ssb_raw_read16(bus, offset);
-}
-EXPORT_SYMBOL(ssb_read16);
-
-u32 ssb_read32(struct ssb_device *dev, u16 offset)
-{
-	struct ssb_bus *bus = dev->bus;
-
-	if (unlikely(do_select_core(bus, dev, &offset)))
-		return 0xFFFFFFFF;
-	return ssb_raw_read32(bus, offset);
-}
-EXPORT_SYMBOL(ssb_read32);
-
-void ssb_write16(struct ssb_device *dev, u16 offset, u16 value)
-{
-	struct ssb_bus *bus = dev->bus;
-
-	if (unlikely(do_select_core(bus, dev, &offset)))
-		return;
-	ssb_raw_write16(bus, offset, value);
-}
-EXPORT_SYMBOL(ssb_write16);
-
-void ssb_write32(struct ssb_device *dev, u16 offset, u32 value)
-{
-	struct ssb_bus *bus = dev->bus;
-
-	if (unlikely(do_select_core(bus, dev, &offset)))
-		return;
-	ssb_raw_write32(bus, offset, value);
-}
-EXPORT_SYMBOL(ssb_write32);
 
 int __ssb_driver_register(struct ssb_driver *drv, struct module *owner)
 {
@@ -698,6 +705,7 @@ u32 ssb_dma_translation(struct ssb_device *dev)
 	case SSB_BUSTYPE_SSB:
 		return 0;
 	case SSB_BUSTYPE_PCI:
+	case SSB_BUSTYPE_PCMCIA:
 		return SSB_PCI_DMA;
 	}
 	return 0;

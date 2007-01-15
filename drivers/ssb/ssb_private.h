@@ -53,6 +53,8 @@ extern int ssb_pci_xtal(struct ssb_bus *bus, u32 what,
 			int turn_on);
 extern int ssb_pci_sprom_get(struct ssb_bus *bus);
 extern void ssb_pci_get_boardtype(struct ssb_bus *bus);
+extern int ssb_pci_init(struct ssb_bus *bus);
+extern const struct ssb_bus_ops ssb_pci_ops;
 
 #else /* CONFIG_SSB_PCIHOST */
 
@@ -78,41 +80,56 @@ static inline int ssb_pci_sprom_get(struct ssb_bus *bus)
 static inline void ssb_pci_get_boardtype(struct ssb_bus *bus)
 {
 }
+static inline int ssb_pci_init(struct ssb_bus *bus)
+{
+	return 0;
+}
 #endif /* CONFIG_SSB_PCIHOST */
+
+
+/* pcmcia.c */
+#ifdef CONFIG_SSB_PCMCIAHOST
+extern int ssb_pcmcia_switch_core(struct ssb_bus *bus,
+				  struct ssb_device *dev);
+extern int ssb_pcmcia_switch_coreidx(struct ssb_bus *bus,
+				     u8 coreidx);
+extern int ssb_pcmcia_switch_segment(struct ssb_bus *bus,
+				     u8 seg);
+extern int ssb_pcmcia_init(struct ssb_bus *bus);
+extern const struct ssb_bus_ops ssb_pcmcia_ops;
+#else /* CONFIG_SSB_PCMCIAHOST */
+static inline int ssb_pcmcia_switch_core(struct ssb_bus *bus,
+					 struct ssb_device *dev)
+{
+	return 0;
+}
+static inline int ssb_pcmcia_switch_coreidx(struct ssb_bus *bus,
+					    u8 coreidx)
+{
+	return 0;
+}
+static inline int ssb_pcmcia_switch_segment(struct ssb_bus *bus,
+					    u8 seg)
+{
+	return 0;
+}
+static inline int ssb_pcmcia_init(struct ssb_bus *bus)
+{
+	return 0;
+}
+#endif /* CONFIG_SSB_PCMCIAHOST */
 
 
 /* scan.c */
 extern const char * ssb_core_name(u16 coreid);
 extern int ssb_bus_scan(struct ssb_bus *bus,
 			unsigned long baseaddr);
+extern void ssb_iounmap(struct ssb_bus *ssb);
 
 
 /* core.c */
 extern struct bus_type ssb_bustype;
 extern u32 ssb_calc_clock_rate(u32 plltype, u32 n, u32 m);
-
-
-/* Very lowlevel MMIO access. Never use directly. */
-static inline
-u16 ssb_raw_read16(struct ssb_bus *bus, u16 offset)
-{
-	return readw(bus->mmio + offset);
-}
-static inline
-u32 ssb_raw_read32(struct ssb_bus *bus, u16 offset)
-{
-	return readl(bus->mmio + offset);
-}
-static inline
-void ssb_raw_write16(struct ssb_bus *bus, u16 offset, u16 value)
-{
-	writew(value, bus->mmio + offset);
-}
-static inline
-void ssb_raw_write32(struct ssb_bus *bus, u16 offset, u32 value)
-{
-	writel(value, bus->mmio + offset);
-}
 
 
 /* Ceiling division helper. Divides x by y. */

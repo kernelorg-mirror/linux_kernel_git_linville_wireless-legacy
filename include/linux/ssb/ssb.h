@@ -10,6 +10,7 @@
 #include <linux/ssb/ssb_regs.h>
 
 
+struct pcmcia_device;
 struct ssb_bus;
 struct ssb_driver;
 
@@ -181,10 +182,12 @@ void * ssb_get_devtypedata(struct ssb_device *dev)
 	return dev->devtypedata;
 }
 
-u16 ssb_read16(struct ssb_device *dev, u16 offset);
-u32 ssb_read32(struct ssb_device *dev, u16 offset);
-void ssb_write16(struct ssb_device *dev, u16 offset, u16 value);
-void ssb_write32(struct ssb_device *dev, u16 offset, u32 value);
+struct ssb_bus_ops {
+	u16 (*read16)(struct ssb_device *dev, u16 offset);
+	u32 (*read32)(struct ssb_device *dev, u16 offset);
+	void (*write16)(struct ssb_device *dev, u16 offset, u16 value);
+	void (*write32)(struct ssb_device *dev, u16 offset, u32 value);
+};
 
 
 struct ssb_driver {
@@ -214,7 +217,7 @@ extern void ssb_driver_unregister(struct ssb_driver *drv);
 enum ssb_bustype {
 	SSB_BUSTYPE_SSB,	/* This SSB bus is the system bus */
 	SSB_BUSTYPE_PCI,	/* SSB is connected to PCI bus */
-	//TODO SSB_BUSTYPE_PCMCIA,
+	SSB_BUSTYPE_PCMCIA,	/* SSB is connected to PCMCIA bus */
 	//TODO SSB_BUSTYPE_JTAG,
 };
 
@@ -244,14 +247,21 @@ struct ssb_bus {
 	/* The MMIO area. */
 	void __iomem *mmio;
 
+	const struct ssb_bus_ops *ops;
+
 	/* The core in the basic address register window. (PCI bus only) */
 	struct ssb_device *mapped_device;
+	/* Currently mapped PCMCIA segment. (bustype == SSB_BUSTYPE_PCMCIA only) */
+	u8 mapped_pcmcia_seg;
+	/* Lock for core and segment switching. */
 	spinlock_t bar_lock;
 
 	/* The bus this backplane is running on. */
 	enum ssb_bustype bustype;
 	/* Pointer to the PCI bus (only valid if bustype == SSB_BUSTYPE_PCI). */
 	struct pci_dev *host_pci;
+	/* Pointer to the PCMCIA device (only if bustype == SSB_BUSTYPE_PCMCIA). */
+	struct pcmcia_device *host_pcmcia;
 
 	/* ID information about the PCB. */
 	u16 board_vendor;
@@ -296,6 +306,12 @@ extern int ssb_bus_ssbbus_register(struct ssb_bus *bus,
 extern int ssb_bus_pcibus_register(struct ssb_bus *bus,
 				   struct pci_dev *host_pci);
 #endif /* CONFIG_SSB_PCIHOST */
+#ifdef CONFIG_SSB_PCMCIAHOST
+extern int ssb_bus_pcmciabus_register(struct ssb_bus *bus,
+				      struct pcmcia_device *pcmcia_dev,
+				      unsigned long baseaddr,
+				      void (*fill_sprom)(struct ssb_sprom *sprom));
+#endif /* CONFIG_SSB_PCMCIAHOST */
 
 extern void ssb_bus_unregister(struct ssb_bus *bus);
 
@@ -304,6 +320,24 @@ extern u32 ssb_clockspeed(struct ssb_bus *bus);
 int ssb_device_is_enabled(struct ssb_device *dev);
 void ssb_device_enable(struct ssb_device *dev, u32 core_specific_flags);
 void ssb_device_disable(struct ssb_device *dev, u32 core_specific_flags);
+
+
+static inline u16 ssb_read16(struct ssb_device *dev, u16 offset)
+{
+	return dev->bus->ops->read16(dev, offset);
+}
+static inline u32 ssb_read32(struct ssb_device *dev, u16 offset)
+{
+	return dev->bus->ops->read32(dev, offset);
+}
+static inline void ssb_write16(struct ssb_device *dev, u16 offset, u16 value)
+{
+	dev->bus->ops->write16(dev, offset, value);
+}
+static inline void ssb_write32(struct ssb_device *dev, u16 offset, u32 value)
+{
+	dev->bus->ops->write32(dev, offset, value);
+}
 
 
 /* Translation (routing) bits that need to be ORed to DMA

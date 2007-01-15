@@ -151,9 +151,21 @@ static u8 chipid_to_nrcores(u16 chipid)
 static u32 scan_read32(struct ssb_bus *bus, u8 current_coreidx,
 		       u16 offset)
 {
-	if (bus->bustype == SSB_BUSTYPE_SSB)
+	switch (bus->bustype) {
+	case SSB_BUSTYPE_SSB:
 		offset += current_coreidx * SSB_CORE_SIZE;
-	return ssb_raw_read32(bus, offset);
+		break;
+	case SSB_BUSTYPE_PCI:
+		break;
+	case SSB_BUSTYPE_PCMCIA:
+		if (offset >= 0x800) {
+			ssb_pcmcia_switch_segment(bus, 1);
+			offset -= 0x800;
+		} else
+			ssb_pcmcia_switch_segment(bus, 0);
+		break;
+	}
+	return readl(bus->mmio + offset);
 }
 
 static int scan_switchcore(struct ssb_bus *bus, u8 coreidx)
@@ -163,10 +175,45 @@ static int scan_switchcore(struct ssb_bus *bus, u8 coreidx)
 		break;
 	case SSB_BUSTYPE_PCI:
 		return ssb_pci_switch_coreidx(bus, coreidx);
-	default:
-		assert(0);
+	case SSB_BUSTYPE_PCMCIA:
+		return ssb_pcmcia_switch_coreidx(bus, coreidx);
 	}
 	return 0;
+}
+
+void ssb_iounmap(struct ssb_bus *bus)
+{
+	switch (bus->bustype) {
+	case SSB_BUSTYPE_SSB:
+	case SSB_BUSTYPE_PCMCIA:
+		iounmap(bus->mmio);
+		break;
+	case SSB_BUSTYPE_PCI:
+		pci_iounmap(bus->host_pci, bus->mmio);
+		break;
+	}
+	bus->mmio = NULL;
+	bus->mapped_device = NULL;
+}
+
+static void __iomem * ssb_ioremap(struct ssb_bus *bus,
+				  unsigned long baseaddr)
+{
+	void __iomem *mmio = NULL;
+
+	switch (bus->bustype) {
+	case SSB_BUSTYPE_SSB:
+		/* Only map the first core for now. */
+		/* fallthrough... */
+	case SSB_BUSTYPE_PCMCIA:
+		mmio = ioremap(baseaddr, SSB_CORE_SIZE);
+		break;
+	case SSB_BUSTYPE_PCI:
+		mmio = pci_iomap(bus->host_pci, 0, ~0UL);
+		break;
+	}
+
+	return mmio;
 }
 
 int ssb_bus_scan(struct ssb_bus *bus,
@@ -178,13 +225,7 @@ int ssb_bus_scan(struct ssb_bus *bus,
 	int i;
 	struct ssb_device *dev;
 
-	if (bus->bustype == SSB_BUSTYPE_SSB) {
-		/* Only map the first core for now. */
-		mmio = ioremap(baseaddr, SSB_CORE_SIZE);
-	} else {
-		assert(bus->host_pci);
-		mmio = pci_iomap(bus->host_pci, 0, ~0UL);
-	}
+	mmio = ssb_ioremap(bus, baseaddr);
 	if (!mmio)
 		goto out;
 	bus->mmio = mmio;
@@ -214,14 +255,14 @@ int ssb_bus_scan(struct ssb_bus *bus,
 		tmp = scan_read32(bus, 0, SSB_CHIPCO_CAP);
 		bus->chipco.capabilities = tmp;
 	} else {
-		if (bus->bustype == SSB_BUSTYPE_SSB) {
-			bus->chip_id = 0x4710;
-			bus->chip_rev = 0;
-			bus->chip_package = 0;
-		} else {
+		if (bus->bustype == SSB_BUSTYPE_PCI) {
 			bus->chip_id = pcidev_to_chipid(bus->host_pci);
 			pci_read_config_word(bus->host_pci, PCI_REVISION_ID,
 					     &bus->chip_rev);
+			bus->chip_package = 0;
+		} else {
+			bus->chip_id = 0x4710;
+			bus->chip_rev = 0;
 			bus->chip_package = 0;
 		}
 	}
@@ -321,9 +362,6 @@ int ssb_bus_scan(struct ssb_bus *bus,
 out:
 	return err;
 err_unmap:
-	if (bus->bustype == SSB_BUSTYPE_SSB)
-		iounmap(mmio);
-	else
-		pci_iounmap(bus->host_pci, mmio);
+	ssb_iounmap(bus);
 	goto out;
 }
