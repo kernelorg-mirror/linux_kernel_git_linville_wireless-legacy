@@ -300,41 +300,6 @@ void bcm43xx_phy_calibrate(struct bcm43xx_wldev *dev)
 	phy->calibrated = 1;
 }
 
-/* Connect the PHY 
- * http://bcm-specs.sipsolutions.net/SetPHY
- */
-int bcm43xx_phy_connect(struct bcm43xx_wldev *dev, int connect)
-{
-	struct bcm43xx_phy *phy = &dev->phy;
-	u32 flags;
-
-	if (dev->dev->id.revision < 5)
-		goto out;
-
-	flags = bcm43xx_read32(dev, SSB_TMSHIGH);
-	if (connect) {
-		if (!(flags & 0x00010000))
-			return -ENODEV;
-		flags = bcm43xx_read32(dev, SSB_TMSLOW);
-		flags |= (0x800 << 18);
-		bcm43xx_write32(dev, SSB_TMSLOW, flags);
-	} else {
-		if (!(flags & 0x00020000))
-			return -ENODEV;
-		flags = bcm43xx_read32(dev, SSB_TMSHIGH);
-		flags &= ~(0x800 << 18);
-		bcm43xx_write32(dev, SSB_TMSLOW, flags);
-	}
-out:
-	phy->connected = connect;
-	if (connect)
-		dprintk(KERN_INFO PFX "PHY connected\n");
-	else
-		dprintk(KERN_INFO PFX "PHY disconnected\n");
-
-	return 0;
-}
-
 /* GPHY_TSSI_Power_Lookup_Table_Init */
 static void bcm43xx_gphy_tssi_power_lt_init(struct bcm43xx_wldev *dev)
 {
@@ -494,7 +459,7 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 			bcm43xx_read16(dev, 0x03E6)
 			& 0xFFDF);
 
-	if (phy->type == BCM43xx_PHYTYPE_G && !phy->connected)
+	if (phy->type == BCM43xx_PHYTYPE_G && !phy->gmode)
 		return;
 	if (has_hardware_pctl(phy)) {
 //TODO: put this into a seperate function.
@@ -1150,7 +1115,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	if (phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(dev, 0x0038, 0x0667);
 
-	if (phy->connected) {
+	if (phy->gmode) {
 		if (phy->radio_ver == 0x2050) {
 			bcm43xx_radio_write16(dev, 0x007A,
 					      bcm43xx_radio_read16(dev, 0x007A)
@@ -1596,7 +1561,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_initb5(dev);
 	else if (phy->rev >= 2 && phy->rev <= 7)
 		bcm43xx_phy_initb6(dev);
-	if (phy->rev >= 2 || phy->connected)
+	if (phy->rev >= 2 || phy->gmode)
 		bcm43xx_phy_inita(dev);
 
 	if (phy->rev >= 2) {
@@ -1607,7 +1572,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		else if (phy->rev >= 3)
 			bcm43xx_phy_write(dev, 0x0811, 0x0400);
 		bcm43xx_phy_write(dev, 0x0015, 0x00C0);
-		if (phy->connected) {
+		if (phy->gmode) {
 			tmp = bcm43xx_phy_read(dev, 0x0400) & 0xFF;
 			if (tmp < 6) {
 				bcm43xx_phy_write(dev, 0x04C2, 0x1816);
@@ -1620,13 +1585,13 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 			}
 		}
 	}
-	if (phy->rev < 3 && phy->connected)
+	if (phy->rev < 3 && phy->gmode)
 		bcm43xx_phy_write(dev, 0x047E, 0x0078);
 	if (phy->rev >= 6 && phy->rev <= 8) {
 		bcm43xx_phy_write(dev, 0x0801, bcm43xx_phy_read(dev, 0x0801) | 0x0080);
 		bcm43xx_phy_write(dev, 0x043E, bcm43xx_phy_read(dev, 0x043E) | 0x0004);
 	}
-	if (phy->rev >= 2 && phy->connected)
+	if (phy->rev >= 2 && phy->gmode)
 		bcm43xx_calc_loopback_gain(dev);
 	if (phy->radio_rev != 8) {
 		if (phy->initval == 0xFFFF)
@@ -1663,7 +1628,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		else
 			bcm43xx_phy_write(dev, 0x002F, 0x0202);
 	}
-	if (phy->connected) {
+	if (phy->gmode) {
 		bcm43xx_lo_adjust(dev);
 		bcm43xx_phy_write(dev, 0x080F, 0x8078);
 	}
@@ -1677,7 +1642,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		 */
 		bcm43xx_nrssi_hw_update(dev, 0xFFFF);
 		bcm43xx_calc_nrssi_threshold(dev);
-	} else if (phy->connected) {
+	} else if (phy->gmode) {
 		if (phy->nrssi[0] == -1000) {
 			assert(phy->nrssi[1] == -1000);
 			bcm43xx_calc_nrssi_slope(dev);
@@ -2900,7 +2865,7 @@ void bcm43xx_calc_nrssi_threshold(struct bcm43xx_wldev *dev)
 		break;
 	}
 	case BCM43xx_PHYTYPE_G:
-		if (!phy->connected ||
+		if (!phy->gmode ||
 		    !(dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI)) {
 			tmp16 = bcm43xx_nrssi_hw_read(dev, 0x20);
 			if (tmp16 >= 0x20)
@@ -3373,7 +3338,7 @@ int bcm43xx_radio_set_interference_mitigation(struct bcm43xx_wldev *dev,
 
 	if ((phy->type != BCM43xx_PHYTYPE_G) ||
 	    (phy->rev == 0) ||
-	    (!phy->connected))
+	    (!phy->gmode))
 		return -ENODEV;
 
 	phy->aci_wlan_automatic = 0;
@@ -3443,7 +3408,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_write(dev, 0x0030, 0x00FF);
 		bcm43xx_write16(dev, 0x03EC, 0x3F3F);
 	} else {
-		if (phy->connected) {
+		if (phy->gmode) {
 			backup[4] = bcm43xx_phy_read(dev, 0x0811);
 			backup[5] = bcm43xx_phy_read(dev, 0x0812);
 			backup[6] = bcm43xx_phy_read(dev, 0x0814);
@@ -3487,7 +3452,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 
 	bcm43xx_phy_write(dev, 0x0015, 0xBFAF);
 	bcm43xx_phy_write(dev, 0x002B, 0x1403);
-	if (phy->connected)
+	if (phy->gmode)
 		bcm43xx_phy_write(dev, 0x0812, 0x00B2);
 	bcm43xx_phy_write(dev, 0x0015, 0xBFA0);
 	bcm43xx_radio_write16(dev, 0x0051,
@@ -3501,21 +3466,21 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_write(dev, 0x005A, 0x0480);
 		bcm43xx_phy_write(dev, 0x0059, 0xC810);
 		bcm43xx_phy_write(dev, 0x0058, 0x000D);
-		if (phy->connected)
+		if (phy->gmode)
 			bcm43xx_phy_write(dev, 0x0812, 0x30B2);
 		bcm43xx_phy_write(dev, 0x0015, 0xAFB0);
 		udelay(10);
-		if (phy->connected)
+		if (phy->gmode)
 			bcm43xx_phy_write(dev, 0x0812, 0x30B2);
 		bcm43xx_phy_write(dev, 0x0015, 0xEFB0);
 		udelay(10);
-		if (phy->connected)
+		if (phy->gmode)
 			bcm43xx_phy_write(dev, 0x0812, 0x30B2);
 		bcm43xx_phy_write(dev, 0x0015, 0xFFF0);
 		udelay(10);
 		tmp1 += bcm43xx_phy_read(dev, 0x002D);
 		bcm43xx_phy_write(dev, 0x0058, 0x0000);
-		if (phy->connected)
+		if (phy->gmode)
 			bcm43xx_phy_write(dev, 0x0812, 0x30B2);
 		bcm43xx_phy_write(dev, 0x0015, 0xAFB0);
 	}
@@ -3533,21 +3498,21 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 			bcm43xx_phy_write(dev, 0x005A, 0x0D80);
 			bcm43xx_phy_write(dev, 0x0059, 0xC810);
 			bcm43xx_phy_write(dev, 0x0058, 0x000D);
-			if (phy->connected)
+			if (phy->gmode)
 				bcm43xx_phy_write(dev, 0x0812, 0x30B2);
 			bcm43xx_phy_write(dev, 0x0015, 0xAFB0);
 			udelay(10);
-			if (phy->connected)
+			if (phy->gmode)
 				bcm43xx_phy_write(dev, 0x0812, 0x30B2);
 			bcm43xx_phy_write(dev, 0x0015, 0xEFB0);
 			udelay(10);
-			if (phy->connected)
+			if (phy->gmode)
 				bcm43xx_phy_write(dev, 0x0812, 0x30B3); /* 0x30B3 is not a typo */
 			bcm43xx_phy_write(dev, 0x0015, 0xFFF0);
 			udelay(10);
 			tmp2 += bcm43xx_phy_read(dev, 0x002D);
 			bcm43xx_phy_write(dev, 0x0058, 0x0000);
-			if (phy->connected)
+			if (phy->gmode)
 				bcm43xx_phy_write(dev, 0x0812, 0x30B2);
 			bcm43xx_phy_write(dev, 0x0015, 0xAFB0);
 		}
@@ -3576,7 +3541,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 	} else {
 		bcm43xx_write16(dev, BCM43xx_MMIO_PHY_RADIO,
 				(bcm43xx_read16(dev, BCM43xx_MMIO_PHY_RADIO) & 0x7FFF));
-		if (phy->connected) {
+		if (phy->gmode) {
 			bcm43xx_phy_write(dev, 0x0811, backup[4]);
 			bcm43xx_phy_write(dev, 0x0812, backup[5]);
 			bcm43xx_phy_write(dev, 0x0814, backup[6]);
@@ -4066,7 +4031,7 @@ void bcm43xx_radio_turn_on(struct bcm43xx_wldev *dev)
 	case BCM43xx_PHYTYPE_G:
 		bcm43xx_phy_write(dev, 0x0015, 0x8000);
 		bcm43xx_phy_write(dev, 0x0015, 0xCC00);
-		bcm43xx_phy_write(dev, 0x0015, (phy->connected ? 0x00C0 : 0x0000));
+		bcm43xx_phy_write(dev, 0x0015, (phy->gmode ? 0x00C0 : 0x0000));
 		err = bcm43xx_radio_selectchannel(dev, BCM43xx_DEFAULT_CHANNEL_BG, 1);
 		assert(err == 0);
 		break;

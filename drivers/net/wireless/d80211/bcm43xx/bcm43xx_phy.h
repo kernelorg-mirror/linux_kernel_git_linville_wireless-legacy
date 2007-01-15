@@ -196,7 +196,6 @@ int bcm43xx_phy_init(struct bcm43xx_wldev *dev);
 void bcm43xx_set_rx_antenna(struct bcm43xx_wldev *dev, int antenna);
 
 void bcm43xx_phy_calibrate(struct bcm43xx_wldev *dev);
-int bcm43xx_phy_connect(struct bcm43xx_wldev *dev, int connect);
 
 void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev);
 void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev);
