@@ -1,6 +1,7 @@
 obj-$(CONFIG_BCM43XX_D80211) += bcm43xx-d80211.o
 
 bcm43xx-d80211-obj-$(CONFIG_BCM43XX_D80211_PCI) += bcm43xx_pci.o
+bcm43xx-d80211-obj-$(CONFIG_BCM43XX_D80211_PCMCIA) += bcm43xx_pcmcia.o
 
 bcm43xx-d80211-obj-$(CONFIG_BCM43XX_D80211_DEBUG) += bcm43xx_debugfs.o
 

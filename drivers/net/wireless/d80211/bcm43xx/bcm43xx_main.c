@@ -53,6 +53,7 @@
 #include "bcm43xx_sysfs.h"
 #include "bcm43xx_lo.h"
 #include "bcm43xx_pci.h"
+#include "bcm43xx_pcmcia.h"
 
 
 MODULE_DESCRIPTION("Broadcom BCM43xx wireless driver");
@@ -3059,6 +3060,7 @@ static void bcm43xx_imcfglo_timeouts_workaround(struct bcm43xx_wldev *dev)
 		tmp &= ~SSB_IMCFGLO_SERTO;
 		switch (bus->bustype) {
 		case SSB_BUSTYPE_PCI:
+		case SSB_BUSTYPE_PCMCIA:
 			tmp |= 0x32;
 			break;
 		case SSB_BUSTYPE_SSB:
@@ -3728,8 +3730,10 @@ static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 		wldev->firmware_norelease = 0;
 	}
 	wl->suspend_cnt++;
-	if (wl->suspend_cnt == wl->nr_devs)
+	if (wl->suspend_cnt == wl->nr_devs) {
 		bcm43xx_pci_suspend(bus->host_pci, state);
+		bcm43xx_pcmcia_suspend(bus->host_pcmcia, state);
+	}
 
 	mutex_unlock(&wl->mutex);
 
@@ -3748,8 +3752,10 @@ static int bcm43xx_resume(struct ssb_device *dev)
 //FIXME: This is broken. The device does not really wake up. Dunno why, yet.
 	dprintk(KERN_INFO PFX "Resuming...\n");
 
-	if (wl->suspend_cnt == wl->nr_devs)
+	if (wl->suspend_cnt == wl->nr_devs) {
 		err = bcm43xx_pci_resume(bus->host_pci);
+		err |= bcm43xx_pcmcia_resume(bus->host_pcmcia);
+	}
 	wl->suspend_cnt--;
 	if (err)
 		goto out;
@@ -3796,12 +3802,17 @@ static int __init bcm43xx_init(void)
 	err = bcm43xx_pci_init();
 	if (err)
 		goto err_dfs_exit;
-	err = ssb_driver_register(&bcm43xx_ssb_driver);
+	err = bcm43xx_pcmcia_init();
 	if (err)
 		goto err_pci_exit;
+	err = ssb_driver_register(&bcm43xx_ssb_driver);
+	if (err)
+		goto err_pcmcia_exit;
 
 	return err;
 
+err_pcmcia_exit:
+	bcm43xx_pcmcia_exit();
 err_pci_exit:
 	bcm43xx_pci_exit();
 err_dfs_exit:
@@ -3812,6 +3823,7 @@ err_dfs_exit:
 static void __exit bcm43xx_exit(void)
 {
 	ssb_driver_unregister(&bcm43xx_ssb_driver);
+	bcm43xx_pcmcia_exit();
 	bcm43xx_pci_exit();
 	bcm43xx_debugfs_exit();
 }
