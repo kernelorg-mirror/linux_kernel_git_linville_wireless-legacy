@@ -3384,7 +3384,6 @@ static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
 
 static void bcm43xx_wireless_core_detach(struct bcm43xx_wldev *dev)
 {
-	bcm43xx_leds_exit(dev);
 }
 
 static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
