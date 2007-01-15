@@ -2833,12 +2833,11 @@ static int bcm43xx_dev_open(struct ieee80211_hw *hw)
 {
 	struct bcm43xx_wl *wl = hw_to_bcm43xx_wl(hw);
 	struct bcm43xx_wldev *dev = wl->current_dev;
-	int err;
+	int err = -EUNATCH;
 
 	if (!dev)
 		return -ENODEV;
 	mutex_lock(&wl->mutex);
-	err = -EUNATCH;
 	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
 		assert(!dev->started);
 		err = bcm43xx_wireless_core_start(dev);
@@ -2852,19 +2851,19 @@ static int bcm43xx_dev_stop(struct ieee80211_hw *hw)
 {
 	struct bcm43xx_wl *wl = hw_to_bcm43xx_wl(hw);
 	struct bcm43xx_wldev *dev = wl->current_dev;
-	int err;
+	int err = -EUNATCH;
 
 	if (!dev)
 		return -ENODEV;
 	mutex_lock(&wl->mutex);
-	err = -EUNATCH;
 	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
 		assert(dev->started);
 		bcm43xx_wireless_core_stop(dev);
+		err = 0;
 	}
 	mutex_unlock(&wl->mutex);
 
-	return 0;
+	return err;
 }
 
 /* Get PHY and RADIO versioning numbers */
@@ -3257,6 +3256,7 @@ static int bcm43xx_add_interface(struct ieee80211_hw *hw,
 	bcm43xx_adjust_opmode(dev);
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
 
+	err = 0;
 out_mutex_unlock:
 	mutex_unlock(&wl->mutex);
 
