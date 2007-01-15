@@ -204,6 +204,8 @@ u16 ceiling_div(u16 dividend, u16 divisor)
 	return ((dividend + divisor - 1) / divisor);
 }
 
+//TODO
+#if 0
 static void bcm43xx_generate_rts(const struct bcm43xx_phy *phy,
 				 struct bcm43xx_txhdr_fw3 *txhdr,
 				 u16 *flags,
@@ -273,104 +275,7 @@ assert(dur);
 	if (fallback_ofdm_modulation)
 		*flags |= BCM43xx_TXHDRFLAG_RTSCTSFALLBACK_OFDM;
 }
-
-static void generate_txhdr_fw3(struct bcm43xx_wldev *dev,
-			       struct bcm43xx_txhdr_fw3 *txhdr,
-			       const unsigned char *fragment_data,
-			       unsigned int fragment_len,
-			       const struct ieee80211_tx_control *txctl,
-			       u16 cookie)
-{
-	const struct bcm43xx_phy *phy = &dev->phy;
-	const struct ieee80211_hdr *wireless_header = (const struct ieee80211_hdr *)fragment_data;
-	u16 fctl = le16_to_cpu(wireless_header->frame_control);
-	u8 bitrate;
-	u8 fallback_bitrate;
-	int ofdm_modulation;
-	int fallback_ofdm_modulation;
-	u16 plcp_fragment_len = fragment_len;
-	u16 flags = 0;
-	u16 control = 0;
-	u16 wsec_rate = 0;
-
-	/* No support for HW encryption with v3 firmware. */
-	assert((txctl->flags & IEEE80211_TXCTL_DO_NOT_ENCRYPT) || txctl->key_idx < 0);
-
-	/* Now construct the TX header. */
-	memset(txhdr, 0, sizeof(*txhdr));
-
-	bitrate = txctl->tx_rate;
-	ofdm_modulation = !(bcm43xx_is_cck_rate(bitrate));
-	fallback_bitrate = bcm43xx_calc_fallback_rate(bitrate);
-	fallback_ofdm_modulation = !(bcm43xx_is_cck_rate(fallback_bitrate));
-
-	/* Set Frame Control from 80211 header. */
-	txhdr->frame_control = wireless_header->frame_control;
-	/* Copy address1 from 80211 header. */
-	memcpy(txhdr->mac1, wireless_header->addr1, 6);
-	/* Set the fallback duration ID. */
-	txhdr->fallback_dur_id = bcm43xx_calc_duration(wireless_header,
-						       fallback_bitrate);
-	/* Set the cookie (used as driver internal ID for the frame) */
-	txhdr->cookie = cpu_to_le16(cookie);
-
-	/* Hardware appends FCS. */
-	plcp_fragment_len += FCS_LEN;
-	/* Generate the PLCP header and the fallback PLCP header. */
-	bcm43xx_generate_plcp_hdr((struct bcm43xx_plcp_hdr4 *)(&txhdr->plcp),
-				  plcp_fragment_len, bitrate);
-	bcm43xx_generate_plcp_hdr(&txhdr->fallback_plcp, plcp_fragment_len,
-				  fallback_bitrate);
-
-	/* Set the CONTROL field */
-	if (ofdm_modulation)
-		control |= BCM43xx_TXHDRCTL_OFDM;
-	if (dev->short_preamble)
-		control |= BCM43xx_TXHDRCTL_SHORT_PREAMBLE;
-	switch (txctl->antenna_sel) {
-	case 0:
-		control |= BCM43xx_TX4_PHY_ANTLAST;
-		break;
-	case 1:
-		control |= BCM43xx_TX4_PHY_ANT0;
-		break;
-	case 2:
-		control |= BCM43xx_TX4_PHY_ANT1;
-		break;
-	default:
-		assert(0);
-	}
-
-	/* Set the FLAGS field */
-	if (!(txctl->flags & IEEE80211_TXCTL_NO_ACK))
-		flags |= BCM43xx_TXHDRFLAG_EXPECTACK;
-	if (!(((fctl & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_CTL) &&
-	      ((fctl & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_PSPOLL)))
-		flags |= 0x10;
-	if (fallback_ofdm_modulation)
-		flags |= BCM43xx_TXHDRFLAG_FALLBACKOFDM;
-	if (txctl->flags & IEEE80211_TXCTL_FIRST_FRAGMENT)
-		flags |= BCM43xx_TXHDRFLAG_FIRSTFRAGMENT;
-
-	/* Set WSEC/RATE field */
-	wsec_rate |= (txhdr->plcp.raw[0] << BCM43xx_TXHDR_RATE_SHIFT)
-		     & BCM43xx_TXHDR_RATE_MASK;
-
-	/* Generate the RTS/CTS packet, if required. */
-	/* FIXME: We should first try with CTS-to-self,
-	 *        if we are on 80211g. If we get too many
-	 *        failures (hidden nodes), we should switch back to RTS/CTS.
-	 */
-	if (txctl->flags & IEEE80211_TXCTL_USE_RTS_CTS) {
-		bcm43xx_generate_rts(phy, txhdr, &flags,
-				     txctl->rts_cts_rate,
-				     wireless_header);
-	}
-
-	txhdr->flags = cpu_to_le16(flags);
-	txhdr->control = cpu_to_le16(control);
-	txhdr->wsec_rate = cpu_to_le16(wsec_rate);
-}
+#endif
 
 static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 			       struct bcm43xx_txhdr_fw4 *txhdr,
@@ -501,22 +406,9 @@ void bcm43xx_generate_txhdr(struct bcm43xx_wldev *dev,
 			    const struct ieee80211_tx_control *txctl,
 			    u16 cookie)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
-
-	switch (phy->fw) {
-	case BCM43xx_FW_3:
-		generate_txhdr_fw3(dev, (struct bcm43xx_txhdr_fw3 *)txhdr,
-				   fragment_data, fragment_len,
-				   txctl, cookie);
-		break;
-	case BCM43xx_FW_4:
-		generate_txhdr_fw4(dev, (struct bcm43xx_txhdr_fw4 *)txhdr,
-				   fragment_data, fragment_len,
-				   txctl, cookie);
-		break;
-	default:
-		assert(0);
-	}
+	generate_txhdr_fw4(dev, (struct bcm43xx_txhdr_fw4 *)txhdr,
+			   fragment_data, fragment_len,
+			   txctl, cookie);
 }
 
 static s8 bcm43xx_rssi_postprocess(struct bcm43xx_wldev *dev,
@@ -604,6 +496,7 @@ void bcm43xx_rx(struct bcm43xx_wldev *dev,
 	struct ieee80211_rx_status status;
 	struct bcm43xx_plcp_hdr6 *plcp;
 	struct ieee80211_hdr *wlhdr;
+	const struct bcm43xx_rxhdr_fw4 *rxhdr = _rxhdr;
 	u16 fctl;
 	u16 phystat0, phystat3, chanstat, mactime;
 	u32 macstat;
@@ -614,33 +507,12 @@ void bcm43xx_rx(struct bcm43xx_wldev *dev,
 	memset(&status, 0, sizeof(status));
 
 	/* Get metadata about the frame from the header. */
-	switch (dev->phy.fw) {
-	case BCM43xx_FW_3: {
-		const struct bcm43xx_rxhdr_fw3 *rxhdr = _rxhdr;
-
-		phystat0 = le16_to_cpu(rxhdr->phy_status0);
-		phystat3 = le16_to_cpu(rxhdr->phy_status3);
-		jssi = rxhdr->jssi;
-		macstat = le16_to_cpu(rxhdr->mac_status);
-		mactime = le16_to_cpu(rxhdr->mac_time);
-		chanstat = le16_to_cpu(rxhdr->channel);
-		break;
-	}
-	case BCM43xx_FW_4: {
-		const struct bcm43xx_rxhdr_fw4 *rxhdr = _rxhdr;
-
-		phystat0 = le16_to_cpu(rxhdr->phy_status0);
-		phystat3 = le16_to_cpu(rxhdr->phy_status3);
-		jssi = rxhdr->jssi;
-		macstat = le32_to_cpu(rxhdr->mac_status);
-		mactime = le16_to_cpu(rxhdr->mac_time);
-		chanstat = le16_to_cpu(rxhdr->channel);
-		break;
-	}
-	default:
-		assert(0);
-		return;
-	}
+	phystat0 = le16_to_cpu(rxhdr->phy_status0);
+	phystat3 = le16_to_cpu(rxhdr->phy_status3);
+	jssi = rxhdr->jssi;
+	macstat = le32_to_cpu(rxhdr->mac_status);
+	mactime = le16_to_cpu(rxhdr->mac_time);
+	chanstat = le16_to_cpu(rxhdr->channel);
 
 	if (macstat & BCM43xx_RX_MAC_FCSERR)
 		dev->wl->ieee_stats.dot11FCSErrorCount++;

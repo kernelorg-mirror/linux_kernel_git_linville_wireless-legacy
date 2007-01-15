@@ -80,13 +80,12 @@ static void tx_data(struct bcm43xx_pioqueue *queue,
 		    const u8 *packet,
 		    unsigned int octets)
 {
-	struct bcm43xx_phy *phy = &queue->dev->phy;
 	u16 data;
 	unsigned int i = 0;
 
 	if (queue->need_workarounds) {
 		data = tx_get_next_word(txhdr, packet,
-					phy->txhdr_size, &i);
+					sizeof(struct bcm43xx_txhdr_fw4), &i);
 		bcm43xx_pio_write(queue, BCM43xx_PIO_TXDATA, data);
 	}
 	bcm43xx_pio_write(queue, BCM43xx_PIO_TXCTL,
@@ -94,11 +93,11 @@ static void tx_data(struct bcm43xx_pioqueue *queue,
 			  BCM43xx_PIO_TXCTL_WRITEHI);
 	while (i < octets - 1) {
 		data = tx_get_next_word(txhdr, packet,
-					phy->txhdr_size, &i);
+					sizeof(struct bcm43xx_txhdr_fw4), &i);
 		bcm43xx_pio_write(queue, BCM43xx_PIO_TXDATA, data);
 	}
 	if (octets % 2)
-		tx_octet(queue, packet[octets - phy->txhdr_size - 1]);
+		tx_octet(queue, packet[octets - sizeof(struct bcm43xx_txhdr_fw4) - 1]);
 }
 
 static void tx_complete(struct bcm43xx_pioqueue *queue,
@@ -181,7 +180,6 @@ struct bcm43xx_pioqueue * parse_cookie(struct bcm43xx_wldev *dev,
 }
 
 union txhdr_union {
-	struct bcm43xx_txhdr_fw3 txhdr_fw3;
 	struct bcm43xx_txhdr_fw4 txhdr_fw4;
 };
 
@@ -194,16 +192,7 @@ static void pio_tx_write_fragment(struct bcm43xx_pioqueue *queue,
 	u8 *txhdr = NULL;
 	unsigned int octets;
 
-	switch (queue->dev->phy.fw) {
-	case BCM43xx_FW_3:
-		txhdr = (u8 *)(&txhdr_data.txhdr_fw3);
-		break;
-	case BCM43xx_FW_4:
-		txhdr = (u8 *)(&txhdr_data.txhdr_fw4);
-		break;
-	default:
-		assert(0);
-	}
+	txhdr = (u8 *)(&txhdr_data.txhdr_fw4);
 
 	assert(skb_shinfo(skb)->nr_frags == 0);
 	bcm43xx_generate_txhdr(queue->dev,
@@ -237,11 +226,10 @@ static void free_txpacket(struct bcm43xx_pio_txpacket *packet,
 static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 {
 	struct bcm43xx_pioqueue *queue = packet->queue;
-	struct bcm43xx_phy *phy = &queue->dev->phy;
 	struct sk_buff *skb = packet->skb;
 	u16 octets;
 
-	octets = (u16)skb->len + phy->txhdr_size;
+	octets = (u16)skb->len + sizeof(struct bcm43xx_txhdr_fw4);
 	if (queue->tx_devq_size < octets) {
 		printkl(KERN_WARNING PFX "PIO queue too small. "
 					 "Dropping packet.\n");
@@ -260,7 +248,7 @@ static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 	if (queue->tx_devq_used + octets > queue->tx_devq_size)
 		return -EBUSY;
 	/* Now poke the device. */
-	pio_tx_write_fragment(queue, skb, packet, phy->txhdr_size);
+	pio_tx_write_fragment(queue, skb, packet, sizeof(struct bcm43xx_txhdr_fw4));
 
 	/* Account for the packet size.
 	 * (We must not overflow the device TX queue)
@@ -490,7 +478,6 @@ int bcm43xx_pio_tx(struct bcm43xx_wldev *dev,
 void bcm43xx_pio_handle_txstatus(struct bcm43xx_wldev *dev,
 				 const struct bcm43xx_txstatus *status)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_pioqueue *queue;
 	struct bcm43xx_pio_txpacket *packet;
 
@@ -498,7 +485,7 @@ void bcm43xx_pio_handle_txstatus(struct bcm43xx_wldev *dev,
 	assert(queue);
 
 	queue->tx_devq_packets--;
-	queue->tx_devq_used -= (packet->skb->len + phy->txhdr_size);
+	queue->tx_devq_used -= (packet->skb->len + sizeof(struct bcm43xx_txhdr_fw4));
 
 	if (status->acked)
 		packet->txstat.flags |= IEEE80211_TX_STATUS_ACK;
@@ -550,7 +537,7 @@ static void pio_rx_error(struct bcm43xx_pioqueue *queue,
 void bcm43xx_pio_rx(struct bcm43xx_pioqueue *queue)
 {
 	u16 preamble[21] = { 0 };
-	struct bcm43xx_rxhdr_fw3 *rxhdr;
+	struct bcm43xx_rxhdr_fw4 *rxhdr;
 	u16 tmp, len, macstat;
 	int i, preamble_readwords;
 	struct sk_buff *skb;
@@ -589,7 +576,7 @@ data_ready:
 		tmp = bcm43xx_pio_read(queue, BCM43xx_PIO_RXDATA);
 		preamble[i + 1] = cpu_to_le16(tmp);
 	}
-	rxhdr = (struct bcm43xx_rxhdr_fw3 *)preamble;
+	rxhdr = (struct bcm43xx_rxhdr_fw4 *)preamble;
 	macstat = le16_to_cpu(rxhdr->mac_status);
 	if (macstat & BCM43xx_RX_MAC_FCSERR) {
 		pio_rx_error(queue,

@@ -191,11 +191,11 @@ u16 bcm43xx_phy_read(struct bcm43xx_wldev *dev, u16 offset);
 void bcm43xx_phy_write(struct bcm43xx_wldev *dev, u16 offset, u16 val);
 
 int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_wldev *dev);
+
+void bcm43xx_phy_early_init(struct bcm43xx_wldev *dev);
 int bcm43xx_phy_init(struct bcm43xx_wldev *dev);
 
 void bcm43xx_set_rx_antenna(struct bcm43xx_wldev *dev, int antenna);
-
-void bcm43xx_phy_calibrate(struct bcm43xx_wldev *dev);
 
 void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev);
 void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev);
@@ -264,8 +264,6 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_wldev *dev,
 u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_wldev *dev);
 u16 bcm43xx_default_radio_attenuation(struct bcm43xx_wldev *dev);
 u16 bcm43xx_default_txctl1(struct bcm43xx_wldev *dev);
-
-void bcm43xx_radio_clear_tssi(struct bcm43xx_wldev *dev);
 
 u8 bcm43xx_radio_aci_detect(struct bcm43xx_wldev *dev, u8 channel);
 u8 bcm43xx_radio_aci_scan(struct bcm43xx_wldev *dev);

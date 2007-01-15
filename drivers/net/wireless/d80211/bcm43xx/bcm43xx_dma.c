@@ -512,7 +512,7 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 			       struct bcm43xx_dmadesc_meta *meta,
 			       gfp_t gfp_flags)
 {
-	struct bcm43xx_rxhdr_fw3 *rxhdr;
+	struct bcm43xx_rxhdr_fw4 *rxhdr;
 	struct bcm43xx_hwtxstatus *txstat;
 	dma_addr_t dmaaddr;
 	struct sk_buff *skb;
@@ -530,7 +530,7 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 	ring->ops->fill_descriptor(ring, desc, dmaaddr,
 				   ring->rx_buffersize, 0, 0, 0);
 
-	rxhdr = (struct bcm43xx_rxhdr_fw3 *)(skb->data);
+	rxhdr = (struct bcm43xx_rxhdr_fw4 *)(skb->data);
 	rxhdr->frame_len = 0;
 	txstat = (struct bcm43xx_hwtxstatus *)(skb->data);
 	txstat->cookie = 0;
@@ -723,7 +723,6 @@ struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_wldev *dev,
 					       int for_tx,
 					       int dma64)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_dmaring *ring;
 	int err;
 	int nr_slots;
@@ -742,7 +741,7 @@ struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_wldev *dev,
 		goto err_kfree_ring;
 	if (for_tx) {
 		ring->txhdr_cache = kcalloc(nr_slots,
-					    phy->txhdr_size,
+					    sizeof(struct bcm43xx_txhdr_fw4),
 					    GFP_KERNEL);
 		if (!ring->txhdr_cache)
 			goto err_kfree_meta;
@@ -1021,7 +1020,6 @@ static void dma_tx_fragment(struct bcm43xx_dmaring *ring,
 			    struct sk_buff *skb,
 			    struct ieee80211_tx_control *ctl)
 {
-	struct bcm43xx_phy *phy = &ring->dev->phy;
 	const struct bcm43xx_dma_ops *ops = ring->ops;
 	u8 *header;
 	int slot;
@@ -1036,15 +1034,15 @@ static void dma_tx_fragment(struct bcm43xx_dmaring *ring,
 	desc = ops->idx2desc(ring, slot, &meta);
 	memset(meta, 0, sizeof(*meta));
 
-	header = &(ring->txhdr_cache[slot * phy->txhdr_size]);
+	header = &(ring->txhdr_cache[slot * sizeof(struct bcm43xx_txhdr_fw4)]);
 	bcm43xx_generate_txhdr(ring->dev, header,
 			       skb->data, skb->len, ctl,
 			       generate_cookie(ring, slot));
 
 	meta->dmaaddr = map_descbuffer(ring, (unsigned char *)header,
-				       phy->txhdr_size, 1);
+				       sizeof(struct bcm43xx_txhdr_fw4), 1);
 	ops->fill_descriptor(ring, desc, meta->dmaaddr,
-			     phy->txhdr_size, 1, 0, 0);
+			     sizeof(struct bcm43xx_txhdr_fw4), 1, 0, 0);
 
 	/* Get a slot for the payload. */
 	slot = request_slot(ring);
@@ -1094,7 +1092,6 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 				 const struct bcm43xx_txstatus *status)
 {
 	const struct bcm43xx_dma_ops *ops;
-	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_dmaring *ring;
 	struct bcm43xx_dmadesc_generic *desc;
 	struct bcm43xx_dmadesc_meta *meta;
@@ -1112,7 +1109,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 		if (meta->skb)
 			unmap_descbuffer(ring, meta->dmaaddr, meta->skb->len, 1);
 		else
-			unmap_descbuffer(ring, meta->dmaaddr, phy->txhdr_size, 1);
+			unmap_descbuffer(ring, meta->dmaaddr, sizeof(struct bcm43xx_txhdr_fw4), 1);
 
 		if (meta->is_last_fragment) {
 			/* Call back to inform the ieee80211 subsystem about the
@@ -1168,14 +1165,11 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 	const struct bcm43xx_dma_ops *ops = ring->ops;
 	struct bcm43xx_dmadesc_generic *desc;
 	struct bcm43xx_dmadesc_meta *meta;
-	struct bcm43xx_rxhdr_fw3 *rxhdr;
+	struct bcm43xx_rxhdr_fw4 *rxhdr;
 	struct sk_buff *skb;
 	u16 len;
 	int err;
 	dma_addr_t dmaaddr;
-
-	BUILD_BUG_ON(sizeof(struct bcm43xx_rxhdr_fw3) != sizeof(struct bcm43xx_rxhdr_fw4) &&
-		     sizeof(struct bcm43xx_rxhdr_fw3) != 30);
 
 	desc = ops->idx2desc(ring, *slot, &meta);
 
@@ -1200,7 +1194,7 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 
 		return;
 	}
-	rxhdr = (struct bcm43xx_rxhdr_fw3 *)skb->data;
+	rxhdr = (struct bcm43xx_rxhdr_fw4 *)skb->data;
 	len = le16_to_cpu(rxhdr->frame_len);
 	if (len == 0) {
 		int i = 0;

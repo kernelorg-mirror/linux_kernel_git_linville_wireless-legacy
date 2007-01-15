@@ -492,12 +492,6 @@ struct bcm43xx_initval {
 	u32 value;
 } __attribute__((__packed__));
 
-/* Firmware compatibility identifier. */
-enum bcm43xx_firmware_compat {
-	BCM43xx_FW_3, /* Firmware from v3.x drivers */
-	BCM43xx_FW_4, /* Firmware from v4.x drivers */
-};
-
 enum bcm43xx_bandfreq {
 	BCM43xx_BANDFREQ_2400,	/* 2.4 Ghz PHY */
 	BCM43xx_BANDFREQ_5000,	/* 5 Ghz PHY */
@@ -532,7 +526,6 @@ struct bcm43xx_phy {
 	u16 radio_ver;		/* Radio version */
 	u8 radio_rev;		/* Radio revision */
 
-	u8 calibrated:1;	/* PHY is calibrated */
 	u8 radio_on:1;		/* Radio switched on/off */
 	u8 locked:1;		/* Only used in bcm43xx_phy_{un}lock() */
 	u8 dyn_tssi_tbl:1;	/* tssi2dbm is kmalloc()ed. */
@@ -609,9 +602,6 @@ struct bcm43xx_phy {
 	const struct firmware *pcm;
 	const struct firmware *initvals0;
 	const struct firmware *initvals1;
-	enum bcm43xx_firmware_compat fw;
-	/* The TX header length. This depends on the firmware. */
-	size_t txhdr_size;
 };
 
 /* Data structures for DMA transmission, per 80211 core. */

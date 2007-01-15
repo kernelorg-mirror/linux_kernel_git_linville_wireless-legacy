@@ -112,9 +112,6 @@ int bcm43xx_is_ofdm_rate(int rate)
 void bcm43xx_tsf_read(struct bcm43xx_wldev *dev, u64 *tsf);
 void bcm43xx_tsf_write(struct bcm43xx_wldev *dev, u64 tsf);
 
-void bcm43xx_set_iwmode(struct bcm43xx_wldev *dev,
-			int iw_mode);
-
 u32 bcm43xx_shm_read32(struct bcm43xx_wldev *dev,
 		       u16 routing, u16 offset);
 u16 bcm43xx_shm_read16(struct bcm43xx_wldev *dev,
@@ -131,8 +128,7 @@ void bcm43xx_hf_write(struct bcm43xx_wldev *dev, u32 value);
 
 void bcm43xx_dummy_transmission(struct bcm43xx_wldev *dev);
 
-int bcm43xx_select_wireless_core(struct bcm43xx_wldev *dev,
-				 int phytype);
+void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags);
 
 void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev);
 void bcm43xx_mac_enable(struct bcm43xx_wldev *dev);

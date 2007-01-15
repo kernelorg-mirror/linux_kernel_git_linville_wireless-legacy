@@ -810,7 +810,7 @@ static void bcm43xx_switch_analog(struct bcm43xx_wldev *dev, int on)
 	bcm43xx_write16(dev, BCM43xx_MMIO_PHY0, on ? 0 : 0xF4);
 }
 
-static void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
+void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
 {
 	u32 tmslow;
 
@@ -909,42 +909,19 @@ static u32 bcm43xx_jssi_read(struct bcm43xx_wldev *dev)
 {
 	u32 val = 0;
 
-	switch (dev->phy.fw) {
-	case BCM43xx_FW_3:
-		val = bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED, 0x40A);
-		val <<= 16;
-		val |= bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED, 0x408);
-		break;
-	case BCM43xx_FW_4:
-		val = bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED, 0x08A);
-		val <<= 16;
-		val |= bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED, 0x088);
-		break;
-	default:
-		assert(0);
-	}
+	val = bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED, 0x08A);
+	val <<= 16;
+	val |= bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED, 0x088);
 
 	return val;
 }
 
 static void bcm43xx_jssi_write(struct bcm43xx_wldev *dev, u32 jssi)
 {
-	switch (dev->phy.fw) {
-	case BCM43xx_FW_3:
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x408,
-				    (jssi & 0x0000FFFF));
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x40A,
-				    (jssi & 0xFFFF0000) >> 16);
-		break;
-	case BCM43xx_FW_4:
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x088,
-				    (jssi & 0x0000FFFF));
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x08A,
-				    (jssi & 0xFFFF0000) >> 16);
-		break;
-	default:
-		assert(0);
-	}
+	bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x088,
+			    (jssi & 0x0000FFFF));
+	bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x08A,
+			    (jssi & 0xFFFF0000) >> 16);
 }
 
 static void bcm43xx_generate_noise_sample(struct bcm43xx_wldev *dev)
@@ -1748,7 +1725,6 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	fwtime = bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED,
 				    BCM43xx_SHM_SH_UCODETIME);
 
-	phy->fw = BCM43xx_FW_4;
 	if (fwrev <= 0x128) {
 		printk(KERN_ERR PFX "YOUR FIRMWARE IS TOO OLD. Firmware from "
 		       "binary drivers older than version 4.x is unsupported. "
@@ -1762,17 +1738,6 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	       fwrev, fwpatch,
 	       (fwdate >> 12) & 0xF, (fwdate >> 8) & 0xF, fwdate & 0xFF,
 	       (fwtime >> 11) & 0x1F, (fwtime >> 5) & 0x3F, fwtime & 0x1F);
-
-	switch (phy->fw) {
-	case BCM43xx_FW_3:
-		phy->txhdr_size = sizeof(struct bcm43xx_txhdr_fw3);
-		break;
-	case BCM43xx_FW_4:
-		phy->txhdr_size = sizeof(struct bcm43xx_txhdr_fw4);
-		break;
-	default:
-		assert(0);
-	}
 
 out:
 	return err;
@@ -2980,7 +2945,6 @@ static void setup_struct_phy_for_init(struct bcm43xx_wldev *dev,
 	memset(phy->minlowsigpos, 0, sizeof(phy->minlowsigpos));
 
 	/* Flags */
-	phy->calibrated = 0;
 	phy->locked = 0;
 
 	phy->aci_enable = 0;
@@ -3127,7 +3091,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 		goto err_kfree_lo_control;
 	bcm43xx_imcfglo_timeouts_workaround(dev);
 	bcm43xx_bluetooth_coext_disable(dev);
-	bcm43xx_phy_calibrate(dev);
+	bcm43xx_phy_early_init(dev);
 	err = bcm43xx_chip_init(dev);
 	if (err)
 		goto err_kfree_tssitbl;

@@ -198,6 +198,26 @@ static void generate_bbatt_list(struct bcm43xx_wldev *dev,
 	list->max_val = 8;
 }
 
+static void bcm43xx_shm_clear_tssi(struct bcm43xx_wldev *dev)
+{
+	struct bcm43xx_phy *phy = &dev->phy;
+
+//FIXME: Check if SHM offsets are OK for v4 firmware.
+	switch (phy->type) {
+	case BCM43xx_PHYTYPE_A:
+		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0068, 0x7F7F);
+		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x006a, 0x7F7F);
+		break;
+	case BCM43xx_PHYTYPE_B:
+	case BCM43xx_PHYTYPE_G:
+		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0058, 0x7F7F);
+		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x005a, 0x7F7F);
+		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0070, 0x7F7F);
+		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0072, 0x7F7F);
+		break;
+	}
+}
+
 void bcm43xx_raw_phy_lock(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
@@ -234,10 +254,12 @@ void bcm43xx_raw_phy_unlock(struct bcm43xx_wldev *dev)
 	phy->locked = 0;
 }
 
-u16 bcm43xx_phy_read(struct bcm43xx_wldev *dev, u16 offset)
+/* Different PHYs require different register routing flags.
+ * This adjusts (and does sanity checks on) the routing flags.
+ */
+static inline u16 adjust_phyreg_for_phytype(struct bcm43xx_phy *phy,
+					    u16 offset)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
-
 	if (phy->type == BCM43xx_PHYTYPE_A) {
 		/* OFDM registers are base-registers for the A-PHY. */
 		offset &= ~BCM43xx_PHYROUTE_OFDM_GPHY;
@@ -251,6 +273,14 @@ u16 bcm43xx_phy_read(struct bcm43xx_wldev *dev, u16 offset)
 		}
 	}
 
+	return offset;
+}
+
+u16 bcm43xx_phy_read(struct bcm43xx_wldev *dev, u16 offset)
+{
+	struct bcm43xx_phy *phy = &dev->phy;
+
+	offset = adjust_phyreg_for_phytype(phy, offset);
 	bcm43xx_write16(dev, BCM43xx_MMIO_PHY_CONTROL, offset);
 	return bcm43xx_read16(dev, BCM43xx_MMIO_PHY_DATA);
 }
@@ -259,45 +289,29 @@ void bcm43xx_phy_write(struct bcm43xx_wldev *dev, u16 offset, u16 val)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
-	if (phy->type == BCM43xx_PHYTYPE_A) {
-		/* OFDM registers are base-registers for the A-PHY. */
-		offset &= ~BCM43xx_PHYROUTE_OFDM_GPHY;
-	}
-	if (offset & BCM43xx_PHYROUTE_EXT_GPHY) {
-		/* Ext-G registers are only available on G-PHYs */
-		if (phy->type != BCM43xx_PHYTYPE_G) {
-			dprintk(KERN_ERR PFX "EXT-G PHY access at "
-				"0x%04X on %u type PHY\n",
-				offset, phy->type);
-		}
-	}
-
+	offset = adjust_phyreg_for_phytype(phy, offset);
 	bcm43xx_write16(dev, BCM43xx_MMIO_PHY_CONTROL, offset);
 	mmiowb();
 	bcm43xx_write16(dev, BCM43xx_MMIO_PHY_DATA, val);
 }
 
-void bcm43xx_phy_calibrate(struct bcm43xx_wldev *dev)
+/* This func is called "PHY calibrate" in the specs... */
+void bcm43xx_phy_early_init(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 
 	bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD); /* Dummy read. */
-	if (phy->calibrated)
-		return;
-
 	if (phy->type == BCM43xx_PHYTYPE_B ||
 	    phy->type == BCM43xx_PHYTYPE_G) {
 		generate_rfatt_list(dev, &lo->rfatt_list);
 		generate_bbatt_list(dev, &lo->bbatt_list);
 	}
-
 	if (phy->type == BCM43xx_PHYTYPE_G && phy->rev == 1) {
-//FIXME		bcm43xx_wireless_core_reset(dev, 0);
+		bcm43xx_wireless_core_reset(dev, 0);
 		bcm43xx_phy_initg(dev);
-//FIXME		bcm43xx_wireless_core_reset(dev, 1);
+		bcm43xx_wireless_core_reset(dev, BCM43xx_TMSLOW_GMODE);
 	}
-	phy->calibrated = 1;
 }
 
 /* GPHY_TSSI_Power_Lookup_Table_Init */
@@ -378,10 +392,10 @@ void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev)
 		} else
 			loctl1 = loctl0;
 
-		tmp =  ((u8)loctl0->v1 & 0xF);
-		tmp |= ((u8)loctl0->v0 & 0xF) << 4;
-		tmp |= ((u8)loctl1->v1 & 0xF) << 8;
-		tmp |= ((u8)loctl1->v0 & 0xF) << 12;
+		tmp =  ((u16)loctl0->v1 & 0xF);
+		tmp |= ((u16)loctl0->v0 & 0xF) << 4;
+		tmp |= ((u16)loctl1->v1 & 0xF) << 8;
+		tmp |= ((u16)loctl1->v0 & 0xF) << 12;
 		bcm43xx_phy_write(dev, 0x3A0 + (i / 2),
 				  tmp);
 	}
@@ -442,6 +456,59 @@ static void bcm43xx_hardware_pctl_init(struct bcm43xx_wldev *dev)
 	assert(0);
 }
 
+static void bcm43xx_hardware_pctl_early_init(struct bcm43xx_wldev *dev)
+{
+	struct bcm43xx_phy *phy = &dev->phy;
+
+	if (!has_hardware_pctl(phy)) {
+		bcm43xx_phy_write(dev, 0x047A, 0xC111);
+		return;
+	}
+
+	bcm43xx_phy_write(dev, 0x0036,
+			  bcm43xx_phy_read(dev, 0x0036) & 0xFEFF);
+	bcm43xx_phy_write(dev, 0x002F, 0x0202);
+	bcm43xx_phy_write(dev, 0x047C,
+			  bcm43xx_phy_read(dev, 0x047C) | 0x0002);
+	bcm43xx_phy_write(dev, 0x047A,
+			  bcm43xx_phy_read(dev, 0x047A) | 0xF000);
+	if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
+		bcm43xx_phy_write(dev, 0x047A,
+				  (bcm43xx_phy_read(dev, 0x047A)
+				   & 0xFF0F) | 0x0010);
+		bcm43xx_phy_write(dev, 0x005D,
+				  bcm43xx_phy_read(dev, 0x005D)
+				   | 0x8000);
+		bcm43xx_phy_write(dev, 0x004E,
+				  (bcm43xx_phy_read(dev, 0x004E)
+				   & 0xFFC0) | 0x0010);
+		bcm43xx_phy_write(dev, 0x002E, 0xC07F);
+		bcm43xx_phy_write(dev, 0x0036,
+				  bcm43xx_phy_read(dev, 0x0036)
+				   | 0x0400);
+	} else {
+		bcm43xx_phy_write(dev, 0x0036,
+				  bcm43xx_phy_read(dev, 0x0036)
+				   | 0x0200);
+		bcm43xx_phy_write(dev, 0x0036,
+				  bcm43xx_phy_read(dev, 0x0036)
+				   | 0x0400);
+		bcm43xx_phy_write(dev, 0x005D,
+				  bcm43xx_phy_read(dev, 0x005D)
+				   & 0x7FFF);
+		bcm43xx_phy_write(dev, 0x004F,
+				  bcm43xx_phy_read(dev, 0x004F)
+				   & 0xFFFE);
+		bcm43xx_phy_write(dev, 0x004E,
+				  (bcm43xx_phy_read(dev, 0x004E)
+				   & 0xFFC0) | 0x0010);
+		bcm43xx_phy_write(dev, 0x002E, 0xC07F);
+		bcm43xx_phy_write(dev, 0x047A,
+				  (bcm43xx_phy_read(dev, 0x047A)
+				   & 0xFF0F) | 0x0010);
+	}
+}
+
 /* Intialize B/G PHY power control
  * as described in http://bcm-specs.sipsolutions.net/InitPowerControl
  */
@@ -455,58 +522,15 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 		return;
 
 	bcm43xx_phy_write(dev, 0x0028, 0x8018);
-	bcm43xx_write16(dev, 0x03E6,
-			bcm43xx_read16(dev, 0x03E6)
+
+	/* This does something with the Analog... */
+	bcm43xx_write16(dev, BCM43xx_MMIO_PHY0,
+			bcm43xx_read16(dev, BCM43xx_MMIO_PHY0)
 			& 0xFFDF);
 
 	if (phy->type == BCM43xx_PHYTYPE_G && !phy->gmode)
 		return;
-	if (has_hardware_pctl(phy)) {
-//TODO: put this into a seperate function.
-		bcm43xx_phy_write(dev, 0x0036,
-				  bcm43xx_phy_read(dev, 0x0036) & 0xFEFF);
-		bcm43xx_phy_write(dev, 0x002F, 0x0202);
-		bcm43xx_phy_write(dev, 0x047C,
-				  bcm43xx_phy_read(dev, 0x047C) | 0x0002);
-		bcm43xx_phy_write(dev, 0x047A,
-				  bcm43xx_phy_read(dev, 0x047A) | 0xF000);
-		if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
-			bcm43xx_phy_write(dev, 0x047A,
-					  (bcm43xx_phy_read(dev, 0x047A)
-					   & 0xFF0F) | 0x0010);
-			bcm43xx_phy_write(dev, 0x005D,
-					  bcm43xx_phy_read(dev, 0x005D)
-					   | 0x8000);
-			bcm43xx_phy_write(dev, 0x004E,
-					  (bcm43xx_phy_read(dev, 0x004E)
-					   & 0xFFC0) | 0x0010);
-			bcm43xx_phy_write(dev, 0x002E, 0xC07F);
-			bcm43xx_phy_write(dev, 0x0036,
-					  bcm43xx_phy_read(dev, 0x0036)
-					   | 0x0400);
-		} else {
-			bcm43xx_phy_write(dev, 0x0036,
-					  bcm43xx_phy_read(dev, 0x0036)
-					   | 0x0200);
-			bcm43xx_phy_write(dev, 0x0036,
-					  bcm43xx_phy_read(dev, 0x0036)
-					   | 0x0400);
-			bcm43xx_phy_write(dev, 0x005D,
-					  bcm43xx_phy_read(dev, 0x005D)
-					   & 0x7FFF);
-			bcm43xx_phy_write(dev, 0x004F,
-					  bcm43xx_phy_read(dev, 0x004F)
-					   & 0xFFFE);
-			bcm43xx_phy_write(dev, 0x004E,
-					  (bcm43xx_phy_read(dev, 0x004E)
-					   & 0xFFC0) | 0x0010);
-			bcm43xx_phy_write(dev, 0x002E, 0xC07F);
-			bcm43xx_phy_write(dev, 0x047A,
-					  (bcm43xx_phy_read(dev, 0x047A)
-					   & 0xFF0F) | 0x0010);
-		}
-	} else
-		bcm43xx_phy_write(dev, 0x047A, 0xC111);
+	bcm43xx_hardware_pctl_early_init(dev);
 	if (phy->savedpctlreg == 0xFFFF) {
 		if (phy->radio_ver == 0x2050 && phy->version == 0) {
 			bcm43xx_radio_write16(dev, 0x0076,
@@ -528,7 +552,7 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 			bcm43xx_radio_set_txpower_bg(dev, -1, -1, -1);
  	}
 	bcm43xx_hardware_pctl_init(dev);
- 	bcm43xx_radio_clear_tssi(dev);
+ 	bcm43xx_shm_clear_tssi(dev);
 }
 
 static void bcm43xx_phy_agcsetup(struct bcm43xx_wldev *dev)
@@ -977,7 +1001,7 @@ static void bcm43xx_phy_inita(struct bcm43xx_wldev *dev)
 
 		bcm43xx_radio_set_txpower_a(dev, 0x0018);
 	}
-	bcm43xx_radio_clear_tssi(dev);
+	bcm43xx_shm_clear_tssi(dev);
 }
 
 static void bcm43xx_phy_initb2(struct bcm43xx_wldev *dev)
@@ -1773,7 +1797,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 			v3 = (v3 + 0x20) & 0x3F;
 			tmp = 1;
 		}
-		bcm43xx_radio_clear_tssi(dev);
+		bcm43xx_shm_clear_tssi(dev);
 
 		average = (v0 + v1 + v2 + v3 + 2) / 4;
 
@@ -4059,23 +4083,4 @@ void bcm43xx_radio_turn_off(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_write(dev, 0x0015, 0xAA00);
 	phy->radio_on = 0;
 	dprintk(KERN_INFO PFX "Radio turned off\n");
-}
-
-void bcm43xx_radio_clear_tssi(struct bcm43xx_wldev *dev)
-{
-	struct bcm43xx_phy *phy = &dev->phy;
-
-	switch (phy->type) {
-	case BCM43xx_PHYTYPE_A:
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0068, 0x7F7F);
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x006a, 0x7F7F);
-		break;
-	case BCM43xx_PHYTYPE_B:
-	case BCM43xx_PHYTYPE_G:
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0058, 0x7F7F);
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x005a, 0x7F7F);
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0070, 0x7F7F);
-		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0072, 0x7F7F);
-		break;
-	}
 }
