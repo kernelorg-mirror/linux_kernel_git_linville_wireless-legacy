@@ -3617,6 +3617,7 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 		goto err_free_hw;
 
 	ssb_set_devtypedata(dev, wl);
+	printk(KERN_INFO PFX "Broadcom %04X WLAN found\n", dev->bus->chip_id);
 out:
 	return err;
 
