@@ -252,7 +252,7 @@ static u16 lo_measure_feedthrough(struct bcm43xx_wldev *dev,
 		udelay(10);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, rfover | 3);
 		udelay(10);
-		bcm43xx_phy_write(dev, 0x5, 0xF300); /* FIXME: register name, Is 0x5 correct? */
+		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xF300);
 	} else {
 		pga |= BCM43xx_PHY_PGACTL_UNKNOWN;
 		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, pga);
