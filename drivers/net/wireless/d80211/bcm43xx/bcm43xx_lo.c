@@ -511,6 +511,7 @@ static void lo_measure_gain_values(struct bcm43xx_wldev *dev,
 static void lo_measure_setup(struct bcm43xx_wldev *dev,
 			     struct bcm43xx_vstack *stack)
 {
+	struct ssb_sprom *sprom = &dev->dev->bus->sprom;
 	struct bcm43xx_phy *phy = &dev->phy;
 	const int is_initializing = (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZING);
 	const int hwpctl = has_hardware_pctl(phy);
@@ -566,13 +567,17 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 		bcm43xx_phy_write(dev, 0x0815,
 				  bcm43xx_phy_read(dev, 0x0815)
 				  & 0xFFFC);
-		if (phy->type == BCM43xx_PHYTYPE_G && phy->rev >= 7)
-			bcm43xx_phy_write(dev, 0x0811, 0x0933);
-		else if (phy->type == BCM43xx_PHYTYPE_G && phy->rev < 7)
-			bcm43xx_phy_write(dev, 0x0811, 0x0133);
-		else
-			bcm43xx_phy_write(dev, 0x0811, 0);
-		bcm43xx_phy_write(dev, 0x0811, 0);
+		if (phy->type == BCM43xx_PHYTYPE_G) {
+			if ((phy->rev >= 7) &&
+			    (sprom->r1.boardflags_lo & BCM43xx_BFL_EXTLNA)) {
+				bcm43xx_phy_write(dev, 0x811, 0x933);
+			} else {
+				bcm43xx_phy_write(dev, 0x811, 0x133);
+			}
+		} else {
+			bcm43xx_phy_write(dev, 0x811, 0);
+		}
+		bcm43xx_phy_write(dev, 0x3E, 0);
 	}
 	bcm43xx_mmio_stacksave(stack, 0x03E2);
 	bcm43xx_mmio_stacksave(stack, 0x03F4);
