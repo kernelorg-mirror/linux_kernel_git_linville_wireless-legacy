@@ -38,7 +38,9 @@ struct bcm43xx_txpower_lo_control {
 	/* Current RF and BB attenuation and LO control values. */
 	struct bcm43xx_rfatt rfatt;
 	struct bcm43xx_bbatt bbatt;
+
 	u16 txctl1;
+	//TODO rename: This is the "Minimum TX Bias". Move to PHY struct?
 	u16 txctl2;
 
 	/* GPHY LO is measured. */

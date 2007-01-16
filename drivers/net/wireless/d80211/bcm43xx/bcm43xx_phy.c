@@ -1579,44 +1579,56 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
+	int have_lb_gain = 0; /* have Loopback Gain */
 	u16 tmp;
 
 	if (phy->rev == 1)
 		bcm43xx_phy_initb5(dev);
-	else if (phy->rev >= 2 && phy->rev <= 7)
+	else
 		bcm43xx_phy_initb6(dev);
-	if (phy->rev >= 2 || phy->gmode)
-		bcm43xx_phy_inita(dev);
+
+	//FIXME: The following has a weird description in v4 specs.
+	bcm43xx_phy_inita(dev);
+	if (phy->rev > 1 && phy->gmode)
+		have_lb_gain = 1;
 
 	if (phy->rev >= 2) {
-		bcm43xx_phy_write(dev, 0x0814, 0x0000);
-		bcm43xx_phy_write(dev, 0x0815, 0x0000);
-		if (phy->rev == 2)
-			bcm43xx_phy_write(dev, 0x0811, 0x0000);
-		else if (phy->rev >= 3)
-			bcm43xx_phy_write(dev, 0x0811, 0x0400);
-		bcm43xx_phy_write(dev, 0x0015, 0x00C0);
-		if (phy->gmode) {
-			tmp = bcm43xx_phy_read(dev, 0x0400) & 0xFF;
-			if (tmp < 6) {
-				bcm43xx_phy_write(dev, 0x04C2, 0x1816);
-				bcm43xx_phy_write(dev, 0x04C3, 0x8006);
-				if (tmp != 3) {
-					bcm43xx_phy_write(dev, 0x04CC,
-							  (bcm43xx_phy_read(dev, 0x04CC)
-							   & 0x00FF) | 0x1F00);
-				}
-			}
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER, 0);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL, 0);
+	}
+	if (phy->rev == 2) {
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER, 0);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xC0);
+	}
+	if (phy->rev > 5) {
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER, 0x400);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xC0);
+	}
+	if (phy->gmode) {
+		tmp = bcm43xx_phy_read(dev, BCM43xx_PHY_VERSION_OFDM);
+		if (tmp == 3 || tmp == 5) {
+			bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0xC2), 0x1816);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0xC3), 0x8006);
+		}
+		if (tmp == 5) {
+			bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0xCC),
+					  (bcm43xx_phy_read(dev, BCM43xx_PHY_OFDM(0xCC))
+					   & 0x00FF) | 0x1F00);
 		}
 	}
-	if (phy->rev < 3 && phy->gmode)
-		bcm43xx_phy_write(dev, 0x047E, 0x0078);
-	if (phy->rev >= 6 && phy->rev <= 8) {
-		bcm43xx_phy_write(dev, 0x0801, bcm43xx_phy_read(dev, 0x0801) | 0x0080);
-		bcm43xx_phy_write(dev, 0x043E, bcm43xx_phy_read(dev, 0x043E) | 0x0004);
+	if (phy->rev <= 2 && phy->gmode)
+		bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0x7E), 0x78);
+	if (phy->radio_rev == 8) {
+		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x01),
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_EXTG(0x01))
+				  | 0x80);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0x3E),
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_OFDM(0x3E))
+				  | 0x4);
 	}
-	if (phy->rev >= 2 && phy->gmode)
+	if (have_lb_gain)
 		bcm43xx_calc_loopback_gain(dev);
+
 	if (phy->radio_rev != 8) {
 		if (phy->initval == 0xFFFF)
 			phy->initval = bcm43xx_radio_init2050(dev);
@@ -1626,7 +1638,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 	if (phy->lo_control->txctl2 == 0xFFFF) {
 		bcm43xx_lo_g_measure(dev);
 	} else {
-		if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
+		if (has_tx_magnification(phy)) {
 			bcm43xx_radio_write16(dev, 0x0052,
 					      (phy->txctl1 << 4)
 					      | phy->lo_control->txctl2);
@@ -1636,25 +1648,22 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 					       & 0xFFF0) | phy->txctl1);
 		}
 		if (phy->rev >= 6) {
-			FIXME();
-			/*
-			bcm43xx_phy_write(dev, 0x0036,
-					  (bcm43xx_phy_read(dev, 0x0036)
-					   & 0xF000) | (FIXME << 12));
-			*/
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x36),
+					  (bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x36))
+					   & 0x0FFF) | (phy->lo_control->txctl2 << 12));
 		}
 		if (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_PACTRL)
-			bcm43xx_phy_write(dev, 0x002E, 0x8075);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2E), 0x8075);
 		else
-			bcm43xx_phy_write(dev, 0x003E, 0x807F);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2E), 0x807F);
 		if (phy->rev < 2)
-			bcm43xx_phy_write(dev, 0x002F, 0x0101);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0x101);
 		else
-			bcm43xx_phy_write(dev, 0x002F, 0x0202);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0x202);
 	}
 	if (phy->gmode) {
 		bcm43xx_lo_adjust(dev);
-		bcm43xx_phy_write(dev, 0x080F, 0x8078);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_LO_MASK, 0x8078);
 	}
 
 	if (!(dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI)) {
@@ -1664,26 +1673,25 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		 * Essentially, what we do here is resetting all NRSSI LT
 		 * entries to -32 (see the limit_value() in nrssi_hw_update())
 		 */
-		bcm43xx_nrssi_hw_update(dev, 0xFFFF);
+		bcm43xx_nrssi_hw_update(dev, 0xFFFF);//FIXME?
 		bcm43xx_calc_nrssi_threshold(dev);
-	} else if (phy->gmode) {
-		if (phy->nrssi[0] == -1000) {
+	} else {
+		if (phy->gmode && phy->nrssi[0] == -1000) {
 			assert(phy->nrssi[1] == -1000);
 			bcm43xx_calc_nrssi_slope(dev);
-		} else {
-			assert(phy->nrssi[1] != -1000);
+		} else
 			bcm43xx_calc_nrssi_threshold(dev);
-		}
 	}
 	if (phy->radio_rev == 8)
-		bcm43xx_phy_write(dev, 0x0805, 0x3230);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x05), 0x3230);
 	bcm43xx_phy_init_pctl(dev);
-	if (dev->dev->bus->chip_id == 0x4306 &&
-	    dev->dev->bus->chip_package == 2) {
-		bcm43xx_phy_write(dev, 0x0429,
-				  bcm43xx_phy_read(dev, 0x0429) & 0xBFFF);
-		bcm43xx_phy_write(dev, 0x04C3,
-				  bcm43xx_phy_read(dev, 0x04C3) & 0x7FFF);
+	if (0 /*FIXME: OFDM may not be used in the current locale*/) {
+		bcm43xx_phy_write(dev, BCM43xx_PHY_CRS0,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_CRS0)
+				  & 0xBFFF);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0xC3),
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_OFDM(0xC3))
+				  & 0x7FFF);
 	}
 }
 

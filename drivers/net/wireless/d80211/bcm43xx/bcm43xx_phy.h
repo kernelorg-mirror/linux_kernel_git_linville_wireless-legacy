@@ -21,6 +21,7 @@ struct bcm43xx_wldev;
 
 
 /* OFDM (A) PHY Registers */
+#define BCM43xx_PHY_VERSION_OFDM	BCM43xx_PHY_OFDM(0x00)	/* Versioning register for A-PHY */
 #define BCM43xx_PHY_BBANDCFG		BCM43xx_PHY_OFDM(0x01)	/* Baseband config */
 #define  BCM43xx_PHY_BBANDCFG_RXANT	0x180			/* RX Antenna selection */
 #define  BCM43xx_PHY_BBANDCFG_RXANT_SHIFT	7
@@ -67,6 +68,7 @@ struct bcm43xx_wldev;
 #define BCM43xx_PHY_GAIN_LTBASE		BCM43xx_PHY_OFDM(0x3C0)	/* Gain lookup table base */
 
 /* CCK (B) PHY Registers */
+#define BCM43xx_PHY_VERSION_CCK		BCM43xx_PHY_BASE(0x00)	/* Versioning register for B-PHY */
 #define BCM43xx_PHY_CCKBBANDCFG		BCM43xx_PHY_BASE(0x01)	/* Contains antenna 0/1 control bit */
 #define BCM43xx_PHY_PGACTL		BCM43xx_PHY_BASE(0x15)	/* PGA control */
 #define  BCM43xx_PHY_PGACTL_LPF		0x1000			/* Low pass filter (?) */
@@ -80,9 +82,6 @@ struct bcm43xx_wldev;
 #define BCM43xx_PHY_FBCTL2		BCM43xx_PHY_BASE(0x38)	/* Frequency bandwidth control 2 */
 #define BCM43xx_PHY_DACCTL		BCM43xx_PHY_BASE(0x60)	/* DAC control */
 #define BCM43xx_PHY_RCCALOVER		BCM43xx_PHY_BASE(0x78)	/* RC calibration override */
-
-/* Common PHY Registers */
-#define BCM43xx_PHY_VERSION		BCM43xx_PHY_BASE(0x00)
 
 /* Extended G-PHY Registers */
 #define BCM43xx_PHY_CLASSCTL		BCM43xx_PHY_EXTG(0x02)	/* Classify control */
@@ -174,6 +173,14 @@ enum {
 };
 
 
+/* Masks for the different PHY versioning registers. */
+#define BCM43xx_PHYVER_ANALOG		0xF000
+#define BCM43xx_PHYVER_ANALOG_SHIFT	12
+#define BCM43xx_PHYVER_TYPE		0x0F00
+#define BCM43xx_PHYVER_TYPE_SHIFT	8
+#define BCM43xx_PHYVER_VERSION		0x00FF
+
+
 void bcm43xx_raw_phy_lock(struct bcm43xx_wldev *dev);
 #define bcm43xx_phy_lock(dev, flags) \
 	do {					\
@@ -204,6 +211,9 @@ void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev);
 #define has_hardware_pctl(phy) \
 	(((phy)->type == BCM43xx_PHYTYPE_A && (phy)->rev >= 5) ||	\
 	 ((phy)->type == BCM43xx_PHYTYPE_G && (phy)->rev >= 6))
+/* Returns the boolean whether "TX Magnification" is enabled. */
+#define has_tx_magnification(phy) \
+	(((phy)->radio_ver == 0x2050) && ((phy)->radio_rev == 8))
 
 /* Radio Attenuation (RF Attenuation) */
 struct bcm43xx_rfatt {
