@@ -38,6 +38,8 @@
 
 
 /* SSB PCI config space registers. */
+#define SSB_PMCSR		0x44
+#define  SSB_PE			0x100
 #define	SSB_BAR0_WIN		0x80	/* Backplane address space 0 */
 #define	SSB_BAR1_WIN		0x84	/* Backplane address space 1 */
 #define	SSB_SPROMCTL		0x88	/* SPROM control */
