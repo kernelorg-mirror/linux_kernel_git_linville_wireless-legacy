@@ -370,7 +370,7 @@ static int sprom_extract(struct ssb_sprom *out, const u16 *in)
 	     SSB_SPROM_REVISION_CRC_SHIFT);
 
 	if (out->revision == 0)
-		goto err_unsup;
+		goto unsupported;
 	if (out->revision >= 1 && out->revision <= 3)
 		sprom_extract_r1(&out->r1, in);
 	if (out->revision >= 2 && out->revision <= 3)
@@ -378,13 +378,14 @@ static int sprom_extract(struct ssb_sprom *out, const u16 *in)
 	if (out->revision == 3)
 		sprom_extract_r3(&out->r3, in);
 	if (out->revision >= 4)
-		goto err_unsup;
+		goto unsupported;
 
 	return 0;
-err_unsup:
-	ssb_printk(KERN_ERR PFX "ERROR: Unsupported SPROM revision %d\n",
-		   out->revision);
-	return -EOPNOTSUPP;
+unsupported:
+	ssb_printk(KERN_WARNING PFX "Unsupported SPROM revision %d "
+		   "detected. Will extract v1\n", out->revision);
+	sprom_extract_r1(&out->r1, in);
+	return 0;
 }
 
 int ssb_pci_sprom_get(struct ssb_bus *bus)

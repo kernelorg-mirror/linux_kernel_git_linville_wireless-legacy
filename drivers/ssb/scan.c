@@ -102,7 +102,7 @@ static u16 pcidev_to_chipid(struct pci_dev *pci_dev)
 	case 0x4305 ... 0x4307:
 		chipid_fallback = 0x4307;
 		break;
-	case 0x4402 ... 0x4403:
+	case 0x4403:
 		chipid_fallback = 0x4402;
 		break;
 	case 0x4610 ... 0x4615:
@@ -113,6 +113,11 @@ static u16 pcidev_to_chipid(struct pci_dev *pci_dev)
 		break;
 	case 0x4320 ... 0x4325:
 		chipid_fallback = 0x4309;
+		break;
+	case PCI_DEVICE_ID_BCM4401:
+	case PCI_DEVICE_ID_BCM4401B0:
+	case PCI_DEVICE_ID_BCM4401B1:
+		chipid_fallback = 0x4401;
 		break;
 	default:
 		ssb_printk(KERN_ERR PFX
@@ -134,6 +139,7 @@ static u8 chipid_to_nrcores(u16 chipid)
 	case 0x4307:
 	case 0x4301:
 		return 5;
+	case 0x4401:
 	case 0x4402:
 		return 3;
 	case 0x4710:
