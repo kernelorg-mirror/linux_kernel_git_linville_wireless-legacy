@@ -601,6 +601,7 @@ u32 ssb_clockspeed(struct ssb_bus *bus)
 
 	return rate;
 }
+EXPORT_SYMBOL(ssb_clockspeed);
 
 int ssb_device_is_enabled(struct ssb_device *dev)
 {
