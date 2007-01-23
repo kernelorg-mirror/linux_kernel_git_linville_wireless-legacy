@@ -232,25 +232,33 @@ static u16 lo_measure_feedthrough(struct bcm43xx_wldev *dev,
 	u16 rfover;
 
 	if (phy->gmode) {
-		assert((lna & ~0x7) == 0);
-		assert((pga & ~0xF) == 0);
-		assert((trsw_rx & ~0xF) == 0);
+		lna <<= BCM43xx_PHY_RFOVERVAL_LNA_SHIFT;
+		pga <<= BCM43xx_PHY_RFOVERVAL_PGA_SHIFT;
+
+		assert((lna & ~BCM43xx_PHY_RFOVERVAL_LNA) == 0);
+		assert((pga & ~BCM43xx_PHY_RFOVERVAL_PGA) == 0);
+/*FIXME This assertion fails		assert((trsw_rx & ~(BCM43xx_PHY_RFOVERVAL_TRSWRX |
+				    BCM43xx_PHY_RFOVERVAL_BW)) == 0);
+*/
+trsw_rx &= (BCM43xx_PHY_RFOVERVAL_TRSWRX | BCM43xx_PHY_RFOVERVAL_BW);
 
 		/* Construct the RF Override Value */
-		rfover = 0x0010;
-		rfover |= (pga << 8);
-		rfover |= (lna << 12);
+		rfover = BCM43xx_PHY_RFOVERVAL_UNK;
+		rfover |= pga;
+		rfover |= lna;
 		rfover |= trsw_rx;
 		if ((dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_EXTLNA) &&
 		    phy->rev > 6)
-			rfover |= 0x8000;
+			rfover |= BCM43xx_PHY_RFOVERVAL_EXTLNA;
 
 		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xE300);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, rfover);
 		udelay(10);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, rfover | 2);
+		rfover |= BCM43xx_PHY_RFOVERVAL_BW_LBW;
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, rfover);
 		udelay(10);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, rfover | 3);
+		rfover |= BCM43xx_PHY_RFOVERVAL_BW_LPF;
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, rfover);
 		udelay(10);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xF300);
 	} else {

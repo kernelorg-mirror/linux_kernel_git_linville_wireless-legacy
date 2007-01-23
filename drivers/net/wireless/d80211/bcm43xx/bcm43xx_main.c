@@ -3047,10 +3047,10 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	bcm43xx_chip_exit(dev);
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
+	bcm43xx_vstack_free(&dev->genstack);
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
 	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_SLOW);
-	bcm43xx_vstack_free(&dev->genstack);
 	bcm43xx_set_status(dev, BCM43xx_STAT_UNINIT);
 }
 
@@ -3066,20 +3066,14 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	u32 hf, tmp;
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZING);
-	setup_struct_wldev_for_init(dev);
-	err = bcm43xx_vstack_alloc(dev, &dev->genstack,
-				   BCM43xx_GENSTACK_SIZE,
-				   GFP_KERNEL);
-	if (err)
-		goto out;
 
 	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_FAST);
-
 	tmp = phy->gmode ? BCM43xx_TMSLOW_GMODE : 0;
 	bcm43xx_wireless_core_reset(dev, tmp);
 	err = bcm43xx_phy_versioning(dev);
 	if (err)
 		goto err_slowclock;
+
 	if ((phy->type == BCM43xx_PHYTYPE_B) || (phy->type == BCM43xx_PHYTYPE_G)) {
 		phy->lo_control = kzalloc(sizeof(*(phy->lo_control)), GFP_KERNEL);
 		if (!phy->lo_control) {
@@ -3087,9 +3081,16 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 			goto err_slowclock;
 		}
 	}
-	err = bcm43xx_phy_init_tssi2dbm_table(dev);
+	setup_struct_wldev_for_init(dev);
+	err = bcm43xx_vstack_alloc(dev, &dev->genstack,
+				   BCM43xx_GENSTACK_SIZE,
+				   GFP_KERNEL);
 	if (err)
 		goto err_kfree_lo_control;
+
+	err = bcm43xx_phy_init_tssi2dbm_table(dev);
+	if (err)
+		goto err_vstack_free;
 	bcm43xx_imcfglo_timeouts_workaround(dev);
 	bcm43xx_bluetooth_coext_disable(dev);
 	bcm43xx_phy_early_init(dev);
@@ -3170,7 +3171,6 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZED);
 
-out:
 	return err;
 
 err_chip_exit:
@@ -3178,6 +3178,8 @@ err_chip_exit:
 err_kfree_tssitbl:
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
+err_vstack_free:
+	bcm43xx_vstack_free(&dev->genstack);
 err_kfree_lo_control:
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
