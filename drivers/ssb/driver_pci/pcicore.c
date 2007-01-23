@@ -36,20 +36,12 @@ void pcicore_write32(struct ssb_pcicore *pc, u16 offset, u32 value)
 /* Assume one-hot slot wiring */
 #define SSB_PCI_SLOT_MAX	16
 
-/* Whitelist of chips having an external PCI bus. */
-static const struct extbus_whitelist_ent {
-	u16 chip_id;
-#define CHIPID_ANY	0xFFFF
-	u16 chip_rev;
-#define CHIPREV_ANY	0xFFFF
-	u8 chip_package;
-#define CHIPPACK_ANY	0xFF
-} extbus_whitelist[] = {
-	/*TODO implement the list. */
-};
 
 /* Global lock is OK, as we won't have more than one extpci anyway. */
 static DEFINE_SPINLOCK(cfgspace_lock);
+/* Core to access the external PCI config space. Can only have one. */
+static struct ssb_pcicore *extpci_core;
+
 
 static u32 get_cfgspace_addr(struct ssb_pcicore *pc,
 			     unsigned int bus, unsigned int dev,
@@ -60,8 +52,8 @@ static u32 get_cfgspace_addr(struct ssb_pcicore *pc,
 
 	if (unlikely(pc->cardbusmode && dev > 1))
 		goto out;
-	if (bus == 1) {//FIXME busnumber ok? I think this should be 0
-		/* Type 0 translation */
+	if (bus == 0) {//FIXME busnumber ok?
+		/* Type 0 transaction */
 		if (unlikely(dev >= SSB_PCI_SLOT_MAX))
 			goto out;
 		/* Slide the window */
@@ -74,7 +66,7 @@ static u32 get_cfgspace_addr(struct ssb_pcicore *pc,
 		addr |= (func << 8);
 		addr |= (off & ~3);
 	} else {
-		/* Type 1 translation */
+		/* Type 1 transaction */
 		pcicore_write32(pc, SSB_PCICORE_SBTOPCI1,
 				SSB_PCICORE_SBTOPCI_CFG1);
 		/* Calculate the address */
@@ -93,8 +85,8 @@ static int ssb_extpci_read_config(struct ssb_pcicore *pc,
 				  unsigned int func, unsigned int off,
 				  void *buf, int len)
 {
-	int err = -ENODEV;
-	u32 addr;
+	int err = -EINVAL;
+	u32 addr, val;
 	void __iomem *mmio;
 
 	assert(pc->hostmode);
@@ -107,15 +99,19 @@ static int ssb_extpci_read_config(struct ssb_pcicore *pc,
 	mmio = ioremap_nocache(addr, len);
 	if (!mmio)
 		goto out;
+
+	val = readl(mmio);
+	val >>= (8 * (off & 3));
+
 	switch (len) {
 	case 1:
-		*((u8 *)buf) = readb(mmio);
+		*((u8 *)buf) = (u8)val;
 		break;
 	case 2:
-		*((u16 *)buf) = readw(mmio);
+		*((u16 *)buf) = (u16)val;
 		break;
 	case 4:
-		*((u32 *)buf) = readl(mmio);
+		*((u32 *)buf) = (u32)val;
 		break;
 	}
 	iounmap(mmio);
@@ -129,8 +125,8 @@ static int ssb_extpci_write_config(struct ssb_pcicore *pc,
 				   unsigned int func, unsigned int off,
 				   const void *buf, int len)
 {
-	int err = -ENODEV;
-	u32 addr;
+	int err = -EINVAL;
+	u32 addr, val = 0;
 	void __iomem *mmio;
 
 	assert(pc->hostmode);
@@ -143,17 +139,24 @@ static int ssb_extpci_write_config(struct ssb_pcicore *pc,
 	mmio = ioremap_nocache(addr, len);
 	if (!mmio)
 		goto out;
+
 	switch (len) {
 	case 1:
-		writeb(*((const u8 *)buf), mmio);//FIXME offset?
+		val = readl(mmio);
+		val &= ~(0xFF << (8 * (off & 3)));
+		val |= *((const u8 *)buf) << (8 * (off & 3));
 		break;
 	case 2:
-		writew(*((const u16 *)buf), mmio);//FIXME offset?
+		val = readl(mmio);
+		val &= ~(0xFFFF << (8 * (off & 3)));
+		val |= *((const u16 *)buf) << (8 * (off & 3));
 		break;
 	case 4:
-		writel(*((const u32 *)buf), mmio);
+		val = *((const u32 *)buf);
 		break;
 	}
+	writel(*((const u32 *)buf), mmio);
+
 	iounmap(mmio);
 	err = 0;
 out:
@@ -164,20 +167,28 @@ static int ssb_pcicore_read_config(struct pci_bus *bus, unsigned int devfn,
 				   int reg, int size, u32 *val)
 {
 	unsigned long flags;
+	int err;
 
 	spin_lock_irqsave(&cfgspace_lock, flags);
-	//TODO
+	err = ssb_extpci_read_config(extpci_core, bus->number, PCI_SLOT(devfn),
+				     PCI_FUNC(devfn), reg, val, size);
 	spin_unlock_irqrestore(&cfgspace_lock, flags);
+
+	return err ? PCIBIOS_DEVICE_NOT_FOUND : PCIBIOS_SUCCESSFUL;
 }
 
 static int ssb_pcicore_write_config(struct pci_bus *bus, unsigned int devfn,
 				    int reg, int size, u32 val)
 {
 	unsigned long flags;
+	int err;
 
 	spin_lock_irqsave(&cfgspace_lock, flags);
-	//TODO
+	err = ssb_extpci_write_config(extpci_core, bus->number, PCI_SLOT(devfn),
+				      PCI_FUNC(devfn), reg, &val, size);
 	spin_unlock_irqrestore(&cfgspace_lock, flags);
+
+	return err ? PCIBIOS_DEVICE_NOT_FOUND : PCIBIOS_SUCCESSFUL;
 }
 
 static struct pci_ops ssb_pcicore_pciops = {
@@ -188,7 +199,7 @@ static struct pci_ops ssb_pcicore_pciops = {
 static struct resource ssb_pcicore_mem_resource = {
 	.name	= "SSB PCIcore external memory",
 	.start	= SSB_PCI_DMA,
-	.end	= SSB_PCI_DMA + SSB_PCI_DMA_SZ - 1,
+	.end	= (u32)SSB_PCI_DMA + (u32)SSB_PCI_DMA_SZ - 1,
 	.flags	= IORESOURCE_MEM,
 };
 
@@ -209,6 +220,9 @@ static struct pci_controller ssb_pcicore_controller = {
 static void ssb_pcicore_init_hostmode(struct ssb_pcicore *pc)
 {
 	u32 val;
+
+	assert(!extpci_core);
+	extpci_core = pc;
 
 	ssb_dprintk(KERN_INFO PFX "PCIcore in host mode found\n");
 	/* Reset devices on the external PCI bus */
@@ -234,7 +248,9 @@ static void ssb_pcicore_init_hostmode(struct ssb_pcicore *pc)
 	pcicore_write32(pc, SSB_PCICORE_SBTOPCI2,
 			SSB_PCICORE_SBTOPCI_MEM | SSB_PCI_DMA);
 
-	//TODO bar0 pref/burst
+	/* Enable PCI bridge BAR0 prefetch and burst */
+	val = PCI_COMMAND_MASTER | PCI_COMMAND_MEMORY;
+	ssb_extpci_write_config(pc, 0, 0, 0, PCI_COMMAND, &val, 2);
 
 	/* Enable PCI interrupts */
 	pcicore_write32(pc, SSB_PCICORE_IMASK,
@@ -247,30 +263,36 @@ static void ssb_pcicore_init_hostmode(struct ssb_pcicore *pc)
 	register_pci_controller(&ssb_pcicore_controller);
 }
 
+#include <asm/paccess.h>
+/* Read the bus and catch bus exceptions. This is MIPS specific. */
+#define mips_busprobe(val, addr)	get_dbe((val), (addr))
+
 static int pcicore_is_in_hostmode(struct ssb_pcicore *pc)
 {
 	struct ssb_bus *bus = pc->dev->bus;
-	int i, in_hostmode = 0;
+	u16 chipid_top;
+	u32 tmp;
 
-	for (i = 0; i < ARRAY_SIZE(extbus_whitelist); i++) {
-		struct extbus_whitelist_ent *e = &(extbus_whitelist[i]);
+	chipid_top = (bus->chip_id & 0xFF00);
+	if (chipid_top != 0x4700 &&
+	    chipid_top != 0x5300)
+		return 0;
 
-		if (e->chip_id != bus->chip_id &&
-		    e->chip_id != CHIPID_ANY)
-			continue;
-		if (e->chip_rev != bus->chip_rev &&
-		    e->chip_rev != CHIPREV_ANY)
-			continue;
-		if (e->chip_package != bus->chip_package &&
-		    e->chip_package != CHIPPACK_ANY)
-			continue;
-		in_hostmode = 1;
-		break;
-	}
 	if (bus->sprom.r1.boardflags_lo & SSB_PCICORE_BFL_NOPCI)
-		in_hostmode = 0;
+		return 0;
 
-	return in_hostmode;
+	/* The 200-pin BCM4712 package does not bond out PCI. Even when
+	 * PCI is bonded out, some boards may leave the pins floating. */
+	if (bus->chip_id == 0x4712) {
+		if (bus->chip_package == SSB_CHIPPACK_BCM4712S)
+			return 0;
+		if (bus->chip_package == SSB_CHIPPACK_BCM4712M)
+			return 0;
+	}
+	if (bus->chip_id == 0x5350)
+		return 0;
+
+	return !mips_busprobe(tmp, bus->mmio + (pc->dev->core_index * SSB_CORE_SIZE));
 }
 
 #endif /* CONFIG_SSB_PCICORE_HOSTMODE */
@@ -281,7 +303,6 @@ static int pcicore_is_in_hostmode(struct ssb_pcicore *pc)
 
 static void ssb_pcicore_init_clientmode(struct ssb_pcicore *pc)
 {
-	ssb_dprintk(KERN_INFO PFX "PCIcore in client mode found\n");
 	/* Disable PCI interrupts. */
 	ssb_write32(pc->dev, SSB_INTVEC, 0);
 }
