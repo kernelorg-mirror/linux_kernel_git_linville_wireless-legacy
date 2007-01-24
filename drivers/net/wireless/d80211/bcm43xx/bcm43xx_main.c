@@ -2955,7 +2955,8 @@ static void setup_struct_phy_for_init(struct bcm43xx_wldev *dev,
 		memset(phy->lo_control, 0, sizeof(*(phy->lo_control)));
 		phy->lo_control->txctl2 = 0xFFFF;
 	}
-	memset(phy->loopback_gain, 0, sizeof(phy->loopback_gain));
+	phy->max_lb_gain = 0;
+	phy->trsw_rx_gain = 0;
 
 	/* Set default attenuation values. */
 	phy->bbatt = bcm43xx_default_baseband_attenuation(dev);

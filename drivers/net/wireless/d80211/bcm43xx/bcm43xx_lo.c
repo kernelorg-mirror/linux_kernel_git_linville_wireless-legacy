@@ -337,7 +337,7 @@ static void lo_measure_txctl_values(struct bcm43xx_wldev *dev)
 		pga = 0;
 		trsw_rx = 0;
 	} else {
-		stmp0 = phy->loopback_gain[0] & 0xFFFE;
+		stmp0 = phy->max_lb_gain & 0xFFFE;
 		if ((10 - stmp0 * 2) < 0) {
 			r43v = 0;
 			tmp0 = abs(10 - stmp0 * 2) / 6;
@@ -487,8 +487,8 @@ static void lo_measure_gain_values(struct bcm43xx_wldev *dev,
 		}
 	} else {
 		phy->lo_gain[0] = 0;
-		if (abs_ctl >= phy->loopback_gain[1] / 2) {
-			control = abs_ctl - (phy->loopback_gain[1] / 2);
+		if (abs_ctl >= phy->trsw_rx_gain / 2) {
+			control = abs_ctl - (phy->trsw_rx_gain / 2);
 			phy->lo_gain[0] = 32;
 		}
 		if (control <= 8) {
@@ -933,7 +933,7 @@ static void lo_measure(struct bcm43xx_wldev *dev)
 			if (must_respect_flag && lo->rfatt_list.list[rfidx].flag)
 				lo_measure_gain_val -= txctl_flag;
 			if (phy->gmode && phy->rev >= 2)
-				lo_measure_gain_val += phy->loopback_gain[0] & 0xFFFE;
+				lo_measure_gain_val += phy->max_lb_gain & 0xFFFE;
 			lo_measure_gain_values(dev, lo_measure_gain_val);
 
 			bcm43xx_phy_set_baseband_attenuation(dev, lo->bbatt_list.list[bbidx].att);

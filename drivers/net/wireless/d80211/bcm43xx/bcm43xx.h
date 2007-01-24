@@ -545,7 +545,8 @@ struct bcm43xx_phy {
 	/* LocalOscillator control values. */
 	struct bcm43xx_txpower_lo_control *lo_control;
 	/* Values from bcm43xx_calc_loopback_gain() */
-	s16 loopback_gain[2];
+	s16 max_lb_gain;	/* Maximum Loopback gain in hdB */
+	s16 trsw_rx_gain;	/* TRSW RX gain in hdB */
 	/* LocalOscillator Gain values */
 	u16 lo_gain[4];
 
