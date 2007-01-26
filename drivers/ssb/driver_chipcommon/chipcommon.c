@@ -97,8 +97,8 @@ static int chipco_pctl_get_slowclksrc(struct ssb_chipcommon *cc)
 	u32 tmp = 0;
 
 	if (cc->dev->id.revision < 6) {
-		if (bus->bustype == SSB_BUSTYPE_SSB /*TODO ||
-		    bus->bustype == SSB_BUSTYPE_PCMCIA*/)
+		if (bus->bustype == SSB_BUSTYPE_SSB ||
+		    bus->bustype == SSB_BUSTYPE_PCMCIA)
 			return SSB_CHIPCO_CLKSRC_XTALOS;
 		if (bus->bustype == SSB_BUSTYPE_PCI) {
 			pci_read_config_dword(bus->host_pci, SSB_GPIO_OUT, &tmp);
