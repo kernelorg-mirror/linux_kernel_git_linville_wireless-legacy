@@ -1438,12 +1438,12 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER,
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER) | 0x000C);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER,
-			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER) | 0x000C);//FIXME Twice? This seems to be wrong
+			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL) | 0x000C);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER,
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER) | 0x0030);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 			  (bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL)
-			   & 0x30) | 0x10);//FIXME
+			   & 0xFFCF) | 0x10);
 
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x5A), 0x0780);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x59), 0xC810);
@@ -1457,7 +1457,7 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL) & 0xFFFB);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x03),
 			  (bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x03))
-			   & 0x60) | 0x40);//FIXME
+			   & 0xFF9F) | 0x40);
 
 	if (phy->radio_rev == 8) {
 		bcm43xx_radio_write16(dev, 0x43, 0x000F);
@@ -1465,7 +1465,7 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 		bcm43xx_radio_write16(dev, 0x52, 0);
 		bcm43xx_radio_write16(dev, 0x43,
 				      (bcm43xx_radio_read16(dev, 0x43)
-				       & 0xF) | 0x9);//FIXME
+				       & 0xFFF0) | 0x9);
 	}
 	bcm43xx_phy_set_baseband_attenuation(dev, 11);
 
@@ -1477,10 +1477,10 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2B),
 			  (bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x2B))
-			   & 0x3F) | 0x01);//FIXME
+			   & 0xFFC0) | 0x01);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2B),
 			  (bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x2B))
-			   & 0x3F00) | 0x800);//FIXME
+			   & 0xC0FF) | 0x800);
 
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER,
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER) | 0x0100);
@@ -1508,10 +1508,10 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 			bcm43xx_radio_write16(dev, 0x43, i);
 			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 					  (bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL)
-					   & 0xF0FF) | (j << 8));//FIXME
+					   & 0xF0FF) | (j << 8));
 			bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL,
 					  (bcm43xx_phy_read(dev, BCM43xx_PHY_PGACTL)
-					   & 0x0FFF) | 0xA000);//FIXME
+					   & 0x0FFF) | 0xA000);
 			bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL,
 					  bcm43xx_phy_read(dev, BCM43xx_PHY_PGACTL)
 					  | 0xF000);
@@ -1531,7 +1531,7 @@ exit_loop1:
 		for (j = j - 8; j < 16; j++) {
 			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 					  (bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL)
-					   & 0xF0FF) | (j << 8));//FIXME
+					   & 0xF0FF) | (j << 8));
 			bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL,
 					  (bcm43xx_phy_read(dev, BCM43xx_PHY_PGACTL)
 					   & 0x0FFF) | 0xA000);
