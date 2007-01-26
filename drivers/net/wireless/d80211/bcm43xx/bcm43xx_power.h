@@ -31,26 +31,11 @@
 #ifndef BCM43xx_POWER_H_
 #define BCM43xx_POWER_H_
 
-#include <linux/types.h>
+//TODO kill this file
 
-/* Clock sources */
-enum {
-	/* PCI clock */
-	BCM43xx_PCTL_CLKSRC_PCI,
-	/* Crystal slow clock oscillator */
-	BCM43xx_PCTL_CLKSRC_XTALOS,
-	/* Low power oscillator */
-	BCM43xx_PCTL_CLKSRC_LOPWROS,
-};
+struct bcm43xx_wldev;
 
-struct bcm43xx_private;
-
-int bcm43xx_pctl_init(struct bcm43xx_private *bcm);
-int bcm43xx_pctl_set_clock(struct bcm43xx_private *bcm, u16 mode);
-int bcm43xx_pctl_set_crystal(struct bcm43xx_private *bcm, int on);
-u16 bcm43xx_pctl_powerup_delay(struct bcm43xx_private *bcm);
-
-void bcm43xx_power_saving_ctl_bits(struct bcm43xx_private *bcm,
+void bcm43xx_power_saving_ctl_bits(struct bcm43xx_wldev *dev,
 				   int bit25, int bit26);
 
 #endif /* BCM43xx_POWER_H_ */

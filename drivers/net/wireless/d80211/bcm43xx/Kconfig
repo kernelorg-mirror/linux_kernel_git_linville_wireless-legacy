@@ -1,11 +1,45 @@
 config BCM43XX_D80211
 	tristate "Broadcom BCM43xx wireless support (DeviceScape stack)"
-	depends on PCI && D80211 && NET_RADIO && EXPERIMENTAL
+	depends on D80211 && NET_RADIO && EXPERIMENTAL
 	select FW_LOADER
-	select SONICS_SILICON_BACKPLANE
+	select SSB
 	---help---
 	  This is an experimental driver for the Broadcom 43xx wireless chip,
 	  found in the Apple Airport Extreme and various other devices.
+
+config BCM43XX_D80211_PCI
+	bool "BCM43xx PCI device support"
+	depends on BCM43XX_D80211 && PCI
+	select SSB_PCIHOST
+	select SSB_DRIVER_PCICORE
+	default y
+	---help---
+	  Broadcom 43xx PCI device support.
+
+	  Say Y, if you have a BCM43xx device connected through the PCI bus.
+	  Please note that most PC-CARD devices are (to the kernel) PCI devices,
+	  too and not PCMCIA.
+	  It's safe to select Y here, even if you don't have a BCM43xx PCI device.
+
+config BCM43XX_D80211_PCMCIA
+	bool "BCM43xx PCMCIA device support"
+	depends on BCM43XX_D80211
+	select SSB_PCMCIAHOST
+	---help---
+	  Broadcom 43xx PCMCIA device support.
+
+	  Support for 16bit PCMCIA devices.
+	  Please note that most PC-CARD devices are _NOT_ 16bit PCMCIA
+	  devices, but 32bit CardBUS devices. CardBUS devices are supported
+	  by "BCM43xx PCI device support".
+
+	  With this config option you can drive bcm43xx cards in
+	  CompactFlash formfactor in a PCMCIA adaptor.
+	  CF bcm43xx cards can sometimes be found in handheld PCs.
+
+	  It's safe to select Y here, even if you don't have a BCM43xx PCMCIA device.
+
+	  If unsure, say N.
 
 config BCM43XX_D80211_DEBUG
 	bool "Broadcom BCM43xx debugging (RECOMMENDED)"
@@ -18,8 +52,10 @@ config BCM43XX_D80211_DEBUG
 
 config BCM43XX_D80211_DMA
 	bool
+	depends on BCM43XX_D80211
 config BCM43XX_D80211_PIO
 	bool
+	depends on BCM43XX_D80211
 
 choice
 	prompt "BCM43xx data transfer mode"

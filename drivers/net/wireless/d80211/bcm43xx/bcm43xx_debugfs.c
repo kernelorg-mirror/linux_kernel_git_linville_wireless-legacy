@@ -81,7 +81,7 @@ static ssize_t drvinfo_read_file(struct file *file, char __user *userbuf,
 static ssize_t tsf_read_file(struct file *file, char __user *userbuf,
 			     size_t count, loff_t *ppos)
 {
-	struct bcm43xx_private *bcm = file->private_data;
+	struct bcm43xx_wldev *dev = file->private_data;
 	const size_t len = ARRAY_SIZE(big_buffer);
 	char *buf = big_buffer;
 	size_t pos = 0;
@@ -90,20 +90,20 @@ static ssize_t tsf_read_file(struct file *file, char __user *userbuf,
 	u64 tsf;
 
 	mutex_lock(&big_buffer_mutex);
-	mutex_lock(&bcm->mutex);
-	spin_lock_irqsave(&bcm->irq_lock, flags);
-	if (bcm43xx_status(bcm) != BCM43xx_STAT_INITIALIZED) {
+	mutex_lock(&dev->wl->mutex);
+	spin_lock_irqsave(&dev->wl->irq_lock, flags);
+	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED) {
 		fappend("Board not initialized.\n");
 		goto out;
 	}
-	bcm43xx_tsf_read(bcm, &tsf);
+	bcm43xx_tsf_read(dev, &tsf);
 	fappend("0x%08x%08x\n",
 		(unsigned int)((tsf & 0xFFFFFFFF00000000ULL) >> 32),
 		(unsigned int)(tsf & 0xFFFFFFFFULL));
 
 out:
-	spin_unlock_irqrestore(&bcm->irq_lock, flags);
-	mutex_unlock(&bcm->mutex);
+	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
+	mutex_unlock(&dev->wl->mutex);
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
 	mutex_unlock(&big_buffer_mutex);
 
@@ -113,7 +113,7 @@ out:
 static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 			      size_t count, loff_t *ppos)
 {
-	struct bcm43xx_private *bcm = file->private_data;
+	struct bcm43xx_wldev *dev = file->private_data;
 	char *buf = big_buffer;
 	ssize_t buf_size;
 	ssize_t res;
@@ -126,9 +126,9 @@ static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 	        res = -EFAULT;
 		goto out_unlock_bb;
 	}
-	mutex_lock(&bcm->mutex);
-	spin_lock_irqsave(&bcm->irq_lock, flags);
-	if (bcm43xx_status(bcm) != BCM43xx_STAT_INITIALIZED) {
+	mutex_lock(&dev->wl->mutex);
+	spin_lock_irqsave(&dev->wl->irq_lock, flags);
+	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED) {
 		printk(KERN_INFO PFX "debugfs: Board not initialized.\n");
 		res = -EFAULT;
 		goto out_unlock;
@@ -138,13 +138,13 @@ static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 		res = -EINVAL;
 		goto out_unlock;
 	}
-	bcm43xx_tsf_write(bcm, tsf);
+	bcm43xx_tsf_write(dev, tsf);
 	mmiowb();
 	res = buf_size;
 	
 out_unlock:
-	spin_unlock_irqrestore(&bcm->irq_lock, flags);
-	mutex_unlock(&bcm->mutex);
+	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
+	mutex_unlock(&dev->wl->mutex);
 out_unlock_bb:
 	mutex_unlock(&big_buffer_mutex);
 
@@ -154,8 +154,8 @@ out_unlock_bb:
 static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 				size_t count, loff_t *ppos)
 {
-	struct bcm43xx_private *bcm = file->private_data;
-	struct bcm43xx_dfsentry *e = bcm->dfsentry;
+	struct bcm43xx_wldev *dev = file->private_data;
+	struct bcm43xx_dfsentry *e = dev->dfsentry;
 	struct bcm43xx_txstatus_log *log = &e->txstatlog;
 	unsigned long flags;
 	char *buf = log->printbuf;
@@ -220,7 +220,7 @@ static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 static ssize_t restart_write_file(struct file *file, const char __user *user_buf,
 				  size_t count, loff_t *ppos)
 {
-	struct bcm43xx_private *bcm = file->private_data;
+	struct bcm43xx_wldev *dev = file->private_data;
 	char *buf = big_buffer;
 	ssize_t buf_size;
 	ssize_t res;
@@ -232,22 +232,22 @@ static ssize_t restart_write_file(struct file *file, const char __user *user_buf
 	        res = -EFAULT;
 		goto out_unlock_bb;
 	}
-	mutex_lock(&bcm->mutex);
-	spin_lock_irqsave(&bcm->irq_lock, flags);
-	if (bcm43xx_status(bcm) != BCM43xx_STAT_INITIALIZED) {
+	mutex_lock(&dev->wl->mutex);
+	spin_lock_irqsave(&dev->wl->irq_lock, flags);
+	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED) {
 		printk(KERN_INFO PFX "debugfs: Board not initialized.\n");
 		res = -EFAULT;
 		goto out_unlock;
 	}
 	if (count > 0 && buf[0] == '1') {
-		bcm43xx_controller_restart(bcm, "manually restarted");
+		bcm43xx_controller_restart(dev, "manually restarted");
 		res = count;
 	} else
 		res = -EINVAL;
 
 out_unlock:
-	spin_unlock_irqrestore(&bcm->irq_lock, flags);
-	mutex_unlock(&bcm->mutex);
+	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
+	mutex_unlock(&dev->wl->mutex);
 out_unlock_bb:
 	mutex_unlock(&big_buffer_mutex);
 
@@ -281,19 +281,19 @@ static struct file_operations restart_fops = {
 };
 
 
-void bcm43xx_debugfs_add_device(struct bcm43xx_private *bcm)
+void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_dfsentry *e;
 	struct bcm43xx_txstatus_log *log;
 	char devdir[16];
 
-	assert(bcm);
+	assert(dev);
 	e = kzalloc(sizeof(*e), GFP_KERNEL);
 	if (!e) {
 		printk(KERN_ERR PFX "out of memory\n");
 		return;
 	}
-	e->bcm = bcm;
+	e->dev = dev;
 	log = &e->txstatlog;
 	log->log = kcalloc(BCM43xx_NR_LOGGED_TXSTATUS,
 			   sizeof(struct bcm43xx_txstatus),
@@ -306,32 +306,32 @@ void bcm43xx_debugfs_add_device(struct bcm43xx_private *bcm)
 	log->end = -1;
 	spin_lock_init(&log->lock);
 
-	bcm->dfsentry = e;
+	dev->dfsentry = e;
 
-	snprintf(devdir, sizeof(devdir), "wiphy%d", bcm->ieee->index);
+	snprintf(devdir, sizeof(devdir), "wiphy%d", dev->wl->hw->index);
 	e->subdir = debugfs_create_dir(devdir, fs.root);
 	e->dentry_tsf = debugfs_create_file("tsf", 0666, e->subdir,
-	                                    bcm, &tsf_fops);
+	                                    dev, &tsf_fops);
 	if (!e->dentry_tsf)
 		printk(KERN_ERR PFX "debugfs: creating \"tsf\" for \"%s\" failed!\n", devdir);
 	e->dentry_txstat = debugfs_create_file("tx_status", 0444, e->subdir,
-						bcm, &txstat_fops);
+						dev, &txstat_fops);
 	if (!e->dentry_txstat)
 		printk(KERN_ERR PFX "debugfs: creating \"tx_status\" for \"%s\" failed!\n", devdir);
 	e->dentry_restart = debugfs_create_file("restart", 0222, e->subdir,
-						bcm, &restart_fops);
+						dev, &restart_fops);
 	if (!e->dentry_restart)
 		printk(KERN_ERR PFX "debugfs: creating \"restart\" for \"%s\" failed!\n", devdir);
 }
 
-void bcm43xx_debugfs_remove_device(struct bcm43xx_private *bcm)
+void bcm43xx_debugfs_remove_device(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_dfsentry *e;
 
-	if (!bcm)
+	if (!dev)
 		return;
 
-	e = bcm->dfsentry;
+	e = dev->dfsentry;
 	assert(e);
 	debugfs_remove(e->dentry_tsf);
 	debugfs_remove(e->dentry_txstat);
@@ -341,10 +341,10 @@ void bcm43xx_debugfs_remove_device(struct bcm43xx_private *bcm)
 	kfree(e);
 }
 
-void bcm43xx_debugfs_log_txstat(struct bcm43xx_private *bcm,
+void bcm43xx_debugfs_log_txstat(struct bcm43xx_wldev *dev,
 				const struct bcm43xx_txstatus *status)
 {
-	struct bcm43xx_dfsentry *e = bcm->dfsentry;
+	struct bcm43xx_dfsentry *e = dev->dfsentry;
 	struct bcm43xx_txstatus_log *log;
 	struct bcm43xx_txstatus *cur;
 	int i;

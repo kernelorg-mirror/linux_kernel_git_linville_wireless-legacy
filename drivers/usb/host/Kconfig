@@ -192,3 +192,13 @@ config USB_SL811_CS
 	  To compile this driver as a module, choose M here: the
 	  module will be called "sl811_cs".
 
+config USB_SSB_HCD
+	tristate "SSB Broadcom OHCI support"
+	depends on SSB
+	default M
+	help
+	  Support for the Sonics Silicon Backplane attached
+	  Broadcom USB OHCI core.
+
+	  If unsure, say M
+

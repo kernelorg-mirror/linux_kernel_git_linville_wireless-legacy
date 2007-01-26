@@ -69,10 +69,10 @@ static void op32_fill_descriptor(struct bcm43xx_dmaring *ring,
 	slot = (int)(&(desc->dma32) - descbase);
 	assert(slot >= 0 && slot < ring->nr_slots);
 
-	addr = (u32)(dmaaddr & ~BCM43xx_DMA32_ROUTING);
-	addrext = (u32)(dmaaddr & BCM43xx_DMA32_ROUTING)
-		   >> BCM43xx_DMA32_ROUTING_SHIFT;
-	addr |= ring->routing;
+	addr = (u32)(dmaaddr & ~SSB_DMA_TRANSLATION_MASK);
+	addrext = (u32)(dmaaddr & SSB_DMA_TRANSLATION_MASK)
+		   >> SSB_DMA_TRANSLATION_SHIFT;
+	addr |= ssb_dma_translation(ring->dev->dev);
 	ctl = (bufsize - ring->frameoffset)
 	      & BCM43xx_DMA32_DCTL_BYTECNT;
 	if (slot == ring->nr_slots - 1)
@@ -167,9 +167,10 @@ static void op64_fill_descriptor(struct bcm43xx_dmaring *ring,
 	assert(slot >= 0 && slot < ring->nr_slots);
 
 	addrlo = (u32)(dmaaddr & 0xFFFFFFFF);
-	addrhi = (((u64)dmaaddr >> 32) & ~BCM43xx_DMA64_ROUTING);
-	addrext = (((u64)dmaaddr >> 32) >> BCM43xx_DMA64_ROUTING_SHIFT);
-	addrhi |= ring->routing;
+	addrhi = (((u64)dmaaddr >> 32) & ~SSB_DMA_TRANSLATION_MASK);
+	addrext = (((u64)dmaaddr >> 32) & SSB_DMA_TRANSLATION_MASK)
+		  >> SSB_DMA_TRANSLATION_SHIFT;
+	addrhi |= ssb_dma_translation(ring->dev->dev);
 	if (slot == ring->nr_slots - 1)
 		ctl0 |= BCM43xx_DMA64_DCTL0_DTABLEEND;
 	if (start)
@@ -327,11 +328,11 @@ dma_addr_t map_descbuffer(struct bcm43xx_dmaring *ring,
 	dma_addr_t dmaaddr;
 
 	if (tx) {
-		dmaaddr = dma_map_single(&ring->bcm->ssb.pci_dev->dev,
+		dmaaddr = dma_map_single(&ring->dev->dev->dev,
 					 buf, len,
 					 DMA_TO_DEVICE);
 	} else {
-		dmaaddr = dma_map_single(&ring->bcm->ssb.pci_dev->dev,
+		dmaaddr = dma_map_single(&ring->dev->dev->dev,
 					 buf, len,
 					 DMA_FROM_DEVICE);
 	}
@@ -346,11 +347,11 @@ void unmap_descbuffer(struct bcm43xx_dmaring *ring,
 		      int tx)
 {
 	if (tx) {
-		dma_unmap_single(&ring->bcm->ssb.pci_dev->dev,
+		dma_unmap_single(&ring->dev->dev->dev,
 				 addr, len,
 				 DMA_TO_DEVICE);
 	} else {
-		dma_unmap_single(&ring->bcm->ssb.pci_dev->dev,
+		dma_unmap_single(&ring->dev->dev->dev,
 				 addr, len,
 				 DMA_FROM_DEVICE);
 	}
@@ -363,7 +364,7 @@ void sync_descbuffer_for_cpu(struct bcm43xx_dmaring *ring,
 {
 	assert(!ring->tx);
 
-	dma_sync_single_for_cpu(&ring->bcm->ssb.pci_dev->dev,
+	dma_sync_single_for_cpu(&ring->dev->dev->dev,
 				addr, len, DMA_FROM_DEVICE);
 }
 
@@ -374,7 +375,7 @@ void sync_descbuffer_for_device(struct bcm43xx_dmaring *ring,
 {
 	assert(!ring->tx);
 
-	dma_sync_single_for_device(&ring->bcm->ssb.pci_dev->dev,
+	dma_sync_single_for_device(&ring->dev->dev->dev,
 				   addr, len, DMA_FROM_DEVICE);
 }
 
@@ -394,7 +395,7 @@ void free_descriptor_buffer(struct bcm43xx_dmaring *ring,
 
 static int alloc_ringmemory(struct bcm43xx_dmaring *ring)
 {
-	struct device *dev = &(ring->bcm->ssb.pci_dev->dev);
+	struct device *dev = &(ring->dev->dev->dev);
 
 	ring->descbase = dma_alloc_coherent(dev, BCM43xx_DMA_RINGMEMSIZE,
 					    &(ring->dmabase), GFP_KERNEL);
@@ -409,14 +410,14 @@ static int alloc_ringmemory(struct bcm43xx_dmaring *ring)
 
 static void free_ringmemory(struct bcm43xx_dmaring *ring)
 {
-	struct device *dev = &(ring->bcm->ssb.pci_dev->dev);
+	struct device *dev = &(ring->dev->dev->dev);
 
 	dma_free_coherent(dev, BCM43xx_DMA_RINGMEMSIZE,
 			  ring->descbase, ring->dmabase);
 }
 
 /* Reset the RX DMA channel */
-int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_private *bcm,
+int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_wldev *dev,
 				   u16 mmio_base, int dma64)
 {
 	int i;
@@ -424,10 +425,10 @@ int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_private *bcm,
 	u16 offset;
 
 	offset = dma64 ? BCM43xx_DMA64_RXCTL : BCM43xx_DMA32_RXCTL;
-	bcm43xx_write32(bcm->wlcore, mmio_base + offset, 0);
+	bcm43xx_write32(dev, mmio_base + offset, 0);
 	for (i = 0; i < 1000; i++) {
 		offset = dma64 ? BCM43xx_DMA64_RXSTATUS : BCM43xx_DMA32_RXSTATUS;
-		value = bcm43xx_read32(bcm->wlcore, mmio_base + offset);
+		value = bcm43xx_read32(dev, mmio_base + offset);
 		if (dma64) {
 			value &= BCM43xx_DMA64_RXSTAT;
 			if (value == BCM43xx_DMA64_RXSTAT_DISABLED) {
@@ -452,7 +453,7 @@ int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_private *bcm,
 }
 
 /* Reset the RX DMA channel */
-int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_private *bcm,
+int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_wldev *dev,
 				   u16 mmio_base, int dma64)
 {
 	int i;
@@ -461,7 +462,7 @@ int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_private *bcm,
 
 	for (i = 0; i < 1000; i++) {
 		offset = dma64 ? BCM43xx_DMA64_TXSTATUS : BCM43xx_DMA32_TXSTATUS;
-		value = bcm43xx_read32(bcm->wlcore, mmio_base + offset);
+		value = bcm43xx_read32(dev, mmio_base + offset);
 		if (dma64) {
 			value &= BCM43xx_DMA64_TXSTAT;
 			if (value == BCM43xx_DMA64_TXSTAT_DISABLED ||
@@ -478,10 +479,10 @@ int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_private *bcm,
 		udelay(10);
 	}
 	offset = dma64 ? BCM43xx_DMA64_TXCTL : BCM43xx_DMA32_TXCTL;
-	bcm43xx_write32(bcm->wlcore, mmio_base + offset, 0);
+	bcm43xx_write32(dev, mmio_base + offset, 0);
 	for (i = 0; i < 1000; i++) {
 		offset = dma64 ? BCM43xx_DMA64_TXSTATUS : BCM43xx_DMA32_TXSTATUS;
-		value = bcm43xx_read32(bcm->wlcore, mmio_base + offset);
+		value = bcm43xx_read32(dev, mmio_base + offset);
 		if (dma64) {
 			value &= BCM43xx_DMA64_TXSTAT;
 			if (value == BCM43xx_DMA64_TXSTAT_DISABLED) {
@@ -512,7 +513,7 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 			       struct bcm43xx_dmadesc_meta *meta,
 			       gfp_t gfp_flags)
 {
-	struct bcm43xx_rxhdr_fw3 *rxhdr;
+	struct bcm43xx_rxhdr_fw4 *rxhdr;
 	struct bcm43xx_hwtxstatus *txstat;
 	dma_addr_t dmaaddr;
 	struct sk_buff *skb;
@@ -530,7 +531,7 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 	ring->ops->fill_descriptor(ring, desc, dmaaddr,
 				   ring->rx_buffersize, 0, 0, 0);
 
-	rxhdr = (struct bcm43xx_rxhdr_fw3 *)(skb->data);
+	rxhdr = (struct bcm43xx_rxhdr_fw4 *)(skb->data);
 	rxhdr->frame_len = 0;
 	txstat = (struct bcm43xx_hwtxstatus *)(skb->data);
 	txstat->cookie = 0;
@@ -579,12 +580,14 @@ static int dmacontroller_setup(struct bcm43xx_dmaring *ring)
 	int err = 0;
 	u32 value;
 	u32 addrext;
+	u32 trans = ssb_dma_translation(ring->dev->dev);
 
 	if (ring->tx) {
 		if (ring->dma64) {
 			u64 ringbase = (u64)(ring->dmabase);
 
-			addrext = ((ringbase >> 32) >> BCM43xx_DMA64_ROUTING_SHIFT);
+			addrext = ((ringbase >> 32) & SSB_DMA_TRANSLATION_MASK)
+				  >> SSB_DMA_TRANSLATION_SHIFT;
 			value = BCM43xx_DMA64_TXENABLE;
 			value |= (addrext << BCM43xx_DMA64_TXADDREXT_SHIFT)
 				& BCM43xx_DMA64_TXADDREXT_MASK;
@@ -592,19 +595,20 @@ static int dmacontroller_setup(struct bcm43xx_dmaring *ring)
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_TXRINGLO,
 					(ringbase & 0xFFFFFFFF));
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_TXRINGHI,
-					((ringbase >> 32) & ~BCM43xx_DMA64_ROUTING)
-					| ring->routing);
+					((ringbase >> 32) & ~SSB_DMA_TRANSLATION_MASK)
+					| trans);
 		} else {
 			u32 ringbase = (u32)(ring->dmabase);
 
-			addrext = (ringbase >> BCM43xx_DMA32_ROUTING_SHIFT);
+			addrext = (ringbase & SSB_DMA_TRANSLATION_MASK)
+				  >> SSB_DMA_TRANSLATION_SHIFT;
 			value = BCM43xx_DMA32_TXENABLE;
 			value |= (addrext << BCM43xx_DMA32_TXADDREXT_SHIFT)
 				& BCM43xx_DMA32_TXADDREXT_MASK;
 			bcm43xx_dma_write(ring, BCM43xx_DMA32_TXCTL, value);
 			bcm43xx_dma_write(ring, BCM43xx_DMA32_TXRING,
-					(ringbase & ~BCM43xx_DMA32_ROUTING)
-					| ring->routing);
+					(ringbase & ~SSB_DMA_TRANSLATION_MASK)
+					| trans);
 		}
 	} else {
 		err = alloc_initial_descbuffers(ring);
@@ -613,7 +617,8 @@ static int dmacontroller_setup(struct bcm43xx_dmaring *ring)
 		if (ring->dma64) {
 			u64 ringbase = (u64)(ring->dmabase);
 
-			addrext = ((ringbase >> 32) >> BCM43xx_DMA64_ROUTING_SHIFT);
+			addrext = ((ringbase >> 32) & SSB_DMA_TRANSLATION_MASK)
+				  >> SSB_DMA_TRANSLATION_SHIFT;
 			value = (ring->frameoffset << BCM43xx_DMA64_RXFROFF_SHIFT);
 			value |= BCM43xx_DMA64_RXENABLE;
 			value |= (addrext << BCM43xx_DMA64_RXADDREXT_SHIFT)
@@ -622,21 +627,22 @@ static int dmacontroller_setup(struct bcm43xx_dmaring *ring)
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_RXRINGLO,
 					(ringbase & 0xFFFFFFFF));
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_RXRINGHI,
-					((ringbase >> 32) & ~BCM43xx_DMA64_ROUTING)
-					| ring->routing);
+					((ringbase >> 32) & ~SSB_DMA_TRANSLATION_MASK)
+					| trans);
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_RXINDEX, 200);
 		} else {
 			u32 ringbase = (u32)(ring->dmabase);
 
-			addrext = (ringbase >> BCM43xx_DMA32_ROUTING_SHIFT);
+			addrext = (ringbase & SSB_DMA_TRANSLATION_MASK)
+				  >> SSB_DMA_TRANSLATION_SHIFT;
 			value = (ring->frameoffset << BCM43xx_DMA32_RXFROFF_SHIFT);
 			value |= BCM43xx_DMA32_RXENABLE;
 			value |= (addrext << BCM43xx_DMA32_RXADDREXT_SHIFT)
 				& BCM43xx_DMA32_RXADDREXT_MASK;
 			bcm43xx_dma_write(ring, BCM43xx_DMA32_RXCTL, value);
 			bcm43xx_dma_write(ring, BCM43xx_DMA32_RXRING,
-					(ringbase & ~BCM43xx_DMA32_ROUTING)
-					| ring->routing);
+					(ringbase & ~SSB_DMA_TRANSLATION_MASK)
+					| trans);
 			bcm43xx_dma_write(ring, BCM43xx_DMA32_RXINDEX, 200);
 		}
 	}
@@ -649,14 +655,14 @@ out:
 static void dmacontroller_cleanup(struct bcm43xx_dmaring *ring)
 {
 	if (ring->tx) {
-		bcm43xx_dmacontroller_tx_reset(ring->bcm, ring->mmio_base, ring->dma64);
+		bcm43xx_dmacontroller_tx_reset(ring->dev, ring->mmio_base, ring->dma64);
 		if (ring->dma64) {
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_TXRINGLO, 0);
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_TXRINGHI, 0);
 		} else
 			bcm43xx_dma_write(ring, BCM43xx_DMA32_TXRING, 0);
 	} else {
-		bcm43xx_dmacontroller_rx_reset(ring->bcm, ring->mmio_base, ring->dma64);
+		bcm43xx_dmacontroller_rx_reset(ring->dev, ring->mmio_base, ring->dma64);
 		if (ring->dma64) {
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_RXRINGLO, 0);
 			bcm43xx_dma_write(ring, BCM43xx_DMA64_RXRINGHI, 0);
@@ -691,19 +697,19 @@ static void free_all_descbuffers(struct bcm43xx_dmaring *ring)
 	}
 }
 
-static u64 supported_dma_mask(struct bcm43xx_private *bcm)
+static u64 supported_dma_mask(struct bcm43xx_wldev *dev)
 {
 	u32 tmp;
 	u16 mmio_base;
 
-	tmp = bcm43xx_read32(bcm->wlcore, SSB_TMSHIGH);
+	tmp = bcm43xx_read32(dev, SSB_TMSHIGH);
 	if (tmp & SSB_TMSHIGH_DMA64)
 		return DMA_64BIT_MASK;
 	mmio_base = bcm43xx_dmacontroller_base(0, 0);
-	bcm43xx_write32(bcm->wlcore,
+	bcm43xx_write32(dev,
 			mmio_base + BCM43xx_DMA32_TXCTL,
 			BCM43xx_DMA32_TXADDREXT_MASK);
-	tmp = bcm43xx_read32(bcm->wlcore,
+	tmp = bcm43xx_read32(dev,
 			     mmio_base + BCM43xx_DMA32_TXCTL);
 	if (tmp & BCM43xx_DMA32_TXADDREXT_MASK)
 		return DMA_32BIT_MASK;
@@ -713,12 +719,11 @@ static u64 supported_dma_mask(struct bcm43xx_private *bcm)
 
 /* Main initialization function. */
 static
-struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_private *bcm,
+struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_wldev *dev,
 					       int controller_index,
 					       int for_tx,
 					       int dma64)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_dmaring *ring;
 	int err;
 	int nr_slots;
@@ -737,25 +742,13 @@ struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_private *bcm,
 		goto err_kfree_ring;
 	if (for_tx) {
 		ring->txhdr_cache = kcalloc(nr_slots,
-					    phy->txhdr_size,
+					    sizeof(struct bcm43xx_txhdr_fw4),
 					    GFP_KERNEL);
 		if (!ring->txhdr_cache)
 			goto err_kfree_meta;
 	}
 
-	if (bcm->ssb.bus == SSB_BUS_SSB) {
-		if (dma64)
-			ring->routing = BCM43xx_DMA64_NOTRANS;
-		else
-			ring->routing = BCM43xx_DMA32_NOTRANS;
-	} else {
-		if (dma64)
-			ring->routing = BCM43xx_DMA64_CLIENTTRANS;
-		else
-			ring->routing = BCM43xx_DMA32_CLIENTTRANS;
-	}
-
-	ring->bcm = bcm;
+	ring->dev = dev;
 	ring->nr_slots = nr_slots;
 	ring->mmio_base = bcm43xx_dmacontroller_base(dma64, controller_index);
 	ring->index = controller_index;
@@ -821,13 +814,13 @@ static void bcm43xx_destroy_dmaring(struct bcm43xx_dmaring *ring)
 	kfree(ring);
 }
 
-void bcm43xx_dma_free(struct bcm43xx_private *bcm)
+void bcm43xx_dma_free(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_dma *dma;
 
-	if (bcm43xx_using_pio(bcm))
+	if (bcm43xx_using_pio(dev))
 		return;
-	dma = bcm43xx_current_dma(bcm);
+	dma = &dev->dma;
 
 	bcm43xx_destroy_dmaring(dma->rx_ring3);
 	dma->rx_ring3 = NULL;
@@ -848,25 +841,24 @@ void bcm43xx_dma_free(struct bcm43xx_private *bcm)
 	dma->tx_ring0 = NULL;
 }
 
-int bcm43xx_dma_init(struct bcm43xx_private *bcm)
+int bcm43xx_dma_init(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_dma *dma = bcm43xx_current_dma(bcm);
+	struct bcm43xx_dma *dma = &dev->dma;
 	struct bcm43xx_dmaring *ring;
 	int err;
 	u64 dmamask;
 	int dma64 = 0;
 
-	dmamask = supported_dma_mask(bcm);
+	dmamask = supported_dma_mask(dev);
 	if (dmamask == DMA_64BIT_MASK)
 		dma64 = 1;
 
-	err = pci_set_dma_mask(bcm->ssb.pci_dev, dmamask);
-	err |= pci_set_consistent_dma_mask(bcm->ssb.pci_dev, dmamask);
+	err = ssb_dma_set_mask(dev->dev, dmamask);
 	if (err) {
 #ifdef BCM43XX_D80211_PIO
 		printk(KERN_WARNING PFX "DMA for this device not supported. "
 					"Falling back to PIO\n");
-		bcm->__using_pio = 1;
+		dev->__using_pio = 1;
 		return -EAGAIN;
 #else
 		printk(KERN_ERR PFX "DMA for this device not supported and "
@@ -877,44 +869,44 @@ int bcm43xx_dma_init(struct bcm43xx_private *bcm)
 
 	err = -ENOMEM;
 	/* setup TX DMA channels. */
-	ring = bcm43xx_setup_dmaring(bcm, 0, 1, dma64);
+	ring = bcm43xx_setup_dmaring(dev, 0, 1, dma64);
 	if (!ring)
 		goto out;
 	dma->tx_ring0 = ring;
 
-	ring = bcm43xx_setup_dmaring(bcm, 1, 1, dma64);
+	ring = bcm43xx_setup_dmaring(dev, 1, 1, dma64);
 	if (!ring)
 		goto err_destroy_tx0;
 	dma->tx_ring1 = ring;
 
-	ring = bcm43xx_setup_dmaring(bcm, 2, 1, dma64);
+	ring = bcm43xx_setup_dmaring(dev, 2, 1, dma64);
 	if (!ring)
 		goto err_destroy_tx1;
 	dma->tx_ring2 = ring;
 
-	ring = bcm43xx_setup_dmaring(bcm, 3, 1, dma64);
+	ring = bcm43xx_setup_dmaring(dev, 3, 1, dma64);
 	if (!ring)
 		goto err_destroy_tx2;
 	dma->tx_ring3 = ring;
 
-	ring = bcm43xx_setup_dmaring(bcm, 4, 1, dma64);
+	ring = bcm43xx_setup_dmaring(dev, 4, 1, dma64);
 	if (!ring)
 		goto err_destroy_tx3;
 	dma->tx_ring4 = ring;
 
-	ring = bcm43xx_setup_dmaring(bcm, 5, 1, dma64);
+	ring = bcm43xx_setup_dmaring(dev, 5, 1, dma64);
 	if (!ring)
 		goto err_destroy_tx4;
 	dma->tx_ring5 = ring;
 
 	/* setup RX DMA channels. */
-	ring = bcm43xx_setup_dmaring(bcm, 0, 0, dma64);
+	ring = bcm43xx_setup_dmaring(dev, 0, 0, dma64);
 	if (!ring)
 		goto err_destroy_tx5;
 	dma->rx_ring0 = ring;
 
-	if (bcm->wlcore->rev < 5) {
-		ring = bcm43xx_setup_dmaring(bcm, 3, 0, dma64);
+	if (dev->dev->id.revision < 5) {
+		ring = bcm43xx_setup_dmaring(dev, 3, 0, dma64);
 		if (!ring)
 			goto err_destroy_rx0;
 		dma->rx_ring3 = ring;
@@ -991,10 +983,10 @@ static u16 generate_cookie(struct bcm43xx_dmaring *ring,
 
 /* Inspect a cookie and find out to which controller/slot it belongs. */
 static
-struct bcm43xx_dmaring * parse_cookie(struct bcm43xx_private *bcm,
+struct bcm43xx_dmaring * parse_cookie(struct bcm43xx_wldev *dev,
 				      u16 cookie, int *slot)
 {
-	struct bcm43xx_dma *dma = bcm43xx_current_dma(bcm);
+	struct bcm43xx_dma *dma = &dev->dma;
 	struct bcm43xx_dmaring *ring = NULL;
 
 	switch (cookie & 0xF000) {
@@ -1029,7 +1021,6 @@ static void dma_tx_fragment(struct bcm43xx_dmaring *ring,
 			    struct sk_buff *skb,
 			    struct ieee80211_tx_control *ctl)
 {
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(ring->bcm);
 	const struct bcm43xx_dma_ops *ops = ring->ops;
 	u8 *header;
 	int slot;
@@ -1044,15 +1035,15 @@ static void dma_tx_fragment(struct bcm43xx_dmaring *ring,
 	desc = ops->idx2desc(ring, slot, &meta);
 	memset(meta, 0, sizeof(*meta));
 
-	header = &(ring->txhdr_cache[slot * phy->txhdr_size]);
-	bcm43xx_generate_txhdr(ring->bcm, header,
+	header = &(ring->txhdr_cache[slot * sizeof(struct bcm43xx_txhdr_fw4)]);
+	bcm43xx_generate_txhdr(ring->dev, header,
 			       skb->data, skb->len, ctl,
 			       generate_cookie(ring, slot));
 
 	meta->dmaaddr = map_descbuffer(ring, (unsigned char *)header,
-				       phy->txhdr_size, 1);
+				       sizeof(struct bcm43xx_txhdr_fw4), 1);
 	ops->fill_descriptor(ring, desc, meta->dmaaddr,
-			     phy->txhdr_size, 1, 0, 0);
+			     sizeof(struct bcm43xx_txhdr_fw4), 1, 0, 0);
 
 	/* Get a slot for the payload. */
 	slot = request_slot(ring);
@@ -1072,11 +1063,11 @@ static void dma_tx_fragment(struct bcm43xx_dmaring *ring,
 	ops->poke_tx(ring, next_slot(ring, slot));
 }
 
-int bcm43xx_dma_tx(struct bcm43xx_private *bcm,
+int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 		   struct sk_buff *skb,
 		   struct ieee80211_tx_control *ctl)
 {
-	struct bcm43xx_dmaring *ring = bcm43xx_current_dma(bcm)->tx_ring1;
+	struct bcm43xx_dmaring *ring = dev->dma.tx_ring1;
 
 	assert(ring->tx);
 	if (unlikely(free_slots(ring) < SLOTS_PER_PACKET)) {
@@ -1091,24 +1082,23 @@ int bcm43xx_dma_tx(struct bcm43xx_private *bcm,
 	ring->nr_tx_packets++;
 	if (free_slots(ring) < SLOTS_PER_PACKET) {
 		/* FIXME: we currently only have one queue */
-		ieee80211_stop_queue(bcm->ieee, 0);
+		ieee80211_stop_queue(dev->wl->hw, 0);
 		ring->stopped = 1;
 	}
 
 	return 0;
 }
 
-void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
+void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 				 const struct bcm43xx_txstatus *status)
 {
 	const struct bcm43xx_dma_ops *ops;
-	struct bcm43xx_phyinfo *phy = bcm43xx_current_phy(bcm);
 	struct bcm43xx_dmaring *ring;
 	struct bcm43xx_dmadesc_generic *desc;
 	struct bcm43xx_dmadesc_meta *meta;
 	int slot;
 
-	ring = parse_cookie(bcm, status->cookie, &slot);
+	ring = parse_cookie(dev, status->cookie, &slot);
 	if (unlikely(!ring))
 		return;
 	assert(ring->tx);
@@ -1120,7 +1110,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
 		if (meta->skb)
 			unmap_descbuffer(ring, meta->dmaaddr, meta->skb->len, 1);
 		else
-			unmap_descbuffer(ring, meta->dmaaddr, phy->txhdr_size, 1);
+			unmap_descbuffer(ring, meta->dmaaddr, sizeof(struct bcm43xx_txhdr_fw4), 1);
 
 		if (meta->is_last_fragment) {
 			/* Call back to inform the ieee80211 subsystem about the
@@ -1130,7 +1120,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
 			if (status->acked)
 				meta->txstat.flags |= IEEE80211_TX_STATUS_ACK;
 			meta->txstat.retry_count = status->frame_count - 1;
-			ieee80211_tx_status_irqsafe(bcm->ieee, meta->skb, &(meta->txstat));
+			ieee80211_tx_status_irqsafe(dev->wl->hw, meta->skb, &(meta->txstat));
 			/* skb is freed by ieee80211_tx_status_irqsafe() */
 			meta->skb = NULL;
 		} else {
@@ -1148,19 +1138,19 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_private *bcm,
 			break;
 		slot = next_slot(ring, slot);
 	}
-	bcm->stats.last_tx = jiffies;
+	dev->stats.last_tx = jiffies;
 	if (ring->stopped) {
 		assert(free_slots(ring) >= SLOTS_PER_PACKET);
 		/* FIXME: we currently only have one queue */
-		ieee80211_wake_queue(bcm->ieee, 0);
+		ieee80211_wake_queue(dev->wl->hw, 0);
 		ring->stopped = 0;
 	}
 }
 
-void bcm43xx_dma_get_tx_stats(struct bcm43xx_private *bcm,
+void bcm43xx_dma_get_tx_stats(struct bcm43xx_wldev *dev,
 			      struct ieee80211_tx_queue_stats *stats)
 {
-	struct bcm43xx_dma *dma = bcm43xx_current_dma(bcm);
+	struct bcm43xx_dma *dma = &dev->dma;
 	struct bcm43xx_dmaring *ring;
 	struct ieee80211_tx_queue_stats_data *data;
 
@@ -1177,14 +1167,11 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 	const struct bcm43xx_dma_ops *ops = ring->ops;
 	struct bcm43xx_dmadesc_generic *desc;
 	struct bcm43xx_dmadesc_meta *meta;
-	struct bcm43xx_rxhdr_fw3 *rxhdr;
+	struct bcm43xx_rxhdr_fw4 *rxhdr;
 	struct sk_buff *skb;
 	u16 len;
 	int err;
 	dma_addr_t dmaaddr;
-
-	BUILD_BUG_ON(sizeof(struct bcm43xx_rxhdr_fw3) != sizeof(struct bcm43xx_rxhdr_fw4) &&
-		     sizeof(struct bcm43xx_rxhdr_fw3) != 30);
 
 	desc = ops->idx2desc(ring, *slot, &meta);
 
@@ -1203,13 +1190,13 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 			udelay(2);
 			barrier();
 		}
-		bcm43xx_handle_hwtxstatus(ring->bcm, hw);
+		bcm43xx_handle_hwtxstatus(ring->dev, hw);
 		/* recycle the descriptor buffer. */
 		sync_descbuffer_for_device(ring, meta->dmaaddr, ring->rx_buffersize);
 
 		return;
 	}
-	rxhdr = (struct bcm43xx_rxhdr_fw3 *)skb->data;
+	rxhdr = (struct bcm43xx_rxhdr_fw4 *)skb->data;
 	len = le16_to_cpu(rxhdr->frame_len);
 	if (len == 0) {
 		int i = 0;
@@ -1265,7 +1252,7 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 	skb_put(skb, len + ring->frameoffset);
 	skb_pull(skb, ring->frameoffset);
 
-	bcm43xx_rx(ring->bcm, skb, rxhdr);
+	bcm43xx_rx(ring->dev, skb, rxhdr);
 drop:
 	return;
 }
@@ -1297,7 +1284,7 @@ void bcm43xx_dma_rx(struct bcm43xx_dmaring *ring)
 void bcm43xx_dma_tx_suspend(struct bcm43xx_dmaring *ring)
 {
 	assert(ring->tx);
-	bcm43xx_power_saving_ctl_bits(ring->bcm, -1, 1);
+	bcm43xx_power_saving_ctl_bits(ring->dev, -1, 1);
 	ring->ops->tx_suspend(ring);
 }
 
@@ -1305,5 +1292,5 @@ void bcm43xx_dma_tx_resume(struct bcm43xx_dmaring *ring)
 {
 	assert(ring->tx);
 	ring->ops->tx_resume(ring);
-	bcm43xx_power_saving_ctl_bits(ring->bcm, -1, -1);
+	bcm43xx_power_saving_ctl_bits(ring->dev, -1, -1);
 }

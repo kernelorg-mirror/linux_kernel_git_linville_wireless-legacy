@@ -901,6 +901,10 @@ MODULE_LICENSE ("GPL");
 #include "ohci-pnx4008.c"
 #endif
 
+#ifdef CONFIG_USB_SSB_HCD
+#include "ohci-ssb.c"
+#endif
+
 #if !(defined(CONFIG_PCI) \
       || defined(CONFIG_SA1111) \
       || defined(CONFIG_ARCH_S3C2410) \
@@ -912,6 +916,7 @@ MODULE_LICENSE ("GPL");
       || defined (CONFIG_USB_OHCI_HCD_PPC_SOC) \
       || defined (CONFIG_ARCH_AT91) \
       || defined (CONFIG_ARCH_PNX4008) \
+      || defined (CONFIG_USB_SSB_HCD) \
 	)
 #error "missing bus glue for ohci-hcd"
 #endif
