@@ -2074,6 +2074,9 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 	if (err)
 		goto err_gpio_cleanup;
 	bcm43xx_radio_turn_on(dev);
+	dev->radio_hw_enable = bcm43xx_is_hw_radio_enabled(dev);
+	dprintk(KERN_INFO PFX "Radio %s by hardware\n",
+		(dev->radio_hw_enable == 0) ? "disabled" : "enabled");
 
 	bcm43xx_write16(dev, 0x03E6, 0x0000);
 	err = bcm43xx_phy_init(dev);
@@ -2220,22 +2223,38 @@ static void bcm43xx_periodic_every15sec(struct bcm43xx_wldev *dev)
 	//TODO for APHY (temperature?)
 }
 
+static void bcm43xx_periodic_every1sec(struct bcm43xx_wldev *dev)
+{
+	int radio_hw_enable;
+
+	/* check if radio hardware enabled status changed */
+	radio_hw_enable = bcm43xx_is_hw_radio_enabled(dev);
+	if (unlikely(dev->radio_hw_enable != radio_hw_enable)) {
+		dev->radio_hw_enable = radio_hw_enable;
+		dprintk(KERN_INFO PFX "Radio hardware status changed to %s\n",
+			(radio_hw_enable == 0) ? "disabled" : "enabled");
+		bcm43xx_leds_update(dev, 0);
+	}
+}
+
 static void do_periodic_work(struct bcm43xx_wldev *dev)
 {
 	unsigned int state;
 
 	state = dev->periodic_state;
-	if (state % 8 == 0)
+	if (state % 120 == 0)
 		bcm43xx_periodic_every120sec(dev);
-	if (state % 4 == 0)
+	if (state % 60 == 0)
 		bcm43xx_periodic_every60sec(dev);
-	if (state % 2 == 0)
+	if (state % 30 == 0)
 		bcm43xx_periodic_every30sec(dev);
-	if (state % 1 == 0)
+	if (state % 15 == 0)
 		bcm43xx_periodic_every15sec(dev);
+	bcm43xx_periodic_every1sec(dev);
+
 	dev->periodic_state = state + 1;
 
-	schedule_delayed_work(&dev->periodic_work, HZ * 15);
+	schedule_delayed_work(&dev->periodic_work, HZ);
 }
 
 /* Estimate a "Badness" value based on the periodic work
@@ -2246,13 +2265,13 @@ static int estimate_periodic_work_badness(unsigned int state)
 {
 	int badness = 0;
 
-	if (state % 8 == 0) /* every 120 sec */
+	if (state % 120 == 0) /* every 120 sec */
 		badness += 10;
-	if (state % 4 == 0) /* every 60 sec */
+	if (state % 60 == 0) /* every 60 sec */
 		badness += 5;
-	if (state % 2 == 0) /* every 30 sec */
+	if (state % 30 == 0) /* every 30 sec */
 		badness += 1;
-	if (state % 1 == 0) /* every 15 sec */
+	if (state % 15 == 0) /* every 15 sec */
 		badness += 1;
 
 #define BADNESS_LIMIT	4

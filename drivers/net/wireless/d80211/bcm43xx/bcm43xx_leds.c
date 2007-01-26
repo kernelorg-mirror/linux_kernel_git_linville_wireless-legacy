@@ -27,7 +27,7 @@
 
 #include "bcm43xx_leds.h"
 #include "bcm43xx.h"
-
+#include "bcm43xx_main.h"
 
 static void bcm43xx_led_changestate(struct bcm43xx_led *led)
 {
@@ -108,6 +108,7 @@ static void bcm43xx_led_init_hardcoded(struct bcm43xx_wldev *dev,
 	switch (led_index) {
 	case 0:
 		led->behaviour = BCM43xx_LED_ACTIVITY;
+		led->activelow = 1;
 		if (bus->board_vendor == PCI_VENDOR_ID_COMPAQ)
 			led->behaviour = BCM43xx_LED_RADIO_ALL;
 		break;
@@ -196,18 +197,19 @@ void bcm43xx_leds_update(struct bcm43xx_wldev *dev, int activity)
 			turn_on = activity;
 			break;
 		case BCM43xx_LED_RADIO_ALL:
-			turn_on = phy->radio_on;
+			turn_on = phy->radio_on && bcm43xx_is_hw_radio_enabled(dev);
 			break;
 		case BCM43xx_LED_RADIO_A:
-			turn_on = (phy->radio_on && phy->type == BCM43xx_PHYTYPE_A);
+			turn_on = (phy->radio_on && bcm43xx_is_hw_radio_enabled(dev)
+				   && phy->type == BCM43xx_PHYTYPE_A);
 			break;
 		case BCM43xx_LED_RADIO_B:
-			turn_on = (phy->radio_on &&
+			turn_on = (phy->radio_on && bcm43xx_is_hw_radio_enabled(dev) &&
 				   (phy->type == BCM43xx_PHYTYPE_B ||
 				    phy->type == BCM43xx_PHYTYPE_G));
 			break;
 		case BCM43xx_LED_MODE_BG:
-			if (phy->type == BCM43xx_PHYTYPE_G &&
+			if (phy->type == BCM43xx_PHYTYPE_G && bcm43xx_is_hw_radio_enabled(dev) &&
 			    1/*FIXME: using G rates.*/)
 				turn_on = 1;
 			break;
