@@ -7,12 +7,7 @@
 
 #include <linux/types.h>
 #include <linux/module.h>
-
-#include "crc-itu-t.h"
-
-MODULE_AUTHOR("http://rt2x00.serialmonkey.com");
-MODULE_DESCRIPTION("CRC ITU-T V.41 calculations");
-MODULE_LICENSE("GPL");
+#include <linux/crc-itu-t.h>
 
 /** CRC table for the CRC ITU-T V.41 0x0x1021 (x^16 + x^12 + x^15 + 1) */
 const u16 crc_itu_t_table[256] = {
@@ -64,3 +59,6 @@ u16 crc_itu_t(u16 crc, const u8 *buffer, size_t len)
 	return crc;
 }
 EXPORT_SYMBOL(crc_itu_t);
+
+MODULE_DESCRIPTION("CRC ITU-T V.41 calculations");
+MODULE_LICENSE("GPL");
