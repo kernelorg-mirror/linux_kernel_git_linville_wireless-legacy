@@ -1413,7 +1413,7 @@ config APRICOT
 
 config B44
 	tristate "Broadcom 4400 ethernet support"
-	depends on NET_PCI && PCI
+	select SSB
 	select MII
 	help
 	  If you have a network (Ethernet) controller of this type, say Y and
@@ -1423,6 +1423,15 @@ config B44
 	  To compile this driver as a module, choose M here and read
 	  <file:Documentation/networking/net-modules.txt>.  The module will be
 	  called b44.
+
+config B44_PCI
+	bool "Broadcom 4400 PCI device support"
+	depends on B44 && NET_PCI
+	default y
+	help
+	  Support for b44 PCI devices.
+
+	  Say Y
 
 config FORCEDETH
 	tristate "nForce Ethernet support"
