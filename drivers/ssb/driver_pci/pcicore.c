@@ -33,15 +33,73 @@ void pcicore_write32(struct ssb_pcicore *pc, u16 offset, u32 value)
 
 #ifdef CONFIG_SSB_PCICORE_HOSTMODE
 
+#include <asm/paccess.h>
+/* Read the bus and catch bus exceptions. This is MIPS specific. */
+#define mips_busprobe(val, addr)	get_dbe((val), (addr))
+
 /* Assume one-hot slot wiring */
 #define SSB_PCI_SLOT_MAX	16
-
 
 /* Global lock is OK, as we won't have more than one extpci anyway. */
 static DEFINE_SPINLOCK(cfgspace_lock);
 /* Core to access the external PCI config space. Can only have one. */
 static struct ssb_pcicore *extpci_core;
 
+u32 pci_iobase = 0x100;
+u32 pci_membase = SSB_PCI_DMA;
+
+int pcibios_plat_dev_init(struct pci_dev *d)
+{
+	struct resource *res;
+	int pos, size;
+	u32 *base;
+
+	printk("PCI: Fixing up device %s\n", pci_name(d));
+
+	/* Fix up resource bases */
+	for (pos = 0; pos < 6; pos++) {
+		res = &d->resource[pos];
+		base = ((res->flags & IORESOURCE_IO) ? &pci_iobase : &pci_membase);
+		if (res->end) {
+			size = res->end - res->start + 1;
+			if (*base & (size - 1))
+				*base = (*base + size) & ~(size - 1);
+			res->start = *base;
+			res->end = res->start + size - 1;
+			*base += size;
+			pci_write_config_dword(d, PCI_BASE_ADDRESS_0 + (pos << 2), res->start);
+		}
+		/* Fix up PCI bridge BAR0 only */
+		if (d->bus->number == 0 && PCI_SLOT(d->devfn) == 0)
+			break;
+	}
+	/* Fix up interrupt lines */
+	d->irq = ssb_mips_irq(extpci_core->dev) + 2;
+	pci_write_config_byte(d, PCI_INTERRUPT_LINE, d->irq);
+
+	return 0;
+}
+
+static void __init ssb_fixup_pcibridge(struct pci_dev *dev)
+{
+	if (dev->bus->number != 0 || PCI_SLOT(dev->devfn) != 0)
+		return;
+
+	printk("PCI: fixing up bridge\n");
+
+	/* Enable PCI bridge bus mastering and memory space */
+	pci_set_master(dev);
+	pcibios_enable_device(dev, ~0);
+
+	/* Enable PCI bridge BAR1 prefetch and burst */
+	pci_write_config_dword(dev, SSB_BAR1_CONTROL, 3);
+}
+DECLARE_PCI_FIXUP_EARLY(PCI_ANY_ID, PCI_ANY_ID, ssb_fixup_pcibridge);
+
+int __init pcibios_map_irq(struct pci_dev *dev, u8 slot, u8 pin)
+{
+	return ssb_mips_irq(extpci_core->dev) + 2;
+}
 
 static u32 get_cfgspace_addr(struct ssb_pcicore *pc,
 			     unsigned int bus, unsigned int dev,
@@ -100,6 +158,11 @@ static int ssb_extpci_read_config(struct ssb_pcicore *pc,
 	if (!mmio)
 		goto out;
 
+	if (mips_busprobe(val, (u32 *) mmio)) {
+		val = 0xffffffff;
+		goto unmap;
+	}
+	
 	val = readl(mmio);
 	val >>= (8 * (off & 3));
 
@@ -114,8 +177,9 @@ static int ssb_extpci_read_config(struct ssb_pcicore *pc,
 		*((u32 *)buf) = (u32)val;
 		break;
 	}
-	iounmap(mmio);
 	err = 0;
+unmap:
+	iounmap(mmio);
 out:
 	return err;
 }
@@ -140,6 +204,11 @@ static int ssb_extpci_write_config(struct ssb_pcicore *pc,
 	if (!mmio)
 		goto out;
 
+	if (mips_busprobe(val, (u32 *) mmio)) {
+		val = 0xffffffff;
+		goto unmap;
+	}
+
 	switch (len) {
 	case 1:
 		val = readl(mmio);
@@ -157,8 +226,9 @@ static int ssb_extpci_write_config(struct ssb_pcicore *pc,
 	}
 	writel(*((const u32 *)buf), mmio);
 
-	iounmap(mmio);
 	err = 0;
+unmap:
+	iounmap(mmio);
 out:
 	return err;
 }
@@ -221,7 +291,10 @@ static void ssb_pcicore_init_hostmode(struct ssb_pcicore *pc)
 {
 	u32 val;
 
-	assert(!extpci_core);
+	if (extpci_core) {
+		WARN_ON(1);
+		return;
+	}
 	extpci_core = pc;
 
 	ssb_dprintk(KERN_INFO PFX "PCIcore in host mode found\n");
@@ -251,6 +324,9 @@ static void ssb_pcicore_init_hostmode(struct ssb_pcicore *pc)
 	/* Enable PCI bridge BAR0 prefetch and burst */
 	val = PCI_COMMAND_MASTER | PCI_COMMAND_MEMORY;
 	ssb_extpci_write_config(pc, 0, 0, 0, PCI_COMMAND, &val, 2);
+	/* Clear error conditions */
+	val = 0;
+	ssb_extpci_write_config(pc, 0, 0, 0, PCI_STATUS, &val, 2);
 
 	/* Enable PCI interrupts */
 	pcicore_write32(pc, SSB_PCICORE_IMASK,
@@ -262,10 +338,6 @@ static void ssb_pcicore_init_hostmode(struct ssb_pcicore *pc)
 	set_io_port_base((unsigned long)ioremap_nocache(SSB_PCI_MEM, 0x04000000));
 	register_pci_controller(&ssb_pcicore_controller);
 }
-
-#include <asm/paccess.h>
-/* Read the bus and catch bus exceptions. This is MIPS specific. */
-#define mips_busprobe(val, addr)	get_dbe((val), (addr))
 
 static int pcicore_is_in_hostmode(struct ssb_pcicore *pc)
 {
@@ -292,10 +364,10 @@ static int pcicore_is_in_hostmode(struct ssb_pcicore *pc)
 	if (bus->chip_id == 0x5350)
 		return 0;
 
-	return !mips_busprobe(tmp, bus->mmio + (pc->dev->core_index * SSB_CORE_SIZE));
+	return !mips_busprobe(tmp, (u32 *) (bus->mmio + (pc->dev->core_index * SSB_CORE_SIZE)));
 }
-
 #endif /* CONFIG_SSB_PCICORE_HOSTMODE */
+
 
 /**************************************************
  * Generic and Clientmode operation code.
@@ -311,7 +383,6 @@ void ssb_pcicore_init(struct ssb_pcicore *pc)
 {
 	struct ssb_device *dev = pc->dev;
 	struct ssb_bus *bus;
-	int in_hostmode = 0;
 
 	if (!dev)
 		return;
@@ -320,11 +391,11 @@ void ssb_pcicore_init(struct ssb_pcicore *pc)
 		ssb_device_enable(dev, 0);
 
 #ifdef CONFIG_SSB_PCICORE_HOSTMODE
-	in_hostmode = pcicore_is_in_hostmode(pc);
-	if (in_hostmode)
+	pc->hostmode = pcicore_is_in_hostmode(pc);
+	if (pc->hostmode)
 		ssb_pcicore_init_hostmode(pc);
 #endif /* CONFIG_SSB_PCICORE_HOSTMODE */
-	if (!in_hostmode)
+	if (!pc->hostmode)
 		ssb_pcicore_init_clientmode(pc);
 }
 
