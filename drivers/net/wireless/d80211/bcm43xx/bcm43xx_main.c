@@ -3263,7 +3263,7 @@ static void bcm43xx_remove_interface(struct ieee80211_hw *hw,
 }
 
 
-static struct ieee80211_ops bcm43xx_hw_ops = {
+static const struct ieee80211_ops bcm43xx_hw_ops = {
 	.tx = bcm43xx_tx,
 	.conf_tx = bcm43xx_conf_tx,
 	.open = bcm43xx_dev_open,
