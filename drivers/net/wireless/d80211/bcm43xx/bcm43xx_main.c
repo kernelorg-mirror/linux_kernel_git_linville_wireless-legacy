@@ -2794,43 +2794,6 @@ out:
 	return err;
 }
 
-static int bcm43xx_dev_open(struct ieee80211_hw *hw)
-{
-	struct bcm43xx_wl *wl = hw_to_bcm43xx_wl(hw);
-	struct bcm43xx_wldev *dev = wl->current_dev;
-	int err = -EUNATCH;
-
-	if (!dev)
-		return -ENODEV;
-	mutex_lock(&wl->mutex);
-	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
-		assert(!dev->started);
-		err = bcm43xx_wireless_core_start(dev);
-	}
-	mutex_unlock(&wl->mutex);
-
-	return err;
-}
-
-static int bcm43xx_dev_stop(struct ieee80211_hw *hw)
-{
-	struct bcm43xx_wl *wl = hw_to_bcm43xx_wl(hw);
-	struct bcm43xx_wldev *dev = wl->current_dev;
-	int err = -EUNATCH;
-
-	if (!dev)
-		return -ENODEV;
-	mutex_lock(&wl->mutex);
-	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
-		assert(dev->started);
-		bcm43xx_wireless_core_stop(dev);
-		err = 0;
-	}
-	mutex_unlock(&wl->mutex);
-
-	return err;
-}
-
 /* Get PHY and RADIO versioning numbers */
 static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 {
@@ -3197,6 +3160,7 @@ static int bcm43xx_add_interface(struct ieee80211_hw *hw,
 	struct bcm43xx_wldev *dev;
 	unsigned long flags;
 	int err = -EOPNOTSUPP;
+	int did_init = 0;
 
 	mutex_lock(&wl->mutex);
 	if ((conf->type != IEEE80211_IF_TYPE_MNTR) &&
@@ -3210,7 +3174,17 @@ static int bcm43xx_add_interface(struct ieee80211_hw *hw,
 		err = bcm43xx_wireless_core_init(dev);
 		if (err)
 			goto out_mutex_unlock;
+		did_init = 1;
 	}
+	if (!dev->started) {
+		err = bcm43xx_wireless_core_start(dev);
+		if (err) {
+			if (did_init)
+				bcm43xx_wireless_core_exit(dev);
+			goto out_mutex_unlock;
+		}
+	}
+
 	spin_lock_irqsave(&wl->irq_lock, flags);
 	switch (conf->type) {
 	case IEEE80211_IF_TYPE_MNTR:
@@ -3252,7 +3226,8 @@ static void bcm43xx_remove_interface(struct ieee80211_hw *hw,
 
 	dev = wl->current_dev;
 	if (!wl->operating && wl->monitor == 0) {
-		assert(!dev->started);
+		if (dev->started)
+			bcm43xx_wireless_core_stop(dev);
 		bcm43xx_wireless_core_exit(dev);
 	} else {
 		spin_lock_irqsave(&wl->irq_lock, flags);
@@ -3266,8 +3241,6 @@ static void bcm43xx_remove_interface(struct ieee80211_hw *hw,
 static const struct ieee80211_ops bcm43xx_hw_ops = {
 	.tx = bcm43xx_tx,
 	.conf_tx = bcm43xx_conf_tx,
-	.open = bcm43xx_dev_open,
-	.stop = bcm43xx_dev_stop,
 	.add_interface = bcm43xx_add_interface,
 	.remove_interface = bcm43xx_remove_interface,
 	.reset = bcm43xx_dev_reset,
