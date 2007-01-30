@@ -412,10 +412,10 @@ static void hardware_pctl_init_gphy(struct bcm43xx_wldev *dev)
 
 	bcm43xx_phy_write(dev, 0x0036,
 			  (bcm43xx_phy_read(dev, 0x0036) & 0xFFC0)
-			  | (phy->idle_tssi - phy->savedpctlreg));
+			  | (phy->tgt_idle_tssi - phy->cur_idle_tssi));
 	bcm43xx_phy_write(dev, 0x0478,
 			  (bcm43xx_phy_read(dev, 0x0478) & 0xFF00)
-			  | (phy->idle_tssi - phy->savedpctlreg));
+			  | (phy->tgt_idle_tssi - phy->cur_idle_tssi));
 	bcm43xx_gphy_tssi_power_lt_init(dev);
 	bcm43xx_gphy_gain_lt_init(dev);
 	bcm43xx_phy_write(dev, 0x0060,
@@ -531,7 +531,7 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 	if (phy->type == BCM43xx_PHYTYPE_G && !phy->gmode)
 		return;
 	bcm43xx_hardware_pctl_early_init(dev);
-	if (phy->savedpctlreg == 0xFFFF) {
+	if (phy->cur_idle_tssi == 0) {
 		if (phy->radio_ver == 0x2050 && phy->version == 0) {
 			bcm43xx_radio_write16(dev, 0x0076,
 					      (bcm43xx_radio_read16(dev, 0x0076)
@@ -543,7 +543,10 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 				bcm43xx_radio_set_txpower_bg(dev, 0xB, 9, 0);
 		}
 		bcm43xx_dummy_transmission(dev);
-		phy->savedpctlreg = bcm43xx_phy_read(dev, 0x0029);
+		phy->cur_idle_tssi = bcm43xx_phy_read(dev, BCM43xx_PHY_ITSSI);
+//FIXME: On my hw I get zero here, which seems to be wrong. So the assertion...
+assert(phy->cur_idle_tssi);
+
 		if (phy->radio_ver == 0x2050 && phy->version == 0) {
 			bcm43xx_radio_write16(dev, 0x0076,
 					      bcm43xx_radio_read16(dev, 0x0076)
@@ -981,7 +984,7 @@ static void bcm43xx_phy_inita(struct bcm43xx_wldev *dev)
 
 	bcm43xx_phy_write(dev, 0x007A, 0xF111);
 
-	if (phy->savedpctlreg == 0xFFFF) {
+	if (phy->cur_idle_tssi == 0) {
 		bcm43xx_radio_write16(dev, 0x0019, 0x0000);
 		bcm43xx_radio_write16(dev, 0x0017, 0x0020);
 
@@ -996,7 +999,7 @@ static void bcm43xx_phy_inita(struct bcm43xx_wldev *dev)
 					  | 0x002C);
 		}
 		bcm43xx_dummy_transmission(dev);
-		phy->savedpctlreg = bcm43xx_phy_read(dev, BCM43xx_PHY_A_PCTL);
+		phy->cur_idle_tssi = bcm43xx_phy_read(dev, BCM43xx_PHY_A_PCTL);
 		bcm43xx_ofdmtab_write16(dev, 0x3001, 0, tval);
 
 		bcm43xx_radio_set_txpower_a(dev, 0x0018);
@@ -1729,9 +1732,7 @@ static s8 bcm43xx_phy_estimate_power_out(struct bcm43xx_wldev *dev, s8 tssi)
 	s8 dbm = 0;
 	s32 tmp;
 
-	tmp = phy->idle_tssi;
-	tmp += tssi;
-	tmp -= phy->savedpctlreg;
+	tmp = (phy->tgt_idle_tssi - phy->cur_idle_tssi + tssi);
 
 	switch (phy->type) {
 		case BCM43xx_PHYTYPE_A:
@@ -1758,7 +1759,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 	struct ssb_bus *bus = dev->dev->bus;
 	struct bcm43xx_phy *phy = &dev->phy;
 	
-	if (phy->savedpctlreg == 0xFFFF)
+	if (phy->cur_idle_tssi == 0)
 		return;
 	if ((bus->board_vendor == SSB_BOARDVENDOR_BCM) &&
 	    (bus->board_type == SSB_BOARD_BU4306))
@@ -1955,7 +1956,7 @@ int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_wldev *dev)
 	}
 
 	if ((dev->dev->bus->chip_id == 0x4301) && (phy->radio_ver != 0x2050)) {
-		phy->idle_tssi = 0x34;
+		phy->tgt_idle_tssi = 0x34;
 		phy->tssi2dbm = bcm43xx_tssi2dbm_b_table;
 		return 0;
 	}
@@ -1966,15 +1967,15 @@ int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_wldev *dev)
 		if (phy->type == BCM43xx_PHYTYPE_A) {
 			if ((s8)dev->dev->bus->sprom.r1.itssi_a != 0 &&
 			    (s8)dev->dev->bus->sprom.r1.itssi_a != -1)
-				phy->idle_tssi = (s8)(dev->dev->bus->sprom.r1.itssi_a);
+				phy->tgt_idle_tssi = (s8)(dev->dev->bus->sprom.r1.itssi_a);
 			else
-				phy->idle_tssi = 62;
+				phy->tgt_idle_tssi = 62;
 		} else {
 			if ((s8)dev->dev->bus->sprom.r1.itssi_bg != 0 &&
 			    (s8)dev->dev->bus->sprom.r1.itssi_bg != -1)
-				phy->idle_tssi = (s8)(dev->dev->bus->sprom.r1.itssi_bg);
+				phy->tgt_idle_tssi = (s8)(dev->dev->bus->sprom.r1.itssi_bg);
 			else
-				phy->idle_tssi = 62;
+				phy->tgt_idle_tssi = 62;
 		}
 		dyn_tssi2dbm = kmalloc(64, GFP_KERNEL);
 		if (dyn_tssi2dbm == NULL) {
@@ -2002,11 +2003,11 @@ int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_wldev *dev)
 					    "table (wrong SPROM info)!\n");
 			return -ENODEV;
 		case BCM43xx_PHYTYPE_B:
-			phy->idle_tssi = 0x34;
+			phy->tgt_idle_tssi = 0x34;
 			phy->tssi2dbm = bcm43xx_tssi2dbm_b_table;
 			break;
 		case BCM43xx_PHYTYPE_G:
-			phy->idle_tssi = 0x34;
+			phy->tgt_idle_tssi = 0x34;
 			phy->tssi2dbm = bcm43xx_tssi2dbm_g_table;
 			break;
 		}

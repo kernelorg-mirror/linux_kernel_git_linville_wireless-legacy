@@ -535,13 +535,16 @@ struct bcm43xx_phy {
 	u8 aci_wlan_automatic:1;
 	u8 aci_hw_rssi:1;
 
-	u16 savedpctlreg;
 	u16 minlowsig[2];
 	u16 minlowsigpos[2];
+
 	/* TSSI to dBm table in use */
 	const s8 *tssi2dbm;
-	/* idle TSSI value */
-	s8 idle_tssi;
+	/* Target idle TSSI */
+	int tgt_idle_tssi;
+	/* Current idle TSSI */
+	int cur_idle_tssi;
+
 	/* LocalOscillator control values. */
 	struct bcm43xx_txpower_lo_control *lo_control;
 	/* Values from bcm43xx_calc_loopback_gain() */

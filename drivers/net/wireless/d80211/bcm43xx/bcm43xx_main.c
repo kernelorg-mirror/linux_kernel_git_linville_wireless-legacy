@@ -2937,7 +2937,6 @@ static void setup_struct_phy_for_init(struct bcm43xx_wldev *dev,
 	phy->lofcal = 0xFFFF;
 	phy->initval = 0xFFFF;
 
-	phy->savedpctlreg = 0xFFFF;
 	spin_lock_init(&phy->lock);
 	phy->interfmode = BCM43xx_INTERFMODE_NONE;
 	phy->channel = 0xFF;
