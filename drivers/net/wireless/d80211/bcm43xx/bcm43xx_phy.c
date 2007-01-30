@@ -1606,6 +1606,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 	}
 	if (phy->gmode) {
 		tmp = bcm43xx_phy_read(dev, BCM43xx_PHY_VERSION_OFDM);
+		tmp &= BCM43xx_PHYVER_VERSION;
 		if (tmp == 3 || tmp == 5) {
 			bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0xC2), 0x1816);
 			bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0xC3), 0x8006);
