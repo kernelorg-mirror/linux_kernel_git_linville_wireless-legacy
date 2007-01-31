@@ -433,5 +433,6 @@ int ieee80211_key_sysfs_add_default(struct ieee80211_sub_if_data *sdata)
 
 void ieee80211_key_sysfs_remove_default(struct ieee80211_sub_if_data *sdata)
 {
-	sysfs_remove_link(&sdata->key_kset.kobj, "default");
+	if (sdata->default_key)
+		sysfs_remove_link(&sdata->key_kset.kobj, "default");
 }
