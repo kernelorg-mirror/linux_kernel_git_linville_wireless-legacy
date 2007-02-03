@@ -12,8 +12,6 @@
  * published by the Free Software Foundation.
  */
 
-#include <linux/version.h>
-#include <linux/module.h>
 #include <linux/init.h>
 #include <linux/usb.h>
 #include <linux/pci.h>
@@ -834,7 +832,6 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 
 	priv = dev->priv;
 
-	SET_MODULE_OWNER(dev);
 	dev->dev = &intf->dev;
 	usb_set_intfdata(intf, dev);
 	priv->udev = udev;

@@ -17,7 +17,6 @@
 
 #include <linux/netdevice.h>
 #include <linux/etherdevice.h>
-#include <linux/wireless.h>
 #include <linux/usb.h>
 #include <linux/jiffies.h>
 #include <net/ieee80211_radiotap.h>
@@ -624,7 +623,6 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 	zd_chip_init(&mac->chip, dev, intf);
 	housekeeping_init(mac);
 
-	SET_MODULE_OWNER(dev);
 	dev->dev = &intf->dev;
 	return dev;
 }

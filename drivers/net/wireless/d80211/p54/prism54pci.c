@@ -12,8 +12,6 @@
  * published by the Free Software Foundation.
  */
 
-#include <linux/version.h>
-#include <linux/module.h>
 #include <linux/init.h>
 #include <linux/pci.h>
 #include <linux/firmware.h>
@@ -555,7 +553,6 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 	priv = dev->priv;
 	priv->pdev = pdev;
 
-	SET_MODULE_OWNER(dev);
 	dev->dev = &pdev->dev;
 	pci_set_drvdata(pdev, dev);
 

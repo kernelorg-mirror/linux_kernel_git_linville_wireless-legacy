@@ -15,24 +15,16 @@
  * more details.
  */
 
-#include <linux/version.h>
-#include <linux/module.h>
-#include <linux/moduleparam.h>
 #include <linux/init.h>
 #include <linux/if.h>
 #include <linux/skbuff.h>
 #include <linux/netdevice.h>
 #include <linux/etherdevice.h>
-#include <linux/ioport.h>
 #include <linux/pci.h>
-#include <linux/if_arp.h>
 #include <linux/delay.h>
 #include <linux/crc32.h>
-#include <linux/wireless.h>
 #include <net/d80211.h>
-#include <asm/delay.h>
 #include <asm/unaligned.h>
-#include <asm/types.h>
 #include <asm/div64.h>
 
 #include "adm8211.h"
@@ -1994,7 +1986,6 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	spin_lock_init(&priv->lock);
 
-	SET_MODULE_OWNER(dev);
 	dev->dev = &pdev->dev;
 
 	pci_set_drvdata(pdev, dev);
