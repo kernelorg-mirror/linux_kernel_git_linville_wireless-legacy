@@ -1352,9 +1352,8 @@ static void adm8211_hw_init(struct ieee80211_hw *dev)
 	ADM8211_CSR_READ(LPC);
 
 	/* set mac address */
-	/* FIXME: set this properly */
-	ADM8211_CSR_WRITE(PAR0, *(u32 *)dev->perm_addr);
-	ADM8211_CSR_WRITE(PAR1, *(u16 *)(dev->perm_addr + 4));
+	ADM8211_CSR_WRITE(PAR0, *(u32 *)priv->mac_addr);
+	ADM8211_CSR_WRITE(PAR1, *(u16 *)(priv->mac_addr + 4));
 }
 
 static int adm8211_hw_reset(struct ieee80211_hw *dev)
@@ -1517,10 +1516,14 @@ static int adm8211_add_interface(struct ieee80211_hw *dev,
 	case IEEE80211_IF_TYPE_STA:
 	case IEEE80211_IF_TYPE_MNTR:
 		priv->mode = conf->type;
-		return 0;
+		break;
 	default:
 		return -1;
 	}
+
+	priv->mac_addr = conf->mac_addr;
+
+	return 0;
 }
 
 static void adm8211_remove_interface(struct ieee80211_hw *dev,
