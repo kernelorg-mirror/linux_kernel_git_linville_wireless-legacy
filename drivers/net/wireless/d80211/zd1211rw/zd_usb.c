@@ -913,6 +913,8 @@ static int probe(struct usb_interface *intf, const struct usb_device_id *id)
 		goto error;
 	}
 
+	usb_reset_device(interface_to_usbdev(intf));
+
 	dev = zd_mac_alloc(intf);
 	if (dev == NULL) {
 		r = -ENOMEM;
