@@ -1113,6 +1113,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 			unmap_descbuffer(ring, meta->dmaaddr, sizeof(struct bcm43xx_txhdr_fw4), 1);
 
 		if (meta->is_last_fragment) {
+			assert(meta->skb);
 			/* Call back to inform the ieee80211 subsystem about the
 			 * status of the transmission.
 			 * Some fields of txstat are already filled in dma_tx().

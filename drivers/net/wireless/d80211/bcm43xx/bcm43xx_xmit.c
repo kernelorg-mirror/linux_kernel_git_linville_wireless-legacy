@@ -615,6 +615,8 @@ void bcm43xx_handle_txstatus(struct bcm43xx_wldev *dev,
 
 	if (status->intermediate)
 		return;
+	if (status->for_ampdu)
+		return;
 	if (!status->acked)
 		dev->wl->ieee_stats.dot11ACKFailureCount++;
 	if (status->rts_count) {
