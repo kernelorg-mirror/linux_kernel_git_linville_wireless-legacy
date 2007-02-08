@@ -2080,7 +2080,6 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 		control.power_level = local->hw.conf.power_level;
 		control.flags |= IEEE80211_TXCTL_NO_ACK;
 		control.retry_limit = 1;
-		control.rts_cts_duration = 0;
 
 		ifsta->probe_resp = skb_copy(skb, GFP_ATOMIC);
 		if (ifsta->probe_resp) {
