@@ -2799,7 +2799,7 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	u32 tmp;
-	u8 phy_version;
+	u8 analog_type;
 	u8 phy_type;
 	u8 phy_rev;
 	u16 radio_manuf;
@@ -2809,9 +2809,9 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 
 	/* Get PHY versioning */
 	tmp = bcm43xx_read16(dev, BCM43xx_MMIO_PHY_VER);
-	phy_version = (tmp & 0xF000) >> 12;
-	phy_type = (tmp & 0x0F00) >> 8;
-	phy_rev = (tmp & 0x000F);
+	analog_type = (tmp & BCM43xx_PHYVER_ANALOG) >> BCM43xx_PHYVER_ANALOG_SHIFT;
+	phy_type = (tmp & BCM43xx_PHYVER_TYPE) >> BCM43xx_PHYVER_TYPE_SHIFT;
+	phy_rev = (tmp & BCM43xx_PHYVER_VERSION);
 	switch (phy_type) {
 	case BCM43xx_PHYTYPE_A:
 		if (phy_rev >= 4)
@@ -2830,12 +2830,12 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 	};
 	if (unsupported) {
 		printk(KERN_ERR PFX "FOUND UNSUPPORTED PHY "
-		       "(Version %u, Type %u, Revision %u)\n",
-		       phy_version, phy_type, phy_rev);
+		       "(Analog %u, Type %u, Revision %u)\n",
+		       analog_type, phy_type, phy_rev);
 		return -EOPNOTSUPP;
 	}
-	dprintk(KERN_INFO PFX "Found PHY: Version %u, Type %u, Revision %u\n",
-		phy_version, phy_type, phy_rev);
+	dprintk(KERN_INFO PFX "Found PHY: Analog %u, Type %u, Revision %u\n",
+		analog_type, phy_type, phy_rev);
 
 
 	/* Get RADIO versioning */
@@ -2892,7 +2892,7 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 	phy->radio_ver = radio_ver;
 	phy->radio_rev = radio_rev;
 
-	phy->version = phy_version;
+	phy->analog = analog_type;
 	phy->type = phy_type;
 	phy->rev = phy_rev;
 

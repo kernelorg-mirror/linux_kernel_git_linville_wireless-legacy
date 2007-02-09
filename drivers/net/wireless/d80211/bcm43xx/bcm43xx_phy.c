@@ -532,7 +532,7 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 		return;
 	bcm43xx_hardware_pctl_early_init(dev);
 	if (phy->cur_idle_tssi == 0) {
-		if (phy->radio_ver == 0x2050 && phy->version == 0) {
+		if (phy->radio_ver == 0x2050 && phy->analog == 0) {
 			bcm43xx_radio_write16(dev, 0x0076,
 					      (bcm43xx_radio_read16(dev, 0x0076)
 					       & 0x00F7) | 0x0084);
@@ -547,7 +547,7 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 //FIXME: On my hw I get zero here, which seems to be wrong. So the assertion...
 assert(phy->cur_idle_tssi);
 
-		if (phy->radio_ver == 0x2050 && phy->version == 0) {
+		if (phy->radio_ver == 0x2050 && phy->analog == 0) {
 			bcm43xx_radio_write16(dev, 0x0076,
 					      bcm43xx_radio_read16(dev, 0x0076)
 					       & 0xFF7B);
@@ -1122,7 +1122,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	struct bcm43xx_phy *phy = &dev->phy;
 	u16 offset;
 
-	if (phy->version == 1 &&
+	if (phy->analog == 1 &&
 	    phy->radio_ver == 0x2050) {
 		bcm43xx_radio_write16(dev, 0x007A,
 				      bcm43xx_radio_read16(dev, 0x007A)
@@ -1168,7 +1168,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 				  bcm43xx_phy_read(dev, BCM43xx_PHY_RADIO_BITFIELD) | (1 << 11));
 	}
 
-	if (phy->version == 1 && phy->radio_ver == 0x2050) {
+	if (phy->analog == 1 && phy->radio_ver == 0x2050) {
 		bcm43xx_phy_write(dev, 0x0026, 0xCE00);
 		bcm43xx_phy_write(dev, 0x0021, 0x3763);
 		bcm43xx_phy_write(dev, 0x0022, 0x1BC3);
@@ -1179,12 +1179,12 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	bcm43xx_phy_write(dev, 0x0030, 0x00C6);
 	bcm43xx_write16(dev, 0x03EC, 0x3F22);
 
-	if (phy->version == 1 && phy->radio_ver == 0x2050)
+	if (phy->analog == 1 && phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(dev, 0x0020, 0x3E1C);
 	else
 		bcm43xx_phy_write(dev, 0x0020, 0x301C);
 
-	if (phy->version == 0)
+	if (phy->analog == 0)
 		bcm43xx_write16(dev, 0x03E4, 0x3000);
 
 	/* Force to channel 7, even if not supported. */
@@ -1706,14 +1706,14 @@ void bcm43xx_phy_set_baseband_attenuation(struct bcm43xx_wldev *dev,
 	struct bcm43xx_phy *phy = &dev->phy;
 	u16 value;
 
-	if (phy->version == 0) {
+	if (phy->analog == 0) {
 		value = (bcm43xx_read16(dev, 0x03E6) & 0xFFF0);
 		value |= (baseband_attenuation & 0x000F);
 		bcm43xx_write16(dev, 0x03E6, value);
 		return;
 	}
 
-	if (phy->version > 1) {
+	if (phy->analog > 1) {
 		value = bcm43xx_phy_read(dev, 0x0060) & ~0x003C;
 		value |= (baseband_attenuation << 2) & 0x003C;
 	} else {
@@ -2126,7 +2126,7 @@ void bcm43xx_set_rx_antenna(struct bcm43xx_wldev *dev, int antenna)
 				tmp = bcm43xx_phy_read(dev, BCM43xx_PHY_OFDM61);
 				tmp |= 0x10;
 				bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM61, tmp);
-				if (phy->version == 3) {
+				if (phy->analog == 3) {
 					bcm43xx_phy_write(dev, BCM43xx_PHY_CLIPPWRDOWNT, 0x1D);
 					bcm43xx_phy_write(dev, BCM43xx_PHY_ADIVRELATED, 8);
 				} else {
@@ -3470,10 +3470,10 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 	backup[12] = bcm43xx_read16(dev, BCM43xx_MMIO_CHANNEL_EXT);
 
 	// Initialization
-	if (phy->version == 0) {
+	if (phy->analog == 0) {
 		bcm43xx_write16(dev, 0x03E6, 0x0122);
 	} else {
-		if (phy->version >= 2)
+		if (phy->analog >= 2)
 			bcm43xx_write16(dev, 0x03E6, 0x0040);
 		bcm43xx_write16(dev, BCM43xx_MMIO_CHANNEL_EXT,
 		                (bcm43xx_read16(dev, BCM43xx_MMIO_CHANNEL_EXT) | 0x2000));
@@ -3565,7 +3565,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 	bcm43xx_phy_write(dev, 0x0059, backup[17]);
 	bcm43xx_phy_write(dev, 0x0058, backup[18]);
 	bcm43xx_write16(dev, 0x03E6, backup[11]);
-	if (phy->version != 0)
+	if (phy->analog != 0)
 		bcm43xx_write16(dev, BCM43xx_MMIO_CHANNEL_EXT, backup[12]);
 	bcm43xx_phy_write(dev, 0x0035, backup[10]);
 	bcm43xx_radio_selectchannel(dev, phy->channel, 1);

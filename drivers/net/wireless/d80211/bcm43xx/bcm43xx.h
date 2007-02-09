@@ -514,8 +514,8 @@ struct bcm43xx_phy {
 #define BCM43xx_MAX_PHYHWMODES	2
 	struct ieee80211_hw_mode hwmodes[BCM43xx_MAX_PHYHWMODES];
 
-	/* PHY version number. */
-	u8 version;
+	/* Analog Type */
+	u8 analog;
 	/* BCM43xx_PHYTYPE_ */
 	u8 type;
 	/* PHY revision number. */
