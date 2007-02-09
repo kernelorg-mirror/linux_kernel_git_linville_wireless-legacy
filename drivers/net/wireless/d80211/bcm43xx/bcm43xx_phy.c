@@ -1120,20 +1120,20 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 {
 	struct ssb_bus *bus = dev->dev->bus;
 	struct bcm43xx_phy *phy = &dev->phy;
-	u16 offset;
+	u16 offset, value;
+	u8 old_channel;
 
-	if (phy->analog == 1 &&
-	    phy->radio_ver == 0x2050) {
+	if (phy->analog == 1) {
 		bcm43xx_radio_write16(dev, 0x007A,
 				      bcm43xx_radio_read16(dev, 0x007A)
 				      | 0x0050);
 	}
 	if ((bus->board_vendor != SSB_BOARDVENDOR_BCM) &&
 	    (bus->board_type != SSB_BOARD_BU4306)) {
+		value = 0x2120;
 		for (offset = 0x00A8 ; offset < 0x00C7; offset++) {
-			bcm43xx_phy_write(dev, offset,
-					  (bcm43xx_phy_read(dev, offset) + 0x2020)
-					  & 0x3F3F);
+			bcm43xx_phy_write(dev, offset, value);
+			value += 0x202;
 		}
 	}
 	bcm43xx_phy_write(dev, 0x0035,
@@ -1168,7 +1168,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 				  bcm43xx_phy_read(dev, BCM43xx_PHY_RADIO_BITFIELD) | (1 << 11));
 	}
 
-	if (phy->analog == 1 && phy->radio_ver == 0x2050) {
+	if (phy->analog == 1) {
 		bcm43xx_phy_write(dev, 0x0026, 0xCE00);
 		bcm43xx_phy_write(dev, 0x0021, 0x3763);
 		bcm43xx_phy_write(dev, 0x0022, 0x1BC3);
@@ -1179,7 +1179,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	bcm43xx_phy_write(dev, 0x0030, 0x00C6);
 	bcm43xx_write16(dev, 0x03EC, 0x3F22);
 
-	if (phy->analog == 1 && phy->radio_ver == 0x2050)
+	if (phy->analog == 1)
 		bcm43xx_phy_write(dev, 0x0020, 0x3E1C);
 	else
 		bcm43xx_phy_write(dev, 0x0020, 0x301C);
@@ -1187,6 +1187,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	if (phy->analog == 0)
 		bcm43xx_write16(dev, 0x03E4, 0x3000);
 
+	old_channel = phy->channel;
 	/* Force to channel 7, even if not supported. */
 	bcm43xx_radio_selectchannel(dev, 7, 0);
 
@@ -1208,11 +1209,11 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 
 	bcm43xx_radio_write16(dev, 0x007A, bcm43xx_radio_read16(dev, 0x007A) | 0x0007);
 
-	bcm43xx_radio_selectchannel(dev, BCM43xx_DEFAULT_CHANNEL_BG, 0);
+	bcm43xx_radio_selectchannel(dev, old_channel, 0);
 
 	bcm43xx_phy_write(dev, 0x0014, 0x0080);
 	bcm43xx_phy_write(dev, 0x0032, 0x00CA);
-	bcm43xx_phy_write(dev, 0x88A3, 0x002A);
+	bcm43xx_phy_write(dev, 0x002A, 0x88A3);
 
 	bcm43xx_radio_set_txpower_bg(dev, -1, -1, -1);
 
@@ -1226,6 +1227,7 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	u16 offset, val;
+	u8 old_channel;
 
 	bcm43xx_phy_write(dev, 0x003E, 0x817A);
 	bcm43xx_radio_write16(dev, 0x007A,
@@ -1324,10 +1326,15 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 		                  bcm43xx_phy_read(dev, 0x0802) | 0x0100);
 		bcm43xx_phy_write(dev, 0x042B,
 		                  bcm43xx_phy_read(dev, 0x042B) | 0x2000);
+		bcm43xx_phy_write(dev, 0x5B, 0);
+		bcm43xx_phy_write(dev, 0x5C, 0);
 	}
 
-	/* Force to channel 7, even if not supported. */
-	bcm43xx_radio_selectchannel(dev, 7, 0);
+	old_channel = phy->channel;
+	if (old_channel >= 8)
+		bcm43xx_radio_selectchannel(dev, 1, 0);
+	else
+		bcm43xx_radio_selectchannel(dev, 13, 0);
 
 	bcm43xx_radio_write16(dev, 0x0050, 0x0020);
 	bcm43xx_radio_write16(dev, 0x0050, 0x0023);
@@ -1345,7 +1352,7 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 	bcm43xx_radio_write16(dev, 0x007A,
 	                      (bcm43xx_radio_read16(dev, 0x007A) & 0x00F8) | 0x0007);
 
-	bcm43xx_radio_selectchannel(dev, BCM43xx_DEFAULT_CHANNEL_BG, 0);
+	bcm43xx_radio_selectchannel(dev, old_channel, 0);
 
 	bcm43xx_phy_write(dev, 0x0014, 0x0200);
 	if (phy->radio_ver == 0x2050){
@@ -1366,11 +1373,17 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 		else if (phy->radio_rev <= 2)
 			bcm43xx_radio_write16(dev, 0x005D, 0x000D);
 	}
-	
-	if (phy->rev == 4)
-		bcm43xx_phy_write(dev, 0x0002, (bcm43xx_phy_read(dev, 0x0002) & 0xFFC0) | 0x0004);
-	else
-		bcm43xx_write16(dev, 0x03E4, 0x0009);
+
+	if (phy->analog == 4) {
+		bcm43xx_write16(dev, 0x3E4, 9);
+		bcm43xx_phy_write(dev, 0x61,
+				  bcm43xx_phy_read(dev, 0x61)
+				  & 0x0FFF);
+	} else {
+		bcm43xx_phy_write(dev, 0x0002,
+				  (bcm43xx_phy_read(dev, 0x0002) & 0xFFC0)
+				  | 0x0004);
+	}
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		bcm43xx_write16(dev, 0x03E6, 0x8140);
 		bcm43xx_phy_write(dev, 0x0016, 0x0410);
@@ -1383,7 +1396,7 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 			bcm43xx_calc_nrssi_threshold(dev);
 		}
 		bcm43xx_phy_init_pctl(dev);
-	} else
+	} else if (phy->type == BCM43xx_PHYTYPE_G)
 		bcm43xx_write16(dev, 0x03E6, 0x0);
 }
 
