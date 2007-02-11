@@ -183,6 +183,12 @@ static struct ieee80211_channel bcm43xx_a_chantable[] = {
 #define bcm43xx_a_chantable_size	ARRAY_SIZE(bcm43xx_a_chantable)
 
 
+static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev);
+static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev);
+static void bcm43xx_wireless_core_stop(struct bcm43xx_wldev *dev);
+static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev);
+
+
 static void bcm43xx_ram_write(struct bcm43xx_wldev *dev, u16 offset, u32 val)
 {
 	u32 status;
@@ -841,27 +847,6 @@ void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
 	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
 			bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL) |
 			BCM43xx_MACCTL_IHR_ENABLED);
-}
-
-/* Mark the current 80211 core inactive. */
-static void bcm43xx_wireless_core_mark_inactive(struct bcm43xx_wldev *dev)
-{
-	u32 sbtmstatelow;
-
-	bcm43xx_interrupt_disable(dev, BCM43xx_IRQ_ALL);
-	bcm43xx_radio_turn_off(dev);
-
-	//XXX: This is simply putting PHY into reset. Nothing more...
-	sbtmstatelow = bcm43xx_read32(dev, SSB_TMSLOW);
-	sbtmstatelow &= 0xDFF5FFFF;
-	sbtmstatelow |= 0x000A0000;
-	bcm43xx_write32(dev, SSB_TMSLOW, sbtmstatelow);
-	udelay(1);
-	sbtmstatelow = bcm43xx_read32(dev, SSB_TMSLOW);
-	sbtmstatelow &= 0xFFF5FFFF;
-	sbtmstatelow |= 0x00080000;
-	bcm43xx_write32(dev, SSB_TMSLOW, sbtmstatelow);
-	udelay(1);
 }
 
 static void handle_irq_transmit_status(struct bcm43xx_wldev *dev)
@@ -2465,21 +2450,132 @@ static int bcm43xx_dev_reset(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
-				  int new_mode)
-{//TODO
-#if 0
-	if (phy->type != new_phymode) {
-		spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
-		bcm43xx_periodic_tasks_delete(dev);
-		err = bcm43xx_select_wireless_core(dev, new_phymode);
-		if (err)
-			goto out_unlock_mutex;
-		bcm43xx_periodic_tasks_setup(dev);
-		spin_lock_irqsave(&dev->wl->irq_lock, flags);
-		phy = &dev->phy;
+static const char * phymode_to_string(unsigned int phymode)
+{
+	switch (phymode) {
+	case BCM43xx_PHYMODE_A:
+		return "A";
+	case BCM43xx_PHYMODE_B:
+		return "B";
+	case BCM43xx_PHYMODE_G:
+		return "G";
+	default:
+		assert(0);
 	}
-#endif
+	return "";
+}
+
+static int find_wldev_for_phymode(struct bcm43xx_wl *wl,
+				  unsigned int phymode,
+				  struct bcm43xx_wldev **dev,
+				  int *gmode)
+{
+	struct bcm43xx_wldev *d;
+
+	list_for_each_entry(d, &wl->devlist, list) {
+		if (d->phy.possible_phymodes & phymode) {
+			/* Ok, this device supports the PHY-mode.
+			 * Now figure out how the gmode bit has to be
+			 * set to support it. */
+			if (phymode == BCM43xx_PHYMODE_A)
+				*gmode = 0;
+			else
+				*gmode = 1;
+			*dev = d;
+
+			return 0;
+		}
+	}
+
+	return -ESRCH;
+}
+
+static void bcm43xx_put_phy_into_reset(struct bcm43xx_wldev *dev)
+{
+	struct ssb_device *sdev = dev->dev;
+	u32 tmslow;
+
+	tmslow = ssb_read32(sdev, SSB_TMSLOW);
+	tmslow &= ~BCM43xx_TMSLOW_GMODE;
+	tmslow |= BCM43xx_TMSLOW_PHYRESET;
+	tmslow |= SSB_TMSLOW_FGC;
+	ssb_write32(sdev, SSB_TMSLOW, tmslow);
+	msleep(1);
+
+	tmslow = ssb_read32(sdev, SSB_TMSLOW);
+	tmslow &= ~SSB_TMSLOW_FGC;
+	tmslow |= BCM43xx_TMSLOW_PHYRESET;
+	ssb_write32(sdev, SSB_TMSLOW, tmslow);
+	msleep(1);
+}
+
+static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
+				  unsigned int new_mode)
+{
+	struct bcm43xx_wldev *up_dev;
+	struct bcm43xx_wldev *down_dev;
+	int err;
+	int gmode = -1;
+	int old_was_started = 0;
+	int old_was_inited = 0;
+
+	err = find_wldev_for_phymode(wl, new_mode, &up_dev, &gmode);
+	if (err) {
+		printk(KERN_INFO PFX "Could not find a device for %s-PHY mode\n",
+		       phymode_to_string(new_mode));
+		return err;
+	}
+	assert(gmode == 0 || gmode == 1);
+	if ((up_dev == wl->current_dev) &&
+	    (wl->current_dev->phy.gmode == gmode)) {
+		/* This device is already running. */
+		return 0;
+	}
+	dprintk(KERN_INFO PFX "Reconfiguring PHYmode to %s-PHY\n",
+		phymode_to_string(new_mode));
+	down_dev = wl->current_dev;
+
+	/* Shutdown the currently running core. */
+	if (down_dev->started) {
+		old_was_started = 1;
+		bcm43xx_wireless_core_stop(down_dev);
+	}
+	if (bcm43xx_status(down_dev) == BCM43xx_STAT_INITIALIZED) {
+		old_was_inited = 1;
+		bcm43xx_wireless_core_exit(down_dev);
+	}
+
+	if (down_dev != up_dev) {
+		/* We switch to a different core, so we put PHY into
+		 * RESET on the old core. */
+		bcm43xx_put_phy_into_reset(down_dev);
+	}
+
+	/* Now start the new core. */
+	up_dev->phy.gmode = gmode;
+	if (old_was_inited) {
+		err = bcm43xx_wireless_core_init(up_dev);
+		if (err) {
+			printk(KERN_INFO PFX "Fatal: Could not initialize device for "
+			       "new selected %s-PHY mode\n",
+			       phymode_to_string(new_mode));
+			return err;
+		}
+	}
+	if (old_was_started) {
+		assert(old_was_inited);
+		err = bcm43xx_wireless_core_start(up_dev);
+		if (err) {
+			printk(KERN_INFO PFX "Fatal: Coult not start device for "
+			       "new selected %s-PHY mode\n",
+			       phymode_to_string(new_mode));
+			bcm43xx_wireless_core_exit(up_dev);
+			return err;
+		}
+	}
+
+	wl->current_dev = up_dev;
+
 	return 0;
 }
 
@@ -2490,7 +2586,7 @@ static int bcm43xx_dev_config(struct ieee80211_hw *hw,
 	struct bcm43xx_wldev *dev;
 	struct bcm43xx_phy *phy;
 	unsigned long flags;
-	int new_phymode = -1;
+	unsigned int new_phymode = 0xFFFF;
 	int antenna = -1;
 	int err = 0;
 
@@ -2757,6 +2853,8 @@ static void bcm43xx_wireless_core_stop(struct bcm43xx_wldev *dev)
 	struct bcm43xx_wl *wl = dev->wl;
 	unsigned long flags;
 
+	assert(dev->started);
+
 	mutex_unlock(&wl->mutex);
 	bcm43xx_periodic_tasks_delete(dev);
 	flush_scheduled_work();
@@ -2782,6 +2880,8 @@ static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_wl *wl = dev->wl;
 	int err;
+
+	assert(!dev->started);
 
 	drain_txstatus_queue(dev);
 	err = request_irq(dev->dev->irq, bcm43xx_interrupt_handler,
