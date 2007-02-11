@@ -3486,8 +3486,11 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 	if (phy->analog == 0) {
 		bcm43xx_write16(dev, 0x03E6, 0x0122);
 	} else {
-		if (phy->analog >= 2)
-			bcm43xx_write16(dev, 0x03E6, 0x0040);
+		if (phy->analog >= 2) {
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x03),
+					  (bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x03))
+					   & 0xFFBF) | 0x40);
+		}
 		bcm43xx_write16(dev, BCM43xx_MMIO_CHANNEL_EXT,
 		                (bcm43xx_read16(dev, BCM43xx_MMIO_CHANNEL_EXT) | 0x2000));
 	}
