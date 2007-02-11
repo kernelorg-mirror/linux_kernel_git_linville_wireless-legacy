@@ -1349,6 +1349,10 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_wldev *dev)
 	unsigned long flags;
 
 	spin_lock_irqsave(&dev->wl->irq_lock, flags);
+
+	assert(bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED);
+	assert(dev->started);
+
 	reason = dev->irq_reason;
 	for (i = 0; i < ARRAY_SIZE(dma_reason); i++) {
 		dma_reason[i] = dev->dma_reason[i];
@@ -1486,6 +1490,7 @@ static irqreturn_t bcm43xx_interrupt_handler(int irq, void *dev_id)
 	spin_lock(&dev->wl->irq_lock);
 
 	assert(bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED);
+	assert(dev->started);
 
 	reason = bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_REASON);
 	if (reason == 0xffffffff) {
@@ -2786,13 +2791,13 @@ static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev)
 		       dev->dev->irq);
 		goto out;
 	}
+	dev->started = 1;
 	tasklet_enable(&dev->isr_tasklet);
 	bcm43xx_interrupt_enable(dev, dev->irq_savedstate);
 	bcm43xx_mac_enable(dev);
 
 	ieee80211_start_queues(wl->hw);
 	bcm43xx_periodic_tasks_setup(dev);
-	dev->started = 1;
 	dprintk(KERN_INFO PFX "Wireless interface started\n");
 out:
 	return err;
