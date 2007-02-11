@@ -3031,8 +3031,10 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZING);
 
 	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_FAST);
-	tmp = phy->gmode ? BCM43xx_TMSLOW_GMODE : 0;
-	bcm43xx_wireless_core_reset(dev, tmp);
+	if (!ssb_device_is_enabled(dev->dev)) {
+		tmp = phy->gmode ? BCM43xx_TMSLOW_GMODE : 0;
+		bcm43xx_wireless_core_reset(dev, tmp);
+	}
 	err = bcm43xx_phy_versioning(dev);
 	if (err)
 		goto err_slowclock;
@@ -3654,7 +3656,6 @@ void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason)
 
 static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 {
-	struct ssb_bus *bus = dev->bus;
 	struct bcm43xx_wldev *wldev = ssb_get_drvdata(dev);
 	struct bcm43xx_wl *wl = wldev->wl;
 
@@ -3670,11 +3671,6 @@ static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 		bcm43xx_wireless_core_exit(wldev);
 		wldev->firmware_norelease = 0;
 	}
-	wl->suspend_cnt++;
-	if (wl->suspend_cnt == wl->nr_devs) {
-		bcm43xx_pci_suspend(bus->host_pci, state);
-		bcm43xx_pcmcia_suspend(bus->host_pcmcia, state);
-	}
 
 	mutex_unlock(&wl->mutex);
 
@@ -3685,21 +3681,11 @@ static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 
 static int bcm43xx_resume(struct ssb_device *dev)
 {
-	struct ssb_bus *bus = dev->bus;
 	struct bcm43xx_wldev *wldev = ssb_get_drvdata(dev);
-	struct bcm43xx_wl *wl = wldev->wl;
 	int err = 0;
 
-//FIXME: This is broken. The device does not really wake up. Dunno why, yet.
 	dprintk(KERN_INFO PFX "Resuming...\n");
 
-	if (wl->suspend_cnt == wl->nr_devs) {
-		err = bcm43xx_pci_resume(bus->host_pci);
-		err |= bcm43xx_pcmcia_resume(bus->host_pcmcia);
-	}
-	wl->suspend_cnt--;
-	if (err)
-		goto out;
 	if (wldev->was_initialized) {
 		err = bcm43xx_wireless_core_init(wldev);
 		if (err) {

@@ -59,11 +59,19 @@ static void ssb_device_put(struct ssb_device *dev)
 		put_device(&dev->dev);
 }
 
-static void ssb_bus_resume(struct ssb_bus *bus)
+static int ssb_bus_resume(struct ssb_bus *bus)
 {
-printk("SSB BUS RESUME\n");
+	int err;
+
 	ssb_pci_xtal(bus, SSB_GPIO_XTAL | SSB_GPIO_PLL, 1);
+	err = ssb_pcmcia_init(bus);
+	if (err) {
+		/* No need to disable XTAL, as we don't have one on PCMCIA. */
+		return err;
+	}
 	ssb_chipco_resume(&bus->chipco);
+
+	return 0;
 }
 
 static int ssb_device_resume(struct device *dev)
@@ -73,10 +81,12 @@ static int ssb_device_resume(struct device *dev)
 	struct ssb_bus *bus;
 	int err = 0;
 
-printk("SSB DEV RESUME\n");
 	bus = ssb_dev->bus;
-	if (bus->suspend_cnt == bus->nr_devices)
-		ssb_bus_resume(bus);
+	if (bus->suspend_cnt == bus->nr_devices) {
+		err = ssb_bus_resume(bus);
+		if (err)
+			return err;
+	}
 	bus->suspend_cnt--;
 	if (dev->driver) {
 		ssb_drv = drv_to_ssb_drv(dev->driver);
@@ -91,9 +101,15 @@ out:
 
 static void ssb_bus_suspend(struct ssb_bus *bus, pm_message_t state)
 {
-printk("SSB BUS SUSPEND\n");
-//	ssb_chipco_suspend(&bus->chipco, state);
-//	ssb_pci_xtal(bus, SSB_GPIO_XTAL | SSB_GPIO_PLL, 0);
+	ssb_chipco_suspend(&bus->chipco, state);
+	ssb_pci_xtal(bus, SSB_GPIO_XTAL | SSB_GPIO_PLL, 0);
+
+	/* Reset HW state information in memory, so that HW is
+	 * completely reinitialized on resume. */
+	bus->mapped_device = NULL;
+#ifdef CONFIG_SSB_DRIVER_PCICORE
+	bus->pcicore.setup_done = 0;
+#endif
 }
 
 static int ssb_device_suspend(struct device *dev, pm_message_t state)
@@ -103,7 +119,6 @@ static int ssb_device_suspend(struct device *dev, pm_message_t state)
 	struct ssb_bus *bus;
 	int err = 0;
 
-printk("SSB DEV SUSPEND\n");
 	if (dev->driver) {
 		ssb_drv = drv_to_ssb_drv(dev->driver);
 		if (ssb_drv && ssb_drv->suspend)

@@ -245,8 +245,8 @@ void ssb_chipcommon_init(struct ssb_chipcommon *cc)
 {
 	if (!cc->dev)
 		return; /* We don't have a ChipCommon */
-	ssb_chipco_set_clockmode(cc, SSB_CLKMODE_FAST);
 	chipco_powercontrol_init(cc);
+	ssb_chipco_set_clockmode(cc, SSB_CLKMODE_FAST);
 	calc_fast_powerup_delay(cc);
 }
 
@@ -261,8 +261,8 @@ void ssb_chipco_resume(struct ssb_chipcommon *cc)
 {
 	if (!cc->dev)
 		return;
-	ssb_chipco_set_clockmode(cc, SSB_CLKMODE_FAST);
 	chipco_powercontrol_init(cc);
+	ssb_chipco_set_clockmode(cc, SSB_CLKMODE_FAST);
 }
 
 void ssb_chipco_get_clockcontrol(struct ssb_chipcommon *cc,

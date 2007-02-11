@@ -692,7 +692,6 @@ struct bcm43xx_wl {
 	/* List of all wireless devices on this chip */
 	struct list_head devlist;
 	u8 nr_devs;
-	u8 suspend_cnt;
 };
 
 /* Device (802.11 core) initialization status. */
