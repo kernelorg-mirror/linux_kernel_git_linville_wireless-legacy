@@ -492,19 +492,12 @@ struct bcm43xx_initval {
 	u32 value;
 } __attribute__((__packed__));
 
-enum bcm43xx_bandfreq {
-	BCM43xx_BANDFREQ_2400,	/* 2.4 Ghz PHY */
-	BCM43xx_BANDFREQ_5000,	/* 5 Ghz PHY */
-};
-
 #define BCM43xx_PHYMODE(phytype)	(1 << (phytype))
 #define BCM43xx_PHYMODE_A		BCM43xx_PHYMODE(BCM43xx_PHYTYPE_A)
 #define BCM43xx_PHYMODE_B		BCM43xx_PHYMODE(BCM43xx_PHYTYPE_B)
 #define BCM43xx_PHYMODE_G		BCM43xx_PHYMODE(BCM43xx_PHYTYPE_G)
 
 struct bcm43xx_phy {
-	/* Frequency band for this PHY */
-	enum bcm43xx_bandfreq band;//FIXME need this?
 	/* Possible PHYMODEs on this PHY */
 	u8 possible_phymodes;
 	/* GMODE bit enabled? */
