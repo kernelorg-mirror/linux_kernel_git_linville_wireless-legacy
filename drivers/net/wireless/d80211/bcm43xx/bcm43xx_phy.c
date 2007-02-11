@@ -1554,7 +1554,7 @@ exit_loop1:
 			bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL,
 					  bcm43xx_phy_read(dev, BCM43xx_PHY_PGACTL)
 					  | 0xF000);
-			//FIXME: Don't delay?
+			udelay(20);
 			trsw_rx -= 3;
 			if (bcm43xx_phy_read(dev, BCM43xx_PHY_LO_LEAKAGE) >= 0xDFC)
 				goto exit_loop2;
