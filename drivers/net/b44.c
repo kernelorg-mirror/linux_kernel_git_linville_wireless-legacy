@@ -109,6 +109,11 @@ static const struct pci_device_id b44_pci_tbl[] = {
 	{ 0 } /* terminate list with empty entry */
 };
 MODULE_DEVICE_TABLE(pci, b44_pci_tbl);
+
+static struct pci_driver b44_pci_driver = {
+	.name		= DRV_MODULE_NAME,
+	.id_table	= b44_pci_tbl,
+};
 #endif /* CONFIG_B44_PCI */
 
 static const struct ssb_device_id b44_ssb_tbl[] = {
@@ -2229,7 +2234,7 @@ static int b44_suspend(struct ssb_device *sdev, pm_message_t state)
 	struct b44 *bp = netdev_priv(dev);
 
         if (!netif_running(dev))
-		goto out;
+		return 0;
 
 	del_timer_sync(&bp->timer);
 
@@ -2248,11 +2253,6 @@ static int b44_suspend(struct ssb_device *sdev, pm_message_t state)
 		b44_setup_wol(bp);
 	}
 
-out:
-#ifdef CONFIG_B44_PCI
-	pci_disable_device(sdev->bus->host_pci);
-#endif
-
 	return 0;
 }
 
@@ -2262,26 +2262,12 @@ static int b44_resume(struct ssb_device *sdev)
 	struct b44 *bp = netdev_priv(dev);
 	int rc = 0;
 
-#ifdef CONFIG_B44_PCI
-	pci_restore_state(sdev->bus->host_pci);
-	rc = pci_enable_device(sdev->bus->host_pci);
-	if (rc) {
-		printk(KERN_ERR PFX "%s: pci_enable_device failed\n",
-			dev->name);
-		return -ENODEV;
-	}
-	pci_set_master(sdev->bus->host_pci);
-#endif /* CONFIG_B44_PCI */
-
 	if (!netif_running(dev))
 		return 0;
 
 	rc = request_irq(dev->irq, b44_interrupt, IRQF_SHARED, dev->name, dev);
 	if (rc) {
 		printk(KERN_ERR PFX "%s: request_irq failed\n", dev->name);
-#ifdef CONFIG_B44_PCI
-		pci_disable_device(sdev->bus->host_pci);
-#endif
 		return rc;
 	}
 
@@ -2300,60 +2286,6 @@ static int b44_resume(struct ssb_device *sdev)
 	return 0;
 }
 
-#ifdef CONFIG_B44_PCI
-
-static int __devinit b44_pci_probe(struct pci_dev *dev,
-				   const struct pci_device_id *id)
-{
-	struct ssb_bus *ssb;
-	int err = -ENOMEM;
-
-	ssb = kzalloc(sizeof(*ssb), GFP_KERNEL);
-	if (!ssb)
-		goto out;
-	err = pci_enable_device(dev);
-	if (err)
-		goto err_kfree_ssb;
-	err = pci_request_regions(dev, DRV_MODULE_NAME);
-	if (err)
-		goto err_pci_disable;
-	pci_set_master(dev);
-	err = ssb_bus_pcibus_register(ssb, dev);
-	if (err)
-		goto err_pci_release_regions;
-
-	pci_set_drvdata(dev, ssb);
-out:
-	return err;
-err_pci_release_regions:
-	pci_release_regions(dev);
-err_pci_disable:
-	pci_disable_device(dev);
-err_kfree_ssb:
-	kfree(ssb);
-	return err;
-}
-
-static void __devexit b44_pci_remove(struct pci_dev *dev)
-{
-	struct ssb_bus *ssb = pci_get_drvdata(dev);
-
-	ssb_bus_unregister(ssb);
-	pci_release_regions(dev);
-	pci_disable_device(dev);
-	kfree(ssb);
-}
-
-static struct pci_driver b44_pci_driver = {
-	.name		= DRV_MODULE_NAME,
-	.id_table	= b44_pci_tbl,
-	.probe		= b44_pci_probe,
-	.remove		= __devexit_p(b44_pci_remove),
-};
-
-#endif /* CONFIG_B44_PCI */
-
-
 static struct ssb_driver b44_ssb_driver = {
 	.name		= DRV_MODULE_NAME,
 	.id_table	= b44_ssb_tbl,
@@ -2367,7 +2299,7 @@ static inline int b44_pci_init(void)
 {
 	int err = 0;
 #ifdef CONFIG_B44_PCI
-	err = pci_register_driver(&b44_pci_driver);
+	err = ssb_pcihost_register(&b44_pci_driver);
 #endif
 	return err;
 }
@@ -2375,7 +2307,7 @@ static inline int b44_pci_init(void)
 static inline void b44_pci_exit(void)
 {
 #ifdef CONFIG_B44_PCI
-	pci_unregister_driver(&b44_pci_driver);
+	ssb_pcihost_unregister(&b44_pci_driver);
 #endif
 }
 
