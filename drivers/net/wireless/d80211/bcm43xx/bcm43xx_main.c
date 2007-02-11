@@ -218,6 +218,7 @@ u32 bcm43xx_shm_read32(struct bcm43xx_wldev *dev,
 	u32 ret;
 
 	if (routing == BCM43xx_SHM_SHARED) {
+		assert((offset & 0x0001) == 0);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
@@ -244,6 +245,7 @@ u16 bcm43xx_shm_read16(struct bcm43xx_wldev *dev,
 	u16 ret;
 
 	if (routing == BCM43xx_SHM_SHARED) {
+		assert((offset & 0x0001) == 0);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
@@ -265,6 +267,7 @@ void bcm43xx_shm_write32(struct bcm43xx_wldev *dev,
 			 u32 value)
 {
 	if (routing == BCM43xx_SHM_SHARED) {
+		assert((offset & 0x0001) == 0);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
@@ -290,6 +293,7 @@ void bcm43xx_shm_write16(struct bcm43xx_wldev *dev,
 			 u16 value)
 {
 	if (routing == BCM43xx_SHM_SHARED) {
+		assert((offset & 0x0001) == 0);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
