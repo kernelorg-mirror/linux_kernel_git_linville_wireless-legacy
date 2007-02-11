@@ -38,16 +38,22 @@ static /*const*/ struct pcmcia_device_id bcm43xx_pcmcia_tbl[] = {
 MODULE_DEVICE_TABLE(pcmcia, bcm43xx_pcmcia_tbl);
 
 
-void bcm43xx_pcmcia_suspend(struct pcmcia_device *dev, pm_message_t state)
-{
-	//TODO
-}
-
-int bcm43xx_pcmcia_resume(struct pcmcia_device *dev)
+#ifdef CONFIG_PM
+static int bcm43xx_pcmcia_suspend(struct pcmcia_device *dev)
 {
 	//TODO
 	return 0;
 }
+
+static int bcm43xx_pcmcia_resume(struct pcmcia_device *dev)
+{
+	//TODO
+	return 0;
+}
+#else /* CONFIG_PM */
+# define bcm43xx_pcmcia_suspend		NULL
+# define bcm43xx_pcmcia_resume		NULL
+#endif /* CONFIG_PM */
 
 static void bcm43xx_pcmcia_fill_sprom(struct ssb_sprom *sprom)
 {//TODO
@@ -142,6 +148,8 @@ static struct pcmcia_driver bcm43xx_pcmcia_driver = {
 	.id_table	= bcm43xx_pcmcia_tbl,
 	.probe		= bcm43xx_pcmcia_probe,
 	.remove		= bcm43xx_pcmcia_remove,
+	.suspend	= bcm43xx_pcmcia_suspend,
+	.resume		= bcm43xx_pcmcia_resume,
 };
 
 int bcm43xx_pcmcia_init(void)
