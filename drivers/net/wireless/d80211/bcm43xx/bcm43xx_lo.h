@@ -50,10 +50,8 @@ struct bcm43xx_txpower_lo_control {
 	 */
 	u8 some_loctl_is_used:1;
 
-	/* A bitmap from the device indicating the used bcm43xx_loctl
-	 * indices in the flagged and unflagged arrays.
-	 */
-	u64 used_loctls_bitmap;
+	/* Saved device PowerVector */
+	u64 power_vector;
 };
 
 

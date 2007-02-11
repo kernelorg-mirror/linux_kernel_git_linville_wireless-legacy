@@ -1605,7 +1605,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 
 	//FIXME: The following has a weird description in v4 specs.
 	bcm43xx_phy_inita(dev);
-	if (phy->rev > 1 && phy->gmode)
+	if (has_loopback_gain(phy))
 		have_lb_gain = 1;
 
 	if (phy->rev >= 2) {
