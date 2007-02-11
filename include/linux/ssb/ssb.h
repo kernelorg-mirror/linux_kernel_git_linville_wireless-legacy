@@ -349,6 +349,14 @@ extern u32 ssb_dma_translation(struct ssb_device *dev);
 extern int ssb_dma_set_mask(struct ssb_device *ssb_dev, u64 mask);
 
 
+#ifdef CONFIG_SSB_PCIHOST
+/* PCI-host wrapper driver */
+struct pci_driver;
+extern int ssb_pcihost_register(struct pci_driver *driver);
+extern void ssb_pcihost_unregister(struct pci_driver *driver);
+#endif /* CONFIG_SSB_PCIHOST */
+
+
 /* Various helper functions */
 extern u32 ssb_admatch_base(u32 adm);
 extern u32 ssb_admatch_size(u32 adm);
