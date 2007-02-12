@@ -556,14 +556,6 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 			if (dev->flags & IFF_PROMISC)
 				skb_trim(skb, skb->len - FCS_LEN);
 
-
-/* FIXME: The following set of assignments supply additional data for wireless statistics. The
-	  necessary quantities are (1) the "noise" value in dBm, and (2) the "signal" value in dBm.
-	  The present code supplies dummy values for these quantities. */
-
-			rx_status.noise = -85;   /* FIXME */
-			rx_status.signal = rx_status.ssi - ADM8211_RX_MAX_SSI; /* FIXME */
-
 			ieee80211_rx_irqsafe(dev, skb, &rx_status);
 		}
 
@@ -2035,7 +2027,7 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 	// however, IEEE80211_HW_RX_INCLUDES_FCS in promisc mode
 
 	dev->channel_change_time = 1000;
-	dev->maxssi = ADM8211_RX_MAX_SSI;// FIXME - This is an approximation
+	dev->max_rssi = ADM8211_RX_MAX_SSI;// FIXME - This is an approximation
 
 	priv->modes[0].mode = MODE_IEEE80211B;
 	/* channel info filled in by adm8211_read_eeprom */

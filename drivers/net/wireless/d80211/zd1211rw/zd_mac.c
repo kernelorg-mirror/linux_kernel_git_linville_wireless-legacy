@@ -646,7 +646,8 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 
 	dev->flags = IEEE80211_HW_RX_INCLUDES_FCS |
 		     IEEE80211_HW_WEP_INCLUDE_IV;
-	dev->maxssi = 100;
+	dev->max_rssi = 100;
+	dev->max_signal = 100;
 
 	dev->queues = 1;
 	dev->extra_tx_headroom = sizeof(struct zd_ctrlset);
