@@ -3635,7 +3635,6 @@ static void bcm43xx_wireless_exit(struct ssb_device *dev,
 {
 	struct ieee80211_hw *hw = wl->hw;
 
-	ieee80211_unregister_hw(hw);
 	ssb_set_devtypedata(dev, NULL);
 	ieee80211_free_hw(hw);
 }
@@ -3680,17 +3679,10 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 	mutex_init(&wl->mutex);
 	INIT_LIST_HEAD(&wl->devlist);
 
-	err = ieee80211_register_hw(hw);
-	if (err)
-		goto err_free_hw;
-
 	ssb_set_devtypedata(dev, wl);
 	printk(KERN_INFO PFX "Broadcom %04X WLAN found\n", dev->bus->chip_id);
+	err = 0;
 out:
-	return err;
-
-err_free_hw:
-	ieee80211_free_hw(hw);
 	return err;
 }
 
@@ -3699,10 +3691,12 @@ static int bcm43xx_probe(struct ssb_device *dev,
 {
 	struct bcm43xx_wl *wl;
 	int err;
+	int first = 0;
 
 	wl = ssb_get_devtypedata(dev);
 	if (!wl) {
 		/* Probing the first core. Must setup common struct bcm43xx_wl */
+		first = 1;
 		err = bcm43xx_wireless_init(dev);
 		if (err)
 			goto out;
@@ -3713,21 +3707,32 @@ static int bcm43xx_probe(struct ssb_device *dev,
 	if (err)
 		goto err_wireless_exit;
 
+	if (first) {
+		err = ieee80211_register_hw(wl->hw);
+		if (err)
+			goto err_one_core_detach;
+	}
+
 out:
 	return err;
 
+err_one_core_detach:
+	bcm43xx_one_core_detach(dev);
 err_wireless_exit:
-	if (list_empty(&wl->devlist))
+	if (first)
 		bcm43xx_wireless_exit(dev, wl);
 	return err;
 }
 
 static void bcm43xx_remove(struct ssb_device *dev)
 {
-	struct bcm43xx_wl *wl;
+	struct bcm43xx_wl *wl = ssb_get_devtypedata(dev);
+	struct bcm43xx_wldev *wldev = ssb_get_drvdata(dev);
 
-	wl = ssb_get_devtypedata(dev);
 	assert(wl);
+	if (wl->current_dev == wldev)
+		ieee80211_unregister_hw(wl->hw);
+
 	bcm43xx_one_core_detach(dev);
 
 	if (list_empty(&wl->devlist)) {
