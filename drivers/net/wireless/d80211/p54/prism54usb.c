@@ -532,7 +532,7 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 #define P54U_WRITE(type, addr, data) \
 	do {\
 		err = p54u_write(priv, buf, type,\
-				 cpu_to_le32(addr), data);\
+				 cpu_to_le32((u32)addr), data);\
 		if (err) \
 			goto fail;\
 	} while (0)
@@ -540,7 +540,7 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 #define P54U_READ(type, addr) \
 	do {\
 		err = p54u_read(priv, buf, type,\
-				cpu_to_le32(addr), &reg);\
+				cpu_to_le32((u32)addr), &reg);\
 		if (err)\
 			goto fail;\
 	} while (0)
