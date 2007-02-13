@@ -3423,9 +3423,8 @@ static void bcm43xx_chip_reset(struct work_struct *work)
 			goto out;
 		}
 	}
-
-	mutex_unlock(&wl->mutex);
 out:
+	mutex_unlock(&wl->mutex);
 	if (err)
 		printk(KERN_ERR PFX "Controller restart FAILED\n");
 	else
