@@ -3546,7 +3546,7 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 
 	bcm43xx_switch_analog(dev, 0);
 	ssb_device_disable(dev->dev, 0);
-//TODO turn off crystal and so on...
+	ssb_bus_may_powerdown(bus);
 
 out:
 	return err;
