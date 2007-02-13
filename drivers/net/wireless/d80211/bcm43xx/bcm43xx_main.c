@@ -3125,7 +3125,6 @@ static void bcm43xx_imcfglo_timeouts_workaround(struct bcm43xx_wldev *dev)
 /* Shutdown a wireless core */
 static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 {
-	struct ssb_chipcommon *chipco = &dev->dev->bus->chipco;
 	struct bcm43xx_phy *phy = &dev->phy;
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_SHUTTINGDOWN);
@@ -3138,7 +3137,7 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
 	ssb_device_disable(dev->dev, 0);
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_SLOW);
+	ssb_bus_may_powerdown(dev->dev->bus);
 	bcm43xx_set_status(dev, BCM43xx_STAT_UNINIT);
 }
 
@@ -3146,7 +3145,6 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_wl *wl = dev->wl;
-	struct ssb_chipcommon *chipco = &dev->dev->bus->chipco;
 	struct ssb_bus *bus = dev->dev->bus;
 	struct ssb_sprom *sprom = &bus->sprom;
 	struct bcm43xx_phy *phy = &dev->phy;
@@ -3155,20 +3153,22 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZING);
 
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_FAST);
+	err = ssb_bus_powerup(bus, 0);
+	if (err)
+		goto out;
 	if (!ssb_device_is_enabled(dev->dev)) {
 		tmp = phy->gmode ? BCM43xx_TMSLOW_GMODE : 0;
 		bcm43xx_wireless_core_reset(dev, tmp);
 	}
 	err = bcm43xx_phy_versioning(dev);
 	if (err)
-		goto err_slowclock;
+		goto err_busdown;
 
 	if ((phy->type == BCM43xx_PHYTYPE_B) || (phy->type == BCM43xx_PHYTYPE_G)) {
 		phy->lo_control = kzalloc(sizeof(*(phy->lo_control)), GFP_KERNEL);
 		if (!phy->lo_control) {
 			err = -ENOMEM;
-			goto err_slowclock;
+			goto err_busdown;
 		}
 	}
 	setup_struct_wldev_for_init(dev);
@@ -3258,7 +3258,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 
 	bcm43xx_bluetooth_coext_enable(dev);
 
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_DYNAMIC);
+	ssb_bus_powerup(bus, 1); /* Enable dynamic PCTL */
 	bcm43xx_macfilter_clear(dev, BCM43xx_MACFILTER_ASSOC);
 	bcm43xx_macfilter_set(dev, BCM43xx_MACFILTER_SELF,
 			      (u8 *)(wl->hw->perm_addr));
@@ -3267,6 +3267,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZED);
 
+out:
 	return err;
 
 err_chip_exit:
@@ -3279,8 +3280,8 @@ err_vstack_free:
 err_kfree_lo_control:
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
-err_slowclock:
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_SLOW);
+err_busdown:
+	ssb_bus_may_powerdown(bus);
 	bcm43xx_set_status(dev, BCM43xx_STAT_UNINIT);
 	return err;
 }
