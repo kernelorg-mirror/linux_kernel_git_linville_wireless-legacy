@@ -3385,6 +3385,52 @@ static const struct ieee80211_ops bcm43xx_hw_ops = {
 	.get_tx_stats = bcm43xx_get_tx_stats,
 };
 
+/* Hard-reset the chip. Do not call this directly.
+ * Use bcm43xx_controller_restart()
+ */
+static void bcm43xx_chip_reset(struct work_struct *work)
+{
+	struct bcm43xx_wldev *dev =
+		container_of(work, struct bcm43xx_wldev, restart_work);
+	struct bcm43xx_wl *wl = dev->wl;
+	int err;
+	int was_started = 0;
+	int was_inited = 0;
+
+	mutex_lock(&wl->mutex);
+
+	/* Bring the device down... */
+	if (dev->started) {
+		was_started = 1;
+		bcm43xx_wireless_core_stop(dev);
+	}
+	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
+		was_inited = 1;
+		bcm43xx_wireless_core_exit(dev);
+	}
+
+	/* ...and up again. */
+	if (was_inited) {
+		err = bcm43xx_wireless_core_init(dev);
+		if (err)
+			goto out;
+	}
+	if (was_started) {
+		assert(was_inited);
+		err = bcm43xx_wireless_core_start(dev);
+		if (err) {
+			bcm43xx_wireless_core_exit(dev);
+			goto out;
+		}
+	}
+
+	mutex_unlock(&wl->mutex);
+out:
+	if (err)
+		printk(KERN_ERR PFX "Controller restart FAILED\n");
+	else
+		printk(KERN_INFO PFX "Controller restarted\n");
+}
 
 static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
 			       int have_aphy,
@@ -3543,6 +3589,7 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 	/* Now set some default "current_dev" */
 	if (!wl->current_dev)
 		wl->current_dev = dev;
+	INIT_WORK(&dev->restart_work, bcm43xx_chip_reset);
 
 	bcm43xx_switch_analog(dev, 0);
 	ssb_device_disable(dev->dev, 0);
@@ -3758,33 +3805,6 @@ static void bcm43xx_remove(struct ssb_device *dev)
 	}
 }
 
-/* Hard-reset the chip. Do not call this directly.
- * Use bcm43xx_controller_restart()
- */
-static void bcm43xx_chip_reset(struct work_struct *work)
-{
-	struct bcm43xx_wldev *dev =
-		container_of(work, struct bcm43xx_wldev, restart_work);
-	int err = -ENODEV;
-
-	mutex_lock(&dev->wl->mutex);
-TODO();//TODO
-#if 0
-	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
-		bcm43xx_periodic_tasks_delete(dev);
-		phy = &dev->phy;
-		err = bcm43xx_select_wireless_core(dev, phy->type);
-		if (!err)
-			bcm43xx_periodic_tasks_setup(dev);
-	}
-#endif
-	mutex_unlock(&dev->wl->mutex);
-
-	printk("%s" PFX "Controller restart%s\n",
-	       (err == 0) ? KERN_INFO : KERN_ERR,
-	       (err == 0) ? "ed" : " failed");
-}
-
 /* Hard-reset the chip.
  * This can be called from interrupt or process context.
  * dev->irq_lock must be locked.
@@ -3794,7 +3814,6 @@ void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason)
 	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
 		return;
 	printk(KERN_ERR PFX "Controller RESET (%s) ...\n", reason);
-	INIT_WORK(&dev->restart_work, bcm43xx_chip_reset);
 	schedule_work(&dev->restart_work);
 }
 
