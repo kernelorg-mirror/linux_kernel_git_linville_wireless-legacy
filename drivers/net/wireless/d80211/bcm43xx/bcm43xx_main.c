@@ -3137,6 +3137,7 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	bcm43xx_vstack_free(&dev->genstack);
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
+	ssb_device_disable(dev->dev, 0);
 	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_SLOW);
 	bcm43xx_set_status(dev, BCM43xx_STAT_UNINIT);
 }
@@ -3180,6 +3181,10 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	err = bcm43xx_phy_init_tssi2dbm_table(dev);
 	if (err)
 		goto err_vstack_free;
+
+	/* Enable IRQ routing to this device. */
+	ssb_pcicore_dev_irqvecs_enable(&bus->pcicore, dev->dev);
+
 	bcm43xx_imcfglo_timeouts_workaround(dev);
 	bcm43xx_bluetooth_coext_disable(dev);
 	bcm43xx_phy_early_init(dev);
@@ -3464,6 +3469,13 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 	int have_aphy = 0, have_bphy = 0, have_gphy = 0;
 	u32 tmp;
 
+	/* Do NOT do any device initialization here.
+	 * Do it in wireless_core_init() instead.
+	 * This function is for gathering basic information about the HW, only.
+	 * Also some structs may be set up here. But most likely you want to have
+	 * that in core_init(), too.
+	 */
+
 	/* Get the PHY type. */
 	if (dev->dev->id.revision >= 5) {
 		u32 tmshigh;
@@ -3479,15 +3491,13 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 	} else
 		have_bphy = 1;
 
-	/* Enable IRQ routing to this device. */
-	ssb_pcicore_dev_irqvecs_enable(&bus->pcicore, dev->dev);
-	/* Initialize LEDs stuff. */
+	/* Initialize LEDs structs. */
 	err = bcm43xx_leds_init(dev);
 	if (err)
 		goto out;
 
-	dev->phy.gmode = !!have_gphy;
-	tmp = have_gphy ? BCM43xx_TMSLOW_GMODE : 0;
+	dev->phy.gmode = (have_gphy || have_bphy);
+	tmp = dev->phy.gmode ? BCM43xx_TMSLOW_GMODE : 0;
 	bcm43xx_wireless_core_reset(dev, tmp);
 
 	/* Check if this device supports multiband. */
@@ -3517,6 +3527,9 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 			assert(0);
 		}
 	}
+	dev->phy.gmode = (have_gphy || have_bphy);
+	tmp = dev->phy.gmode ? BCM43xx_TMSLOW_GMODE : 0;
+	bcm43xx_wireless_core_reset(dev, tmp);
 
 	err = bcm43xx_validate_chipaccess(dev);
 	if (err)
@@ -3532,6 +3545,7 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 
 	bcm43xx_switch_analog(dev, 0);
 	ssb_device_disable(dev->dev, 0);
+//TODO turn off crystal and so on...
 
 out:
 	return err;
