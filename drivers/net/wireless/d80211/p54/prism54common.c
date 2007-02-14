@@ -12,8 +12,6 @@
  * published by the Free Software Foundation.
  */
 
-#include <linux/version.h>
-#include <linux/module.h>
 #include <linux/init.h>
 #include <linux/firmware.h>
 #include <linux/etherdevice.h>
@@ -666,6 +664,8 @@ static int p54_add_interface(struct ieee80211_hw *dev,
 		return -1;
 	}
 
+	priv->mac_addr = conf->mac_addr;
+
 	err = priv->open(dev);
 	if (err) {
 		priv->mode = IEEE80211_IF_TYPE_MGMT;
@@ -673,12 +673,12 @@ static int p54_add_interface(struct ieee80211_hw *dev,
 		return -1;
 	}
 
-	p54_set_filter(dev, 0, dev->perm_addr, NULL, 0, 1, 0, 0xF642);
-	p54_set_filter(dev, 0, dev->perm_addr, NULL, 1, 0, 0, 0xF642);
+	p54_set_filter(dev, 0, priv->mac_addr, NULL, 0, 1, 0, 0xF642);
+	p54_set_filter(dev, 0, priv->mac_addr, NULL, 1, 0, 0, 0xF642);
 
 	switch (conf->type) {
 	case IEEE80211_IF_TYPE_STA:
-		p54_set_filter(dev, 1, dev->perm_addr, NULL, 0, 0x15F, 0x1F4, 0);
+		p54_set_filter(dev, 1, priv->mac_addr, NULL, 0, 0x15F, 0x1F4, 0);
 		break;
 	}
 
@@ -711,8 +711,10 @@ static int p54_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 static int p54_config_interface(struct ieee80211_hw *dev, int if_id,
 				struct ieee80211_if_conf *conf)
 {
-	p54_set_filter(dev, 0, dev->perm_addr, conf->bssid, 0, 1, 0, 0xF642);
-	p54_set_filter(dev, 0, dev->perm_addr, conf->bssid, 2, 0, 0, 0);
+	struct p54_common *priv = dev->priv;
+
+	p54_set_filter(dev, 0, priv->mac_addr, conf->bssid, 0, 1, 0, 0xF642);
+	p54_set_filter(dev, 0, priv->mac_addr, conf->bssid, 2, 0, 0, 0);
 	p54_set_leds(dev, 1, !is_multicast_ether_addr(conf->bssid), 0);
 	return 0;
 }
@@ -766,8 +768,7 @@ struct ieee80211_hw *p54_init_common(size_t priv_data_len)
 	priv->modes[0].rates = priv->rates;
 	priv->modes[0].num_channels = ARRAY_SIZE(p54_channels);
 	priv->modes[0].channels = priv->channels;
-	dev->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
-		    IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING | /* not sure */
+	dev->flags = IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING | /* not sure */
 		    IEEE80211_HW_RX_INCLUDES_FCS |
 		    IEEE80211_HW_WEP_INCLUDE_IV |
 		    IEEE80211_HW_DATA_NULLFUNC_ACK; /* TODO: check */

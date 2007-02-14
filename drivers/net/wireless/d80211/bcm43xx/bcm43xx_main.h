@@ -109,6 +109,24 @@ int bcm43xx_is_ofdm_rate(int rate)
 	return !bcm43xx_is_cck_rate(rate);
 }
 
+static inline
+int bcm43xx_is_hw_radio_enabled(struct bcm43xx_wldev *dev)
+{
+	/* function to return state of hardware enable of radio
+	 * returns 0 if radio disabled, 1 if radio enabled
+	 */
+	struct bcm43xx_phy *phy = &dev->phy;
+
+	if (phy->rev >= 3)
+		return ((bcm43xx_read32(dev, BCM43xx_MMIO_RADIO_HWENABLED_HI)
+					& BCM43xx_MMIO_RADIO_HWENABLED_HI_MASK)
+					== 0) ? 1 : 0;
+	else
+		return ((bcm43xx_read16(dev, BCM43xx_MMIO_RADIO_HWENABLED_LO)
+					& BCM43xx_MMIO_RADIO_HWENABLED_LO_MASK)
+					== 0) ? 0 : 1;
+}
+
 void bcm43xx_tsf_read(struct bcm43xx_wldev *dev, u64 *tsf);
 void bcm43xx_tsf_write(struct bcm43xx_wldev *dev, u64 tsf);
 

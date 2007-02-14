@@ -129,6 +129,8 @@ struct zd_mac {
 	spinlock_t lock;
 	struct ieee80211_hw *dev;
 	struct housekeeping housekeeping;
+	struct work_struct set_multicast_hash_work;
+	struct zd_mc_hash multicast_hash;
 	u8 regdomain;
 	u8 default_regdomain;
 	u8 requested_channel;
