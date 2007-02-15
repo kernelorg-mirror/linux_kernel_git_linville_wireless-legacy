@@ -1828,20 +1828,18 @@ int ieee80211_ioctl_siwfreq(struct net_device *dev,
 				if (set && mode->mode != local->next_mode)
 					continue;
 
-				local->hw.conf.channel = chan->chan;
-				local->hw.conf.channel_val = chan->val;
-                                local->hw.conf.power_level = chan->power_level;
-				local->hw.conf.freq = chan->freq;
-				local->hw.conf.phymode = mode->mode;
-                                local->hw.conf.antenna_max = chan->antenna_max;
+				local->oper_channel = chan;
+				local->oper_hw_mode = mode;
 				set++;
 			}
 		}
 	}
 
 	if (set) {
-		local->sta_scanning = 0; /* Abort possible scan */
-		return ieee80211_hw_config(local);
+		if (local->sta_scanning)
+			return 0;
+		else
+			return ieee80211_hw_config(local);
 	}
 
 	return -EINVAL;
