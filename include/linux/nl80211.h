@@ -161,10 +161,6 @@ enum {
 	/* wiphy list */
 	NL80211_ATTR_WIPHY_LIST,
 
-	/* attributes used for configuration */
-	/* network ID (pre 802.11 HW) */
-	NL80211_ATTR_NETWORK_ID,
-
 	/* channel, 1-14 are B/G */
 	NL80211_ATTR_CHANNEL,
 

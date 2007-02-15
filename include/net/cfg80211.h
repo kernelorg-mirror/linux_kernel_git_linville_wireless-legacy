@@ -23,7 +23,6 @@ struct cfg80211_config {
 	s8 ssid_len;
 	u8 ssid[SSID_MAX_LEN];
 
-	u16 network_id;
 	s32 rx_sensitivity;
 	u32 transmit_power;
 	u32 fragmentation_threshold;
@@ -31,11 +30,10 @@ struct cfg80211_config {
 };
 
 #define CFG80211_CFG_VALID_SSID			(1<<0)
-#define CFG80211_CFG_VALID_NWID			(1<<1)
-#define CFG80211_CFG_VALID_RX_SENSITIVITY	(1<<2)
-#define CFG80211_CFG_VALID_TRANSMIT_POWER	(1<<3)
-#define CFG80211_CFG_VALID_FRAG_THRESHOLD	(1<<4)
-#define CFG80211_CFG_VALID_CHANNEL		(1<<5)
+#define CFG80211_CFG_VALID_RX_SENSITIVITY	(1<<1)
+#define CFG80211_CFG_VALID_TRANSMIT_POWER	(1<<2)
+#define CFG80211_CFG_VALID_FRAG_THRESHOLD	(1<<3)
+#define CFG80211_CFG_VALID_CHANNEL		(1<<4)
 
 struct scan_channel {
 	u32 channel;
