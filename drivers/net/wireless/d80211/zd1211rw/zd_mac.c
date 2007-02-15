@@ -586,7 +586,7 @@ static void zd_mac_set_multicast_list(struct ieee80211_hw *dev,
 		void *tmp = NULL;
 		zd_mc_clear(&hash);
 		while ((mc = ieee80211_get_mc_list_item(dev, mc, &tmp))) {
-			dev_dbg_f(zd_mac_dev(mac), "mc addr " MAC_FMT "\n"
+			dev_dbg_f(zd_mac_dev(mac), "mc addr " MAC_FMT "\n",
 				  MAC_ARG(mc->dmi_addr));
 			zd_mc_add_addr(&hash, mc->dmi_addr);
 		}
