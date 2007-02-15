@@ -6,6 +6,7 @@ config D80211
 	select CRYPTO_AES
 	select CRC32
 	select WIRELESS_EXT
+	select CFG80211
 	---help---
 	This option enables the hardware independent IEEE 802.11
 	networking stack.
