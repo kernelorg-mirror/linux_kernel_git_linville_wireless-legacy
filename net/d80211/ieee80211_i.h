@@ -350,7 +350,7 @@ struct ieee80211_local {
 	struct class_device class_dev;
 
 	enum {
-		IEEE80211_DEV_UNITIALIZED = 0,
+		IEEE80211_DEV_UNINITIALIZED = 0,
 		IEEE80211_DEV_REGISTERED,
 		IEEE80211_DEV_UNREGISTERED,
 	} reg_state;
@@ -368,7 +368,6 @@ struct ieee80211_local {
 		ieee80211_tx_status_msg = 2
 	} ieee80211_msg_enum;
 
-        spinlock_t generic_lock;
 	/* Station data structures */
 	struct kset sta_kset;
 	spinlock_t sta_lock; /* mutex for STA data structures */
@@ -478,8 +477,6 @@ struct ieee80211_local {
 	u32 channel_use_raw;
         u32 stat_time;
         struct timer_list stat_timer;
-
-        struct proc_dir_entry *proc, *proc_sta, *proc_iface;
 
 	struct work_struct sta_proc_add;
 
