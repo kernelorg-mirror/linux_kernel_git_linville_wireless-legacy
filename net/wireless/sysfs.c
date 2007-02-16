@@ -52,7 +52,7 @@ static int wiphy_uevent(struct class_device *cdev, char **envp,
 	return 0;
 }
 
-static struct class ieee80211_class = {
+struct class ieee80211_class = {
 	.name = "ieee80211",
 	.owner = THIS_MODULE,
 	.release = wiphy_class_dev_release,
@@ -70,16 +70,4 @@ int wiphy_sysfs_init(void)
 void wiphy_sysfs_exit(void)
 {
 	class_unregister(&ieee80211_class);
-}
-
-int wiphy_sysfs_add(struct wiphy *wiphy)
-{
-	wiphy->class_dev.class = &ieee80211_class;
-	wiphy->class_dev.class_data = wiphy;
-	return class_device_add(&wiphy->class_dev);
-}
-
-void wiphy_sysfs_del(struct wiphy *wiphy)
-{
-	class_device_del(&wiphy->class_dev);
 }
