@@ -140,25 +140,25 @@ void cfg80211_put_dev(struct cfg80211_registered_device *drv)
 
 struct wiphy *wiphy_new(struct cfg80211_ops *ops, int sizeof_priv)
 {
-	struct cfg80211_registered_device *result;
+	struct cfg80211_registered_device *drv;
 	int alloc_size;
 
 	if (!ops->list_interfaces)
 		return NULL;
 
-	alloc_size = sizeof(*result) + sizeof_priv;
+	alloc_size = sizeof(*drv) + sizeof_priv;
 
-	result = kzalloc(alloc_size, GFP_KERNEL);
-	if (!result)
+	drv = kzalloc(alloc_size, GFP_KERNEL);
+	if (!drv)
 		return NULL;
 
-	result->ops = ops;
+	drv->ops = ops;
 
 	mutex_lock(&cfg80211_drv_mutex);
 
 	if (unlikely(wiphy_counter<0)) {
 		/* ugh, wrapped! */
-		kfree(result);
+		kfree(drv);
 		return NULL;
 	}
 	drv->idx = wiphy_counter;
@@ -171,11 +171,11 @@ struct wiphy *wiphy_new(struct cfg80211_ops *ops, int sizeof_priv)
 	wiphy_counter++;
 	mutex_unlock(&cfg80211_drv_mutex);
 
-	mutex_init(&result->mtx);
+	mutex_init(&drv->mtx);
 
-	class_device_initialize(&result->wiphy.class_dev);
+	class_device_initialize(&drv->wiphy.class_dev);
 
-	return &result->wiphy;
+	return &drv->wiphy;
 }
 EXPORT_SYMBOL(wiphy_new);
 
