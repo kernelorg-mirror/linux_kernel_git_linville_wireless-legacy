@@ -3203,7 +3203,7 @@ static int rt61pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Copy MAC address to the hw structure.
 	 */
-	memcpy(&rt2x00dev->hw->perm_addr, addr, ETH_ALEN);
+	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, addr);
 
 	return 0;
 }
@@ -3459,7 +3459,7 @@ static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return 0;
 
-	rt2x00dev->hw->dev = &rt2x00dev_pci(rt2x00dev)->dev;
+	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
 
 	/*
 	 * Read MAC address from EEPROM.
