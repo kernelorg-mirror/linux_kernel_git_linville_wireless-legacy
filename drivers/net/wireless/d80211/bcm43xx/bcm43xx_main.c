@@ -3463,6 +3463,9 @@ static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
 	int cnt = 0;
 	int err;
 
+/*FIXME: Don't tell ieee80211 about an A-PHY, because we currently don't support A-PHY. */
+have_aphy = 0;
+
 	phy->possible_phymodes = 0;
 	for ( ; 1; cnt++) {
 		if (have_aphy) {
@@ -3518,7 +3521,6 @@ static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
 		}
 		break;
 	}
-	assert(phy->possible_phymodes);
 
 	return 0;
 }
