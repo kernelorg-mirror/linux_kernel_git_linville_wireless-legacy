@@ -2874,7 +2874,8 @@ static void bcm43xx_wireless_core_stop(struct bcm43xx_wldev *dev)
 	struct bcm43xx_wl *wl = dev->wl;
 	unsigned long flags;
 
-	assert(dev->started);
+	if (!dev->started)
+		return;
 
 	mutex_unlock(&wl->mutex);
 	bcm43xx_periodic_tasks_delete(dev);
@@ -3148,6 +3149,9 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
+	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
+		return;
+
 	bcm43xx_set_status(dev, BCM43xx_STAT_SHUTTINGDOWN);
 	bcm43xx_pio_free(dev);
 	bcm43xx_dma_free(dev);
@@ -3172,6 +3176,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	int err;
 	u32 hf, tmp;
 
+	assert(bcm43xx_status(dev) == BCM43xx_STAT_UNINIT);
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZING);
 
 	err = ssb_bus_powerup(bus, 0);
