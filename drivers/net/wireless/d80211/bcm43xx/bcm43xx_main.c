@@ -3152,7 +3152,6 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
 		return;
 
-	bcm43xx_set_status(dev, BCM43xx_STAT_SHUTTINGDOWN);
 	bcm43xx_pio_free(dev);
 	bcm43xx_dma_free(dev);
 	bcm43xx_chip_exit(dev);
