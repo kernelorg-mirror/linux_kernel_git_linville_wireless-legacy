@@ -238,7 +238,8 @@ static int we_support_multiple_80211_cores(struct ssb_bus *bus)
 
 #ifdef CONFIG_SSB_PCIHOST
 	if (bus->bustype == SSB_BUSTYPE_PCI) {
-		if (bus->host_pci->device == 0x4324)
+		if (bus->host_pci->vendor == PCI_VENDOR_ID_BROADCOM &&
+		    bus->host_pci->device == 0x4324)
 			return 1;
 	}
 #endif /* CONFIG_SSB_PCIHOST */
