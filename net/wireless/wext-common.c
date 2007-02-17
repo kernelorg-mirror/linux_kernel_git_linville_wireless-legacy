@@ -640,26 +640,24 @@ int wext_ioctl(unsigned int cmd, struct ifreq *ifr, void __user *arg)
 
 	rtnl_unlock();
 
-	if (IW_IS_GET(cmd) && copy_to_user(arg, &ifr, sizeof(struct ifreq)))
-		ret = -EFAULT;
-
 	/* haha, I cheat here by allowing a driver or stack to have both WE and
 	 * CFG80211-WE for a little while during conversion... wext returns
 	 * -EOPNOTSUPP if a handler is not assigned, so we can in that case try
 	 * calling cfg80211's compat code instead.
 	 */
 	if (ret != -EOPNOTSUPP)
-		return ret;
+		goto out;
 #endif
 
 #ifdef CONFIG_CFG80211_WEXT_COMPAT
 	/* no need to hold rtnl lock here for the new stuff,
 	 * we properly use dev_get_by_name() and dev_put() */
 	ret = call_cfg80211_wext_ioctl(ifr, cmd);
+#endif
 
+ out:
 	if (IW_IS_GET(cmd) && copy_to_user(arg, ifr, sizeof(struct ifreq)))
 		ret = -EFAULT;
-#endif
 
 	return ret;
 }
