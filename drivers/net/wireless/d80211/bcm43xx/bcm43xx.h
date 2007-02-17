@@ -727,7 +727,6 @@ struct bcm43xx_wldev {
 	    reg124_set_0x4:1,		/* Some variable to keep track of IRQ stuff. */
 	    short_preamble:1,		/* TRUE, if short preamble is enabled. */
 	    short_slot:1,		/* TRUE, if short slot timing is enabled. */
-	    firmware_norelease:1,       /* Do not release the firmware. Used on suspend. */
 	    radio_hw_enable:1;          /* saved state of radio hardware enabled state */
 
 	/* PHY/Radio device. */

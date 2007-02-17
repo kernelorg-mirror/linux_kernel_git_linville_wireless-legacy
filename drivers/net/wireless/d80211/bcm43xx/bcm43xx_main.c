@@ -1513,12 +1513,10 @@ out:
 	return ret;
 }
 
-static void bcm43xx_release_firmware(struct bcm43xx_wldev *dev, int force)
+static void bcm43xx_release_firmware(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
-	if (dev->firmware_norelease && !force)
-		return; /* Suspending or controller reset. */
 	release_firmware(phy->ucode);
 	phy->ucode = NULL;
 	release_firmware(phy->pcm);
@@ -1647,7 +1645,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 out:
 	return err;
 error:
-	bcm43xx_release_firmware(dev, 1);
+	bcm43xx_release_firmware(dev);
 	goto out;
 err_noinitval:
 	printk(KERN_ERR PFX "Error: No InitVals available!\n");
@@ -2043,7 +2041,7 @@ static void bcm43xx_chip_exit(struct bcm43xx_wldev *dev)
 	if (!modparam_noleds)
 		bcm43xx_leds_exit(dev);
 	bcm43xx_gpio_cleanup(dev);
-	bcm43xx_release_firmware(dev, 0);
+	/* firmware is released later */
 }
 
 /* Initialize the chip
@@ -2065,11 +2063,11 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 		goto out;
 	err = bcm43xx_upload_microcode(dev);
 	if (err)
-		goto err_release_fw;
+		goto out; /* firmware is released later */
 
 	err = bcm43xx_gpio_init(dev);
 	if (err)
-		goto err_release_fw;
+		goto out; /* firmware is released later */
 	err = bcm43xx_upload_initvals(dev);
 	if (err)
 		goto err_gpio_cleanup;
@@ -2159,8 +2157,6 @@ err_radio_off:
 	bcm43xx_radio_turn_off(dev);
 err_gpio_cleanup:
 	bcm43xx_gpio_cleanup(dev);
-err_release_fw:
-	bcm43xx_release_firmware(dev, 1);
 	goto out;
 }
 
@@ -3531,6 +3527,9 @@ have_aphy = 0;
 
 static void bcm43xx_wireless_core_detach(struct bcm43xx_wldev *dev)
 {
+	/* We release firmware that late to not be required to re-request
+	 * is all the time when we reinit the core. */
+	bcm43xx_release_firmware(dev);
 }
 
 static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
@@ -3857,11 +3856,8 @@ static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 	wldev->was_initialized = (bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED);
 	if (wldev->started)
 		bcm43xx_wireless_core_stop(wldev);
-	if (bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED) {
-		wldev->firmware_norelease = 1;
+	if (bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED)
 		bcm43xx_wireless_core_exit(wldev);
-		wldev->firmware_norelease = 0;
-	}
 
 	mutex_unlock(&wl->mutex);
 
