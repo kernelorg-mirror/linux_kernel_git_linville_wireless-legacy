@@ -1515,31 +1515,28 @@ out:
 
 static void bcm43xx_release_firmware(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
-
-	release_firmware(phy->ucode);
-	phy->ucode = NULL;
-	release_firmware(phy->pcm);
-	phy->pcm = NULL;
-	release_firmware(phy->initvals0);
-	phy->initvals0 = NULL;
-	release_firmware(phy->initvals1);
-	phy->initvals1 = NULL;
+	release_firmware(dev->ucode);
+	dev->ucode = NULL;
+	release_firmware(dev->pcm);
+	dev->pcm = NULL;
+	release_firmware(dev->initvals0);
+	dev->initvals0 = NULL;
+	release_firmware(dev->initvals1);
+	dev->initvals1 = NULL;
 }
 
 static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
 	u8 rev = dev->dev->id.revision;
 	int err = 0;
 	int nr;
 	char buf[22 + sizeof(modparam_fwpostfix) - 1] = { 0 };
 
-	if (!phy->ucode) {
+	if (!dev->ucode) {
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_microcode%d%s.fw",
 			 (rev >= 5 ? 5 : rev),
 			 modparam_fwpostfix);
-		err = request_firmware(&phy->ucode, buf, &dev->dev->dev);
+		err = request_firmware(&dev->ucode, buf, &dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX 
 			       "Error: Microcode \"%s\" not available or load failed.\n",
@@ -1548,12 +1545,12 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		}
 	}
 
-	if (!phy->pcm) {
+	if (!dev->pcm) {
 		snprintf(buf, ARRAY_SIZE(buf),
 			 "bcm43xx_pcm%d%s.fw",
 			 (rev < 5 ? 4 : 5),
 			 modparam_fwpostfix);
-		err = request_firmware(&phy->pcm, buf, &dev->dev->dev);
+		err = request_firmware(&dev->pcm, buf, &dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: PCM \"%s\" not available or load failed.\n",
@@ -1562,9 +1559,9 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		}
 	}
 
-	if (!phy->initvals0) {
+	if (!dev->initvals0) {
 		if (rev == 2 || rev == 4) {
-			switch (phy->type) {
+			switch (dev->phy.type) {
 			case BCM43xx_PHYTYPE_A:
 				nr = 3;
 				break;
@@ -1577,7 +1574,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			}
 		
 		} else if (rev >= 5) {
-			switch (phy->type) {
+			switch (dev->phy.type) {
 			case BCM43xx_PHYTYPE_A:
 				nr = 7;
 				break;
@@ -1593,24 +1590,24 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 			 nr, modparam_fwpostfix);
 
-		err = request_firmware(&phy->initvals0, buf, &dev->dev->dev);
+		err = request_firmware(&dev->initvals0, buf, &dev->dev->dev);
 		if (err) {
-			printk(KERN_ERR PFX 
+			printk(KERN_ERR PFX
 			       "Error: InitVals \"%s\" not available or load failed.\n",
 			        buf);
 			goto error;
 		}
-		if (phy->initvals0->size % sizeof(struct bcm43xx_initval)) {
+		if (dev->initvals0->size % sizeof(struct bcm43xx_initval)) {
 			printk(KERN_ERR PFX "InitVals fileformat error.\n");
 			goto error;
 		}
 	}
 
-	if (!phy->initvals1) {
+	if (!dev->initvals1) {
 		if (rev >= 5) {
 			u32 sbtmstatehigh;
 
-			switch (phy->type) {
+			switch (dev->phy.type) {
 			case BCM43xx_PHYTYPE_A:
 				sbtmstatehigh = ssb_read32(dev->dev, SSB_TMSHIGH);
 				if (sbtmstatehigh & 0x00010000)
@@ -1628,14 +1625,14 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 				 nr, modparam_fwpostfix);
 
-			err = request_firmware(&phy->initvals1, buf, &dev->dev->dev);
+			err = request_firmware(&dev->initvals1, buf, &dev->dev->dev);
 			if (err) {
 				printk(KERN_ERR PFX 
 				       "Error: InitVals \"%s\" not available or load failed.\n",
 			        	buf);
 				goto error;
 			}
-			if (phy->initvals1->size % sizeof(struct bcm43xx_initval)) {
+			if (dev->initvals1->size % sizeof(struct bcm43xx_initval)) {
 				printk(KERN_ERR PFX "InitVals fileformat error.\n");
 				goto error;
 			}
@@ -1655,16 +1652,15 @@ err_noinitval:
 
 static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
-	const u32 *data;
+	const __be32 *data;
 	unsigned int i, len;
 	u16 fwrev, fwpatch, fwdate, fwtime;
 	u32 tmp;
 	int err = 0;
 
 	/* Upload Microcode. */
-	data = (u32 *)(phy->ucode->data);
-	len = phy->ucode->size / sizeof(u32);
+	data = (__be32 *)(dev->ucode->data);
+	len = dev->ucode->size / sizeof(__be32);
 	bcm43xx_shm_control_word(dev,
 				 BCM43xx_SHM_UCODE | BCM43xx_SHM_AUTOINC_W,
 				 0x0000);
@@ -1675,13 +1671,12 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	}
 
 	/* Upload PCM data. */
-	data = (u32 *)(phy->pcm->data);
-	len = phy->pcm->size / sizeof(u32);
-	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW, 0x01ea);
+	data = (__be32 *)(dev->pcm->data);
+	len = dev->pcm->size / sizeof(__be32);
+	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW, 0x01EA);
 	bcm43xx_write32(dev, BCM43xx_MMIO_SHM_DATA, 0x00004000);
-	//FIXME: Why no autoinc bit here?
-	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW /*| BCM43xx_SHM_AUTOINC_W*/,
-				 0x01eb);
+	/* No need for autoinc bit in SHM_HW */
+	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW, 0x01EB);
 	for (i = 0; i < len; i++) {
 		bcm43xx_write32(dev, BCM43xx_MMIO_SHM_DATA,
 				be32_to_cpu(data[i]));
@@ -1770,16 +1765,15 @@ err_format:
 
 static int bcm43xx_upload_initvals(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
 	int err;
 
-	err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)phy->initvals0->data,
-				     phy->initvals0->size / sizeof(struct bcm43xx_initval));
+	err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->initvals0->data,
+				     dev->initvals0->size / sizeof(struct bcm43xx_initval));
 	if (err)
 		goto out;
-	if (phy->initvals1) {
-		err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)phy->initvals1->data,
-					     phy->initvals1->size / sizeof(struct bcm43xx_initval));
+	if (dev->initvals1) {
+		err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->initvals1->data,
+					     dev->initvals1->size / sizeof(struct bcm43xx_initval));
 		if (err)
 			goto out;
 	}

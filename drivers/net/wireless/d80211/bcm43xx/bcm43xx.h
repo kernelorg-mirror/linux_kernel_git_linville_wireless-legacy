@@ -596,12 +596,6 @@ struct bcm43xx_phy {
 	u16 lofcal;
 
 	u16 initval;//FIXME rename?
-
-	/* Firmware. FIXME: This belongs into the 802.11 core struct. */
-	const struct firmware *ucode;
-	const struct firmware *pcm;
-	const struct firmware *initvals0;
-	const struct firmware *initvals1;
 };
 
 /* Data structures for DMA transmission, per 80211 core. */
@@ -776,6 +770,12 @@ struct bcm43xx_wldev {
 	 */
 	struct bcm43xx_vstack genstack;
 #define BCM43xx_GENSTACK_SIZE	23
+
+	/* The firmware for this wireless core. */
+	const struct firmware *ucode;
+	const struct firmware *pcm;
+	const struct firmware *initvals0;
+	const struct firmware *initvals1;
 
 	/* Devicelist in struct bcm43xx_wl (all 802.11 cores) */
 	struct list_head list;
