@@ -3146,7 +3146,6 @@ static void bcm43xx_imcfglo_timeouts_workaround(struct bcm43xx_wldev *dev)
 /* Shutdown a wireless core */
 static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 {
-	struct ssb_chipcommon *chipco = &dev->dev->bus->chipco;
 	struct bcm43xx_phy *phy = &dev->phy;
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_SHUTTINGDOWN);
@@ -3158,7 +3157,8 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	bcm43xx_vstack_free(&dev->genstack);
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_SLOW);
+	ssb_device_disable(dev->dev, 0);
+	ssb_bus_may_powerdown(dev->dev->bus);
 	bcm43xx_set_status(dev, BCM43xx_STAT_UNINIT);
 }
 
@@ -3166,7 +3166,6 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_wl *wl = dev->wl;
-	struct ssb_chipcommon *chipco = &dev->dev->bus->chipco;
 	struct ssb_bus *bus = dev->dev->bus;
 	struct ssb_sprom *sprom = &bus->sprom;
 	struct bcm43xx_phy *phy = &dev->phy;
@@ -3175,20 +3174,22 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZING);
 
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_FAST);
+	err = ssb_bus_powerup(bus, 0);
+	if (err)
+		goto out;
 	if (!ssb_device_is_enabled(dev->dev)) {
 		tmp = phy->gmode ? BCM43xx_TMSLOW_GMODE : 0;
 		bcm43xx_wireless_core_reset(dev, tmp);
 	}
 	err = bcm43xx_phy_versioning(dev);
 	if (err)
-		goto err_slowclock;
+		goto err_busdown;
 
 	if ((phy->type == BCM43xx_PHYTYPE_B) || (phy->type == BCM43xx_PHYTYPE_G)) {
 		phy->lo_control = kzalloc(sizeof(*(phy->lo_control)), GFP_KERNEL);
 		if (!phy->lo_control) {
 			err = -ENOMEM;
-			goto err_slowclock;
+			goto err_busdown;
 		}
 	}
 	setup_struct_wldev_for_init(dev);
@@ -3201,6 +3202,10 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	err = bcm43xx_phy_init_tssi2dbm_table(dev);
 	if (err)
 		goto err_vstack_free;
+
+	/* Enable IRQ routing to this device. */
+	ssb_pcicore_dev_irqvecs_enable(&bus->pcicore, dev->dev);
+
 	bcm43xx_imcfglo_timeouts_workaround(dev);
 	bcm43xx_bluetooth_coext_disable(dev);
 	bcm43xx_phy_early_init(dev);
@@ -3274,15 +3279,16 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 
 	bcm43xx_bluetooth_coext_enable(dev);
 
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_DYNAMIC);
+	ssb_bus_powerup(bus, 1); /* Enable dynamic PCTL */
 	bcm43xx_macfilter_clear(dev, BCM43xx_MACFILTER_ASSOC);
 	bcm43xx_macfilter_set(dev, BCM43xx_MACFILTER_SELF,
-			      (u8 *)(wl->hw->perm_addr));
+			      (u8 *)(wl->hw->wiphy->perm_addr));
 	bcm43xx_security_init(dev);
 	bcm43xx_measure_channel_change_time(dev);
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZED);
 
+out:
 	return err;
 
 err_chip_exit:
@@ -3295,8 +3301,8 @@ err_vstack_free:
 err_kfree_lo_control:
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
-err_slowclock:
-	ssb_chipco_set_clockmode(chipco, SSB_CLKMODE_SLOW);
+err_busdown:
+	ssb_bus_may_powerdown(bus);
 	bcm43xx_set_status(dev, BCM43xx_STAT_UNINIT);
 	return err;
 }
@@ -3400,6 +3406,51 @@ static const struct ieee80211_ops bcm43xx_hw_ops = {
 	.get_tx_stats = bcm43xx_get_tx_stats,
 };
 
+/* Hard-reset the chip. Do not call this directly.
+ * Use bcm43xx_controller_restart()
+ */
+static void bcm43xx_chip_reset(struct work_struct *work)
+{
+	struct bcm43xx_wldev *dev =
+		container_of(work, struct bcm43xx_wldev, restart_work);
+	struct bcm43xx_wl *wl = dev->wl;
+	int err;
+	int was_started = 0;
+	int was_inited = 0;
+
+	mutex_lock(&wl->mutex);
+
+	/* Bring the device down... */
+	if (dev->started) {
+		was_started = 1;
+		bcm43xx_wireless_core_stop(dev);
+	}
+	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
+		was_inited = 1;
+		bcm43xx_wireless_core_exit(dev);
+	}
+
+	/* ...and up again. */
+	if (was_inited) {
+		err = bcm43xx_wireless_core_init(dev);
+		if (err)
+			goto out;
+	}
+	if (was_started) {
+		assert(was_inited);
+		err = bcm43xx_wireless_core_start(dev);
+		if (err) {
+			bcm43xx_wireless_core_exit(dev);
+			goto out;
+		}
+	}
+out:
+	mutex_unlock(&wl->mutex);
+	if (err)
+		printk(KERN_ERR PFX "Controller restart FAILED\n");
+	else
+		printk(KERN_INFO PFX "Controller restarted\n");
+}
 
 static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
 			       int have_aphy,
@@ -3485,6 +3536,13 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 	int have_aphy = 0, have_bphy = 0, have_gphy = 0;
 	u32 tmp;
 
+	/* Do NOT do any device initialization here.
+	 * Do it in wireless_core_init() instead.
+	 * This function is for gathering basic information about the HW, only.
+	 * Also some structs may be set up here. But most likely you want to have
+	 * that in core_init(), too.
+	 */
+
 	/* Get the PHY type. */
 	if (dev->dev->id.revision >= 5) {
 		u32 tmshigh;
@@ -3500,15 +3558,13 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 	} else
 		have_bphy = 1;
 
-	/* Enable IRQ routing to this device. */
-	ssb_pcicore_dev_irqvecs_enable(&bus->pcicore, dev->dev);
-	/* Initialize LEDs stuff. */
+	/* Initialize LEDs structs. */
 	err = bcm43xx_leds_init(dev);
 	if (err)
 		goto out;
 
-	dev->phy.gmode = !!have_gphy;
-	tmp = have_gphy ? BCM43xx_TMSLOW_GMODE : 0;
+	dev->phy.gmode = (have_gphy || have_bphy);
+	tmp = dev->phy.gmode ? BCM43xx_TMSLOW_GMODE : 0;
 	bcm43xx_wireless_core_reset(dev, tmp);
 
 	/* Check if this device supports multiband. */
@@ -3538,6 +3594,9 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 			assert(0);
 		}
 	}
+	dev->phy.gmode = (have_gphy || have_bphy);
+	tmp = dev->phy.gmode ? BCM43xx_TMSLOW_GMODE : 0;
+	bcm43xx_wireless_core_reset(dev, tmp);
 
 	err = bcm43xx_validate_chipaccess(dev);
 	if (err)
@@ -3550,9 +3609,11 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 	/* Now set some default "current_dev" */
 	if (!wl->current_dev)
 		wl->current_dev = dev;
+	INIT_WORK(&dev->restart_work, bcm43xx_chip_reset);
 
 	bcm43xx_switch_analog(dev, 0);
 	ssb_device_disable(dev->dev, 0);
+	ssb_bus_may_powerdown(bus);
 
 out:
 	return err;
@@ -3656,7 +3717,6 @@ static void bcm43xx_wireless_exit(struct ssb_device *dev,
 {
 	struct ieee80211_hw *hw = wl->hw;
 
-	ieee80211_unregister_hw(hw);
 	ssb_set_devtypedata(dev, NULL);
 	ieee80211_free_hw(hw);
 }
@@ -3683,14 +3743,11 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 		    IEEE80211_HW_WEP_INCLUDE_IV;
 	hw->maxssi = BCM43xx_RX_MAX_SSI;
 	hw->queues = 1;
-	hw->dev = &dev->dev;
-	if (is_valid_ether_addr(sprom->r1.et1mac)) {
-		memcpy(hw->perm_addr, sprom->r1.et1mac,
-		       ARRAY_SIZE(hw->perm_addr));
-	} else {
-		memcpy(hw->perm_addr, sprom->r1.il0mac,
-		       ARRAY_SIZE(hw->perm_addr));
-	}
+	SET_IEEE80211_DEV(hw, &dev->dev);
+	if (is_valid_ether_addr(sprom->r1.et1mac))
+		SET_IEEE80211_PERM_ADDR(hw, sprom->r1.et1mac);
+	else
+		SET_IEEE80211_PERM_ADDR(hw, sprom->r1.il0mac);
 
 	/* Get and initialize struct bcm43xx_wl */
 	wl = hw_to_bcm43xx_wl(hw);
@@ -3701,17 +3758,10 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 	mutex_init(&wl->mutex);
 	INIT_LIST_HEAD(&wl->devlist);
 
-	err = ieee80211_register_hw(hw);
-	if (err)
-		goto err_free_hw;
-
 	ssb_set_devtypedata(dev, wl);
 	printk(KERN_INFO PFX "Broadcom %04X WLAN found\n", dev->bus->chip_id);
+	err = 0;
 out:
-	return err;
-
-err_free_hw:
-	ieee80211_free_hw(hw);
 	return err;
 }
 
@@ -3720,10 +3770,12 @@ static int bcm43xx_probe(struct ssb_device *dev,
 {
 	struct bcm43xx_wl *wl;
 	int err;
+	int first = 0;
 
 	wl = ssb_get_devtypedata(dev);
 	if (!wl) {
 		/* Probing the first core. Must setup common struct bcm43xx_wl */
+		first = 1;
 		err = bcm43xx_wireless_init(dev);
 		if (err)
 			goto out;
@@ -3734,21 +3786,32 @@ static int bcm43xx_probe(struct ssb_device *dev,
 	if (err)
 		goto err_wireless_exit;
 
+	if (first) {
+		err = ieee80211_register_hw(wl->hw);
+		if (err)
+			goto err_one_core_detach;
+	}
+
 out:
 	return err;
 
+err_one_core_detach:
+	bcm43xx_one_core_detach(dev);
 err_wireless_exit:
-	if (list_empty(&wl->devlist))
+	if (first)
 		bcm43xx_wireless_exit(dev, wl);
 	return err;
 }
 
 static void bcm43xx_remove(struct ssb_device *dev)
 {
-	struct bcm43xx_wl *wl;
+	struct bcm43xx_wl *wl = ssb_get_devtypedata(dev);
+	struct bcm43xx_wldev *wldev = ssb_get_drvdata(dev);
 
-	wl = ssb_get_devtypedata(dev);
 	assert(wl);
+	if (wl->current_dev == wldev)
+		ieee80211_unregister_hw(wl->hw);
+
 	bcm43xx_one_core_detach(dev);
 
 	if (list_empty(&wl->devlist)) {
@@ -3757,33 +3820,6 @@ static void bcm43xx_remove(struct ssb_device *dev)
 		 */
 		bcm43xx_wireless_exit(dev, wl);
 	}
-}
-
-/* Hard-reset the chip. Do not call this directly.
- * Use bcm43xx_controller_restart()
- */
-static void bcm43xx_chip_reset(struct work_struct *work)
-{
-	struct bcm43xx_wldev *dev =
-		container_of(work, struct bcm43xx_wldev, restart_work);
-	int err = -ENODEV;
-
-	mutex_lock(&dev->wl->mutex);
-TODO();//TODO
-#if 0
-	if (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED) {
-		bcm43xx_periodic_tasks_delete(dev);
-		phy = &dev->phy;
-		err = bcm43xx_select_wireless_core(dev, phy->type);
-		if (!err)
-			bcm43xx_periodic_tasks_setup(dev);
-	}
-#endif
-	mutex_unlock(&dev->wl->mutex);
-
-	printk("%s" PFX "Controller restart%s\n",
-	       (err == 0) ? KERN_INFO : KERN_ERR,
-	       (err == 0) ? "ed" : " failed");
 }
 
 /* Hard-reset the chip.
@@ -3795,7 +3831,6 @@ void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason)
 	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
 		return;
 	printk(KERN_ERR PFX "Controller RESET (%s) ...\n", reason);
-	INIT_WORK(&dev->restart_work, bcm43xx_chip_reset);
 	schedule_work(&dev->restart_work);
 }
 

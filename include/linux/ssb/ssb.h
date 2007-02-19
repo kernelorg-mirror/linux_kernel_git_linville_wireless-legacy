@@ -357,6 +357,11 @@ extern void ssb_pcihost_unregister(struct pci_driver *driver);
 #endif /* CONFIG_SSB_PCIHOST */
 
 
+/* Bus-Power handling functions. */
+extern int ssb_bus_may_powerdown(struct ssb_bus *bus);
+extern int ssb_bus_powerup(struct ssb_bus *bus, int dynamic_pctl);
+
+
 /* Various helper functions */
 extern u32 ssb_admatch_base(u32 adm);
 extern u32 ssb_admatch_size(u32 adm);

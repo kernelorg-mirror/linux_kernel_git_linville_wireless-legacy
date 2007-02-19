@@ -44,6 +44,7 @@ static struct usb_device_id p54u_table[] __devinitdata = {
 	{USB_DEVICE(0x1915, 0x2235)},	/* Linksys WUSB54G Portable OEM */
 	{USB_DEVICE(0x2001, 0x3701)},	/* DLink DWL-G120 Spinnaker */
 	{USB_DEVICE(0x2001, 0x3703)},	/* DLink DWL-G122 */
+	{USB_DEVICE(0x2001, 0x3704)},	/* DLink DWL-G122 rev A2 */
 	{USB_DEVICE(0x5041, 0x2234)},	/* Linksys WUSB54G */
 	{USB_DEVICE(0x5041, 0x2235)},	/* Linksys WUSB54G Portable */
 
@@ -752,8 +753,8 @@ static int p54u_open_3887(struct ieee80211_hw *dev)
 
 	startup_packet = kmalloc(sizeof(p54u_3887_magic_packet), GFP_KERNEL);
 	if (!startup_packet) {
-		printk(KERN_ERR "wiphy%d: cannot alloc startup packet\n",
-		       dev->index);
+		printk(KERN_ERR "%s: cannot alloc startup packet\n",
+		       wiphy_name(dev->wiphy));
 		return -ENOMEM;
 	}
 
@@ -782,8 +783,8 @@ static int p54u_open_net2280(struct ieee80211_hw *dev)
 	startup_packet = kmalloc(sizeof(p54u_net2280_magic_packet) +
 				 priv->common.tx_hdr_len, GFP_KERNEL);
 	if (!startup_packet) {
-		printk(KERN_ERR "wiphy%d: cannot alloc startup packet\n",
-		       dev->index);
+		printk(KERN_ERR "%s: cannot alloc startup packet\n",
+		       wiphy_name(dev->wiphy));
 		return -ENOMEM;
 	}
 
@@ -832,7 +833,7 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 
 	priv = dev->priv;
 
-	dev->dev = &intf->dev;
+	SET_IEEE80211_DEV(dev, &intf->dev);
 	usb_set_intfdata(intf, dev);
 	priv->udev = udev;
 
@@ -879,9 +880,12 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 	if (err)
 		goto err_free_dev;
 
-	if (!is_valid_ether_addr(dev->perm_addr)) {
+	if (!is_valid_ether_addr(dev->wiphy->perm_addr)) {
+		u8 perm_addr[ETH_ALEN];
+
 		printk(KERN_WARNING "prism54usb: Invalid hwaddr! Using randomly generated MAC addr\n");
-		random_ether_addr(dev->perm_addr);
+		random_ether_addr(perm_addr);
+		SET_IEEE80211_PERM_ADDR(dev, perm_addr);
 	}
 
 	skb_queue_head_init(&priv->rx_queue);
@@ -892,8 +896,9 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 		goto err_free_dev;
 	}
 
-	printk(KERN_INFO "wiphy%d: hwaddr " MAC_FMT ", isl38%02x\n",
-	       dev->index, MAC_ARG(dev->perm_addr), priv->common.version);
+	printk(KERN_INFO "%s: hwaddr " MAC_FMT ", isl38%02x\n",
+	       wiphy_name(dev->wiphy), MAC_ARG(dev->wiphy->perm_addr),
+	       priv->common.version);
 
 	return 0;
 

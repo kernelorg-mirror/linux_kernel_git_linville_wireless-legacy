@@ -88,7 +88,6 @@ void ssb_chipco_set_clockmode(struct ssb_chipcommon *cc,
 		assert(0);
 	}
 }
-EXPORT_SYMBOL(ssb_chipco_set_clockmode);
 
 /* Get the Slow Clock Source */
 static int chipco_pctl_get_slowclksrc(struct ssb_chipcommon *cc)

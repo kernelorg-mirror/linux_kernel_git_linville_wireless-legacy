@@ -480,8 +480,8 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 		pktlen = status & RDES0_STATUS_FL;
 		if (pktlen > RX_PKT_SIZE) {
 			if (net_ratelimit())
-				printk(KERN_DEBUG "wiphy%d: too long frame (pktlen=%d)\n",
-				       dev->index, pktlen);
+				printk(KERN_DEBUG "%s: too long frame (pktlen=%d)\n",
+				       wiphy_name(dev->wiphy), pktlen);
 			pktlen = RX_PKT_SIZE;
 		}
 
@@ -576,7 +576,7 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 
 static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 {
-#define ADM8211_INT(x) if (unlikely(stsr & ADM8211_STSR_ ## x)) printk(KERN_DEBUG "wiphy%d: " #x "\n", dev->index)
+#define ADM8211_INT(x) if (unlikely(stsr & ADM8211_STSR_ ## x)) printk(KERN_DEBUG "%s: " #x "\n", wiphy_name(dev->wiphy))
 
 	struct ieee80211_hw *dev = dev_id;
 	struct adm8211_priv *priv = dev->priv;
@@ -600,10 +600,12 @@ static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 		if ((stsr & (ADM8211_STSR_LinkOn | ADM8211_STSR_LinkOff))
 			 != (ADM8211_STSR_LinkOn | ADM8211_STSR_LinkOff)) {
 			if (stsr & ADM8211_STSR_LinkOn)
-				printk(KERN_DEBUG "wiphy%d: LinkOn\n", dev->index);
+				printk(KERN_DEBUG "%s: LinkOn\n",
+				       wiphy_name(dev->wiphy));
 
 			if (stsr & ADM8211_STSR_LinkOff)
-				printk(KERN_DEBUG "wiphy%d: LinkOff\n", dev->index);
+				printk(KERN_DEBUG "%s: LinkOff\n",
+				       wiphy_name(dev->wiphy));
 		}
 
 		ADM8211_INT(PCF);
@@ -718,9 +720,9 @@ static int adm8211_write_bbp(struct ieee80211_hw *dev, u8 addr, u8 data)
 	}
 
 	if (timeout == 0) {
-		printk(KERN_DEBUG "wiphy%d: adm8211_write_bbp(%d,%d) failed"
+		printk(KERN_DEBUG "%s: adm8211_write_bbp(%d,%d) failed"
 		       " prewrite (reg=0x%08x)\n",
-		       dev->index, addr, data, reg);
+		       wiphy_name(dev->wiphy), addr, data, reg);
 		return -ETIMEDOUT;
 	}
 
@@ -753,9 +755,9 @@ static int adm8211_write_bbp(struct ieee80211_hw *dev, u8 addr, u8 data)
 	if (timeout == 0) {
 		ADM8211_CSR_WRITE(BBPCTL, ADM8211_CSR_READ(BBPCTL) &
 				  __constant_cpu_to_le32(~ADM8211_BBPCTL_WR));
-		printk(KERN_DEBUG "wiphy%d: adm8211_write_bbp(%d,%d) failed"
+		printk(KERN_DEBUG "%s: adm8211_write_bbp(%d,%d) failed"
 		       " postwrite (reg=0x%08x)\n",
-		       dev->index, addr, data, reg);
+		       wiphy_name(dev->wiphy), addr, data, reg);
 		return -ETIMEDOUT;
 	}
 
@@ -823,8 +825,8 @@ static int adm8211_rf_set_channel(struct ieee80211_hw *dev, unsigned int channel
 		break;
 
 	default:
-		printk(KERN_DEBUG "wiphy%d: unsupported transceiver type %d\n",
-		       dev->index, priv->transceiver_type);
+		printk(KERN_DEBUG "%s: unsupported transceiver type %d\n",
+		       wiphy_name(dev->wiphy), priv->transceiver_type);
 		break;
 	}
 
@@ -879,8 +881,8 @@ static int adm8211_rf_set_channel(struct ieee80211_hw *dev, unsigned int channel
 	ADM8211_CSR_WRITE(SYNRF, 0);
 
 	} else if (priv->bbp_type != ADM8211_TYPE_ADMTEK) {	/* Nothing to do for ADMtek BBP */
-		printk(KERN_DEBUG "wiphy%d: unsupported BBP type %d\n",
-		       dev->index, priv->bbp_type);
+		printk(KERN_DEBUG "%s: unsupported BBP type %d\n",
+		       wiphy_name(dev->wiphy), priv->bbp_type);
 	}
 
 	ADM8211_RESTORE();
@@ -1173,13 +1175,13 @@ static int adm8211_hw_init_bbp(struct ieee80211_hw *dev)
 		break;
 
 	default:
-		printk(KERN_DEBUG "wiphy%d: unsupported transceiver type %d\n",
-		       dev->index, priv->transceiver_type);
+		printk(KERN_DEBUG "%s: unsupported transceiver type %d\n",
+		       wiphy_name(dev->wiphy), priv->transceiver_type);
 		break;
 	}
 	} else {
-		printk(KERN_DEBUG "wiphy%d: unsupported BBP type %d\n",
-		       dev->index, priv->bbp_type);
+		printk(KERN_DEBUG "%s: unsupported BBP type %d\n",
+		       wiphy_name(dev->wiphy), priv->bbp_type);
 	}
 
 	ADM8211_CSR_WRITE(SYNRF, 0);
@@ -1621,13 +1623,15 @@ static int adm8211_open(struct ieee80211_hw *dev)
 	/* Power up MAC and RF chips */
 	retval = adm8211_hw_reset(dev);
 	if (retval) {
-		printk(KERN_ERR "wiphy%d: hardware reset failed\n", dev->index);
+		printk(KERN_ERR "%s: hardware reset failed\n",
+		       wiphy_name(dev->wiphy));
 		goto fail;
 	}
 
 	retval = adm8211_init_rings(dev);
 	if (retval) {
-		printk(KERN_ERR "wiphy%d: failed to initialize rings\n", dev->index);
+		printk(KERN_ERR "%s: failed to initialize rings\n",
+		       wiphy_name(dev->wiphy));
 		goto fail;
 	}
 
@@ -1638,8 +1642,8 @@ static int adm8211_open(struct ieee80211_hw *dev)
 	retval = request_irq(priv->pdev->irq, &adm8211_interrupt,
 			     IRQF_SHARED, "adm8211", dev);
 	if (retval) {
-		printk(KERN_ERR "wiphy%d: failed to register IRQ handler\n",
-		       dev->index);
+		printk(KERN_ERR "%s: failed to register IRQ handler\n",
+		       wiphy_name(dev->wiphy));
 		goto fail;
 	}
 
@@ -1683,13 +1687,15 @@ static int adm8211_reset(struct ieee80211_hw *dev)
 
 	retval = adm8211_hw_reset(dev);
 	if (retval) {
-		printk(KERN_ERR "wiphy%d: hardware reset failed\n", dev->index);
+		printk(KERN_ERR "%s: hardware reset failed\n",
+		       wiphy_name(dev->wiphy));
 		goto fail;
 	}
 
 	retval = adm8211_init_rings(dev);
 	if (retval) {
-		printk(KERN_ERR "wiphy%d: failed to initialize rings\n", dev->index);
+		printk(KERN_ERR "%s: failed to initialize rings\n",
+		       wiphy_name(dev->wiphy));
 		goto fail;
 	}
 
@@ -1833,8 +1839,8 @@ static int adm8211_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 
 	if (skb_headroom(skb) < sizeof(struct adm8211_tx_hdr)) {
 		if (pskb_expand_head(skb, sizeof(struct adm8211_tx_hdr), 0, GFP_ATOMIC)) {
-			printk(KERN_DEBUG "wiphy%d: failed to allocate room for"
-			       " TX header\n", dev->index);
+			printk(KERN_DEBUG "%s: failed to allocate room for"
+			       " TX header\n", wiphy_name(dev->wiphy));
 			dev_kfree_skb(skb);
 			return 0;
 		}
@@ -1934,6 +1940,7 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 	unsigned int io_addr, io_len;
 	int err;
 	u32 reg;
+	u8 perm_addr[ETH_ALEN];
 
 #ifndef MODULE
 	static unsigned int cardidx;
@@ -1989,7 +1996,7 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	spin_lock_init(&priv->lock);
 
-	dev->dev = &pdev->dev;
+	SET_IEEE80211_DEV(dev, &pdev->dev);
 
 	pci_set_drvdata(pdev, dev);
 	priv->msg_enable = netif_msg_init(debug, NETIF_MSG_DRV | NETIF_MSG_PROBE);
@@ -2013,14 +2020,15 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	pci_read_config_byte(pdev, PCI_CLASS_REVISION, &priv->revid);
 
-	put_unaligned(ADM8211_CSR_READ(PAR0), (u32 *) dev->perm_addr);
+	put_unaligned(ADM8211_CSR_READ(PAR0), (u32 *) perm_addr);
 	put_unaligned(ADM8211_CSR_READ(PAR1) & (__force u32) __constant_cpu_to_le32 (0xffff),
-		      (u16 *) &dev->perm_addr[4]);
+		      (u16 *) &perm_addr[4]);
 
-	if (!is_valid_ether_addr(dev->perm_addr)) {
+	if (!is_valid_ether_addr(perm_addr)) {
 		printk(KERN_WARNING "%s (adm8211): Invalid hwaddr! Using randomly generated hwaddr\n", pci_name(pdev));
-		random_ether_addr(dev->perm_addr);
+		random_ether_addr(perm_addr);
 	}
+	SET_IEEE80211_PERM_ADDR(dev, perm_addr);
 
 	dev->extra_tx_headroom = sizeof(struct adm8211_tx_hdr);
 	dev->flags = IEEE80211_HW_WEP_INCLUDE_IV | IEEE80211_HW_NO_TKIP_WMM_HWACCEL;
@@ -2073,8 +2081,8 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 		goto err_free_desc;
 	}
 
-	printk(KERN_INFO "wiphy%d: hwaddr " MAC_FMT ", Rev 0x%02x\n",
-	       dev->index, MAC_ARG(dev->perm_addr), priv->revid);
+	printk(KERN_INFO "%s: hwaddr " MAC_FMT ", Rev 0x%02x\n",
+	       wiphy_name(dev->wiphy), MAC_ARG(dev->wiphy->perm_addr), priv->revid);
 
 	return 0;
 

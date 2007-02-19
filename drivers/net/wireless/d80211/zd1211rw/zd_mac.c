@@ -53,7 +53,7 @@ int zd_mac_init_hw(struct ieee80211_hw *dev, u8 device_type)
 		goto disable_int;
 	ZD_ASSERT(!irqs_disabled());
 	spin_lock_irq(&mac->lock);
-	memcpy(dev->perm_addr, addr, ETH_ALEN);
+	SET_IEEE80211_PERM_ADDR(dev, addr);
 	spin_unlock_irq(&mac->lock);
 
 	r = zd_read_regdomain(chip, &default_regdomain);
@@ -586,7 +586,7 @@ static void zd_mac_set_multicast_list(struct ieee80211_hw *dev,
 		void *tmp = NULL;
 		zd_mc_clear(&hash);
 		while ((mc = ieee80211_get_mc_list_item(dev, mc, &tmp))) {
-			dev_dbg_f(zd_mac_dev(mac), "mc addr " MAC_FMT "\n"
+			dev_dbg_f(zd_mac_dev(mac), "mc addr " MAC_FMT "\n",
 				  MAC_ARG(mc->dmi_addr));
 			zd_mc_add_addr(&hash, mc->dmi_addr);
 		}
@@ -628,7 +628,7 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 	mac->dev = dev;
 
 	mac->mode = IEEE80211_IF_TYPE_MGMT;
-	mac->hwaddr = dev->perm_addr;
+	mac->hwaddr = dev->wiphy->perm_addr;
 	mac->requested_channel = 1;
 
 	memcpy(mac->channels, zd_channels, sizeof(zd_channels));
@@ -664,7 +664,7 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 	housekeeping_init(mac);
 	INIT_WORK(&mac->set_multicast_hash_work, set_multicast_hash_handler);
 
-	dev->dev = &intf->dev;
+	SET_IEEE80211_DEV(dev, &intf->dev);
 	return dev;
 }
 
