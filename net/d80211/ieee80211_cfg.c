@@ -15,7 +15,7 @@ static int ieee80211_list_interfaces(struct wiphy *wiphy, void *data,
 {
 	struct ieee80211_local *local = wiphy_priv(wiphy);
 	struct ieee80211_sub_if_data *subif;
-	int err;
+	int err = 0;
 
 	spin_lock_bh(&local->sub_if_lock);
 	list_for_each_entry(subif, &local->sub_if_list, list) {
