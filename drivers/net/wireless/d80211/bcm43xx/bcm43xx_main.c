@@ -96,6 +96,13 @@ static char modparam_fwpostfix[16];
 module_param_string(fwpostfix, modparam_fwpostfix, 16, 0444);
 MODULE_PARM_DESC(fwpostfix, "Postfix for the .fw files to load.");
 
+static int modparam_mon_keep_bad;
+module_param_named(mon_keep_bad, modparam_mon_keep_bad, int, 0444);
+MODULE_PARM_DESC(mon_keep_bad, "Keep bad frames in monitor mode");
+
+static int modparam_mon_keep_badplcp;
+module_param_named(mon_keep_badplcp, modparam_mon_keep_bad, int, 0444);
+MODULE_PARM_DESC(mon_keep_badplcp, "Keep frames with bad PLCP in monitor mode");
 
 
 static const struct ssb_device_id bcm43xx_ssb_tbl[] = {
@@ -1895,23 +1902,25 @@ out:
 static void bcm43xx_adjust_opmode(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_wl *wl = dev->wl;
-	u32 status;
-	u16 value;
+	u32 ctl;
+	u16 cfp_pretbtt;
 
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	/* Reset status to default STA mode */
-	status &= ~BCM43xx_SBF_MODE_AP;
-	status &= ~BCM43xx_SBF_MODE_MONITOR;
-	status &= ~BCM43xx_SBF_MODE_PROMISC;
-	status |= BCM43xx_SBF_MODE_NOTADHOC;
+	ctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	/* Reset status to STA infrastructure mode. */
+	ctl &= ~BCM43xx_MACCTL_AP;
+	ctl &= ~BCM43xx_MACCTL_KEEP_CTL;
+	ctl &= ~BCM43xx_MACCTL_KEEP_BADPLCP;
+	ctl &= ~BCM43xx_MACCTL_KEEP_BAD;
+	ctl &= ~BCM43xx_MACCTL_PROMISC;
+	ctl |= BCM43xx_MACCTL_INFRA;
 
 	if (wl->operating) {
 		switch (wl->if_type) {
 		case IEEE80211_IF_TYPE_AP:
-			status |= BCM43xx_SBF_MODE_AP;
+			ctl |= BCM43xx_MACCTL_AP;
 			break;
 		case IEEE80211_IF_TYPE_IBSS:
-			status &= ~BCM43xx_SBF_MODE_NOTADHOC;
+			ctl &= ~BCM43xx_MACCTL_INFRA;
 			break;
 		case IEEE80211_IF_TYPE_STA:
 		case IEEE80211_IF_TYPE_MNTR:
@@ -1922,27 +1931,31 @@ static void bcm43xx_adjust_opmode(struct bcm43xx_wldev *dev)
 		}
 	}
 	if (wl->monitor) {
-		status |= BCM43xx_SBF_MODE_MONITOR;
-		status |= BCM43xx_SBF_MODE_PROMISC;
+		ctl |= BCM43xx_MACCTL_PROMISC;
+		ctl |= BCM43xx_MACCTL_KEEP_CTL;
+		if (modparam_mon_keep_bad)
+			ctl |= BCM43xx_MACCTL_KEEP_BAD;
+		if (modparam_mon_keep_badplcp)
+			ctl |= BCM43xx_MACCTL_KEEP_BADPLCP;
 	}
 	if (wl->promisc)
-		status |= BCM43xx_SBF_MODE_PROMISC;
+		ctl |= BCM43xx_MACCTL_PROMISC;
 
 /* FIXME: Always enable promisc mode, until we get the MAC filters working correctly. */
-status |= BCM43xx_SBF_MODE_PROMISC;
+ctl |= BCM43xx_MACCTL_PROMISC;
 
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, ctl);
 
-	value = 0x0002;
-	if ((status & BCM43xx_SBF_MODE_NOTADHOC) &&
-	    !(status & BCM43xx_SBF_MODE_AP)) {
+	cfp_pretbtt = 2;
+	if ((ctl & BCM43xx_MACCTL_INFRA) &&
+	    !(ctl & BCM43xx_MACCTL_AP)) {
 		if (dev->dev->bus->chip_id == 0x4306 &&
 		    dev->dev->bus->chip_rev == 3)
-			value = 0x0064;
+			cfp_pretbtt = 100;
 		else
-			value = 0x0032;
+			cfp_pretbtt = 50;
 	}
-	bcm43xx_write16(dev, 0x0612, value);
+	bcm43xx_write16(dev, 0x612, cfp_pretbtt);
 }
 
 static void bcm43xx_rate_memory_write(struct bcm43xx_wldev *dev,
