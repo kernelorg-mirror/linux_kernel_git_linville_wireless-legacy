@@ -155,7 +155,7 @@ int p54_parse_eeprom(struct ieee80211_hw *dev, void *eeprom, int len)
 		data_len = ((entry_len - 1) << 1);
 		switch (le16_to_cpu(entry->code)) {
 		case PDR_MAC_ADDRESS:
-			memcpy(dev->perm_addr, entry->data, ETH_ALEN);
+			SET_IEEE80211_PERM_ADDR(dev, entry->data);
 			break;
 		case PDR_PRISM_PA_CAL_OUTPUT_POWER_LIMITS:
 			if (data_len < 2) {
@@ -351,7 +351,8 @@ static void p54_rx_control(struct ieee80211_hw *dev, struct sk_buff *skb)
 	case P54_CONTROL_TYPE_BBP:
 		break;
 	default:
-		printk(KERN_DEBUG "wiphy%d: not handling 0x%02x type control frame\n", dev->index, le16_to_cpu(hdr->type));
+		printk(KERN_DEBUG "%s: not handling 0x%02x type control frame\n",
+		       wiphy_name(dev->wiphy), le16_to_cpu(hdr->type));
 		break;
 	}
 }
@@ -367,13 +368,15 @@ int p54_rx(struct ieee80211_hw *dev, struct sk_buff *skb)
 		return -1;
 	case 0x4d:
 		/* TODO: do something better... but then again, I've never seen this happen */
-		printk(KERN_ERR "wiphy%d: Received fault. Probably need to restart hardware now..\n", dev->index);
+		printk(KERN_ERR "%s: Received fault. Probably need to restart hardware now..\n",
+		       wiphy_name(dev->wiphy));
 		break;
 	case 0x80:
 		p54_rx_control(dev, skb);
 		break;
 	default:
-		printk(KERN_ERR "wiphy%d: unknown frame RXed (0x%02x)\n", dev->index, type);
+		printk(KERN_ERR "%s: unknown frame RXed (0x%02x)\n",
+		       wiphy_name(dev->wiphy), type);
 		break;
 	}
 	return 0;
@@ -455,8 +458,8 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 
 	if (skb_headroom(skb) < dev->extra_tx_headroom) {
 		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr) + 4, 0, GFP_ATOMIC)) {
-			printk(KERN_DEBUG "wiphy%d: failed to allocate room for TX "
-			       "header\n", dev->index);
+			printk(KERN_DEBUG "%s: failed to allocate room for TX "
+			       "header\n", wiphy_name(dev->wiphy));
 			kfree_skb(skb);
 			return 0;
 		}
@@ -613,7 +616,7 @@ static int p54_set_freq(struct ieee80211_hw *dev, __le16 freq)
 	return 0;
 
  err:
-	printk(KERN_ERR "wiphy%d: frequency change failed\n", dev->index);
+	printk(KERN_ERR "%s: frequency change failed\n", wiphy_name(dev->wiphy));
 	kfree(hdr);
 	return -EINVAL;
 }
@@ -774,7 +777,7 @@ struct ieee80211_hw *p54_init_common(size_t priv_data_len)
 		    IEEE80211_HW_DATA_NULLFUNC_ACK; /* TODO: check */
 		    /* IEEE80211_HW_MONITOR_DURING_OPER FIXME: check */
 	dev->channel_change_time = 1000;	/* TODO: find actual value */
-	dev->maxssi = 100; // just to avoid dividing by zero
+	dev->max_rssi = 100;
 
 	dev->queues = 1;
 	dev->extra_tx_headroom = sizeof(struct p54_control_hdr) + 4 +

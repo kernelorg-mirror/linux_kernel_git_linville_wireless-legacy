@@ -72,7 +72,7 @@ static int p54p_upload_firmware(struct ieee80211_hw *dev)
 
 	mdelay(50);
 
-	err = request_firmware(&fw_entry, "isl3886", dev->dev);
+	err = request_firmware(&fw_entry, "isl3886", &priv->pdev->dev);
 	if (err) {
 		printk(KERN_ERR "%s (prism54pci): cannot find firmware "
 		       "(isl3886)\n", pci_name(priv->pdev));
@@ -395,7 +395,7 @@ static void p54p_tx(struct ieee80211_hw *dev, struct p54_control_hdr *data,
 	/* FIXME: unlikely to happen because the device usually runs out of
 	   memory before we fill the ring up, but we can make it impossible */
 	if (idx - device_idx > ARRAY_SIZE(priv->ring_control->tx_data) - 2)
-		printk(KERN_INFO "wiphy%d: tx overflow.\n", dev->index);
+		printk(KERN_INFO "%s: tx overflow.\n", wiphy_name(dev->wiphy));
 }
 
 static int p54p_open(struct ieee80211_hw *dev)
@@ -412,8 +412,8 @@ static int p54p_open(struct ieee80211_hw *dev)
 	err = request_irq(priv->pdev->irq, &p54p_interrupt,
 			  IRQF_SHARED, "prism54pci", dev);
 	if (err) {
-		printk(KERN_ERR "wiphy%d: failed to register IRQ handler\n",
-		       dev->index);
+		printk(KERN_ERR "%s: failed to register IRQ handler\n",
+		       wiphy_name(dev->wiphy));
 		kfree(startup_packet);
 		return err;
 	}
@@ -438,7 +438,8 @@ static int p54p_open(struct ieee80211_hw *dev)
 	P54P_READ(dev_int);
 
 	if (!wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ)) {
-		printk(KERN_ERR "wiphy%d: Cannot boot firmware!\n", dev->index);
+		printk(KERN_ERR "%s: Cannot boot firmware!\n",
+		       wiphy_name(dev->wiphy));
 		kfree(startup_packet);
 		free_irq(priv->pdev->irq, dev);
 		return -ETIMEDOUT;
@@ -553,7 +554,7 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 	priv = dev->priv;
 	priv->pdev = pdev;
 
-	dev->dev = &pdev->dev;
+	SET_IEEE80211_DEV(dev, &pdev->dev);
 	pci_set_drvdata(pdev, dev);
 
 	priv->map = ioremap(mem_addr, mem_len);
@@ -595,8 +596,9 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 		goto err_free_desc;
 	}
 
-	printk(KERN_INFO "wiphy%d: hwaddr " MAC_FMT ", isl38%02x\n",
-	       dev->index, MAC_ARG(dev->perm_addr), priv->common.version);
+	printk(KERN_INFO "%s: hwaddr " MAC_FMT ", isl38%02x\n",
+	       wiphy_name(dev->wiphy), MAC_ARG(dev->wiphy->perm_addr),
+	       priv->common.version);
 
 	return 0;
 

@@ -98,6 +98,9 @@ enum {
 	/* deauth from current AP */
 	NL80211_CMD_DEAUTH,
 
+	/* associate with current settings */
+	NL80211_CMD_ASSOCIATE,
+
 	/* re-associate with current settings
 	 * (SSID and BSSID if roaming control in userspace) */
 	NL80211_CMD_REASSOCIATE,
@@ -157,10 +160,6 @@ enum {
 
 	/* wiphy list */
 	NL80211_ATTR_WIPHY_LIST,
-
-	/* attributes used for configuration */
-	/* network ID (pre 802.11 HW) */
-	NL80211_ATTR_NETWORK_ID,
 
 	/* channel, 1-14 are B/G */
 	NL80211_ATTR_CHANNEL,
