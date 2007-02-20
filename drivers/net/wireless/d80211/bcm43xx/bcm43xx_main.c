@@ -3158,6 +3158,8 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	bcm43xx_pio_free(dev);
 	bcm43xx_dma_free(dev);
 	bcm43xx_chip_exit(dev);
+	bcm43xx_radio_turn_off(dev);
+	bcm43xx_switch_analog(dev, 0);
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
 	bcm43xx_vstack_free(&dev->genstack);
@@ -3623,6 +3625,7 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 		wl->current_dev = dev;
 	INIT_WORK(&dev->restart_work, bcm43xx_chip_reset);
 
+	bcm43xx_radio_turn_off(dev);
 	bcm43xx_switch_analog(dev, 0);
 	ssb_device_disable(dev->dev, 0);
 	ssb_bus_may_powerdown(bus);
