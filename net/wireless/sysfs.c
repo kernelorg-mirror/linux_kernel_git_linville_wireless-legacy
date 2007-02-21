@@ -10,6 +10,8 @@
 
 #include <linux/device.h>
 #include <linux/module.h>
+#include <linux/netdevice.h>
+#include <linux/nl80211.h>
 #include <net/cfg80211.h>
 #include "core.h"
 
@@ -32,10 +34,53 @@ static ssize_t _show_permaddr(struct class_device *cdev, char *buf)
 		       addr[0], addr[1], addr[2], addr[3], addr[4], addr[5]);
 }
 
+static ssize_t _store_add_iface(struct class_device *dev,
+				const char *buf, size_t len)
+{
+	struct cfg80211_registered_device *rdev = cdev_to_dev(dev);
+	int res;
+
+	if (len > IFNAMSIZ)
+		return -EINVAL;
+
+	if (!rdev->ops->add_virtual_intf)
+		return -ENOSYS;
+
+	res = rdev->ops->add_virtual_intf(&rdev->wiphy, (char*)buf,
+					  NL80211_IFTYPE_UNSPECIFIED);
+
+	return res ? res : len;
+}
+
+static ssize_t _store_remove_iface(struct class_device *dev,
+				   const char *buf, size_t len)
+{
+	struct cfg80211_registered_device *rdev = cdev_to_dev(dev);
+	int res, ifidx;
+	struct net_device *netdev;
+
+	if (len > IFNAMSIZ)
+		return -EINVAL;
+
+	if (!rdev->ops->del_virtual_intf)
+		return -ENOSYS;
+
+	netdev = dev_get_by_name(buf);
+	if (!netdev)
+		return -ENODEV;
+	ifidx = netdev->ifindex;
+	dev_put(netdev);
+
+	res = rdev->ops->del_virtual_intf(&rdev->wiphy, ifidx);
+
+	return res ? res : len;
+}
+
 static struct class_device_attribute ieee80211_class_dev_attrs[] = {
 	__ATTR(index, S_IRUGO, _show_index, NULL),
 	__ATTR(macaddress, S_IRUGO, _show_permaddr, NULL),
-
+	__ATTR(add_iface, S_IWUGO, NULL, _store_add_iface),
+	__ATTR(remove_iface, S_IWUGO, NULL, _store_remove_iface),
 	{}
 };
 
