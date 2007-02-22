@@ -96,6 +96,13 @@ static char modparam_fwpostfix[16];
 module_param_string(fwpostfix, modparam_fwpostfix, 16, 0444);
 MODULE_PARM_DESC(fwpostfix, "Postfix for the .fw files to load.");
 
+static int modparam_mon_keep_bad;
+module_param_named(mon_keep_bad, modparam_mon_keep_bad, int, 0444);
+MODULE_PARM_DESC(mon_keep_bad, "Keep bad frames in monitor mode");
+
+static int modparam_mon_keep_badplcp;
+module_param_named(mon_keep_badplcp, modparam_mon_keep_bad, int, 0444);
+MODULE_PARM_DESC(mon_keep_badplcp, "Keep frames with bad PLCP in monitor mode");
 
 
 static const struct ssb_device_id bcm43xx_ssb_tbl[] = {
@@ -823,6 +830,7 @@ static void bcm43xx_switch_analog(struct bcm43xx_wldev *dev, int on)
 void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
 {
 	u32 tmslow;
+	u32 macctl;
 
 	flags |= BCM43xx_TMSLOW_PHYCLKEN;
 	flags |= BCM43xx_TMSLOW_PHYRESET;
@@ -844,9 +852,11 @@ void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
 	/* Turn Analog ON */
 	bcm43xx_switch_analog(dev, 1);
 
-	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
-			bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL) |
-			BCM43xx_MACCTL_IHR_ENABLED);
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	macctl |= BCM43xx_MACCTL_IHR_ENABLED;
+	if (flags & BCM43xx_TMSLOW_GMODE)
+		macctl |= BCM43xx_MACCTL_GMODE;
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
 }
 
 static void handle_irq_transmit_status(struct bcm43xx_wldev *dev)
@@ -1513,35 +1523,30 @@ out:
 	return ret;
 }
 
-static void bcm43xx_release_firmware(struct bcm43xx_wldev *dev, int force)
+static void bcm43xx_release_firmware(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
-
-	if (dev->firmware_norelease && !force)
-		return; /* Suspending or controller reset. */
-	release_firmware(phy->ucode);
-	phy->ucode = NULL;
-	release_firmware(phy->pcm);
-	phy->pcm = NULL;
-	release_firmware(phy->initvals0);
-	phy->initvals0 = NULL;
-	release_firmware(phy->initvals1);
-	phy->initvals1 = NULL;
+	release_firmware(dev->ucode);
+	dev->ucode = NULL;
+	release_firmware(dev->pcm);
+	dev->pcm = NULL;
+	release_firmware(dev->initvals0);
+	dev->initvals0 = NULL;
+	release_firmware(dev->initvals1);
+	dev->initvals1 = NULL;
 }
 
 static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
 	u8 rev = dev->dev->id.revision;
 	int err = 0;
 	int nr;
 	char buf[22 + sizeof(modparam_fwpostfix) - 1] = { 0 };
 
-	if (!phy->ucode) {
+	if (!dev->ucode) {
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_microcode%d%s.fw",
 			 (rev >= 5 ? 5 : rev),
 			 modparam_fwpostfix);
-		err = request_firmware(&phy->ucode, buf, &dev->dev->dev);
+		err = request_firmware(&dev->ucode, buf, &dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX 
 			       "Error: Microcode \"%s\" not available or load failed.\n",
@@ -1550,12 +1555,12 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		}
 	}
 
-	if (!phy->pcm) {
+	if (!dev->pcm) {
 		snprintf(buf, ARRAY_SIZE(buf),
 			 "bcm43xx_pcm%d%s.fw",
 			 (rev < 5 ? 4 : 5),
 			 modparam_fwpostfix);
-		err = request_firmware(&phy->pcm, buf, &dev->dev->dev);
+		err = request_firmware(&dev->pcm, buf, &dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: PCM \"%s\" not available or load failed.\n",
@@ -1564,9 +1569,9 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		}
 	}
 
-	if (!phy->initvals0) {
+	if (!dev->initvals0) {
 		if (rev == 2 || rev == 4) {
-			switch (phy->type) {
+			switch (dev->phy.type) {
 			case BCM43xx_PHYTYPE_A:
 				nr = 3;
 				break;
@@ -1579,7 +1584,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			}
 		
 		} else if (rev >= 5) {
-			switch (phy->type) {
+			switch (dev->phy.type) {
 			case BCM43xx_PHYTYPE_A:
 				nr = 7;
 				break;
@@ -1595,24 +1600,24 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 			 nr, modparam_fwpostfix);
 
-		err = request_firmware(&phy->initvals0, buf, &dev->dev->dev);
+		err = request_firmware(&dev->initvals0, buf, &dev->dev->dev);
 		if (err) {
-			printk(KERN_ERR PFX 
+			printk(KERN_ERR PFX
 			       "Error: InitVals \"%s\" not available or load failed.\n",
 			        buf);
 			goto error;
 		}
-		if (phy->initvals0->size % sizeof(struct bcm43xx_initval)) {
+		if (dev->initvals0->size % sizeof(struct bcm43xx_initval)) {
 			printk(KERN_ERR PFX "InitVals fileformat error.\n");
 			goto error;
 		}
 	}
 
-	if (!phy->initvals1) {
+	if (!dev->initvals1) {
 		if (rev >= 5) {
 			u32 sbtmstatehigh;
 
-			switch (phy->type) {
+			switch (dev->phy.type) {
 			case BCM43xx_PHYTYPE_A:
 				sbtmstatehigh = ssb_read32(dev->dev, SSB_TMSHIGH);
 				if (sbtmstatehigh & 0x00010000)
@@ -1630,14 +1635,14 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 				 nr, modparam_fwpostfix);
 
-			err = request_firmware(&phy->initvals1, buf, &dev->dev->dev);
+			err = request_firmware(&dev->initvals1, buf, &dev->dev->dev);
 			if (err) {
 				printk(KERN_ERR PFX 
 				       "Error: InitVals \"%s\" not available or load failed.\n",
 			        	buf);
 				goto error;
 			}
-			if (phy->initvals1->size % sizeof(struct bcm43xx_initval)) {
+			if (dev->initvals1->size % sizeof(struct bcm43xx_initval)) {
 				printk(KERN_ERR PFX "InitVals fileformat error.\n");
 				goto error;
 			}
@@ -1647,7 +1652,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 out:
 	return err;
 error:
-	bcm43xx_release_firmware(dev, 1);
+	bcm43xx_release_firmware(dev);
 	goto out;
 err_noinitval:
 	printk(KERN_ERR PFX "Error: No InitVals available!\n");
@@ -1657,16 +1662,15 @@ err_noinitval:
 
 static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
-	const u32 *data;
+	const __be32 *data;
 	unsigned int i, len;
 	u16 fwrev, fwpatch, fwdate, fwtime;
 	u32 tmp;
 	int err = 0;
 
 	/* Upload Microcode. */
-	data = (u32 *)(phy->ucode->data);
-	len = phy->ucode->size / sizeof(u32);
+	data = (__be32 *)(dev->ucode->data);
+	len = dev->ucode->size / sizeof(__be32);
 	bcm43xx_shm_control_word(dev,
 				 BCM43xx_SHM_UCODE | BCM43xx_SHM_AUTOINC_W,
 				 0x0000);
@@ -1677,13 +1681,12 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	}
 
 	/* Upload PCM data. */
-	data = (u32 *)(phy->pcm->data);
-	len = phy->pcm->size / sizeof(u32);
-	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW, 0x01ea);
+	data = (__be32 *)(dev->pcm->data);
+	len = dev->pcm->size / sizeof(__be32);
+	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW, 0x01EA);
 	bcm43xx_write32(dev, BCM43xx_MMIO_SHM_DATA, 0x00004000);
-	//FIXME: Why no autoinc bit here?
-	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW /*| BCM43xx_SHM_AUTOINC_W*/,
-				 0x01eb);
+	/* No need for autoinc bit in SHM_HW */
+	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW, 0x01EB);
 	for (i = 0; i < len; i++) {
 		bcm43xx_write32(dev, BCM43xx_MMIO_SHM_DATA,
 				be32_to_cpu(data[i]));
@@ -1772,16 +1775,15 @@ err_format:
 
 static int bcm43xx_upload_initvals(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
 	int err;
 
-	err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)phy->initvals0->data,
-				     phy->initvals0->size / sizeof(struct bcm43xx_initval));
+	err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->initvals0->data,
+				     dev->initvals0->size / sizeof(struct bcm43xx_initval));
 	if (err)
 		goto out;
-	if (phy->initvals1) {
-		err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)phy->initvals1->data,
-					     phy->initvals1->size / sizeof(struct bcm43xx_initval));
+	if (dev->initvals1) {
+		err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->initvals1->data,
+					     dev->initvals1->size / sizeof(struct bcm43xx_initval));
 		if (err)
 			goto out;
 	}
@@ -1903,23 +1905,25 @@ out:
 static void bcm43xx_adjust_opmode(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_wl *wl = dev->wl;
-	u32 status;
-	u16 value;
+	u32 ctl;
+	u16 cfp_pretbtt;
 
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	/* Reset status to default STA mode */
-	status &= ~BCM43xx_SBF_MODE_AP;
-	status &= ~BCM43xx_SBF_MODE_MONITOR;
-	status &= ~BCM43xx_SBF_MODE_PROMISC;
-	status |= BCM43xx_SBF_MODE_NOTADHOC;
+	ctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	/* Reset status to STA infrastructure mode. */
+	ctl &= ~BCM43xx_MACCTL_AP;
+	ctl &= ~BCM43xx_MACCTL_KEEP_CTL;
+	ctl &= ~BCM43xx_MACCTL_KEEP_BADPLCP;
+	ctl &= ~BCM43xx_MACCTL_KEEP_BAD;
+	ctl &= ~BCM43xx_MACCTL_PROMISC;
+	ctl |= BCM43xx_MACCTL_INFRA;
 
 	if (wl->operating) {
 		switch (wl->if_type) {
 		case IEEE80211_IF_TYPE_AP:
-			status |= BCM43xx_SBF_MODE_AP;
+			ctl |= BCM43xx_MACCTL_AP;
 			break;
 		case IEEE80211_IF_TYPE_IBSS:
-			status &= ~BCM43xx_SBF_MODE_NOTADHOC;
+			ctl &= ~BCM43xx_MACCTL_INFRA;
 			break;
 		case IEEE80211_IF_TYPE_STA:
 		case IEEE80211_IF_TYPE_MNTR:
@@ -1930,27 +1934,31 @@ static void bcm43xx_adjust_opmode(struct bcm43xx_wldev *dev)
 		}
 	}
 	if (wl->monitor) {
-		status |= BCM43xx_SBF_MODE_MONITOR;
-		status |= BCM43xx_SBF_MODE_PROMISC;
+		ctl |= BCM43xx_MACCTL_PROMISC;
+		ctl |= BCM43xx_MACCTL_KEEP_CTL;
+		if (modparam_mon_keep_bad)
+			ctl |= BCM43xx_MACCTL_KEEP_BAD;
+		if (modparam_mon_keep_badplcp)
+			ctl |= BCM43xx_MACCTL_KEEP_BADPLCP;
 	}
 	if (wl->promisc)
-		status |= BCM43xx_SBF_MODE_PROMISC;
+		ctl |= BCM43xx_MACCTL_PROMISC;
 
 /* FIXME: Always enable promisc mode, until we get the MAC filters working correctly. */
-status |= BCM43xx_SBF_MODE_PROMISC;
+ctl |= BCM43xx_MACCTL_PROMISC;
 
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, ctl);
 
-	value = 0x0002;
-	if ((status & BCM43xx_SBF_MODE_NOTADHOC) &&
-	    !(status & BCM43xx_SBF_MODE_AP)) {
+	cfp_pretbtt = 2;
+	if ((ctl & BCM43xx_MACCTL_INFRA) &&
+	    !(ctl & BCM43xx_MACCTL_AP)) {
 		if (dev->dev->bus->chip_id == 0x4306 &&
 		    dev->dev->bus->chip_rev == 3)
-			value = 0x0064;
+			cfp_pretbtt = 100;
 		else
-			value = 0x0032;
+			cfp_pretbtt = 50;
 	}
-	bcm43xx_write16(dev, 0x0612, value);
+	bcm43xx_write16(dev, 0x612, cfp_pretbtt);
 }
 
 static void bcm43xx_rate_memory_write(struct bcm43xx_wldev *dev,
@@ -2043,7 +2051,7 @@ static void bcm43xx_chip_exit(struct bcm43xx_wldev *dev)
 	if (!modparam_noleds)
 		bcm43xx_leds_exit(dev);
 	bcm43xx_gpio_cleanup(dev);
-	bcm43xx_release_firmware(dev, 0);
+	/* firmware is released later */
 }
 
 /* Initialize the chip
@@ -2065,11 +2073,11 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 		goto out;
 	err = bcm43xx_upload_microcode(dev);
 	if (err)
-		goto err_release_fw;
+		goto out; /* firmware is released later */
 
 	err = bcm43xx_gpio_init(dev);
 	if (err)
-		goto err_release_fw;
+		goto out; /* firmware is released later */
 	err = bcm43xx_upload_initvals(dev);
 	if (err)
 		goto err_gpio_cleanup;
@@ -2159,8 +2167,6 @@ err_radio_off:
 	bcm43xx_radio_turn_off(dev);
 err_gpio_cleanup:
 	bcm43xx_gpio_cleanup(dev);
-err_release_fw:
-	bcm43xx_release_firmware(dev, 1);
 	goto out;
 }
 
@@ -2874,7 +2880,8 @@ static void bcm43xx_wireless_core_stop(struct bcm43xx_wldev *dev)
 	struct bcm43xx_wl *wl = dev->wl;
 	unsigned long flags;
 
-	assert(dev->started);
+	if (!dev->started)
+		return;
 
 	mutex_unlock(&wl->mutex);
 	bcm43xx_periodic_tasks_delete(dev);
@@ -3148,10 +3155,14 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
-	bcm43xx_set_status(dev, BCM43xx_STAT_SHUTTINGDOWN);
+	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
+		return;
+
 	bcm43xx_pio_free(dev);
 	bcm43xx_dma_free(dev);
 	bcm43xx_chip_exit(dev);
+	bcm43xx_radio_turn_off(dev);
+	bcm43xx_switch_analog(dev, 0);
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
 	bcm43xx_vstack_free(&dev->genstack);
@@ -3172,6 +3183,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	int err;
 	u32 hf, tmp;
 
+	assert(bcm43xx_status(dev) == BCM43xx_STAT_UNINIT);
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZING);
 
 	err = ssb_bus_powerup(bus, 0);
@@ -3463,6 +3475,9 @@ static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
 	int cnt = 0;
 	int err;
 
+/*FIXME: Don't tell ieee80211 about an A-PHY, because we currently don't support A-PHY. */
+have_aphy = 0;
+
 	phy->possible_phymodes = 0;
 	for ( ; 1; cnt++) {
 		if (have_aphy) {
@@ -3518,13 +3533,15 @@ static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
 		}
 		break;
 	}
-	assert(phy->possible_phymodes);
 
 	return 0;
 }
 
 static void bcm43xx_wireless_core_detach(struct bcm43xx_wldev *dev)
 {
+	/* We release firmware that late to not be required to re-request
+	 * is all the time when we reinit the core. */
+	bcm43xx_release_firmware(dev);
 }
 
 static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
@@ -3611,6 +3628,7 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 		wl->current_dev = dev;
 	INIT_WORK(&dev->restart_work, bcm43xx_chip_reset);
 
+	bcm43xx_radio_turn_off(dev);
 	bcm43xx_switch_analog(dev, 0);
 	ssb_device_disable(dev->dev, 0);
 	ssb_bus_may_powerdown(bus);
@@ -3850,11 +3868,8 @@ static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 	wldev->was_initialized = (bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED);
 	if (wldev->started)
 		bcm43xx_wireless_core_stop(wldev);
-	if (bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED) {
-		wldev->firmware_norelease = 1;
+	if (bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED)
 		bcm43xx_wireless_core_exit(wldev);
-		wldev->firmware_norelease = 0;
-	}
 
 	mutex_unlock(&wl->mutex);
 

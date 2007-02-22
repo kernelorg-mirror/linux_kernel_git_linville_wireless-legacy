@@ -573,7 +573,7 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 				bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER, 0x133);
 			}
 		} else {
-			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, 0);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER, 0);
 		}
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x3E), 0);
 	}

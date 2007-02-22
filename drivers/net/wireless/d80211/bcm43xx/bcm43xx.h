@@ -596,12 +596,6 @@ struct bcm43xx_phy {
 	u16 lofcal;
 
 	u16 initval;//FIXME rename?
-
-	/* Firmware. FIXME: This belongs into the 802.11 core struct. */
-	const struct firmware *ucode;
-	const struct firmware *pcm;
-	const struct firmware *initvals0;
-	const struct firmware *initvals1;
 };
 
 /* Data structures for DMA transmission, per 80211 core. */
@@ -693,10 +687,8 @@ struct bcm43xx_wl {
 /* Device (802.11 core) initialization status. */
 enum {
 	BCM43xx_STAT_UNINIT,		/* Uninitialized. */
-	BCM43xx_STAT_INITIALIZING,	/* init_board() in progress. */
-	BCM43xx_STAT_INITIALIZED,	/* Fully operational. */
-	BCM43xx_STAT_SHUTTINGDOWN,	/* free_board() in progress. */
-	BCM43xx_STAT_RESTARTING,	/* controller_restart() called. */
+	BCM43xx_STAT_INITIALIZING,	/* bcm43xx_wireless_core_init() in progress. */
+	BCM43xx_STAT_INITIALIZED,	/* Initialized. Note that this doesn't mean it's started. */
 };
 #define bcm43xx_status(bcm)		atomic_read(&(bcm)->init_status)
 #define bcm43xx_set_status(bcm, stat)	do {			\
@@ -729,7 +721,6 @@ struct bcm43xx_wldev {
 	    reg124_set_0x4:1,		/* Some variable to keep track of IRQ stuff. */
 	    short_preamble:1,		/* TRUE, if short preamble is enabled. */
 	    short_slot:1,		/* TRUE, if short slot timing is enabled. */
-	    firmware_norelease:1,       /* Do not release the firmware. Used on suspend. */
 	    radio_hw_enable:1;          /* saved state of radio hardware enabled state */
 
 	/* PHY/Radio device. */
@@ -779,6 +770,12 @@ struct bcm43xx_wldev {
 	 */
 	struct bcm43xx_vstack genstack;
 #define BCM43xx_GENSTACK_SIZE	23
+
+	/* The firmware for this wireless core. */
+	const struct firmware *ucode;
+	const struct firmware *pcm;
+	const struct firmware *initvals0;
+	const struct firmware *initvals1;
 
 	/* Devicelist in struct bcm43xx_wl (all 802.11 cores) */
 	struct list_head list;
