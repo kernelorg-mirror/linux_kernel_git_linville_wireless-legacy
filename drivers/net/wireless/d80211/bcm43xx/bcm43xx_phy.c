@@ -1142,7 +1142,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	if (phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(dev, 0x0038, 0x0667);
 
-	if (phy->gmode) {
+	if (phy->type == BCM43xx_PHYTYPE_G) {
 		if (phy->radio_ver == 0x2050) {
 			bcm43xx_radio_write16(dev, 0x007A,
 					      bcm43xx_radio_read16(dev, 0x007A)
@@ -1232,70 +1232,34 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 	bcm43xx_phy_write(dev, 0x003E, 0x817A);
 	bcm43xx_radio_write16(dev, 0x007A,
 	                      (bcm43xx_radio_read16(dev, 0x007A) | 0x0058));
-	if ((phy->radio_manuf == 0x17F) &&
-	    (phy->radio_ver == 0x2050) &&
-	    (phy->radio_rev == 3 ||
-	     phy->radio_rev == 4 ||
-	     phy->radio_rev == 5)) {
-		bcm43xx_radio_write16(dev, 0x0051, 0x001F);
-		bcm43xx_radio_write16(dev, 0x0052, 0x0040);
-		bcm43xx_radio_write16(dev, 0x0053, 0x005B);
-		bcm43xx_radio_write16(dev, 0x0054, 0x0098);
-		bcm43xx_radio_write16(dev, 0x005A, 0x0088);
-		bcm43xx_radio_write16(dev, 0x005B, 0x0088);
-		bcm43xx_radio_write16(dev, 0x005D, 0x0088);
-		bcm43xx_radio_write16(dev, 0x005E, 0x0088);
-		bcm43xx_radio_write16(dev, 0x007D, 0x0088);
+	if (phy->radio_rev == 4 || phy->radio_rev == 5) {
+		bcm43xx_radio_write16(dev, 0x51, 0x37);
+		bcm43xx_radio_write16(dev, 0x52, 0x70);
+		bcm43xx_radio_write16(dev, 0x53, 0xB3);
+		bcm43xx_radio_write16(dev, 0x54, 0x9B);
+		bcm43xx_radio_write16(dev, 0x5A, 0x88);
+		bcm43xx_radio_write16(dev, 0x5B, 0x88);
+		bcm43xx_radio_write16(dev, 0x5D, 0x88);
+		bcm43xx_radio_write16(dev, 0x5E, 0x88);
+		bcm43xx_radio_write16(dev, 0x7D, 0x88);
+		bcm43xx_hf_write(dev, bcm43xx_hf_read(dev)
+				 | BCM43xx_HF_TSSIRPSMW);
 	}
-	if ((phy->radio_manuf == 0x17F) &&
-	    (phy->radio_ver == 0x2050) &&
-	    (phy->radio_rev == 6)) {
-		bcm43xx_radio_write16(dev, 0x0051, 0x0000);
-		bcm43xx_radio_write16(dev, 0x0052, 0x0040);
-		bcm43xx_radio_write16(dev, 0x0053, 0x00B7);
-		bcm43xx_radio_write16(dev, 0x0054, 0x0098);
-		bcm43xx_radio_write16(dev, 0x005A, 0x0088);
-		bcm43xx_radio_write16(dev, 0x005B, 0x008B);
-		bcm43xx_radio_write16(dev, 0x005C, 0x00B5);
-		bcm43xx_radio_write16(dev, 0x005D, 0x0088);
-		bcm43xx_radio_write16(dev, 0x005E, 0x0088);
-		bcm43xx_radio_write16(dev, 0x007D, 0x0088);
-		bcm43xx_radio_write16(dev, 0x007C, 0x0001);
-		bcm43xx_radio_write16(dev, 0x007E, 0x0008);
-	}
-	if ((phy->radio_manuf == 0x17F) &&
-	    (phy->radio_ver == 0x2050) &&
-	    (phy->radio_rev == 7)) {
-		bcm43xx_radio_write16(dev, 0x0051, 0x0000);
-		bcm43xx_radio_write16(dev, 0x0052, 0x0040);
-		bcm43xx_radio_write16(dev, 0x0053, 0x00B7);
-		bcm43xx_radio_write16(dev, 0x0054, 0x0098);
-		bcm43xx_radio_write16(dev, 0x005A, 0x0088);
-		bcm43xx_radio_write16(dev, 0x005B, 0x00A8);
-		bcm43xx_radio_write16(dev, 0x005C, 0x0075);
-		bcm43xx_radio_write16(dev, 0x005D, 0x00F5);
-		bcm43xx_radio_write16(dev, 0x005E, 0x00B8);
-		bcm43xx_radio_write16(dev, 0x007D, 0x00E8);
-		bcm43xx_radio_write16(dev, 0x007C, 0x0001);
-		bcm43xx_radio_write16(dev, 0x007E, 0x0008);
-		bcm43xx_radio_write16(dev, 0x007B, 0x0000);
-	}
-	if ((phy->radio_manuf == 0x17F) &&
-	    (phy->radio_ver == 0x2050) &&
-	    (phy->radio_rev == 8)) {
-		bcm43xx_radio_write16(dev, 0x0051, 0x0000);
-		bcm43xx_radio_write16(dev, 0x0052, 0x0040);
-		bcm43xx_radio_write16(dev, 0x0053, 0x00B7);
-		bcm43xx_radio_write16(dev, 0x0054, 0x0098);
-		bcm43xx_radio_write16(dev, 0x005A, 0x0088);
-		bcm43xx_radio_write16(dev, 0x005B, 0x006B);
-		bcm43xx_radio_write16(dev, 0x005C, 0x000F);
-		if (dev->dev->bus->sprom.r1.boardflags_lo & 0x8000) {
-			bcm43xx_radio_write16(dev, 0x005D, 0x00FA);
-			bcm43xx_radio_write16(dev, 0x005E, 0x00D8);
+	assert(phy->radio_rev != 6 && phy->radio_rev != 7); /* We had code for these revs here...*/
+	if (phy->radio_rev == 8) {
+		bcm43xx_radio_write16(dev, 0x51, 0);
+		bcm43xx_radio_write16(dev, 0x52, 0x40);
+		bcm43xx_radio_write16(dev, 0x53, 0xB7);
+		bcm43xx_radio_write16(dev, 0x54, 0x98);
+		bcm43xx_radio_write16(dev, 0x5A, 0x88);
+		bcm43xx_radio_write16(dev, 0x5B, 0x6B);
+		bcm43xx_radio_write16(dev, 0x5C, 0x0F);
+		if (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_ALTIQ) {
+			bcm43xx_radio_write16(dev, 0x5D, 0xFA);
+			bcm43xx_radio_write16(dev, 0x5E, 0xD8);
 		} else {
-			bcm43xx_radio_write16(dev, 0x005D, 0x00F5);
-			bcm43xx_radio_write16(dev, 0x005E, 0x00B8);
+			bcm43xx_radio_write16(dev, 0x5D, 0xF5);
+			bcm43xx_radio_write16(dev, 0x5E, 0xB8);
 		}
 		bcm43xx_radio_write16(dev, 0x0073, 0x0003);
 		bcm43xx_radio_write16(dev, 0x007D, 0x00A8);
@@ -1339,15 +1303,17 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 	bcm43xx_radio_write16(dev, 0x0050, 0x0020);
 	bcm43xx_radio_write16(dev, 0x0050, 0x0023);
 	udelay(40);
-	bcm43xx_radio_write16(dev, 0x007C, (bcm43xx_radio_read16(dev, 0x007C) | 0x0002));
-	bcm43xx_radio_write16(dev, 0x0050, 0x0020);
-	if (phy->radio_manuf == 0x17F &&
-	    phy->radio_ver == 0x2050 &&
-	    phy->radio_rev <= 2) {
-		bcm43xx_radio_write16(dev, 0x0050, 0x0020);
-		bcm43xx_radio_write16(dev, 0x005A, 0x0070);
-		bcm43xx_radio_write16(dev, 0x005B, 0x007B);
-		bcm43xx_radio_write16(dev, 0x005C, 0x00B0);
+	if (phy->radio_rev < 6 || phy->radio_rev == 8) {
+		bcm43xx_radio_write16(dev, 0x7C,
+				      (bcm43xx_radio_read16(dev, 0x7C)
+				       | 0x0002));
+		bcm43xx_radio_write16(dev, 0x50, 0x20);
+	}
+	if (phy->radio_rev <= 2) {
+		bcm43xx_radio_write16(dev, 0x7C, 0x20);
+		bcm43xx_radio_write16(dev, 0x5A, 0x70);
+		bcm43xx_radio_write16(dev, 0x5B, 0x7B);
+		bcm43xx_radio_write16(dev, 0x5C, 0xB0);
 	}
 	bcm43xx_radio_write16(dev, 0x007A,
 	                      (bcm43xx_radio_read16(dev, 0x007A) & 0x00F8) | 0x0007);
@@ -1355,24 +1321,19 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 	bcm43xx_radio_selectchannel(dev, old_channel, 0);
 
 	bcm43xx_phy_write(dev, 0x0014, 0x0200);
-	if (phy->radio_ver == 0x2050){
-		if (phy->radio_rev == 3 ||
-		    phy->radio_rev == 4 ||
-		    phy->radio_rev == 5)
-			bcm43xx_phy_write(dev, 0x002A, 0x8AC0);
-		else
-			bcm43xx_phy_write(dev, 0x002A, 0x88C2);
-	}
+	if (phy->radio_rev >= 6)
+		bcm43xx_phy_write(dev, 0x2A, 0x88C2);
+	else
+		bcm43xx_phy_write(dev, 0x2A, 0x8AC0);
 	bcm43xx_phy_write(dev, 0x0038, 0x0668);
 	bcm43xx_radio_set_txpower_bg(dev, -1, -1, -1);
-	if (phy->radio_ver == 0x2050) {
-		if (phy->radio_rev == 3 ||
-		    phy->radio_rev == 4 ||
-		    phy->radio_rev == 5)
-			bcm43xx_phy_write(dev, 0x005D, bcm43xx_phy_read(dev, 0x005D) | 0x0003);
-		else if (phy->radio_rev <= 2)
-			bcm43xx_radio_write16(dev, 0x005D, 0x000D);
+	if (phy->radio_rev <= 5) {
+		bcm43xx_phy_write(dev, 0x5D,
+				  (bcm43xx_phy_read(dev, 0x5D)
+				   & 0xFF80) | 0x0003);
 	}
+	if (phy->radio_rev <= 2)
+		bcm43xx_radio_write16(dev, 0x005D, 0x000D);
 
 	if (phy->analog == 4) {
 		bcm43xx_write16(dev, 0x3E4, 9);
@@ -1390,7 +1351,7 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_write(dev, 0x0017, 0x0820);
 		bcm43xx_phy_write(dev, 0x0062, 0x0007);
 		(void) bcm43xx_radio_calibrationvalue(dev);
-		bcm43xx_lo_b_measure(dev);
+		bcm43xx_lo_g_measure(dev);
 		if (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI) {
 			bcm43xx_calc_nrssi_slope(dev);
 			bcm43xx_calc_nrssi_threshold(dev);
@@ -3498,7 +3459,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 	ret = bcm43xx_radio_calibrationvalue(dev);
 
 	if (phy->type == BCM43xx_PHYTYPE_B)
-		bcm43xx_radio_write16(dev, 0x0078, 0x0003);
+		bcm43xx_radio_write16(dev, 0x78, 0x26);
 
 	bcm43xx_phy_write(dev, 0x0015, 0xBFAF);
 	bcm43xx_phy_write(dev, 0x002B, 0x1403);
@@ -3509,7 +3470,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 	                      (bcm43xx_radio_read16(dev, 0x0051) | 0x0004));
 	bcm43xx_radio_write16(dev, 0x0052, 0x0000);
 	bcm43xx_radio_write16(dev, 0x0043,
-			      bcm43xx_radio_read16(dev, 0x0043) | 0x0009);
+			      (bcm43xx_radio_read16(dev, 0x0043) & 0xFFF0) | 0x0009);
 	bcm43xx_phy_write(dev, 0x0058, 0x0000);
 
 	for (i = 0; i < 16; i++) {
