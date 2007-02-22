@@ -3005,7 +3005,6 @@ bcm43xx_radio_interference_mitigation_enable(struct bcm43xx_wldev *dev,
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	u16 tmp, flipped;
-	u32 tmp32;
 	size_t stackidx = 0;
 	u32 *stack = phy->interfstack;
 
@@ -3198,14 +3197,7 @@ bcm43xx_radio_interference_mitigation_enable(struct bcm43xx_wldev *dev,
 			bcm43xx_phy_write(dev, 0x048A,
 					  (bcm43xx_phy_read(dev, 0x048A)
 					   & 0x9FFF) | 0x2000);
-			tmp32 = bcm43xx_shm_read32(dev, BCM43xx_SHM_SHARED,
-						   BCM43xx_UCODEFLAGS_OFFSET);
-			if (!(tmp32 & 0x800)) {
-				tmp32 |= 0x800;
-				bcm43xx_shm_write32(dev, BCM43xx_SHM_SHARED,
-						    BCM43xx_UCODEFLAGS_OFFSET,
-						    tmp32);
-			}
+			bcm43xx_hf_write(dev, bcm43xx_hf_read(dev) | BCM43xx_HF_ACIW);
 		}
 		if (phy->rev >= 2) {
 			bcm43xx_phy_write(dev, 0x042B,
@@ -3241,7 +3233,6 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_wldev *dev,
 					      int mode)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	u32 tmp32;
 	u32 *stack = phy->interfstack;
 
 	switch (mode) {
@@ -3316,14 +3307,7 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_wldev *dev,
 		phy_stackrestore(0x04A8);
 		phy_stackrestore(0x042B);
 		phy_stackrestore(0x048C);
-		tmp32 = bcm43xx_shm_read32(dev, BCM43xx_SHM_SHARED,
-					   BCM43xx_UCODEFLAGS_OFFSET);
-		if (tmp32 & 0x800) {
-			tmp32 &= ~0x800;
-			bcm43xx_shm_write32(dev, BCM43xx_SHM_SHARED,
-					    BCM43xx_UCODEFLAGS_OFFSET,
-					    tmp32);
-		}
+		bcm43xx_hf_write(dev, bcm43xx_hf_read(dev) & ~BCM43xx_HF_ACIW);
 		bcm43xx_calc_nrssi_slope(dev);
 		break;
 	default:
@@ -3723,19 +3707,10 @@ int bcm43xx_radio_selectchannel(struct bcm43xx_wldev *dev,
 				channel2freq_bg(channel));
 
 		if (channel == 14) {
-			if (dev->dev->bus->sprom.r1.country_code == SSB_SPROM1CCODE_JAPAN) {
-				bcm43xx_shm_write32(dev, BCM43xx_SHM_SHARED,
-						    BCM43xx_UCODEFLAGS_OFFSET,
-						    bcm43xx_shm_read32(dev, BCM43xx_SHM_SHARED,
-								       BCM43xx_UCODEFLAGS_OFFSET)
-						    & ~(1 << 7));
-			} else {
-				bcm43xx_shm_write32(dev, BCM43xx_SHM_SHARED,
-						    BCM43xx_UCODEFLAGS_OFFSET,
-						    bcm43xx_shm_read32(dev, BCM43xx_SHM_SHARED,
-								       BCM43xx_UCODEFLAGS_OFFSET)
-						    | (1 << 7));
-			}
+			if (dev->dev->bus->sprom.r1.country_code == SSB_SPROM1CCODE_JAPAN)
+				bcm43xx_hf_write(dev, bcm43xx_hf_read(dev) & ~BCM43xx_HF_ACPR);
+			else
+				bcm43xx_hf_write(dev, bcm43xx_hf_read(dev) | BCM43xx_HF_ACPR);
 			bcm43xx_write16(dev, BCM43xx_MMIO_CHANNEL_EXT,
 					bcm43xx_read16(dev, BCM43xx_MMIO_CHANNEL_EXT)
 					| (1 << 11));
