@@ -617,7 +617,7 @@ static void b44_tx(struct b44 *bp)
 		BUG_ON(skb == NULL);
 
 		dma_unmap_single(&bp->sdev->dev,
-				 pci_unmap_addr(rp, mapping),
+				 rp->mapping,
 				 skb->len,
 				 DMA_TO_DEVICE);
 		rp->skb = NULL;
@@ -692,7 +692,7 @@ static int b44_alloc_rx_skb(struct b44 *bp, int src_idx, u32 dest_idx_unmasked)
 	rh->flags = 0;
 
 	map->skb = skb;
-	pci_unmap_addr_set(map, mapping, mapping);
+	map->mapping = mapping;
 
 	if (src_map != NULL)
 		src_map->skb = NULL;
@@ -731,8 +731,7 @@ static void b44_recycle_rx(struct b44 *bp, int src_idx, u32 dest_idx_unmasked)
 	rh = (struct rx_header *) src_map->skb->data;
 	rh->len = 0;
 	rh->flags = 0;
-	pci_unmap_addr_set(dest_map, mapping,
-			   pci_unmap_addr(src_map, mapping));
+	dest_map->mapping = src_map->mapping;
 
 	if (bp->flags & B44_FLAG_RX_RING_HACK)
 		b44_sync_dma_desc_for_cpu(bp->sdev, bp->rx_ring_dma,
@@ -773,7 +772,7 @@ static int b44_rx(struct b44 *bp, int budget)
 	while (cons != prod && budget > 0) {
 		struct ring_info *rp = &bp->rx_buffers[cons];
 		struct sk_buff *skb = rp->skb;
-		dma_addr_t map = pci_unmap_addr(rp, mapping);
+		dma_addr_t map = rp->mapping;
 		struct rx_header *rh;
 		u16 len;
 
@@ -1013,7 +1012,7 @@ static int b44_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	entry = bp->tx_prod;
 	bp->tx_buffers[entry].skb = skb;
-	pci_unmap_addr_set(&bp->tx_buffers[entry], mapping, mapping);
+	bp->tx_buffers[entry].mapping = mapping;
 
 	ctrl  = (len & DESC_CTRL_LEN);
 	ctrl |= DESC_CTRL_IOC | DESC_CTRL_SOF | DESC_CTRL_EOF;
@@ -1100,7 +1099,7 @@ static void b44_free_rings(struct b44 *bp)
 		if (rp->skb == NULL)
 			continue;
 		dma_unmap_single(&bp->sdev->dev,
-				 pci_unmap_addr(rp, mapping),
+				 rp->mapping,
 				 RX_PKT_BUF_SZ,
 				 DMA_FROM_DEVICE);
 		dev_kfree_skb_any(rp->skb);
@@ -1114,7 +1113,7 @@ static void b44_free_rings(struct b44 *bp)
 		if (rp->skb == NULL)
 			continue;
 		dma_unmap_single(&bp->sdev->dev,
-				 pci_unmap_addr(rp, mapping),
+				 rp->mapping,
 				 rp->skb->len,
 				 DMA_TO_DEVICE);
 		dev_kfree_skb_any(rp->skb);
