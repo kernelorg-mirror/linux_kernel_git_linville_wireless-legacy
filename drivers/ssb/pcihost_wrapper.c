@@ -102,9 +102,3 @@ int ssb_pcihost_register(struct pci_driver *driver)
 	return pci_register_driver(driver);
 }
 EXPORT_SYMBOL(ssb_pcihost_register);
-
-void ssb_pcihost_unregister(struct pci_driver *driver)
-{
-	pci_unregister_driver(driver);
-}
-EXPORT_SYMBOL(ssb_pcihost_unregister);
