@@ -157,7 +157,6 @@ struct ssb_device {
 
 	u8 core_index;
 	unsigned int irq;
-	void *drvdata;		/* Per-device data */
 	void *devtypedata;	/* Per-devicetype (eg 802.11) data */
 };
 #define dev_to_ssb_dev(_dev) container_of(_dev, struct ssb_device, dev)
@@ -166,12 +165,12 @@ struct ssb_device {
 static inline
 void ssb_set_drvdata(struct ssb_device *dev, void *data)
 {
-	dev->drvdata = data;
+	dev_set_drvdata(&dev->dev, data);
 }
 static inline
 void * ssb_get_drvdata(struct ssb_device *dev)
 {
-	return dev->drvdata;
+	return dev_get_drvdata(&dev->dev);
 }
 
 /* Devicetype specific user data. This is per device-type (not per device) */
