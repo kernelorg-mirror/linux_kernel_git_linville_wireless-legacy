@@ -15,29 +15,33 @@
 #include <net/cfg80211.h>
 #include "core.h"
 
-static inline struct cfg80211_registered_device *cdev_to_dev(
-	struct class_device *cdev)
+static inline struct cfg80211_registered_device *dev_to_rdev(
+	struct device *dev)
 {
-	return container_of(cdev, struct cfg80211_registered_device, wiphy.class_dev);
+	return container_of(dev, struct cfg80211_registered_device, wiphy.dev);
 }
 
-static ssize_t _show_index(struct class_device *cdev, char *buf)
+static ssize_t _show_index(struct device *dev, struct device_attribute *attr,
+			   char *buf)
 {
-	return sprintf(buf, "%d\n", cdev_to_dev(cdev)->idx);
+	return sprintf(buf, "%d\n", dev_to_rdev(dev)->idx);
 }
 
-static ssize_t _show_permaddr(struct class_device *cdev, char *buf)
+static ssize_t _show_permaddr(struct device *dev,
+			      struct device_attribute *attr,
+			      char *buf)
 {
-	char *addr = cdev_to_dev(cdev)->wiphy.perm_addr;
+	char *addr = dev_to_rdev(dev)->wiphy.perm_addr;
 
 	return sprintf(buf, "%.2x:%.2x:%.2x:%.2x:%.2x:%.2x\n",
 		       addr[0], addr[1], addr[2], addr[3], addr[4], addr[5]);
 }
 
-static ssize_t _store_add_iface(struct class_device *dev,
+static ssize_t _store_add_iface(struct device *dev,
+				struct device_attribute *attr,
 				const char *buf, size_t len)
 {
-	struct cfg80211_registered_device *rdev = cdev_to_dev(dev);
+	struct cfg80211_registered_device *rdev = dev_to_rdev(dev);
 	int res;
 
 	if (len > IFNAMSIZ)
@@ -52,10 +56,11 @@ static ssize_t _store_add_iface(struct class_device *dev,
 	return res ? res : len;
 }
 
-static ssize_t _store_remove_iface(struct class_device *dev,
+static ssize_t _store_remove_iface(struct device *dev,
+				   struct device_attribute *attr,
 				   const char *buf, size_t len)
 {
-	struct cfg80211_registered_device *rdev = cdev_to_dev(dev);
+	struct cfg80211_registered_device *rdev = dev_to_rdev(dev);
 	int res, ifidx;
 	struct net_device *netdev;
 
@@ -76,7 +81,7 @@ static ssize_t _store_remove_iface(struct class_device *dev,
 	return res ? res : len;
 }
 
-static struct class_device_attribute ieee80211_class_dev_attrs[] = {
+static struct device_attribute ieee80211_dev_attrs[] = {
 	__ATTR(index, S_IRUGO, _show_index, NULL),
 	__ATTR(macaddress, S_IRUGO, _show_permaddr, NULL),
 	__ATTR(add_iface, S_IWUGO, NULL, _store_add_iface),
@@ -84,26 +89,27 @@ static struct class_device_attribute ieee80211_class_dev_attrs[] = {
 	{}
 };
 
-static void wiphy_class_dev_release(struct class_device *cdev)
+static void wiphy_dev_release(struct device *dev)
 {
-	struct cfg80211_registered_device *dev = cdev_to_dev(cdev);
+	struct cfg80211_registered_device *rdev = dev_to_rdev(dev);
 
-	cfg80211_dev_free(dev);
+	cfg80211_dev_free(rdev);
 }
 
-static int wiphy_uevent(struct class_device *cdev, char **envp,
+static int wiphy_uevent(struct device *dev, char **envp,
 			int num_envp, char *buf, int size)
 {
+	/* TODO, we probably need stuff here */
 	return 0;
 }
 
 struct class ieee80211_class = {
 	.name = "ieee80211",
 	.owner = THIS_MODULE,
-	.release = wiphy_class_dev_release,
-	.class_dev_attrs = ieee80211_class_dev_attrs,
+	.dev_release = wiphy_dev_release,
+	.dev_attrs = ieee80211_dev_attrs,
 #ifdef CONFIG_HOTPLUG
-	.uevent = wiphy_uevent,
+	.dev_uevent = wiphy_uevent,
 #endif
 };
 

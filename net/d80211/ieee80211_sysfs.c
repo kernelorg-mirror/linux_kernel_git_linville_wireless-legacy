@@ -17,9 +17,9 @@
 #include "ieee80211_i.h"
 #include "ieee80211_rate.h"
 
-static inline struct ieee80211_local *to_ieee80211_local(struct class_device *dev)
+static inline struct ieee80211_local *to_ieee80211_local(struct device *dev)
 {
-	struct wiphy *wiphy = container_of(dev, struct wiphy, class_dev);
+	struct wiphy *wiphy = container_of(dev, struct wiphy, dev);
 	return wiphy_priv(wiphy);
 }
 
@@ -67,7 +67,8 @@ static const char *ieee80211_mode_str(int mode)
 
 /* attributes in /sys/class/ieee80211/phyX/ */
 
-static ssize_t store_rate_ctrl_alg(struct class_device *dev,
+static ssize_t store_rate_ctrl_alg(struct device *dev,
+				   struct device_attribute *attr,
 				   const char *buf, size_t len)
 {
 	struct ieee80211_local *local = to_ieee80211_local(dev);
@@ -83,8 +84,11 @@ static ssize_t store_rate_ctrl_alg(struct class_device *dev,
 	return res < 0 ? res : len;
 }
 
-static ssize_t ieee80211_local_show(struct class_device *dev, char *buf,
-			ssize_t (*format)(struct ieee80211_local *, char *))
+static ssize_t ieee80211_local_show(
+	struct device *dev,
+	struct device_attribute *attr,
+	char *buf,
+	ssize_t (*format)(struct ieee80211_local *, char *))
 {
 	struct ieee80211_local *local = to_ieee80211_local(dev);
 	ssize_t ret = -EINVAL;
@@ -102,10 +106,11 @@ static ssize_t ieee80211_local_fmt_##name(struct ieee80211_local *local,\
 }
 
 #define __IEEE80211_LOCAL_SHOW(name)					\
-static ssize_t ieee80211_local_show_##name(struct class_device *cd,	\
+static ssize_t ieee80211_local_show_##name(struct device *dev,		\
+					   struct device_attribute *attr,\
 					   char *buf)			\
 {									\
-	return ieee80211_local_show(cd, buf,				\
+	return ieee80211_local_show(dev, attr, buf,			\
 				    ieee80211_local_fmt_##name);	\
 }
 
@@ -174,7 +179,7 @@ static ssize_t ieee80211_local_fmt_rate_ctrl_alg(struct ieee80211_local *local,
 }
 __IEEE80211_LOCAL_SHOW(rate_ctrl_alg);
 
-static struct class_device_attribute ieee80211_class_dev_attrs[] = {
+static struct device_attribute ieee80211_dev_attrs[] = {
 	__ATTR(channel, S_IRUGO, ieee80211_local_show_channel, NULL),
 	__ATTR(frequency, S_IRUGO, ieee80211_local_show_frequency, NULL),
 	__ATTR(radar_detect, S_IRUGO, ieee80211_local_show_radar_detect, NULL),
@@ -198,7 +203,7 @@ static struct class_device_attribute ieee80211_class_dev_attrs[] = {
 
 #define IEEE80211_LOCAL_ATTR(name, field, format)			\
 IEEE80211_LOCAL_SHOW(name, field, format)				\
-static CLASS_DEVICE_ATTR(name, S_IRUGO, ieee80211_local_show_##name, NULL);
+static DEVICE_ATTR(name, S_IRUGO, ieee80211_local_show_##name, NULL);
 
 IEEE80211_LOCAL_ATTR(transmitted_fragment_count, dot11TransmittedFragmentCount, "%u");
 IEEE80211_LOCAL_ATTR(multicast_transmitted_frame_count, dot11MulticastTransmittedFrameCount, "%u");
@@ -244,7 +249,7 @@ static ssize_t ieee80211_local_fmt_wme_rx_queue(struct ieee80211_local *local,
 	return (p - buf);
 }
 __IEEE80211_LOCAL_SHOW(wme_rx_queue);
-static CLASS_DEVICE_ATTR(wme_rx_queue, S_IRUGO,
+static DEVICE_ATTR(wme_rx_queue, S_IRUGO,
 			 ieee80211_local_show_wme_rx_queue, NULL);
 
 static ssize_t ieee80211_local_fmt_wme_tx_queue(struct ieee80211_local *local,
@@ -258,11 +263,13 @@ static ssize_t ieee80211_local_fmt_wme_tx_queue(struct ieee80211_local *local,
 	return (p - buf);
 }
 __IEEE80211_LOCAL_SHOW(wme_tx_queue);
-static CLASS_DEVICE_ATTR(wme_tx_queue, S_IRUGO,
+static DEVICE_ATTR(wme_tx_queue, S_IRUGO,
 			 ieee80211_local_show_wme_tx_queue, NULL);
 #endif
 
-static ssize_t ieee80211_stats_show(struct class_device *dev, char *buf,
+static ssize_t ieee80211_stats_show(struct device *dev,
+		struct device_attribute *attr,
+		char *buf,
 		ssize_t (*format)(struct ieee80211_low_level_stats *, char *))
 {
 	struct ieee80211_local *local = to_ieee80211_local(dev);
@@ -289,17 +296,18 @@ static ssize_t ieee80211_stats_fmt_##name(struct ieee80211_low_level_stats \
 }
 
 #define __IEEE80211_STATS_SHOW(name)					\
-static ssize_t ieee80211_stats_show_##name(struct class_device *cd,	\
+static ssize_t ieee80211_stats_show_##name(struct device *dev,		\
+					   struct device_attribute *attr,\
 					   char *buf)			\
 {									\
-	return ieee80211_stats_show(cd, buf,				\
+	return ieee80211_stats_show(dev, attr, buf,			\
 				    ieee80211_stats_fmt_##name);	\
 }
 
 #define IEEE80211_STATS_ATTR(name, field, format)			\
 IEEE80211_STATS_FMT(name, field, format "\n")				\
 __IEEE80211_STATS_SHOW(name)						\
-static CLASS_DEVICE_ATTR(name, S_IRUGO, ieee80211_stats_show_##name, NULL);
+static DEVICE_ATTR(name, S_IRUGO, ieee80211_stats_show_##name, NULL);
 
 IEEE80211_STATS_ATTR(ack_failure_count, dot11ACKFailureCount, "%u");
 IEEE80211_STATS_ATTR(rts_failure_count, dot11RTSFailureCount, "%u");
@@ -307,43 +315,43 @@ IEEE80211_STATS_ATTR(fcs_error_count, dot11FCSErrorCount, "%u");
 IEEE80211_STATS_ATTR(rts_success_count, dot11RTSSuccessCount, "%u");
 
 static struct attribute *ieee80211_stats_attrs[] = {
-	&class_device_attr_transmitted_fragment_count.attr,
-	&class_device_attr_multicast_transmitted_frame_count.attr,
-	&class_device_attr_failed_count.attr,
-	&class_device_attr_retry_count.attr,
-	&class_device_attr_multiple_retry_count.attr,
-	&class_device_attr_frame_duplicate_count.attr,
-	&class_device_attr_received_fragment_count.attr,
-	&class_device_attr_multicast_received_frame_count.attr,
-	&class_device_attr_transmitted_frame_count.attr,
-	&class_device_attr_wep_undecryptable_count.attr,
-	&class_device_attr_ack_failure_count.attr,
-	&class_device_attr_rts_failure_count.attr,
-	&class_device_attr_fcs_error_count.attr,
-	&class_device_attr_rts_success_count.attr,
-	&class_device_attr_num_scans.attr,
+	&dev_attr_transmitted_fragment_count.attr,
+	&dev_attr_multicast_transmitted_frame_count.attr,
+	&dev_attr_failed_count.attr,
+	&dev_attr_retry_count.attr,
+	&dev_attr_multiple_retry_count.attr,
+	&dev_attr_frame_duplicate_count.attr,
+	&dev_attr_received_fragment_count.attr,
+	&dev_attr_multicast_received_frame_count.attr,
+	&dev_attr_transmitted_frame_count.attr,
+	&dev_attr_wep_undecryptable_count.attr,
+	&dev_attr_ack_failure_count.attr,
+	&dev_attr_rts_failure_count.attr,
+	&dev_attr_fcs_error_count.attr,
+	&dev_attr_rts_success_count.attr,
+	&dev_attr_num_scans.attr,
 #ifdef CONFIG_D80211_DEBUG_COUNTERS
-	&class_device_attr_tx_handlers_drop.attr,
-	&class_device_attr_tx_handlers_queued.attr,
-	&class_device_attr_tx_handlers_drop_unencrypted.attr,
-	&class_device_attr_tx_handlers_drop_fragment.attr,
-	&class_device_attr_tx_handlers_drop_wep.attr,
-	&class_device_attr_tx_handlers_drop_not_assoc.attr,
-	&class_device_attr_tx_handlers_drop_unauth_port.attr,
-	&class_device_attr_rx_handlers_drop.attr,
-	&class_device_attr_rx_handlers_queued.attr,
-	&class_device_attr_rx_handlers_drop_nullfunc.attr,
-	&class_device_attr_rx_handlers_drop_defrag.attr,
-	&class_device_attr_rx_handlers_drop_short.attr,
-	&class_device_attr_rx_handlers_drop_passive_scan.attr,
-	&class_device_attr_tx_expand_skb_head.attr,
-	&class_device_attr_tx_expand_skb_head_cloned.attr,
-	&class_device_attr_rx_expand_skb_head.attr,
-	&class_device_attr_rx_expand_skb_head2.attr,
-	&class_device_attr_rx_handlers_fragments.attr,
-	&class_device_attr_tx_status_drop.attr,
-	&class_device_attr_wme_rx_queue.attr,
-	&class_device_attr_wme_tx_queue.attr,
+	&dev_attr_tx_handlers_drop.attr,
+	&dev_attr_tx_handlers_queued.attr,
+	&dev_attr_tx_handlers_drop_unencrypted.attr,
+	&dev_attr_tx_handlers_drop_fragment.attr,
+	&dev_attr_tx_handlers_drop_wep.attr,
+	&dev_attr_tx_handlers_drop_not_assoc.attr,
+	&dev_attr_tx_handlers_drop_unauth_port.attr,
+	&dev_attr_rx_handlers_drop.attr,
+	&dev_attr_rx_handlers_queued.attr,
+	&dev_attr_rx_handlers_drop_nullfunc.attr,
+	&dev_attr_rx_handlers_drop_defrag.attr,
+	&dev_attr_rx_handlers_drop_short.attr,
+	&dev_attr_rx_handlers_drop_passive_scan.attr,
+	&dev_attr_tx_expand_skb_head.attr,
+	&dev_attr_tx_expand_skb_head_cloned.attr,
+	&dev_attr_rx_expand_skb_head.attr,
+	&dev_attr_rx_expand_skb_head2.attr,
+	&dev_attr_rx_handlers_fragments.attr,
+	&dev_attr_tx_status_drop.attr,
+	&dev_attr_wme_rx_queue.attr,
+	&dev_attr_wme_tx_queue.attr,
 #endif
 	NULL,
 };
@@ -588,18 +596,18 @@ static struct attribute_group ieee80211_monitor_group = {
 
 int ieee80211_dev_sysfs_add(struct ieee80211_local *local)
 {
-	const struct class_device_attribute *attr;
+	const struct device_attribute *attr;
 	int i, err;
 
-	for (i = 0; i < ARRAY_SIZE(ieee80211_class_dev_attrs); i++) {
-		attr = &ieee80211_class_dev_attrs[i];
-		err = sysfs_create_file(&local->hw.wiphy->class_dev.kobj,
+	for (i = 0; i < ARRAY_SIZE(ieee80211_dev_attrs); i++) {
+		attr = &ieee80211_dev_attrs[i];
+		err = sysfs_create_file(&local->hw.wiphy->dev.kobj,
 					&attr->attr);
 		if (err)
 			goto unwind;
 	}
 
-	err = sysfs_create_group(&local->hw.wiphy->class_dev.kobj,
+	err = sysfs_create_group(&local->hw.wiphy->dev.kobj,
 				 &ieee80211_stats_group);
 
 	if (err == 0)
@@ -609,8 +617,8 @@ int ieee80211_dev_sysfs_add(struct ieee80211_local *local)
 	/* one after the failed/last one */
 	i--;
 	while (i >= 0) {
-		attr = &ieee80211_class_dev_attrs[i];
-		sysfs_remove_file(&local->hw.wiphy->class_dev.kobj,
+		attr = &ieee80211_dev_attrs[i];
+		sysfs_remove_file(&local->hw.wiphy->dev.kobj,
 				  &attr->attr);
 		i--;
 	}
@@ -619,15 +627,15 @@ int ieee80211_dev_sysfs_add(struct ieee80211_local *local)
 
 void ieee80211_dev_sysfs_del(struct ieee80211_local *local)
 {
-	const struct class_device_attribute *attr;
+	const struct device_attribute *attr;
 	int i;
 
-	sysfs_remove_group(&local->hw.wiphy->class_dev.kobj,
+	sysfs_remove_group(&local->hw.wiphy->dev.kobj,
 			   &ieee80211_stats_group);
 
-	for (i = 0; i < ARRAY_SIZE(ieee80211_class_dev_attrs); i++) {
-		attr = &ieee80211_class_dev_attrs[i];
-		sysfs_remove_file(&local->hw.wiphy->class_dev.kobj,
+	for (i = 0; i < ARRAY_SIZE(ieee80211_dev_attrs); i++) {
+		attr = &ieee80211_dev_attrs[i];
+		sysfs_remove_file(&local->hw.wiphy->dev.kobj,
 				  &attr->attr);
 	}
 }
@@ -694,7 +702,7 @@ int ieee80211_sysfs_add_netdevice(struct net_device *dev)
 	int res;
 
 	res = sysfs_create_link(&dev->dev.kobj,
-				&local->hw.wiphy->class_dev.kobj,
+				&local->hw.wiphy->dev.kobj,
 				"wiphy");
 	if (res)
 		goto err_out;
