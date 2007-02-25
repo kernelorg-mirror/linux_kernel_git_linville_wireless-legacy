@@ -1555,7 +1555,6 @@ exit_loop2:
 static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	int have_lb_gain = 0; /* have Loopback Gain */
 	u16 tmp;
 
 	if (phy->rev == 1)
@@ -1563,10 +1562,8 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 	else
 		bcm43xx_phy_initb6(dev);
 
-	//FIXME: The following has a weird description in v4 specs.
-	bcm43xx_phy_inita(dev);
 	if (has_loopback_gain(phy))
-		have_lb_gain = 1;
+		bcm43xx_phy_inita(dev);
 
 	if (phy->rev >= 2) {
 		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER, 0);
@@ -1603,7 +1600,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 				  bcm43xx_phy_read(dev, BCM43xx_PHY_OFDM(0x3E))
 				  | 0x4);
 	}
-	if (have_lb_gain)
+	if (has_loopback_gain(phy))
 		bcm43xx_calc_loopback_gain(dev);
 
 	if (phy->radio_rev != 8) {

@@ -226,7 +226,7 @@ void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev);
 	(((phy)->radio_ver == 0x2050) && ((phy)->radio_rev == 8))
 /* Card uses the loopback gain stuff */
 #define has_loopback_gain(phy) \
-	(((phy)->rev > 1) && ((phy)->gmode))
+	(((phy)->rev > 1) || ((phy)->gmode))
 
 /* Radio Attenuation (RF Attenuation) */
 struct bcm43xx_rfatt {
