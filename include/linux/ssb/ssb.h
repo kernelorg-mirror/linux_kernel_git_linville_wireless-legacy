@@ -6,6 +6,9 @@
 #include <linux/list.h>
 #include <linux/types.h>
 #include <linux/spinlock.h>
+#ifdef CONFIG_SSB_PCIHOST
+# include <linux/pci.h>
+#endif
 
 #include <linux/ssb/ssb_regs.h>
 
@@ -98,6 +101,17 @@ struct ssb_sprom {
 };
 
 
+struct ssb_device;
+/* Lowlevel read/write operations on the device MMIO.
+ * Internal, don't use that outside of ssb. */
+struct ssb_bus_ops {
+	u16 (*read16)(struct ssb_device *dev, u16 offset);
+	u32 (*read32)(struct ssb_device *dev, u16 offset);
+	void (*write16)(struct ssb_device *dev, u16 offset, u16 value);
+	void (*write32)(struct ssb_device *dev, u16 offset, u32 value);
+};
+
+
 /* Core-ID values. */
 #define SSB_DEV_CHIPCOMMON	0x800
 #define SSB_DEV_ILINE20		0x801
@@ -151,13 +165,16 @@ struct ssb_device_id {
 
 
 struct ssb_device {
+	/* Having a copy of the ops pointer in each dev struct
+	 * is an optimization. */
+	const struct ssb_bus_ops *ops;
+
 	struct device dev;
 	struct ssb_bus *bus;
 	struct ssb_device_id id;
 
 	u8 core_index;
 	unsigned int irq;
-	void *drvdata;		/* Per-device data */
 	void *devtypedata;	/* Per-devicetype (eg 802.11) data */
 };
 #define dev_to_ssb_dev(_dev) container_of(_dev, struct ssb_device, dev)
@@ -166,12 +183,12 @@ struct ssb_device {
 static inline
 void ssb_set_drvdata(struct ssb_device *dev, void *data)
 {
-	dev->drvdata = data;
+	dev_set_drvdata(&dev->dev, data);
 }
 static inline
 void * ssb_get_drvdata(struct ssb_device *dev)
 {
-	return dev->drvdata;
+	return dev_get_drvdata(&dev->dev);
 }
 
 /* Devicetype specific user data. This is per device-type (not per device) */
@@ -181,13 +198,6 @@ void * ssb_get_devtypedata(struct ssb_device *dev)
 {
 	return dev->devtypedata;
 }
-
-struct ssb_bus_ops {
-	u16 (*read16)(struct ssb_device *dev, u16 offset);
-	u32 (*read32)(struct ssb_device *dev, u16 offset);
-	void (*write16)(struct ssb_device *dev, u16 offset, u16 value);
-	void (*write32)(struct ssb_device *dev, u16 offset, u32 value);
-};
 
 
 struct ssb_driver {
@@ -326,21 +336,22 @@ void ssb_device_enable(struct ssb_device *dev, u32 core_specific_flags);
 void ssb_device_disable(struct ssb_device *dev, u32 core_specific_flags);
 
 
+/* Device MMIO register read/write functions. */
 static inline u16 ssb_read16(struct ssb_device *dev, u16 offset)
 {
-	return dev->bus->ops->read16(dev, offset);
+	return dev->ops->read16(dev, offset);
 }
 static inline u32 ssb_read32(struct ssb_device *dev, u16 offset)
 {
-	return dev->bus->ops->read32(dev, offset);
+	return dev->ops->read32(dev, offset);
 }
 static inline void ssb_write16(struct ssb_device *dev, u16 offset, u16 value)
 {
-	dev->bus->ops->write16(dev, offset, value);
+	dev->ops->write16(dev, offset, value);
 }
 static inline void ssb_write32(struct ssb_device *dev, u16 offset, u32 value)
 {
-	dev->bus->ops->write32(dev, offset, value);
+	dev->ops->write32(dev, offset, value);
 }
 
 
@@ -355,9 +366,11 @@ extern int ssb_dma_set_mask(struct ssb_device *ssb_dev, u64 mask);
 
 #ifdef CONFIG_SSB_PCIHOST
 /* PCI-host wrapper driver */
-struct pci_driver;
 extern int ssb_pcihost_register(struct pci_driver *driver);
-extern void ssb_pcihost_unregister(struct pci_driver *driver);
+static inline void ssb_pcihost_unregister(struct pci_driver *driver)
+{
+	pci_unregister_driver(driver);
+}
 #endif /* CONFIG_SSB_PCIHOST */
 
 

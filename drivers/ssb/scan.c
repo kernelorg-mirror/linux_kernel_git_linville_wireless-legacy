@@ -331,6 +331,7 @@ int ssb_bus_scan(struct ssb_bus *bus,
 		dev->id.vendor = (idhi & SSB_IDHIGH_VC) >> SSB_IDHIGH_VC_SHIFT;
 		dev->core_index = i;
 		dev->bus = bus;
+		dev->ops = bus->ops;
 
 		switch (bus->bustype) {
 		case SSB_BUSTYPE_PCI:

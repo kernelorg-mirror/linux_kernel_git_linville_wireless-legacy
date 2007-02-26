@@ -228,16 +228,6 @@ enum {
 #define BCM43xx_SHM_SC_LCFB		0x0018 /* Long frame transmit count threshold for rate fallback */
 
 
-/* MicrocodeFlagsBitfield (addr + lo-word values?)*/
-#define BCM43xx_UCODEFLAGS_OFFSET	0x005E//FIXME remove
-
-#define BCM43xx_UCODEFLAG_AUTODIV	0x0001
-#define BCM43xx_UCODEFLAG_UNKBGPHY	0x0002
-#define BCM43xx_UCODEFLAG_UNKBPHY	0x0004
-#define BCM43xx_UCODEFLAG_UNKGPHY	0x0020
-#define BCM43xx_UCODEFLAG_UNKPACTRL	0x0040
-#define BCM43xx_UCODEFLAG_JAPAN		0x0080
-
 /* Hardware Radio Enable masks */
 #define BCM43xx_MMIO_RADIO_HWENABLED_HI_MASK (1 << 16)
 #define BCM43xx_MMIO_RADIO_HWENABLED_LO_MASK (1 << 4)
