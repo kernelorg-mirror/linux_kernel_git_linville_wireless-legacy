@@ -322,10 +322,6 @@ static int zd_mac_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	struct ieee80211_tx_control *control_copy;
 	int r;
 
-	if (skb_headroom(skb) < dev->extra_tx_headroom &&
-	    pskb_expand_head(skb, dev->extra_tx_headroom, 0, GFP_ATOMIC))
-		return -1;
-
 	r = fill_ctrlset(mac, skb, control);
 	if (r)
 		return r;

@@ -1829,15 +1829,6 @@ static int adm8211_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	skb_pull(skb, hdrlen);
 	payload_len = skb->len;
 
-	if (skb_headroom(skb) < sizeof(struct adm8211_tx_hdr)) {
-		if (pskb_expand_head(skb, sizeof(struct adm8211_tx_hdr), 0, GFP_ATOMIC)) {
-			printk(KERN_DEBUG "%s: failed to allocate room for"
-			       " TX header\n", wiphy_name(dev->wiphy));
-			dev_kfree_skb(skb);
-			return 0;
-		}
-	}
-
 	txhdr = (struct adm8211_tx_hdr *) skb_push(skb, sizeof(*txhdr));
 	memset(txhdr, 0, sizeof(*txhdr));
 	memcpy(txhdr->da, ieee80211_get_DA(&hdr), ETH_ALEN);
