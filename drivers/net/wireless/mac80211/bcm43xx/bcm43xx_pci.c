@@ -27,7 +27,7 @@
 
 #include <linux/pci.h>
 #include <linux/ssb/ssb.h>
-
+#include "bcm43xx_pci.h"
 
 static const struct pci_device_id bcm43xx_pci_tbl[] = {
 	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4301) },
