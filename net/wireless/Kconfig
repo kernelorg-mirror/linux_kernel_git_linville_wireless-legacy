@@ -24,7 +24,7 @@ config NL80211
          This option turns on the new netlink interface
          (nl80211) support in cfg80211.
 
-         If =n, drivers using d80211 will be configured via
+         If =n, drivers using mac80211 will be configured via
          wireless extension support provided by that subsystem.
 
          If unsure, say Y.

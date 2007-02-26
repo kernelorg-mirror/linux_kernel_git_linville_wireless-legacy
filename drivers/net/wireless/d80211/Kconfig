@@ -1,6 +1,0 @@
-source "drivers/net/wireless/d80211/bcm43xx/Kconfig"
-source "drivers/net/wireless/d80211/rt2x00/Kconfig"
-source "drivers/net/wireless/d80211/adm8211/Kconfig"
-source "drivers/net/wireless/d80211/p54/Kconfig"
-source "drivers/net/wireless/d80211/zd1211rw/Kconfig"
-source "drivers/net/wireless/d80211/rtl818x/Kconfig"

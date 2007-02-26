@@ -44,5 +44,5 @@ obj-$(CONFIG_PCMCIA_WL3501)	+= wl3501_cs.o
 
 obj-$(CONFIG_USB_ZD1201)	+= zd1201.o
 
-# Drivers using Devicescape IEEE 802.11 stack (net/d80211)
-obj-y				+= d80211/
+# Drivers using Devicescape IEEE 802.11 stack (net/mac80211)
+obj-y				+= mac80211/
