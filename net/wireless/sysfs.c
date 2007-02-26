@@ -13,6 +13,7 @@
 #include <linux/netdevice.h>
 #include <linux/nl80211.h>
 #include <net/cfg80211.h>
+#include "sysfs.h"
 #include "core.h"
 
 static inline struct cfg80211_registered_device *dev_to_rdev(

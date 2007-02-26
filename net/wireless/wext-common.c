@@ -13,10 +13,11 @@
 #include <linux/module.h>
 #include <linux/wireless.h>
 #include <linux/types.h>
-#include <net/iw_handler.h>
 #include <linux/seq_file.h>
-#include <net/netlink.h>
 #include <linux/rtnetlink.h>
+#include <net/iw_handler.h>
+#include <net/netlink.h>
+#include <net/wireless.h>
 #include "wext.h"
 
 /* common data */
@@ -301,8 +302,7 @@ const struct iw_ioctl_description standard_event[] = {
 		.max_tokens	= sizeof(struct iw_pmkid_cand),
 	},
 };
-unsigned standard_event_num = (sizeof(standard_event) /
-					sizeof(struct iw_ioctl_description));
+static unsigned standard_event_num = ARRAY_SIZE(standard_event);
 
 /* Size (in bytes) of various events */
 const int event_type_size[] = {
