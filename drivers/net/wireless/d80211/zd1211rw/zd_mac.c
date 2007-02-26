@@ -123,9 +123,6 @@ static int zd_mac_open(struct ieee80211_hw *dev)
 	r = zd_chip_switch_radio_on(chip);
 	if (r < 0)
 		goto disable_int;
-	r = zd_chip_set_channel(chip, mac->requested_channel);
-	if (r < 0)
-		goto disable_radio;
 	r = zd_write_mac_addr(chip, mac->hwaddr);
 	if (r)
 		goto disable_radio;
@@ -625,7 +622,6 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 
 	mac->mode = IEEE80211_IF_TYPE_MGMT;
 	mac->hwaddr = dev->wiphy->perm_addr;
-	mac->requested_channel = 1;
 
 	memcpy(mac->channels, zd_channels, sizeof(zd_channels));
 	memcpy(mac->rates, zd_rates, sizeof(zd_rates));

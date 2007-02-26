@@ -133,7 +133,6 @@ struct zd_mac {
 	struct zd_mc_hash multicast_hash;
 	u8 regdomain;
 	u8 default_regdomain;
-	u8 requested_channel;
 	int mode;
 	int associated;
 	u8 *hwaddr;
