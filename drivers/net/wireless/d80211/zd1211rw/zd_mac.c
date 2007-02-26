@@ -128,7 +128,7 @@ static int zd_mac_open(struct ieee80211_hw *dev)
 		goto disable_radio;
 	r = zd_write_mac_addr(chip, mac->hwaddr);
 	if (r)
-		return r;
+		goto disable_radio;
 	r = zd_chip_enable_rx(chip);
 	if (r < 0)
 		goto disable_radio;
