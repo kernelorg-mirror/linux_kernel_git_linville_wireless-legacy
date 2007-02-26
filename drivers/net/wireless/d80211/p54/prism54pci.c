@@ -203,6 +203,7 @@ static int p54p_read_eeprom(struct ieee80211_hw *dev)
 	priv->ring_control->host_idx[1] = cpu_to_le32(1);
 
 	wmb();
+	mdelay(100);
 	P54P_WRITE(dev_int, cpu_to_le32(ISL38XX_DEV_INT_UPDATE));
 
 	wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ);
