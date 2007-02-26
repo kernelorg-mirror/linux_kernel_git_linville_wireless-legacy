@@ -2640,7 +2640,7 @@ ieee80211_get_rate(struct ieee80211_local *local, int phymode, int hw_rate)
 	return NULL;
 }
 
-void
+static void
 ieee80211_fill_frame_info(struct ieee80211_local *local,
 			  struct ieee80211_frame_info *fi,
 			  struct ieee80211_rx_status *status)
@@ -2747,7 +2747,7 @@ ieee80211_rx_mgmt(struct ieee80211_local *local, struct sk_buff *skb,
 	netif_rx(skb);
 }
 
-void
+static void
 ieee80211_rx_monitor(struct net_device *dev, struct sk_buff *skb,
 		     struct ieee80211_rx_status *status)
 {
@@ -3635,7 +3635,7 @@ static void ieee80211_rx_michael_mic_report(struct net_device *dev,
 
 	if ((rx->local->hw.flags & IEEE80211_HW_WEP_INCLUDE_IV) &&
 	    rx->sdata->type == IEEE80211_IF_TYPE_AP) {
-		int keyidx = ieee80211_wep_get_keyidx(rx->skb);
+		keyidx = ieee80211_wep_get_keyidx(rx->skb);
 		/* AP with Pairwise keys support should never receive Michael
 		 * MIC errors for non-zero keyidx because these are reserved
 		 * for group keys and only the AP is sending real multicast

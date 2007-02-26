@@ -2247,11 +2247,11 @@ static int ieee80211_sta_join_ibss(struct net_device *dev,
 
 		rates = 0;
 		for (i = 0; i < bss->supp_rates_len; i++) {
-			int rate = (bss->supp_rates[i] & 0x7f) * 5;
+			int bitrate = (bss->supp_rates[i] & 0x7f) * 5;
 			if (local->hw.conf.phymode == MODE_ATHEROS_TURBO)
-				rate *= 2;
+				bitrate *= 2;
 			for (j = 0; j < local->num_curr_rates; j++)
-				if (local->curr_rates[j].rate == rate)
+				if (local->curr_rates[j].rate == bitrate)
 					rates |= BIT(j);
 		}
 		ifsta->supp_rates_bits = rates;
