@@ -456,15 +456,6 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	struct ieee80211_tx_control *control_copy;
 	size_t padding, len;
 
-	if (skb_headroom(skb) < dev->extra_tx_headroom) {
-		if (pskb_expand_head(skb, sizeof(*hdr) + sizeof(*txhdr) + 4, 0, GFP_ATOMIC)) {
-			printk(KERN_DEBUG "%s: failed to allocate room for TX "
-			       "header\n", wiphy_name(dev->wiphy));
-			kfree_skb(skb);
-			return 0;
-		}
-	}
-
 	padding = (unsigned long)(skb->data - (sizeof(*hdr) + sizeof(*txhdr))) & 3;
 	len = skb->len;
 
