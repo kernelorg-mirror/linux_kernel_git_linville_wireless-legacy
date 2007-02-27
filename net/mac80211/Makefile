@@ -1,8 +1,8 @@
-obj-$(CONFIG_MAC80211) += 80211.o rc80211_simple.o
+obj-$(CONFIG_MAC80211) += mac80211.o rc80211_simple.o
 
-80211-objs-$(CONFIG_MAC80211_LEDS) += ieee80211_led.o
+mac80211-objs-$(CONFIG_MAC80211_LEDS) += ieee80211_led.o
 
-80211-objs := \
+mac80211-objs := \
 	ieee80211.o \
 	ieee80211_ioctl.o \
 	sta_info.o \
@@ -19,8 +19,8 @@ obj-$(CONFIG_MAC80211) += 80211.o rc80211_simple.o
 	aes_ccm.o \
 	wme.o \
 	ieee80211_cfg.o \
-	$(80211-objs-y)
+	$(mac80211-objs-y)
 
 ifeq ($(CONFIG_NET_SCHED),)
-  80211-objs += fifo_qdisc.o
+  mac80211-objs += fifo_qdisc.o
 endif
