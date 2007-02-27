@@ -66,9 +66,6 @@ struct wiphy;
  * All callbacks except where otherwise noted should return 0
  * on success or a negative error code.
  *
- * @list_interfaces: Call the one() function with the given data and the
- *                   ifindex for each interface belonging to the wiphy.
- *		     This callback is required.
  * @inject_packet: inject the given frame with the NL80211_FLAG_*
  *		   flags onto the given queue.
  *
@@ -118,10 +115,6 @@ struct wiphy;
  *		   is to be passed to that callback
  */
 struct cfg80211_ops {
-	int	(*list_interfaces)(struct wiphy *wiphy, void *data,
-				   int (*one)(void *data, int ifindex));
-
-
 	int	(*inject_packet)(struct wiphy *wiphy, void *frame, int framelen,
 				 u32 flags, int queue);
 

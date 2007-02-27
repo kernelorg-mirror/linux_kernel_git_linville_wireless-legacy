@@ -9,6 +9,7 @@
 
 #include <linux/netdevice.h>
 #include <linux/debugfs.h>
+#include <linux/list.h>
 #include <net/cfg80211.h>
 
 /**
@@ -48,6 +49,8 @@ struct wireless_dev {
 
 	/* private to the generic wireless code */
 	struct cfg80211_config pending_config;
+	struct list_head list;
+	struct net_device *netdev;
 };
 
 /**

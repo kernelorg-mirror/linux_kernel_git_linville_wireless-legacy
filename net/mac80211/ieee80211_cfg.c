@@ -24,23 +24,6 @@ static inline int rtnl_lock_local(struct ieee80211_local *local)
 }
 
 
-static int ieee80211_list_interfaces(struct wiphy *wiphy, void *data,
-				     int (*one)(void *data, int ifindex))
-{
-	struct ieee80211_local *local = wiphy_priv(wiphy);
-	struct ieee80211_sub_if_data *subif;
-	int err = 0;
-
-	spin_lock_bh(&local->sub_if_lock);
-	list_for_each_entry(subif, &local->sub_if_list, list) {
-		err = one(data, subif->dev->ifindex);
-		if (err)
-			break;
-	}
-	spin_unlock_bh(&local->sub_if_lock);
-	return err;
-}
-
 static int ieee80211_add_iface(struct wiphy *wiphy, char *name,
 			       unsigned int type)
 {
@@ -102,7 +85,6 @@ static int ieee80211_del_iface(struct wiphy *wiphy, int ifindex)
 }
 
 struct cfg80211_ops mac80211_config_ops = {
-	.list_interfaces = ieee80211_list_interfaces,
 	.add_virtual_intf = ieee80211_add_iface,
 	.del_virtual_intf = ieee80211_del_iface,
 };

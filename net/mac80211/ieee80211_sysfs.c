@@ -699,23 +699,15 @@ int ieee80211_sysfs_change_if_type(struct net_device *dev)
 
 int ieee80211_sysfs_add_netdevice(struct net_device *dev)
 {
-	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
 	int res;
 
-	res = sysfs_create_link(&dev->dev.kobj,
-				&local->hw.wiphy->dev.kobj,
-				"wiphy");
-	if (res)
-		goto err_out;
 	res = ieee80211_add_if_group(&dev->dev.kobj, dev);
 	if (res)
-		goto err_link;
+		goto err_fail_if_group;
 	res = ieee80211_key_kset_sysfs_register(IEEE80211_DEV_TO_SUB_IF(dev));
 	return res;
 
-err_link:
-	sysfs_remove_link(&dev->dev.kobj, "wiphy");
-err_out:
+err_fail_if_group:
 	return res;
 }
 
@@ -723,5 +715,4 @@ void ieee80211_sysfs_remove_netdevice(struct net_device *dev)
 {
 	ieee80211_key_kset_sysfs_unregister(IEEE80211_DEV_TO_SUB_IF(dev));
 	ieee80211_remove_if_group(&dev->dev.kobj, dev);
-	sysfs_remove_link(&dev->dev.kobj, "wiphy");
 }

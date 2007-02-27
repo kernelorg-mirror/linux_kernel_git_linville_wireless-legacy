@@ -197,31 +197,21 @@ static int nl80211_get_wiphys(struct sk_buff *skb, struct genl_info *info)
 	return -ENOBUFS;
 }
 
-struct add_cb_data {
-	int idx;
-	struct sk_buff *skb;
-};
-
-static int addifidx(void *data, int ifidx)
+static int addifidx(struct net_device *dev, struct sk_buff *skb, int *idx)
 {
-	struct add_cb_data *cb = data;
-	struct net_device *dev = dev_get_by_index(ifidx);
 	int err = -ENOBUFS;
 	struct nlattr *start;
 
-	/* not that this can happen, since the caller
-	 * should hold the device open... */
-	if (!dev)
-		return -ENODEV;
+	dev_hold(dev);
 
-	start = nla_nest_start(cb->skb, cb->idx++);
+	start = nla_nest_start(skb, *idx++);
 	if (!start)
 		goto nla_put_failure;
 
-	NLA_PUT_U32(cb->skb, NL80211_ATTR_IFINDEX, ifidx);
-	NLA_PUT_STRING(cb->skb, NL80211_ATTR_IFNAME, dev->name);
+	NLA_PUT_U32(skb, NL80211_ATTR_IFINDEX, dev->ifindex);
+	NLA_PUT_STRING(skb, NL80211_ATTR_IFNAME, dev->name);
 
-	nla_nest_end(cb->skb, start);
+	nla_nest_end(skb, start);
 	err = 0;
 
  nla_put_failure:
@@ -234,9 +224,9 @@ static int nl80211_get_intfs(struct sk_buff *skb, struct genl_info *info)
 	struct cfg80211_registered_device *drv;
 	struct sk_buff *msg;
 	void *hdr;
-	int err;
+	int err, array_idx;
 	struct nlattr *start;
-	struct add_cb_data cb;
+	struct wireless_dev *wdev;
 
 	drv = cfg80211_get_dev_from_info(info);
 	if (IS_ERR(drv))
@@ -257,12 +247,11 @@ static int nl80211_get_intfs(struct sk_buff *skb, struct genl_info *info)
 		goto msg_free;
 	}
 
-	cb.skb = msg;
-	cb.idx = 1;
-	err = drv->ops->list_interfaces(&drv->wiphy, &cb, addifidx);
-	if (err)
-		goto msg_free;
-
+	array_idx = 1;
+	list_for_each_entry(wdev, &drv->netdev_list, list) {
+		if (addifidx(wdev->netdev, msg, &array_idx))
+			goto msg_free;
+	}
 	nla_nest_end(msg, start);
 
 	genlmsg_end(msg, hdr);
@@ -717,6 +706,11 @@ static int nl80211_assoc_deauth(struct sk_buff *skb, struct genl_info *info)
 	dev_put(dev);
 	return err;
 }
+
+struct add_cb_data {
+	int idx;
+	struct sk_buff *skb;
+};
 
 static int add_bssid(void *data, u8 *bssid)
 {
