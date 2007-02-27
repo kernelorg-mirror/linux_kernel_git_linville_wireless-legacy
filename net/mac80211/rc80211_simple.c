@@ -33,11 +33,11 @@ MODULE_ALIAS("rc80211_default");
 static void rate_control_rate_inc(struct ieee80211_local *local,
 				  struct sta_info *sta)
 {
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	int i = sta->txrate;
 	int maxrate;
 
-        sdata = IEEE80211_DEV_TO_SUB_IF(sta->dev);
+	sdata = IEEE80211_DEV_TO_SUB_IF(sta->dev);
 	if (sdata->bss && sdata->bss->force_unicast_rateidx > -1) {
 		/* forced unicast rate - do not change STA rate */
 		return;
@@ -63,10 +63,10 @@ static void rate_control_rate_inc(struct ieee80211_local *local,
 static void rate_control_rate_dec(struct ieee80211_local *local,
 				  struct sta_info *sta)
 {
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	int i = sta->txrate;
 
-        sdata = IEEE80211_DEV_TO_SUB_IF(sta->dev);
+	sdata = IEEE80211_DEV_TO_SUB_IF(sta->dev);
 	if (sdata->bss && sdata->bss->force_unicast_rateidx > -1) {
 		/* forced unicast rate - do not change STA rate */
 		return;
@@ -110,13 +110,13 @@ struct global_rate_control {
 };
 
 struct sta_rate_control {
-        unsigned long last_rate_change;
-        u32 tx_num_failures;
-        u32 tx_num_xmit;
+	unsigned long last_rate_change;
+	u32 tx_num_failures;
+	u32 tx_num_xmit;
 
-        unsigned long avg_rate_update;
-        u32 tx_avg_rate_sum;
-        u32 tx_avg_rate_num;
+	unsigned long avg_rate_update;
+	u32 tx_avg_rate_sum;
+	u32 tx_avg_rate_num;
 };
 
 
@@ -129,10 +129,10 @@ static void rate_control_simple_tx_status(void *priv, struct net_device *dev,
 	struct sta_info *sta;
 	struct sta_rate_control *srctrl;
 
-        sta = sta_info_get(local, hdr->addr1);
+	sta = sta_info_get(local, hdr->addr1);
 
 	if (!sta)
-            return;
+	    return;
 
 	srctrl = sta->rate_ctrl_priv;
 	srctrl->tx_num_xmit++;

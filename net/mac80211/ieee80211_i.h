@@ -110,8 +110,8 @@ typedef enum {
 struct ieee80211_txrx_data {
 	struct sk_buff *skb;
 	struct net_device *dev;
-        struct ieee80211_local *local;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_local *local;
+	struct ieee80211_sub_if_data *sdata;
 	struct sta_info *sta;
 	u16 fc, ethertype;
 	struct ieee80211_key *key;
@@ -175,28 +175,28 @@ struct ieee80211_tx_stored_packet {
 };
 
 struct ieee80211_passive_scan {
-        unsigned int in_scan:1; /* this must be cleared before calling
+	unsigned int in_scan:1; /* this must be cleared before calling
 				 * netif_oper(WAKEUP) */
-        unsigned int our_mode_only:1; /* only scan our physical mode a/b/g/etc
+	unsigned int our_mode_only:1; /* only scan our physical mode a/b/g/etc
 				       */
-        int interval; /* time in seconds between scans */
-        int time; /* time in microseconds to scan for */
+	int interval; /* time in seconds between scans */
+	int time; /* time in microseconds to scan for */
 	int channel; /* channel to be scanned */
-        int tries;
+	int tries;
 
 	struct ieee80211_hw_mode *mode;
-        int chan_idx;
+	int chan_idx;
 
 	int freq;
-        int rx_packets;
-        int rx_beacon;
+	int rx_packets;
+	int rx_beacon;
 	int txrx_count;
 
-        struct timer_list timer;
+	struct timer_list timer;
 
-        struct sk_buff *skb; /* skb to transmit before changing channels,
+	struct sk_buff *skb; /* skb to transmit before changing channels,
 			      * maybe null for none */
-        struct ieee80211_tx_control tx_control;
+	struct ieee80211_tx_control tx_control;
 
 	unsigned int num_scans;
 };
@@ -229,12 +229,12 @@ struct ieee80211_if_ap {
 };
 
 struct ieee80211_if_wds {
-        u8 remote_addr[ETH_ALEN];
-        struct sta_info *sta;
+	u8 remote_addr[ETH_ALEN];
+	struct sta_info *sta;
 };
 
 struct ieee80211_if_vlan {
-        u8 id;
+	u8 id;
 };
 
 struct ieee80211_if_sta {
@@ -297,19 +297,19 @@ struct ieee80211_if_sta {
 
 
 struct ieee80211_sub_if_data {
-        struct list_head list;
-        unsigned int type;
+	struct list_head list;
+	unsigned int type;
 
-        struct wireless_dev wdev;
+	struct wireless_dev wdev;
 
-        struct net_device *dev;
-        struct ieee80211_local *local;
+	struct net_device *dev;
+	struct ieee80211_local *local;
 
 	int mc_count;
 	unsigned int allmulti:1;
 	unsigned int promisc:1;
 
-        struct net_device_stats stats;
+	struct net_device_stats stats;
 	int drop_unencrypted;
 	int eapol; /* 0 = process EAPOL frames as normal data frames,
 		    * 1 = send EAPOL frames through wlan#ap to hostapd
@@ -322,20 +322,20 @@ struct ieee80211_sub_if_data {
 	unsigned int fragment_next;
 
 #define NUM_DEFAULT_KEYS 4
-        struct ieee80211_key *keys[NUM_DEFAULT_KEYS];
-        struct ieee80211_key *default_key;
+	struct ieee80211_key *keys[NUM_DEFAULT_KEYS];
+	struct ieee80211_key *default_key;
 	struct kset key_kset;
 
 	struct ieee80211_if_ap *bss; /* BSS that this device belongs to */
 
-        union {
+	union {
 		struct ieee80211_if_ap ap;
-                struct ieee80211_if_wds wds;
-                struct ieee80211_if_vlan vlan;
-                struct ieee80211_if_sta sta;
-        } u;
-        int channel_use;
-        int channel_use_raw;
+		struct ieee80211_if_wds wds;
+		struct ieee80211_if_vlan vlan;
+		struct ieee80211_if_sta sta;
+	} u;
+	int channel_use;
+	int channel_use_raw;
 
 	struct attribute_group *sysfs_group;
 };
@@ -435,10 +435,10 @@ struct ieee80211_local {
 
 	ieee80211_rx_handler *rx_pre_handlers;
 	ieee80211_rx_handler *rx_handlers;
-        ieee80211_tx_handler *tx_handlers;
+	ieee80211_tx_handler *tx_handlers;
 
-        spinlock_t sub_if_lock; /* mutex for STA data structures */
-        struct list_head sub_if_list;
+	spinlock_t sub_if_lock; /* mutex for STA data structures */
+	struct list_head sub_if_list;
 	int sta_scanning;
 	int scan_channel_idx;
 	enum { SCAN_SET_CHANNEL, SCAN_SEND_PROBE } scan_state;
@@ -460,18 +460,18 @@ struct ieee80211_local {
 #ifdef CONFIG_HOSTAPD_WPA_TESTING
 	u32 wpa_trigger;
 #endif /* CONFIG_HOSTAPD_WPA_TESTING */
-        /* SNMP counters */
-        /* dot11CountersTable */
-        u32 dot11TransmittedFragmentCount;
-        u32 dot11MulticastTransmittedFrameCount;
-        u32 dot11FailedCount;
+	/* SNMP counters */
+	/* dot11CountersTable */
+	u32 dot11TransmittedFragmentCount;
+	u32 dot11MulticastTransmittedFrameCount;
+	u32 dot11FailedCount;
 	u32 dot11RetryCount;
 	u32 dot11MultipleRetryCount;
 	u32 dot11FrameDuplicateCount;
-        u32 dot11ReceivedFragmentCount;
-        u32 dot11MulticastReceivedFrameCount;
-        u32 dot11TransmittedFrameCount;
-        u32 dot11WEPUndecryptableCount;
+	u32 dot11ReceivedFragmentCount;
+	u32 dot11MulticastReceivedFrameCount;
+	u32 dot11TransmittedFrameCount;
+	u32 dot11WEPUndecryptableCount;
 
 #ifdef CONFIG_MAC80211_LEDS
 	int tx_led_counter, rx_led_counter;
@@ -481,8 +481,8 @@ struct ieee80211_local {
 
 	u32 channel_use;
 	u32 channel_use_raw;
-        u32 stat_time;
-        struct timer_list stat_timer;
+	u32 stat_time;
+	struct timer_list stat_timer;
 
 	struct work_struct sta_proc_add;
 

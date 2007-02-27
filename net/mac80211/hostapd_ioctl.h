@@ -67,10 +67,10 @@ enum {
 	PRISM2_PARAM_RADIO_ENABLED = 1010,
 	PRISM2_PARAM_ANTENNA_SEL = 1011,
 	PRISM2_PARAM_CALIB_INT = 1012,
-        PRISM2_PARAM_ANTENNA_MODE = 1013,
+	PRISM2_PARAM_ANTENNA_MODE = 1013,
 	PRISM2_PARAM_PRIVACY_INVOKED = 1014,
 	PRISM2_PARAM_BROADCAST_SSID = 1015,
-        PRISM2_PARAM_STAT_TIME = 1016,
+	PRISM2_PARAM_STAT_TIME = 1016,
 	PRISM2_PARAM_STA_ANTENNA_SEL = 1017,
 	PRISM2_PARAM_FORCE_UNICAST_RATE = 1018,
 	PRISM2_PARAM_RATE_CTRL_NUM_UP = 1019,
@@ -118,15 +118,15 @@ enum {
 
 	/* Instant802 additions */
 	PRISM2_HOSTAPD_SET_BEACON = 1001,
-        PRISM2_HOSTAPD_GET_HW_FEATURES = 1002,
-        PRISM2_HOSTAPD_SCAN = 1003,
+	PRISM2_HOSTAPD_GET_HW_FEATURES = 1002,
+	PRISM2_HOSTAPD_SCAN = 1003,
 	PRISM2_HOSTAPD_WPA_TRIGGER = 1004,
 	PRISM2_HOSTAPD_SET_RATE_SETS = 1005,
-        PRISM2_HOSTAPD_ADD_IF = 1006,
-        PRISM2_HOSTAPD_REMOVE_IF = 1007,
-        PRISM2_HOSTAPD_GET_DOT11COUNTERSTABLE = 1008,
-        PRISM2_HOSTAPD_GET_LOAD_STATS = 1009,
-        PRISM2_HOSTAPD_SET_STA_VLAN = 1010,
+	PRISM2_HOSTAPD_ADD_IF = 1006,
+	PRISM2_HOSTAPD_REMOVE_IF = 1007,
+	PRISM2_HOSTAPD_GET_DOT11COUNTERSTABLE = 1008,
+	PRISM2_HOSTAPD_GET_LOAD_STATS = 1009,
+	PRISM2_HOSTAPD_SET_STA_VLAN = 1010,
 	PRISM2_HOSTAPD_SET_GENERIC_INFO_ELEM = 1011,
 	PRISM2_HOSTAPD_SET_CHANNEL_FLAG = 1012,
 	PRISM2_HOSTAPD_SET_REGULATORY_DOMAIN = 1013,
@@ -194,8 +194,8 @@ struct prism2_hostapd_param {
 			u32 rx_bytes;
 			u32 tx_bytes;
 			u32 current_tx_rate; /* in 100 kbps */
-                        u32 channel_use;
-                        u32 flags;
+			u32 channel_use;
+			u32 flags;
 			u32 num_ps_buf_frames;
 			u32 tx_retry_failed;
 			u32 tx_retry_count;
@@ -230,15 +230,15 @@ struct prism2_hostapd_param {
 			u16 num_modes;
 			u16 flags;
 			u8 data[0] ALIGNED; /* num_modes * feature data */
-                } hw_features;
-                struct {
-                        u8  now;
-                        s8  our_mode_only;
-                        s16 last_rx;
-                        u16 channel;
-                        s16 interval; /* seconds */
-                        s32 listen;   /* microseconds */
-                } scan;
+		} hw_features;
+		struct {
+			u8  now;
+			s8  our_mode_only;
+			s16 last_rx;
+			u16 channel;
+			s16 interval; /* seconds */
+			s32 listen;   /* microseconds */
+		} scan;
 		struct {
 #define WPA_TRIGGER_FAIL_TX_MIC BIT(0)
 #define WPA_TRIGGER_FAIL_TX_ICV BIT(1)
@@ -254,35 +254,35 @@ struct prism2_hostapd_param {
 			u16 num_supported_rates;
 			u16 num_basic_rates;
 			u8 data[0] ALIGNED; /* num_supported_rates * u16 +
-				             * num_basic_rates * u16 */
-                } set_rate_sets;
-                struct {
+					     * num_basic_rates * u16 */
+		} set_rate_sets;
+		struct {
 			u8 type; /* WDS, VLAN, etc */
 			u8 name[IFNAMSIZ];
-                        u8 data[0] ALIGNED;
-                } if_info;
-                struct dot11_counters {
-                        u32 dot11TransmittedFragmentCount;
-                        u32 dot11MulticastTransmittedFrameCount;
-                        u32 dot11FailedCount;
-                        u32 dot11ReceivedFragmentCount;
-                        u32 dot11MulticastReceivedFrameCount;
-                        u32 dot11FCSErrorCount;
-                        u32 dot11TransmittedFrameCount;
-                        u32 dot11WEPUndecryptableCount;
+			u8 data[0] ALIGNED;
+		} if_info;
+		struct dot11_counters {
+			u32 dot11TransmittedFragmentCount;
+			u32 dot11MulticastTransmittedFrameCount;
+			u32 dot11FailedCount;
+			u32 dot11ReceivedFragmentCount;
+			u32 dot11MulticastReceivedFrameCount;
+			u32 dot11FCSErrorCount;
+			u32 dot11TransmittedFrameCount;
+			u32 dot11WEPUndecryptableCount;
 			u32 dot11ACKFailureCount;
 			u32 dot11RTSFailureCount;
 			u32 dot11RTSSuccessCount;
-                } dot11CountersTable;
+		} dot11CountersTable;
 		struct {
 #define LOAD_STATS_CLEAR BIT(1)
 			u32 flags;
 			u32 channel_use;
-                } get_load_stats;
-                struct {
-                        char vlan_name[IFNAMSIZ];
+		} get_load_stats;
+		struct {
+			char vlan_name[IFNAMSIZ];
 			int vlan_id;
-                } set_sta_vlan;
+		} set_sta_vlan;
 		struct {
 			u8 len;
 			u8 data[0] ALIGNED;
@@ -294,9 +294,9 @@ struct prism2_hostapd_param {
 			u8 power_level; /* regulatory limit in dBm */
 			u8 antenna_max;
 		} set_channel_flag;
-                struct {
-                        u32 rd;
-                } set_regulatory_domain;
+		struct {
+			u32 rd;
+		} set_regulatory_domain;
 		struct {
 			u32 queue;
 			s32 aifs;
@@ -417,15 +417,15 @@ enum {
 };
 
 struct hostapd_if_wds {
-        u8 remote_addr[ETH_ALEN];
+	u8 remote_addr[ETH_ALEN];
 };
 
 struct hostapd_if_vlan {
-        u8 id;
+	u8 id;
 };
 
 struct hostapd_if_bss {
-        u8 bssid[ETH_ALEN];
+	u8 bssid[ETH_ALEN];
 };
 
 struct hostapd_if_sta {

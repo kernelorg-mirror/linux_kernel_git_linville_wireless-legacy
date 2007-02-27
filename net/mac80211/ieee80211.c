@@ -445,7 +445,7 @@ ieee80211_tx_h_fragment(struct ieee80211_txrx_data *tx)
 	size_t hdrlen, per_fragm, num_fragm, payload_len, left;
 	struct sk_buff **frags, *first, *frag;
 	int i;
-        u8 *pos;
+	u8 *pos;
 	int frag_threshold = tx->local->fragmentation_threshold;
 
 	if (!tx->fragmented)
@@ -529,7 +529,7 @@ static int wep_encrypt_skb(struct ieee80211_txrx_data *tx, struct sk_buff *skb)
 			    NULL)
 				return -1;
 		}
-        }
+	}
 	return 0;
 }
 
@@ -557,7 +557,7 @@ ieee80211_tx_h_wep_encrypt(struct ieee80211_txrx_data *tx)
 	struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) tx->skb->data;
 	u16 fc;
 
-        fc = le16_to_cpu(hdr->frame_control);
+	fc = le16_to_cpu(hdr->frame_control);
 
 	if (!tx->key || tx->key->alg != ALG_WEP ||
 	    ((fc & IEEE80211_FCTL_FTYPE) != IEEE80211_FTYPE_DATA &&
@@ -577,10 +577,10 @@ ieee80211_tx_h_wep_encrypt(struct ieee80211_txrx_data *tx)
 	if (tx->u.tx.extra_frag) {
 		int i;
 		for (i = 0; i < tx->u.tx.num_extra_frag; i++) {
-                        if (wep_encrypt_skb(tx, tx->u.tx.extra_frag[i]) < 0) {
+			if (wep_encrypt_skb(tx, tx->u.tx.extra_frag[i]) < 0) {
 				I802_DEBUG_INC(tx->local->
 					       tx_handlers_drop_wep);
-                                return TXRX_DROP;
+				return TXRX_DROP;
 			}
 		}
 	}
@@ -740,7 +740,7 @@ static u16 ieee80211_duration(struct ieee80211_txrx_data *tx, int group_addr,
 	 * to closest integer */
 
 	dur = ieee80211_frame_duration(local, 10, rate, erp,
-                                       local->short_preamble);
+				       local->short_preamble);
 
 	if (next_frag_len) {
 		/* Frame is fragmented: duration increases with time needed to
@@ -752,7 +752,7 @@ static u16 ieee80211_duration(struct ieee80211_txrx_data *tx, int group_addr,
 						local->short_preamble);
 	}
 
-        return dur;
+	return dur;
 }
 
 
@@ -832,7 +832,7 @@ ieee80211_tx_h_misc(struct ieee80211_txrx_data *tx)
 					tx->u.tx.extra_frag[i]->len;
 			}
 		}
-        }
+	}
 	tx->local->scan.txrx_count++;
 
 	return TXRX_CONTINUE;
@@ -967,9 +967,9 @@ ieee80211_tx_h_multicast_ps_buf(struct ieee80211_txrx_data *tx)
 			dev_kfree_skb(skb_dequeue(&tx->sdata->bss->ps_bc_buf));
 		} else
 			tx->local->total_ps_buffered++;
-                skb_queue_tail(&tx->sdata->bss->ps_bc_buf, tx->skb);
+		skb_queue_tail(&tx->sdata->bss->ps_bc_buf, tx->skb);
 		return TXRX_QUEUED;
-        }
+	}
 
 	return TXRX_CONTINUE;
 }
@@ -1016,7 +1016,7 @@ ieee80211_tx_h_unicast_ps_buf(struct ieee80211_txrx_data *tx)
 		}
 		pkt_data = (struct ieee80211_tx_packet_data *)tx->skb->cb;
 		pkt_data->jiffies = jiffies;
-                skb_queue_tail(&sta->ps_tx_buf, tx->skb);
+		skb_queue_tail(&sta->ps_tx_buf, tx->skb);
 		return TXRX_QUEUED;
 	}
 #ifdef CONFIG_MAC80211_VERBOSE_PS_DEBUG
@@ -1062,9 +1062,9 @@ __ieee80211_tx_prepare(struct ieee80211_txrx_data *tx,
 	tx->sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	tx->sta = sta_info_get(local, hdr->addr1);
 	tx->fc = le16_to_cpu(hdr->frame_control);
-        control->power_level = local->hw.conf.power_level;
+	control->power_level = local->hw.conf.power_level;
 	tx->u.tx.control = control;
-        tx->u.tx.unicast = !is_multicast_ether_addr(hdr->addr1);
+	tx->u.tx.unicast = !is_multicast_ether_addr(hdr->addr1);
 	if (is_multicast_ether_addr(hdr->addr1))
 		control->flags |= IEEE80211_TXCTL_NO_ACK;
 	else
@@ -1197,7 +1197,7 @@ static int ieee80211_tx(struct net_device *dev, struct sk_buff *skb,
 	ieee80211_tx_handler *handler;
 	struct ieee80211_txrx_data tx;
 	ieee80211_txrx_result res = TXRX_DROP;
-        int ret, i;
+	int ret, i;
 
 	WARN_ON(__ieee80211_queue_pending(local, control->queue));
 
@@ -1292,7 +1292,7 @@ retry:
 	for (i = 0; i < tx.u.tx.num_extra_frag; i++)
 		if (tx.u.tx.extra_frag[i])
 			dev_kfree_skb(tx.u.tx.extra_frag[i]);
-        kfree(tx.u.tx.extra_frag);
+	kfree(tx.u.tx.extra_frag);
 	return 0;
 }
 
@@ -1406,7 +1406,7 @@ static int ieee80211_master_start_xmit(struct sk_buff *skb,
 			   control.type == IEEE80211_IF_TYPE_MGMT);
 	dev_put(odev);
 
-        return ret;
+	return ret;
 }
 
 
@@ -1430,16 +1430,16 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
 	struct ieee80211_tx_packet_data *pkt_data;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	int ret = 1, head_need;
 	u16 ethertype, hdrlen, fc;
 	struct ieee80211_hdr hdr;
 	const u8 *encaps_data;
-        int encaps_len, skip_header_bytes;
+	int encaps_len, skip_header_bytes;
 	int nh_pos, h_pos, no_encrypt = 0;
 	struct sta_info *sta;
 
-        sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	if (unlikely(skb->len < ETH_HLEN)) {
 		printk(KERN_DEBUG "%s: short skb (len=%d)\n",
 		       dev->name, skb->len);
@@ -1463,16 +1463,16 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 		memcpy(hdr.addr1, skb->data, ETH_ALEN);
 		memcpy(hdr.addr2, dev->dev_addr, ETH_ALEN);
 		memcpy(hdr.addr3, skb->data + ETH_ALEN, ETH_ALEN);
-                hdrlen = 24;
-        } else if (sdata->type == IEEE80211_IF_TYPE_WDS) {
+		hdrlen = 24;
+	} else if (sdata->type == IEEE80211_IF_TYPE_WDS) {
 		fc |= IEEE80211_FCTL_FROMDS | IEEE80211_FCTL_TODS;
 		/* RA TA DA SA */
-                memcpy(hdr.addr1, sdata->u.wds.remote_addr, ETH_ALEN);
-                memcpy(hdr.addr2, dev->dev_addr, ETH_ALEN);
-                memcpy(hdr.addr3, skb->data, ETH_ALEN);
-                memcpy(hdr.addr4, skb->data + ETH_ALEN, ETH_ALEN);
-                hdrlen = 30;
-        } else if (sdata->type == IEEE80211_IF_TYPE_STA) {
+		memcpy(hdr.addr1, sdata->u.wds.remote_addr, ETH_ALEN);
+		memcpy(hdr.addr2, dev->dev_addr, ETH_ALEN);
+		memcpy(hdr.addr3, skb->data, ETH_ALEN);
+		memcpy(hdr.addr4, skb->data + ETH_ALEN, ETH_ALEN);
+		hdrlen = 30;
+	} else if (sdata->type == IEEE80211_IF_TYPE_STA) {
 		fc |= IEEE80211_FCTL_TODS;
 		/* BSSID SA DA */
 		memcpy(hdr.addr1, sdata->u.sta.bssid, ETH_ALEN);
@@ -1485,10 +1485,10 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 		memcpy(hdr.addr2, skb->data + ETH_ALEN, ETH_ALEN);
 		memcpy(hdr.addr3, sdata->u.sta.bssid, ETH_ALEN);
 		hdrlen = 24;
-        } else {
-                ret = 0;
-                goto fail;
-        }
+	} else {
+		ret = 0;
+		goto fail;
+	}
 
 	/* receiver is QoS enabled, use a QoS type frame */
 	sta = sta_info_get(local, hdr.addr1);
@@ -1595,7 +1595,7 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 
  fail:
 	if (!ret)
-                dev_kfree_skb(skb);
+		dev_kfree_skb(skb);
 
 	return ret;
 }
@@ -1634,7 +1634,7 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
 	memset(pkt_data, 0, sizeof(struct ieee80211_tx_packet_data));
-        pkt_data->ifindex = sdata->dev->ifindex;
+	pkt_data->ifindex = sdata->dev->ifindex;
 	pkt_data->mgmt_iface = (sdata->type == IEEE80211_IF_TYPE_MGMT);
 
 	skb->priority = 20; /* use hardcoded priority for mgmt TX queue */
@@ -1653,9 +1653,9 @@ ieee80211_mgmt_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	pkt_data->do_not_encrypt = !(fc & IEEE80211_FCTL_PROTECTED);
 
 	sdata->stats.tx_packets++;
-        sdata->stats.tx_bytes += skb->len;
+	sdata->stats.tx_bytes += skb->len;
 
-        dev_queue_xmit(skb);
+	dev_queue_xmit(skb);
 
 	return 0;
 }
@@ -2110,7 +2110,7 @@ static int ieee80211_set_mac_address(struct net_device *dev, void *addr)
 static void ieee80211_set_multicast_list(struct net_device *dev)
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
-        struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	unsigned short flags;
 
 	if (((dev->flags & IFF_ALLMULTI) != 0) ^ (sdata->allmulti != 0)) {
@@ -2350,7 +2350,7 @@ static int ieee80211_open(struct net_device *dev)
 			return -ENOBUFS;
 	}
 
-        if (local->open_count == 0) {
+	if (local->open_count == 0) {
 		res = 0;
 		if (local->ops->open)
 			res = local->ops->open(local_to_hw(local));
@@ -2375,7 +2375,7 @@ static int ieee80211_open(struct net_device *dev)
 		}
 		ieee80211_init_scan(local);
 	}
-        local->open_count++;
+	local->open_count++;
 
 	if (sdata->type == IEEE80211_IF_TYPE_MNTR)
 		local->monitors++;
@@ -2403,20 +2403,20 @@ static int ieee80211_stop(struct net_device *dev)
 		return 0;
 	}
 
-        netif_stop_queue(dev);
+	netif_stop_queue(dev);
 
 	if (sdata->type == IEEE80211_IF_TYPE_MNTR)
 		local->monitors--;
 
 	local->open_count--;
-        if (local->open_count == 0) {
+	if (local->open_count == 0) {
 		ieee80211_stop_scan(local);
 		dev_close(local->mdev);
 		if (local->apdev)
 			dev_close(local->apdev);
 		if (local->ops->stop)
 			local->ops->stop(local_to_hw(local));
-        }
+	}
 	if (local->ops->remove_interface) {
 		struct ieee80211_if_init_conf conf;
 
@@ -2451,13 +2451,13 @@ ieee80211_rx_h_data(struct ieee80211_txrx_data *rx)
 {
 	struct net_device *dev = rx->dev;
 	struct ieee80211_local *local = rx->local;
-        struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) rx->skb->data;
+	struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) rx->skb->data;
 	u16 fc, hdrlen, ethertype;
 	u8 *payload;
 	u8 dst[ETH_ALEN];
 	u8 src[ETH_ALEN];
-        struct sk_buff *skb = rx->skb, *skb2;
-        struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	struct sk_buff *skb = rx->skb, *skb2;
+	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	fc = rx->fc;
 	if (unlikely((fc & IEEE80211_FCTL_FTYPE) != IEEE80211_FTYPE_DATA))
@@ -2564,11 +2564,11 @@ ieee80211_rx_h_data(struct ieee80211_txrx_data *rx)
 		ehdr = (struct ethhdr *) skb_push(skb, sizeof(struct ethhdr));
 		memcpy(ehdr->h_dest, dst, ETH_ALEN);
 		memcpy(ehdr->h_source, src, ETH_ALEN);
-                ehdr->h_proto = len;
+		ehdr->h_proto = len;
 	}
 	skb->dev = dev;
 
-        skb2 = NULL;
+	skb2 = NULL;
 
 	sdata->stats.rx_packets++;
 	sdata->stats.rx_bytes += skb->len;
@@ -2584,15 +2584,15 @@ ieee80211_rx_h_data(struct ieee80211_txrx_data *rx)
 				       "multicast frame\n", dev->name);
 		} else {
 			struct sta_info *dsta;
-                        dsta = sta_info_get(local, skb->data);
+			dsta = sta_info_get(local, skb->data);
 			if (dsta && !dsta->dev) {
-                                printk(KERN_DEBUG "Station with null dev "
+				printk(KERN_DEBUG "Station with null dev "
 				       "structure!\n");
-                        } else if (dsta && dsta->dev == dev) {
+			} else if (dsta && dsta->dev == dev) {
 				/* Destination station is associated to this
 				 * AP, so send the frame directly to it and
 				 * do not pass the frame to local net stack.
-                                 */
+				 */
 				skb2 = skb;
 				skb = NULL;
 			}
@@ -2613,7 +2613,7 @@ ieee80211_rx_h_data(struct ieee80211_txrx_data *rx)
 		skb2->protocol = __constant_htons(ETH_P_802_3);
 		skb2->mac.raw = skb2->nh.raw = skb2->data;
 		dev_queue_xmit(skb2);
-        }
+	}
 
 	return TXRX_QUEUED;
 }
@@ -2645,8 +2645,8 @@ ieee80211_fill_frame_info(struct ieee80211_local *local,
 			  struct ieee80211_frame_info *fi,
 			  struct ieee80211_rx_status *status)
 {
-        if (status) {
-                struct timespec ts;
+	if (status) {
+		struct timespec ts;
 		struct ieee80211_rate *rate;
 
 		jiffies_to_timespec(jiffies, &ts);
@@ -2654,24 +2654,24 @@ ieee80211_fill_frame_info(struct ieee80211_local *local,
 					   ts.tv_nsec / 1000);
 		fi->mactime = cpu_to_be64(status->mactime);
 		switch (status->phymode) {
-                case MODE_IEEE80211A:
-                        fi->phytype = htonl(ieee80211_phytype_ofdm_dot11_a);
-                        break;
-                case MODE_IEEE80211B:
-                        fi->phytype = htonl(ieee80211_phytype_dsss_dot11_b);
-                        break;
-                case MODE_IEEE80211G:
-                        fi->phytype = htonl(ieee80211_phytype_pbcc_dot11_g);
-                        break;
-                case MODE_ATHEROS_TURBO:
+		case MODE_IEEE80211A:
+			fi->phytype = htonl(ieee80211_phytype_ofdm_dot11_a);
+			break;
+		case MODE_IEEE80211B:
+			fi->phytype = htonl(ieee80211_phytype_dsss_dot11_b);
+			break;
+		case MODE_IEEE80211G:
+			fi->phytype = htonl(ieee80211_phytype_pbcc_dot11_g);
+			break;
+		case MODE_ATHEROS_TURBO:
 			fi->phytype =
 				htonl(ieee80211_phytype_dsss_dot11_turbo);
-                        break;
-                default:
-                        fi->phytype = 0xAAAAAAAA;
 			break;
-                }
-                fi->channel = htonl(status->channel);
+		default:
+			fi->phytype = 0xAAAAAAAA;
+			break;
+		}
+		fi->channel = htonl(status->channel);
 		rate = ieee80211_get_rate(local, status->phymode,
 					  status->rate);
 		if (rate) {
@@ -2688,12 +2688,12 @@ ieee80211_fill_frame_info(struct ieee80211_local *local,
 			fi->preamble = htonl(0);
 		}
 
-                fi->antenna = htonl(status->antenna);
-                fi->priority = 0xffffffff; /* no clue */
-                fi->ssi_type = htonl(ieee80211_ssi_raw);
-                fi->ssi_signal = htonl(status->ssi);
-                fi->ssi_noise = 0x00000000;
-                fi->encoding = 0;
+		fi->antenna = htonl(status->antenna);
+		fi->priority = 0xffffffff; /* no clue */
+		fi->ssi_type = htonl(ieee80211_ssi_raw);
+		fi->ssi_signal = htonl(status->ssi);
+		fi->ssi_noise = 0x00000000;
+		fi->encoding = 0;
 	} else {
 		/* clear everything because we really don't know.
 		 * the msg_type field isn't present on monitor frames
@@ -2702,8 +2702,8 @@ ieee80211_fill_frame_info(struct ieee80211_local *local,
 		 * anyway */
 		memset(fi, 0, sizeof(*fi) - sizeof(fi->msg_type));
 
-                fi->ssi_type = htonl(ieee80211_ssi_none);
-        }
+		fi->ssi_type = htonl(ieee80211_ssi_none);
+	}
 	fi->version = htonl(IEEE80211_FI_VERSION);
 	fi->length = cpu_to_be32(sizeof(*fi) - sizeof(fi->msg_type));
 }
@@ -2727,7 +2727,7 @@ ieee80211_rx_mgmt(struct ieee80211_local *local, struct sk_buff *skb,
 		I802_DEBUG_INC(local->rx_expand_skb_head);
 		if (pskb_expand_head(skb, hlen, 0, GFP_ATOMIC)) {
 			dev_kfree_skb(skb);
-                        return;
+			return;
 		}
 	}
 
@@ -2765,7 +2765,7 @@ ieee80211_rx_monitor(struct net_device *dev, struct sk_buff *skb,
 		I802_DEBUG_INC(local->rx_expand_skb_head);
 		if (pskb_expand_head(skb, hlen, 0, GFP_ATOMIC)) {
 			dev_kfree_skb(skb);
-                        return;
+			return;
 		}
 	}
 
@@ -2967,7 +2967,7 @@ ieee80211_rx_h_ps_poll(struct ieee80211_txrx_data *rx)
 
 	/* Free PS Poll skb here instead of returning TXRX_DROP that would
 	 * count as an dropped frame. */
-        dev_kfree_skb(rx->skb);
+	dev_kfree_skb(rx->skb);
 
 	return TXRX_QUEUED;
 }
@@ -2978,7 +2978,7 @@ ieee80211_reassemble_add(struct ieee80211_sub_if_data *sdata,
 			 unsigned int frag, unsigned int seq, int rx_queue,
 			 struct sk_buff **skb)
 {
-        struct ieee80211_fragment_entry *entry;
+	struct ieee80211_fragment_entry *entry;
 	int idx;
 
 	idx = sdata->fragment_next;
@@ -3006,7 +3006,7 @@ ieee80211_reassemble_add(struct ieee80211_sub_if_data *sdata,
 	entry->first_frag_time = jiffies;
 	entry->seq = seq;
 	entry->rx_queue = rx_queue;
-        entry->last_frag = frag;
+	entry->last_frag = frag;
 	entry->ccmp = 0;
 	entry->extra_len = 0;
 
@@ -3020,7 +3020,7 @@ ieee80211_reassemble_find(struct ieee80211_sub_if_data *sdata,
 			  int rx_queue, struct ieee80211_hdr *hdr)
 {
 	struct ieee80211_fragment_entry *entry;
-        int i, idx;
+	int i, idx;
 
 	idx = sdata->fragment_next;
 	for (i = 0; i < IEEE80211_FRAGMENT_MAX; i++) {
@@ -3050,7 +3050,7 @@ ieee80211_reassemble_find(struct ieee80211_sub_if_data *sdata,
 			continue;
 		}
 		return entry;
-        }
+	}
 
 	return NULL;
 }
@@ -3161,7 +3161,7 @@ ieee80211_rx_h_defragment(struct ieee80211_txrx_data *rx)
 		rx->sta->rx_packets++;
 	if (is_multicast_ether_addr(hdr->addr1))
 		rx->local->dot11MulticastReceivedFrameCount++;
-        else
+	else
 		ieee80211_led_rx(rx->local);
 	return TXRX_CONTINUE;
 }
@@ -3258,7 +3258,7 @@ ieee80211_rx_h_check(struct ieee80211_txrx_data *rx)
 
 	if (rx->sta && rx->sta->key && always_sta_key) {
 		rx->key = rx->sta->key;
-        } else {
+	} else {
 		if (rx->sta && rx->sta->key)
 			rx->key = rx->sta->key;
 		else
@@ -3290,7 +3290,7 @@ ieee80211_rx_h_check(struct ieee80211_txrx_data *rx)
 				return TXRX_QUEUED;
 			}
 		}
-        }
+	}
 
 	if (rx->fc & IEEE80211_FCTL_PROTECTED && rx->key && rx->u.rx.ra_match) {
 		rx->key->tx_rx_count++;
@@ -3439,7 +3439,7 @@ ieee80211_rx_h_802_1x_pae(struct ieee80211_txrx_data *rx)
 		if (!rx->local->apdev)
 			return TXRX_DROP;
 		ieee80211_rx_mgmt(rx->local, rx->skb, rx->u.rx.status,
-                                  ieee80211_msg_normal);
+				  ieee80211_msg_normal);
 		return TXRX_QUEUED;
 	}
 
@@ -3487,7 +3487,7 @@ ieee80211_rx_h_drop_unencrypted(struct ieee80211_txrx_data *rx)
 static ieee80211_txrx_result
 ieee80211_rx_h_mgmt(struct ieee80211_txrx_data *rx)
 {
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 
 	if (!rx->u.rx.ra_match)
 		return TXRX_DROP;
@@ -3512,7 +3512,7 @@ static ieee80211_txrx_result
 ieee80211_rx_h_passive_scan(struct ieee80211_txrx_data *rx)
 {
 	struct ieee80211_local *local = rx->local;
-        struct sk_buff *skb = rx->skb;
+	struct sk_buff *skb = rx->skb;
 
 	if (unlikely(local->sta_scanning != 0)) {
 		ieee80211_sta_rx_scan(rx->dev, skb, rx->u.rx.status);
@@ -3521,15 +3521,15 @@ ieee80211_rx_h_passive_scan(struct ieee80211_txrx_data *rx)
 
 	if ((rx->fc & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_DATA)
 		local->scan.txrx_count++;
-        if (unlikely(local->scan.in_scan != 0 &&
+	if (unlikely(local->scan.in_scan != 0 &&
 		     rx->u.rx.status->freq == local->scan.freq)) {
-                struct ieee80211_hdr *hdr;
-                u16 fc;
+		struct ieee80211_hdr *hdr;
+		u16 fc;
 
-                local->scan.rx_packets++;
+		local->scan.rx_packets++;
 
-                hdr = (struct ieee80211_hdr *) skb->data;
-                fc = le16_to_cpu(hdr->frame_control);
+		hdr = (struct ieee80211_hdr *) skb->data;
+		fc = le16_to_cpu(hdr->frame_control);
 
 		if ((fc & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_MGMT &&
 		    (fc & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_BEACON &&
@@ -3545,13 +3545,13 @@ ieee80211_rx_h_passive_scan(struct ieee80211_txrx_data *rx)
 				return TXRX_DROP;
 			ieee80211_rx_mgmt(rx->local, rx->skb,
 					  rx->u.rx.status,
-                                          ieee80211_msg_passive_scan);
-                        return TXRX_QUEUED;
-                } else {
+					  ieee80211_msg_passive_scan);
+			return TXRX_QUEUED;
+		} else {
 			I802_DEBUG_INC(local->rx_handlers_drop_passive_scan);
-                        return TXRX_DROP;
-                }
-        }
+			return TXRX_DROP;
+		}
+	}
 
 	if (unlikely(rx->u.rx.in_scan)) {
 		/* scanning finished during invoking of handlers */
@@ -3559,7 +3559,7 @@ ieee80211_rx_h_passive_scan(struct ieee80211_txrx_data *rx)
 		return TXRX_DROP;
 	}
 
-        return TXRX_CONTINUE;
+	return TXRX_CONTINUE;
 }
 
 
@@ -3696,7 +3696,7 @@ static inline ieee80211_txrx_result __ieee80211_invoke_rx_handlers(
 				struct sta_info *sta)
 {
 	ieee80211_rx_handler *handler;
-        ieee80211_txrx_result res = TXRX_DROP;
+	ieee80211_txrx_result res = TXRX_DROP;
 
 	for (handler = handlers; *handler != NULL; handler++) {
 		res = (*handler)(rx);
@@ -3765,10 +3765,10 @@ void __ieee80211_rx(struct ieee80211_hw *hw, struct sk_buff *skb,
 		rx.sdata = IEEE80211_DEV_TO_SUB_IF(rx.dev);
 	}
 
-        if ((status->flag & RX_FLAG_MMIC_ERROR)) {
+	if ((status->flag & RX_FLAG_MMIC_ERROR)) {
 		ieee80211_rx_michael_mic_report(local->mdev, hdr, sta, &rx);
 		goto end;
-        }
+	}
 
 	if (unlikely(local->sta_scanning || local->scan.in_scan))
 		rx.u.rx.in_scan = 1;
@@ -3892,7 +3892,7 @@ EXPORT_SYMBOL(__ieee80211_rx);
 static ieee80211_txrx_result
 ieee80211_tx_h_load_stats(struct ieee80211_txrx_data *tx)
 {
-        struct ieee80211_local *local = tx->local;
+	struct ieee80211_local *local = tx->local;
 	struct sk_buff *skb = tx->skb;
 	struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) skb->data;
 	u32 load = 0, hdrtime;
@@ -3908,7 +3908,7 @@ ieee80211_tx_h_load_stats(struct ieee80211_txrx_data *tx)
 
 	if (local->hw.conf.phymode == MODE_IEEE80211A ||
 	    local->hw.conf.phymode == MODE_ATHEROS_TURBO ||
-            local->hw.conf.phymode == MODE_ATHEROS_TURBOG ||
+	    local->hw.conf.phymode == MODE_ATHEROS_TURBOG ||
 	    (local->hw.conf.phymode == MODE_IEEE80211G &&
 	     tx->u.tx.rate->flags & IEEE80211_RATE_ERP))
 		hdrtime = CHAN_UTIL_HDR_SHORT;
@@ -3936,11 +3936,11 @@ ieee80211_tx_h_load_stats(struct ieee80211_txrx_data *tx)
 	}
 
 	/* Divide channel_use by 8 to avoid wrapping around the counter */
-        load >>= CHAN_UTIL_SHIFT;
-        local->channel_use_raw += load;
+	load >>= CHAN_UTIL_SHIFT;
+	local->channel_use_raw += load;
 	if (tx->sta)
 		tx->sta->channel_use_raw += load;
-        tx->sdata->channel_use_raw += load;
+	tx->sdata->channel_use_raw += load;
 
 	return TXRX_CONTINUE;
 }
@@ -3949,7 +3949,7 @@ ieee80211_tx_h_load_stats(struct ieee80211_txrx_data *tx)
 static ieee80211_txrx_result
 ieee80211_rx_h_load_stats(struct ieee80211_txrx_data *rx)
 {
-        struct ieee80211_local *local = rx->local;
+	struct ieee80211_local *local = rx->local;
 	struct sk_buff *skb = rx->skb;
 	struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) skb->data;
 	u32 load = 0, hdrtime;
@@ -3974,7 +3974,7 @@ ieee80211_rx_h_load_stats(struct ieee80211_txrx_data *rx)
 
 	if (local->hw.conf.phymode == MODE_IEEE80211A ||
 	    local->hw.conf.phymode == MODE_ATHEROS_TURBO ||
-            local->hw.conf.phymode == MODE_ATHEROS_TURBOG ||
+	    local->hw.conf.phymode == MODE_ATHEROS_TURBOG ||
 	    (local->hw.conf.phymode == MODE_IEEE80211G &&
 	     rate->flags & IEEE80211_RATE_ERP))
 		hdrtime = CHAN_UTIL_HDR_SHORT;
@@ -3988,8 +3988,8 @@ ieee80211_rx_h_load_stats(struct ieee80211_txrx_data *rx)
 	load += skb->len * rate->rate_inv;
 
 	/* Divide channel_use by 8 to avoid wrapping around the counter */
-        load >>= CHAN_UTIL_SHIFT;
-        local->channel_use_raw += load;
+	load >>= CHAN_UTIL_SHIFT;
+	local->channel_use_raw += load;
 	if (rx->sta)
 		rx->sta->channel_use_raw += load;
 	rx->u.rx.load = load;
@@ -4024,9 +4024,9 @@ static void ieee80211_stat_refresh(unsigned long data)
 
 	/* go through all subinterfaces */
 	list_for_each_entry(sdata, &local->sub_if_list, list) {
-                sdata->channel_use = (sdata->channel_use_raw /
+		sdata->channel_use = (sdata->channel_use_raw /
 				      local->stat_time) / CHAN_UTIL_PER_10MS;
-                sdata->channel_use_raw = 0;
+		sdata->channel_use_raw = 0;
 	}
 
 	/* hardware interface */
@@ -4094,20 +4094,20 @@ void ieee80211_tx_status_irqsafe(struct ieee80211_hw *hw,
 		tmp--;
 		I802_DEBUG_INC(local->tx_status_drop);
 	}
-        tasklet_schedule(&local->tasklet);
+	tasklet_schedule(&local->tasklet);
 }
 EXPORT_SYMBOL(ieee80211_tx_status_irqsafe);
 
 static void ieee80211_tasklet_handler(unsigned long data)
 {
-        struct ieee80211_local *local = (struct ieee80211_local *) data;
-        struct sk_buff *skb;
+	struct ieee80211_local *local = (struct ieee80211_local *) data;
+	struct sk_buff *skb;
 	struct ieee80211_rx_status rx_status;
 	struct ieee80211_tx_status *tx_status;
 
 	while ((skb = skb_dequeue(&local->skb_queue)) ||
 	       (skb = skb_dequeue(&local->skb_queue_unreliable))) {
-                switch (skb->pkt_type) {
+		switch (skb->pkt_type) {
 		case ieee80211_rx_msg:
 			/* status is in skb->cb */
 			memcpy(&rx_status, skb->cb, sizeof(rx_status));
@@ -4129,8 +4129,8 @@ static void ieee80211_tasklet_handler(unsigned long data)
 			       local->mdev->name, skb->pkt_type);
 			dev_kfree_skb(skb);
 			break;
-                }
-        }
+		}
+	}
 }
 
 
@@ -4201,13 +4201,13 @@ void ieee80211_tx_status(struct ieee80211_hw *hw, struct sk_buff *skb,
 			 struct ieee80211_tx_status *status)
 {
 	struct sk_buff *skb2;
-        struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) skb->data;
+	struct ieee80211_hdr *hdr = (struct ieee80211_hdr *) skb->data;
 	struct ieee80211_local *local = hw_to_local(hw);
 	u16 frag, type;
 	u32 msg_type;
 
 	if (!status) {
-                printk(KERN_ERR
+		printk(KERN_ERR
 		       "%s: ieee80211_tx_status called with NULL status\n",
 		       local->mdev->name);
 		dev_kfree_skb(skb);
@@ -4284,7 +4284,7 @@ void ieee80211_tx_status(struct ieee80211_hw *hw, struct sk_buff *skb,
 
 	ieee80211_led_tx(local, 0);
 
-        /* SNMP counters
+	/* SNMP counters
 	 * Fragments are passed to low-level drivers as separate skbs, so these
 	 * are actually fragments, not frames. Update frame counters only for
 	 * the first fragment of the frame. */
@@ -4292,7 +4292,7 @@ void ieee80211_tx_status(struct ieee80211_hw *hw, struct sk_buff *skb,
 	frag = le16_to_cpu(hdr->seq_ctrl) & IEEE80211_SCTL_FRAG;
 	type = le16_to_cpu(hdr->frame_control) & IEEE80211_FCTL_FTYPE;
 
-        if (status->flags & IEEE80211_TX_STATUS_ACK) {
+	if (status->flags & IEEE80211_TX_STATUS_ACK) {
 		if (frag == 0) {
 			local->dot11TransmittedFrameCount++;
 			if (is_multicast_ether_addr(hdr->addr1))
@@ -4311,13 +4311,13 @@ void ieee80211_tx_status(struct ieee80211_hw *hw, struct sk_buff *skb,
 		    type == IEEE80211_FTYPE_DATA ||
 		    type == IEEE80211_FTYPE_MGMT)
 			local->dot11TransmittedFragmentCount++;
-        } else {
+	} else {
 		if (frag == 0)
 			local->dot11FailedCount++;
-        }
+	}
 
-        if (!(status->control.flags & IEEE80211_TXCTL_REQ_TX_STATUS)
-            || unlikely(!local->apdev)) {
+	if (!(status->control.flags & IEEE80211_TXCTL_REQ_TX_STATUS)
+	    || unlikely(!local->apdev)) {
 		dev_kfree_skb(skb);
 		return;
 	}
@@ -4328,15 +4328,15 @@ void ieee80211_tx_status(struct ieee80211_hw *hw, struct sk_buff *skb,
 	/* skb was the original skb used for TX. Clone it and give the clone
 	 * to netif_rx(). Free original skb. */
 	skb2 = skb_copy(skb, GFP_ATOMIC);
-        if (!skb2) {
+	if (!skb2) {
 		dev_kfree_skb(skb);
 		return;
 	}
 	dev_kfree_skb(skb);
 	skb = skb2;
 
-        /* Send frame to hostapd */
-        ieee80211_rx_mgmt(local, skb, NULL, msg_type);
+	/* Send frame to hostapd */
+	ieee80211_rx_mgmt(local, skb, NULL, msg_type);
 }
 EXPORT_SYMBOL(ieee80211_tx_status);
 
@@ -4507,8 +4507,8 @@ struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
 					const struct ieee80211_ops *ops)
 {
 	struct net_device *mdev;
-        struct ieee80211_local *local;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_local *local;
+	struct ieee80211_sub_if_data *sdata;
 	int priv_size;
 	struct wiphy *wiphy;
 
@@ -4519,7 +4519,7 @@ struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
 	 * In memory it'll be like this:
 	 *
 	 * +-------------------------+
-	 * | struct wiphy            |
+	 * | struct wiphy	    |
 	 * +-------------------------+
 	 * | struct ieee80211_local  |
 	 * +-------------------------+
@@ -4561,8 +4561,8 @@ struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
 
 	local->mdev = mdev;
 	local->rx_pre_handlers = ieee80211_rx_pre_handlers;
-        local->rx_handlers = ieee80211_rx_handlers;
-        local->tx_handlers = ieee80211_tx_handlers;
+	local->rx_handlers = ieee80211_rx_handlers;
+	local->tx_handlers = ieee80211_tx_handlers;
 
 	local->bridge_packets = 1;
 
@@ -4574,10 +4574,10 @@ struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
 	local->rate_ctrl_num_up = RATE_CONTROL_NUM_UP;
 	local->rate_ctrl_num_down = RATE_CONTROL_NUM_DOWN;
 
-        local->scan.in_scan = 0;
+	local->scan.in_scan = 0;
 	local->enabled_modes = (unsigned int) -1;
 
-        init_timer(&local->scan.timer); /* clear it out */
+	init_timer(&local->scan.timer); /* clear it out */
 
 	INIT_LIST_HEAD(&local->modes_list);
 
@@ -4590,36 +4590,36 @@ struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
 	local->stat_timer.data = (unsigned long) local;
 	ieee80211_rx_bss_list_init(mdev);
 
-        sta_info_init(local);
+	sta_info_init(local);
 
 	mdev->hard_start_xmit = ieee80211_master_start_xmit;
 	mdev->wireless_handlers = &ieee80211_iw_master_handler_def;
-        mdev->do_ioctl = ieee80211_ioctl;
+	mdev->do_ioctl = ieee80211_ioctl;
 	mdev->change_mtu = ieee80211_change_mtu;
-        mdev->tx_timeout = ieee80211_tx_timeout;
-        mdev->get_stats = ieee80211_get_stats;
+	mdev->tx_timeout = ieee80211_tx_timeout;
+	mdev->get_stats = ieee80211_get_stats;
 	mdev->open = ieee80211_master_open;
 	mdev->stop = ieee80211_master_stop;
 	mdev->type = ARPHRD_IEEE80211;
-        mdev->hard_header_parse = header_parse_80211;
+	mdev->hard_header_parse = header_parse_80211;
 
 	sdata->type = IEEE80211_IF_TYPE_AP;
-        sdata->dev = mdev;
-        sdata->local = local;
+	sdata->dev = mdev;
+	sdata->local = local;
 	sdata->u.ap.force_unicast_rateidx = -1;
 	sdata->u.ap.max_ratectrl_rateidx = -1;
 	ieee80211_if_sdata_init(sdata);
-        list_add_tail(&sdata->list, &local->sub_if_list);
+	list_add_tail(&sdata->list, &local->sub_if_list);
 
 	tasklet_init(&local->tx_pending_tasklet, ieee80211_tx_pending,
 		     (unsigned long)local);
 	tasklet_disable(&local->tx_pending_tasklet);
 
-        tasklet_init(&local->tasklet,
+	tasklet_init(&local->tasklet,
 		     ieee80211_tasklet_handler,
 		     (unsigned long) local);
-        skb_queue_head_init(&local->skb_queue);
-        skb_queue_head_init(&local->skb_queue_unreliable);
+	skb_queue_head_init(&local->skb_queue);
+	skb_queue_head_init(&local->skb_queue_unreliable);
 
 	return local_to_hw(local);
 }
@@ -4761,8 +4761,8 @@ void ieee80211_unregister_hw(struct ieee80211_hw *hw)
 	struct ieee80211_sub_if_data *sdata, *tmp;
 	int i;
 
-        tasklet_disable(&local->tasklet);
-        /* TODO: skb_queue should be empty here, no need to do anything? */
+	tasklet_disable(&local->tasklet);
+	/* TODO: skb_queue should be empty here, no need to do anything? */
 
 	rtnl_lock();
 	local->reg_state = IEEE80211_DEV_UNREGISTERED;
@@ -4795,7 +4795,7 @@ void ieee80211_unregister_hw(struct ieee80211_hw *hw)
 	for (i = 0; i < NUM_IEEE80211_MODES; i++) {
 		kfree(local->supp_rates[i]);
 		kfree(local->basic_rates[i]);
-        }
+	}
 
 	if (skb_queue_len(&local->skb_queue)
 			|| skb_queue_len(&local->skb_queue_unreliable))
@@ -4855,7 +4855,7 @@ int ieee80211_netif_oper(struct ieee80211_hw *hw, Netif_Oper op)
 		break;
 	}
 
-        return 0;
+	return 0;
 }
 EXPORT_SYMBOL(ieee80211_netif_oper);
 

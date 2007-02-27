@@ -80,8 +80,8 @@ EXPORT_SYMBOL(sta_info_get);
 int sta_info_min_txrate_get(struct ieee80211_local *local)
 {
 	struct sta_info *sta;
-        int min_txrate = 9999999;
-        int i;
+	int min_txrate = 9999999;
+	int i;
 
 	spin_lock_bh(&local->sta_lock);
 	for (i = 0; i < STA_HASH_SIZE; i++) {
@@ -154,9 +154,9 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 		return NULL;
 	}
 
-        memcpy(sta->addr, addr, ETH_ALEN);
+	memcpy(sta->addr, addr, ETH_ALEN);
 	sta->local = local;
-        sta->dev = dev;
+	sta->dev = dev;
 	skb_queue_head_init(&sta->ps_tx_buf);
 	skb_queue_head_init(&sta->tx_filtered);
 	__sta_info_get(sta);	/* sta used by caller, decremented by
@@ -164,7 +164,7 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 	spin_lock_bh(&local->sta_lock);
 	list_add(&sta->list, &local->sta_list);
 	local->num_sta++;
-        sta_info_hash_add(local, sta);
+	sta_info_hash_add(local, sta);
 	spin_unlock_bh(&local->sta_lock);
 	if (local->ops->sta_table_notification)
 		local->ops->sta_table_notification(local_to_hw(local),
@@ -276,13 +276,13 @@ static inline int sta_info_buffer_expired(struct ieee80211_local *local,
 					  struct sta_info *sta,
 					  struct sk_buff *skb)
 {
-        struct ieee80211_tx_packet_data *pkt_data;
+	struct ieee80211_tx_packet_data *pkt_data;
 	int timeout;
 
 	if (!skb)
 		return 0;
 
-        pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
+	pkt_data = (struct ieee80211_tx_packet_data *) skb->cb;
 
 	/* Timeout: (2 * listen_interval * beacon_int * 1024 / 1000000) sec */
 	timeout = (sta->listen_interval * local->hw.conf.beacon_int * 32 /

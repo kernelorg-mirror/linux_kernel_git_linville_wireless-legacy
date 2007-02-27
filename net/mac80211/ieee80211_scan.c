@@ -264,10 +264,10 @@ static void ieee80211_scan_handler(unsigned long ullocal)
 	memset(&conf, 0, sizeof(struct ieee80211_scan_conf));
 	conf.running_freq = local->hw.conf.freq;
 	conf.running_channel = local->hw.conf.channel;
-        conf.running_phymode = local->hw.conf.phymode;
+	conf.running_phymode = local->hw.conf.phymode;
 	conf.running_channel_val = local->hw.conf.channel_val;
-        conf.running_power_level = local->hw.conf.power_level;
-        conf.running_antenna_max = local->hw.conf.antenna_max;
+	conf.running_power_level = local->hw.conf.power_level;
+	conf.running_antenna_max = local->hw.conf.antenna_max;
 
 	if (local->scan.in_scan == 0)
 		ieee80211_scan_start(local, &conf);

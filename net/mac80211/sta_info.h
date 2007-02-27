@@ -57,11 +57,11 @@ struct sta_info {
 
 	unsigned long last_rx;
 	u32 supp_rates; /* bitmap of supported rates in local->curr_rates */
-        int txrate; /* index in local->curr_rates */
+	int txrate; /* index in local->curr_rates */
 	int last_txrate; /* last rate used to send a frame to this STA */
 	int last_nonerp_idx;
 
-        struct net_device *dev; /* which net device is this station associated
+	struct net_device *dev; /* which net device is this station associated
 				 * to */
 
 	struct ieee80211_key *key;
@@ -86,8 +86,8 @@ struct sta_info {
 	int last_noise; /* noise of last received frame from this STA */
 	int last_ack_rssi[3]; /* RSSI of last received ACKs from this STA */
 	unsigned long last_ack;
-        int channel_use;
-        int channel_use_raw;
+	int channel_use;
+	int channel_use_raw;
 
 	u8 antenna_sel_tx;
 	u8 antenna_sel_rx;

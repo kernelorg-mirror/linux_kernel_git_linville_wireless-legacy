@@ -167,7 +167,7 @@ static int ieee80211_ioctl_get_hw_features(struct net_device *dev,
 
 
 static int ieee80211_ioctl_scan(struct net_device *dev,
-                                struct prism2_hostapd_param *param)
+				struct prism2_hostapd_param *param)
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
 
@@ -177,22 +177,22 @@ static int ieee80211_ioctl_scan(struct net_device *dev,
 	if ((param->u.scan.now == 1) && (local->scan.in_scan == 1))
 		return -EBUSY;
 
-        if (param->u.scan.our_mode_only >= 0)
-                local->scan.our_mode_only = param->u.scan.our_mode_only;
-        if (param->u.scan.interval >= 0)
-                local->scan.interval = param->u.scan.interval;
-        if (param->u.scan.listen >= 0)
-                local->scan.time = param->u.scan.listen;
+	if (param->u.scan.our_mode_only >= 0)
+		local->scan.our_mode_only = param->u.scan.our_mode_only;
+	if (param->u.scan.interval >= 0)
+		local->scan.interval = param->u.scan.interval;
+	if (param->u.scan.listen >= 0)
+		local->scan.time = param->u.scan.listen;
 		if (param->u.scan.channel > 0)
 			local->scan.channel = param->u.scan.channel;
-        if (param->u.scan.now == 1) {
-                local->scan.in_scan = 0;
-                mod_timer(&local->scan.timer, jiffies);
-        }
+	if (param->u.scan.now == 1) {
+		local->scan.in_scan = 0;
+		mod_timer(&local->scan.timer, jiffies);
+	}
 
-        param->u.scan.our_mode_only = local->scan.our_mode_only;
-        param->u.scan.interval = local->scan.interval;
-        param->u.scan.listen = local->scan.time;
+	param->u.scan.our_mode_only = local->scan.our_mode_only;
+	param->u.scan.interval = local->scan.interval;
+	param->u.scan.listen = local->scan.time;
 	if (local->scan.in_scan == 1)
 		param->u.scan.last_rx = -1;
 	else {
@@ -268,7 +268,7 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 	struct sta_info *sta;
 	u32 rates;
 	int i, j;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	int add_key_entry = 1;
 
 	/* Prevent a race with changing the rate control algorithm */
@@ -281,7 +281,7 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 		sta = sta_info_add(local, dev, param->sta_addr, GFP_KERNEL);
 		if (!sta)
 			return -ENOMEM;
-        }
+	}
 
 	if (sta->dev != dev) {
 		/* Binding STA to a new interface, so remove all references to
@@ -291,13 +291,13 @@ static int ieee80211_ioctl_add_sta(struct net_device *dev,
 		spin_unlock_bh(&local->sta_lock);
 	}
 
-        /* TODO
-         * We "steal" the device in case someone owns it
-         * This will hurt WDS links and such when we have a
-         * WDS link and a client associating from the same station
-         */
-        sta->dev = dev;
-        sdata = IEEE80211_DEV_TO_SUB_IF(sta->dev);
+	/* TODO
+	 * We "steal" the device in case someone owns it
+	 * This will hurt WDS links and such when we have a
+	 * WDS link and a client associating from the same station
+	 */
+	sta->dev = dev;
+	sdata = IEEE80211_DEV_TO_SUB_IF(sta->dev);
 
 	sta->flags |= WLAN_STA_AUTH | WLAN_STA_ASSOC;
 	sta->aid = param->u.add_sta.aid;
@@ -373,31 +373,31 @@ static int ieee80211_ioctl_get_dot11counterstable(struct net_device *dev,
 					struct prism2_hostapd_param *param)
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
-        struct ieee80211_low_level_stats stats;
+	struct ieee80211_low_level_stats stats;
 
 	memset(&stats, 0, sizeof(stats));
 	if (local->ops->get_stats)
 		local->ops->get_stats(local_to_hw(local), &stats);
-        param->u.dot11CountersTable.dot11TransmittedFragmentCount =
-                local->dot11TransmittedFragmentCount;
-        param->u.dot11CountersTable.dot11MulticastTransmittedFrameCount =
-                local->dot11MulticastTransmittedFrameCount;
-        param->u.dot11CountersTable.dot11ReceivedFragmentCount =
-                local->dot11ReceivedFragmentCount;
-        param->u.dot11CountersTable.dot11MulticastReceivedFrameCount =
-                local->dot11MulticastReceivedFrameCount;
-        param->u.dot11CountersTable.dot11TransmittedFrameCount =
-                local->dot11TransmittedFrameCount;
-        param->u.dot11CountersTable.dot11FCSErrorCount =
-                stats.dot11FCSErrorCount;
-        param->u.dot11CountersTable.dot11ACKFailureCount =
-                stats.dot11ACKFailureCount;
-        param->u.dot11CountersTable.dot11RTSFailureCount =
-                stats.dot11RTSFailureCount;
-        param->u.dot11CountersTable.dot11RTSSuccessCount =
-                stats.dot11RTSSuccessCount;
+	param->u.dot11CountersTable.dot11TransmittedFragmentCount =
+		local->dot11TransmittedFragmentCount;
+	param->u.dot11CountersTable.dot11MulticastTransmittedFrameCount =
+		local->dot11MulticastTransmittedFrameCount;
+	param->u.dot11CountersTable.dot11ReceivedFragmentCount =
+		local->dot11ReceivedFragmentCount;
+	param->u.dot11CountersTable.dot11MulticastReceivedFrameCount =
+		local->dot11MulticastReceivedFrameCount;
+	param->u.dot11CountersTable.dot11TransmittedFrameCount =
+		local->dot11TransmittedFrameCount;
+	param->u.dot11CountersTable.dot11FCSErrorCount =
+		stats.dot11FCSErrorCount;
+	param->u.dot11CountersTable.dot11ACKFailureCount =
+		stats.dot11ACKFailureCount;
+	param->u.dot11CountersTable.dot11RTSFailureCount =
+		stats.dot11RTSFailureCount;
+	param->u.dot11CountersTable.dot11RTSSuccessCount =
+		stats.dot11RTSSuccessCount;
 
-        return 0;
+	return 0;
 }
 
 
@@ -433,7 +433,7 @@ static int ieee80211_ioctl_get_info_sta(struct net_device *dev,
 	param->u.get_info_sta.rx_bytes = sta->rx_bytes;
 	param->u.get_info_sta.tx_bytes = sta->tx_bytes;
 	param->u.get_info_sta.channel_use = sta->channel_use;
-        param->u.get_info_sta.flags = sta->flags;
+	param->u.get_info_sta.flags = sta->flags;
 	if (sta->txrate >= 0 && sta->txrate < local->num_curr_rates)
 		param->u.get_info_sta.current_tx_rate =
 			local->curr_rates[sta->txrate].rate;
@@ -522,10 +522,10 @@ static int ieee80211_set_encryption(struct net_device *dev, u8 *sta_addr,
 	struct sta_info *sta;
 	struct ieee80211_key *key, *old_key;
 	int try_hwaccel = 1;
-        struct ieee80211_key_conf *keyconf;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_key_conf *keyconf;
+	struct ieee80211_sub_if_data *sdata;
 
-        sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	if (sta_addr[0] == 0xff && sta_addr[1] == 0xff &&
 	    sta_addr[2] == 0xff && sta_addr[3] == 0xff &&
@@ -743,7 +743,7 @@ static int ieee80211_ioctl_set_encryption(struct net_device *dev,
 		printk(KERN_DEBUG "%s: set_encrypt - invalid param_lem\n",
 		       dev->name);
 		return -EINVAL;
-        }
+	}
 
 	if (strcmp(param->u.crypt.alg, "none") == 0)
 		alg = ALG_NONE;
@@ -790,10 +790,10 @@ static int ieee80211_ioctl_get_encryption(struct net_device *dev,
 	struct sta_info *sta;
 	struct ieee80211_key **key;
 	int max_key_len;
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 	u8 *pos;
 
-        sdata = IEEE80211_DEV_TO_SUB_IF(dev);
+	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	param->u.crypt.err = 0;
 
@@ -999,7 +999,7 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 				  int param_len)
 {
 	u8 *pos = param->u.if_info.data;
-        int left = param_len - ((u8 *) pos - (u8 *) param);
+	int left = param_len - ((u8 *) pos - (u8 *) param);
 	struct net_device *new_dev;
 	int res;
 	struct hostapd_if_wds *wds;
@@ -1010,8 +1010,8 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 	case HOSTAP_IF_WDS:
 		wds = (struct hostapd_if_wds *) param->u.if_info.data;
 
-                if (left < sizeof(struct hostapd_if_wds))
-                        return -EPROTO;
+		if (left < sizeof(struct hostapd_if_wds))
+			return -EPROTO;
 
 		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
 		if (res)
@@ -1040,8 +1040,8 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 	case HOSTAP_IF_BSS:
 		bss = (struct hostapd_if_bss *) param->u.if_info.data;
 
-                if (left < sizeof(struct hostapd_if_bss))
-                        return -EPROTO;
+		if (left < sizeof(struct hostapd_if_bss))
+			return -EPROTO;
 
 		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
 		if (res)
@@ -1050,8 +1050,8 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 		memcpy(new_dev->dev_addr, bss->bssid, ETH_ALEN);
 		return 0;
 	case HOSTAP_IF_STA:
-                if (left < sizeof(struct hostapd_if_sta))
-                        return -EPROTO;
+		if (left < sizeof(struct hostapd_if_sta))
+			return -EPROTO;
 
 		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
 		if (res)
@@ -1095,7 +1095,7 @@ static int ieee80211_ioctl_update_if(struct net_device *dev,
 				     int param_len)
 {
 	u8 *pos = param->u.if_info.data;
-        int left = param_len - ((u8 *) pos - (u8 *) param);
+	int left = param_len - ((u8 *) pos - (u8 *) param);
 
 	if (param->u.if_info.type == HOSTAP_IF_WDS) {
 		struct hostapd_if_wds *wds =
@@ -1206,30 +1206,30 @@ static int ieee80211_ioctl_get_load_stats(struct net_device *dev,
 
 
 static int ieee80211_ioctl_set_sta_vlan(struct net_device *dev,
-                                        struct prism2_hostapd_param *param)
+					struct prism2_hostapd_param *param)
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
-        struct sta_info *sta;
+	struct sta_info *sta;
 
-        sta = sta_info_get(local, param->sta_addr);
-        if (sta) {
-                struct net_device *new_vlan_dev;
-                new_vlan_dev =
+	sta = sta_info_get(local, param->sta_addr);
+	if (sta) {
+		struct net_device *new_vlan_dev;
+		new_vlan_dev =
 			dev_get_by_name(param->u.set_sta_vlan.vlan_name);
-                if (new_vlan_dev) {
+		if (new_vlan_dev) {
 #if 0
 			printk("%s: Station " MAC_FMT " moved to vlan: %s\n",
 			       dev->name, MAC_ARG(param->sta_addr),
-                               new_vlan_dev->name);
+			       new_vlan_dev->name);
 #endif
 			if (sta->dev != new_vlan_dev) {
 				ieee80211_send_layer2_update(new_vlan_dev,
 							     sta->addr);
 			}
-                        sta->dev = new_vlan_dev;
+			sta->dev = new_vlan_dev;
 			sta->vlan_id = param->u.set_sta_vlan.vlan_id;
-                        dev_put(new_vlan_dev);
-                }
+			dev_put(new_vlan_dev);
+		}
 		sta_info_put(sta);
 	}
 
@@ -1275,7 +1275,7 @@ ieee80211_ioctl_set_generic_info_elem(struct net_device *dev,
 				      int param_len)
 {
 	u8 *pos = param->u.set_generic_info_elem.data;
-        int left = param_len - ((u8 *) pos - (u8 *) param);
+	int left = param_len - ((u8 *) pos - (u8 *) param);
 	int len = param->u.set_generic_info_elem.len;
 
 	if (left < len)
@@ -1290,8 +1290,8 @@ static int ieee80211_ioctl_set_regulatory_domain(struct net_device *dev,
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
 	struct ieee80211_conf *conf = &local->hw.conf;
-        conf->regulatory_domain = param->u.set_regulatory_domain.rd;
-        return 0;
+	conf->regulatory_domain = param->u.set_regulatory_domain.rd;
+	return 0;
 }
 
 
@@ -1381,8 +1381,8 @@ found:
 		return -ENOENT;
 
 	chan->flag = param->u.set_channel_flag.flag;
-        chan->power_level = param->u.set_channel_flag.power_level;
-        chan->antenna_max = param->u.set_channel_flag.antenna_max;
+	chan->power_level = param->u.set_channel_flag.power_level;
+	chan->antenna_max = param->u.set_channel_flag.antenna_max;
 
 	return 0;
 }
@@ -1468,40 +1468,40 @@ static int ieee80211_ioctl_priv_hostapd(struct net_device *dev,
 	case PRISM2_HOSTAPD_GET_HW_FEATURES:
 		ret = ieee80211_ioctl_get_hw_features(dev, param, p->length);
 		break;
-        case PRISM2_HOSTAPD_SCAN:
+	case PRISM2_HOSTAPD_SCAN:
 		ret = ieee80211_ioctl_scan(dev, param);
 		break;
 #ifdef CONFIG_HOSTAPD_WPA_TESTING
-        case PRISM2_HOSTAPD_WPA_TRIGGER:
+	case PRISM2_HOSTAPD_WPA_TRIGGER:
 		ret = ieee80211_ioctl_wpa_trigger(dev, param);
 		break;
 #endif /* CONFIG_HOSTAPD_WPA_TESTING */
-        case PRISM2_HOSTAPD_SET_RATE_SETS:
+	case PRISM2_HOSTAPD_SET_RATE_SETS:
 		ret = ieee80211_ioctl_set_rate_sets(dev, param, p->length);
 		break;
 	case PRISM2_HOSTAPD_ADD_IF:
-                ret = ieee80211_ioctl_add_if(dev, param, p->length);
-                break;
+		ret = ieee80211_ioctl_add_if(dev, param, p->length);
+		break;
 	case PRISM2_HOSTAPD_REMOVE_IF:
-                ret = ieee80211_ioctl_remove_if(dev, param);
-                break;
+		ret = ieee80211_ioctl_remove_if(dev, param);
+		break;
 	case PRISM2_HOSTAPD_GET_DOT11COUNTERSTABLE:
 		ret = ieee80211_ioctl_get_dot11counterstable(dev, param);
 		break;
-        case PRISM2_HOSTAPD_GET_LOAD_STATS:
+	case PRISM2_HOSTAPD_GET_LOAD_STATS:
 		ret = ieee80211_ioctl_get_load_stats(dev, param);
 		break;
-        case PRISM2_HOSTAPD_SET_STA_VLAN:
-                ret = ieee80211_ioctl_set_sta_vlan(dev, param);
+	case PRISM2_HOSTAPD_SET_STA_VLAN:
+		ret = ieee80211_ioctl_set_sta_vlan(dev, param);
 		break;
-        case PRISM2_HOSTAPD_SET_GENERIC_INFO_ELEM:
-                ret = ieee80211_ioctl_set_generic_info_elem(dev, param,
+	case PRISM2_HOSTAPD_SET_GENERIC_INFO_ELEM:
+		ret = ieee80211_ioctl_set_generic_info_elem(dev, param,
 							    p->length);
 		break;
-        case PRISM2_HOSTAPD_SET_CHANNEL_FLAG:
+	case PRISM2_HOSTAPD_SET_CHANNEL_FLAG:
 		ret = ieee80211_ioctl_set_channel_flag(dev, param);
 		break;
-        case PRISM2_HOSTAPD_SET_REGULATORY_DOMAIN:
+	case PRISM2_HOSTAPD_SET_REGULATORY_DOMAIN:
 		ret = ieee80211_ioctl_set_regulatory_domain(dev, param);
 		break;
 	case PRISM2_HOSTAPD_SET_TX_QUEUE_PARAMS:
@@ -1511,11 +1511,11 @@ static int ieee80211_ioctl_priv_hostapd(struct net_device *dev,
 		ret = ieee80211_ioctl_get_tx_stats(dev, param);
 		break;
 	case PRISM2_HOSTAPD_UPDATE_IF:
-                ret = ieee80211_ioctl_update_if(dev, param, p->length);
-                break;
+		ret = ieee80211_ioctl_update_if(dev, param, p->length);
+		break;
 	case PRISM2_HOSTAPD_SCAN_REQ:
-                ret = ieee80211_ioctl_scan_req(dev, param, p->length);
-                break;
+		ret = ieee80211_ioctl_scan_req(dev, param, p->length);
+		break;
 	case PRISM2_STA_GET_STATE:
 		ret = ieee80211_ioctl_sta_get_state(dev, param);
 		break;
@@ -1887,7 +1887,7 @@ static int ieee80211_ioctl_siwessid(struct net_device *dev,
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
 	struct ieee80211_sub_if_data *sdata;
-        size_t len = data->length;
+	size_t len = data->length;
 
 	/* iwconfig uses nul termination in SSID.. */
 	if (len > 0 && ssid[len - 1] == '\0')
@@ -1998,7 +1998,7 @@ static int ieee80211_ioctl_giwap(struct net_device *dev,
 				 struct iw_request_info *info,
 				 struct sockaddr *ap_addr, char *extra)
 {
-        struct ieee80211_sub_if_data *sdata;
+	struct ieee80211_sub_if_data *sdata;
 
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 	if (sdata->type == IEEE80211_IF_TYPE_STA ||
@@ -2504,15 +2504,15 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		local->short_preamble = value;
 		break;
 
-        case PRISM2_PARAM_STAT_TIME:
-                if (!local->stat_time && value) {
-                        local->stat_timer.expires = jiffies + HZ * value / 100;
-                        add_timer(&local->stat_timer);
-                } else if (local->stat_time && !value) {
-                        del_timer_sync(&local->stat_timer);
-                }
-                local->stat_time = value;
-                break;
+	case PRISM2_PARAM_STAT_TIME:
+		if (!local->stat_time && value) {
+			local->stat_timer.expires = jiffies + HZ * value / 100;
+			add_timer(&local->stat_timer);
+		} else if (local->stat_time && !value) {
+			del_timer_sync(&local->stat_timer);
+		}
+		local->stat_time = value;
+		break;
 	case PRISM2_PARAM_SHORT_SLOT_TIME:
 		if (value)
 			local->hw.conf.flags |= IEEE80211_CONF_SHORT_SLOT_TIME;
@@ -2522,7 +2522,7 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 			ret = -EINVAL;
 		break;
 
-        case PRISM2_PARAM_PRIVACY_INVOKED:
+	case PRISM2_PARAM_PRIVACY_INVOKED:
 		if (local->ops->set_privacy_invoked)
 			ret = local->ops->set_privacy_invoked(
 					local_to_hw(local), value);
@@ -2738,9 +2738,9 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 		*param = local->short_preamble;
 		break;
 
-        case PRISM2_PARAM_STAT_TIME:
-                *param = local->stat_time;
-                break;
+	case PRISM2_PARAM_STAT_TIME:
+		*param = local->stat_time;
+		break;
 	case PRISM2_PARAM_SHORT_SLOT_TIME:
 		*param = !!(local->hw.conf.flags & IEEE80211_CONF_SHORT_SLOT_TIME);
 		break;

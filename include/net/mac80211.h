@@ -62,8 +62,8 @@ struct ieee80211_channel {
 	short freq; /* frequency in MHz */
 	int val; /* hw specific value for the channel */
 	int flag; /* flag for hostapd use (IEEE80211_CHAN_*) */
-        unsigned char power_level;
-        unsigned char antenna_max;
+	unsigned char power_level;
+	unsigned char antenna_max;
 };
 
 #define IEEE80211_RATE_ERP 0x00000001
@@ -114,7 +114,7 @@ struct ieee80211_hw_mode {
 	int num_channels; /* Number of channels (below) */
 	struct ieee80211_channel *channels; /* Array of supported channels */
 	int num_rates; /* Number of rates (below) */
-        struct ieee80211_rate *rates; /* Array of supported rates */
+	struct ieee80211_rate *rates; /* Array of supported rates */
 
 	struct list_head list; /* Internal, don't touch */
 };
@@ -160,7 +160,7 @@ enum {
 struct ieee80211_low_level_stats {
 	unsigned int dot11ACKFailureCount;
 	unsigned int dot11RTSFailureCount;
-        unsigned int dot11FCSErrorCount;
+	unsigned int dot11FCSErrorCount;
 	unsigned int dot11RTSSuccessCount;
 };
 
@@ -221,22 +221,22 @@ struct ieee80211_tx_control {
 };
 
 #define RX_FLAG_MMIC_ERROR       0x1
-#define RX_FLAG_DECRYPTED        0x2
+#define RX_FLAG_DECRYPTED	0x2
 
 /* Receive status. The low-level driver should provide this information
  * (the subset supported by hardware) to the 802.11 code with each received
  * frame. */
 struct ieee80211_rx_status {
 	u64 mactime;
-        int freq; /* receive frequency in Mhz */
-        int channel;
-        int phymode;
-        int ssi;
+	int freq; /* receive frequency in Mhz */
+	int channel;
+	int phymode;
+	int ssi;
 	int signal; /* used as qual in statistics reporting */
 	int noise;
-        int antenna;
-        int rate;
-        int flag;
+	int antenna;
+	int rate;
+	int flag;
 };
 
 /* Transmit status. The low-level driver should provide this information
@@ -272,27 +272,27 @@ struct ieee80211_conf {
 	int channel_val;		/* hw specific value for the channel */
 
 	int phymode;			/* MODE_IEEE80211A, .. */
-        unsigned int regulatory_domain;
+	unsigned int regulatory_domain;
 	int radio_enabled;
 
-        int beacon_int;
+	int beacon_int;
 
 #define IEEE80211_CONF_SHORT_SLOT_TIME	(1<<0) /* use IEEE 802.11g Short Slot
 						* Time */
 #define IEEE80211_CONF_SSID_HIDDEN	(1<<1) /* do not broadcast the ssid */
 	u32 flags;			/* configuration flags defined above */
 
-        u8 power_level;			/* transmit power limit for current
+	u8 power_level;			/* transmit power limit for current
 					 * regulatory domain; in dBm */
-        u8 antenna_max;			/* maximum antenna gain */
+	u8 antenna_max;			/* maximum antenna gain */
 	short tx_power_reduction; /* in 0.1 dBm */
 
 	/* 0 = default/diversity, 1 = Ant0, 2 = Ant1 */
 	u8 antenna_sel_tx;
 	u8 antenna_sel_rx;
 
-        int antenna_def;
-        int antenna_mode;
+	int antenna_def;
+	int antenna_mode;
 
 	/* Following five fields are used for IEEE 802.11H */
 	unsigned int radar_detect;
@@ -414,37 +414,37 @@ struct ieee80211_key_conf {
 	u32 flags; /* key configuration flags defined above */
 
 	s8 keyidx;			/* WEP key index */
-        u8 key[0];
+	u8 key[0];
 };
 
 #define IEEE80211_SCAN_START 1
 #define IEEE80211_SCAN_END   2
 
 struct ieee80211_scan_conf {
-        int scan_channel;     /* IEEE 802.11 channel number to do passive scan
+	int scan_channel;     /* IEEE 802.11 channel number to do passive scan
 			       * on */
-        int scan_freq;        /* new freq in MHz to switch to for passive scan
+	int scan_freq;	/* new freq in MHz to switch to for passive scan
 			       */
 	int scan_channel_val; /* hw specific value for the channel */
-        int scan_phymode;     /* MODE_IEEE80211A, .. */
-        unsigned char scan_power_level;
-        unsigned char scan_antenna_max;
+	int scan_phymode;     /* MODE_IEEE80211A, .. */
+	unsigned char scan_power_level;
+	unsigned char scan_antenna_max;
 
 
-        int running_channel; /* IEEE 802.11 channel number we operate on
+	int running_channel; /* IEEE 802.11 channel number we operate on
 			      * normally */
-        int running_freq;    /* freq in MHz we're operating on normally */
+	int running_freq;    /* freq in MHz we're operating on normally */
 	int running_channel_val; /* hw specific value for the channel */
-        int running_phymode;
-        unsigned char running_power_level;
-        unsigned char running_antenna_max;
+	int running_phymode;
+	unsigned char running_power_level;
+	unsigned char running_antenna_max;
 
-        int scan_time;       /* time a scan will take in us */
-        int tries;
+	int scan_time;       /* time a scan will take in us */
+	int tries;
 
-        struct sk_buff *skb; /* skb to transmit before changing channels, maybe
+	struct sk_buff *skb; /* skb to transmit before changing channels, maybe
 			      * NULL for none */
-        struct ieee80211_tx_control *tx_control;
+	struct ieee80211_tx_control *tx_control;
 
 };
 
@@ -536,9 +536,9 @@ struct ieee80211_hw {
 	/* Set to the size of a needed device specific skb headroom for TX skbs. */
 	unsigned int extra_tx_headroom;
 
-        /* This is the time in us to change channels
-         */
-        int channel_change_time;
+	/* This is the time in us to change channels
+	 */
+	int channel_change_time;
 	/* Maximum values for various statistics.
 	 * Leave at 0 to indicate no support. Use negative numbers for dBm. */
 	s8 max_rssi;
@@ -658,36 +658,36 @@ struct ieee80211_ops {
 	int (*set_port_auth)(struct ieee80211_hw *hw, u8 *addr,
 			     int authorized);
 
-        /* Ask the hardware to do a passive scan on a new channel. The hardware
-         * will do what ever is required to nicely leave the current channel
-         * including transmit any CTS packets, etc. */
+	/* Ask the hardware to do a passive scan on a new channel. The hardware
+	 * will do what ever is required to nicely leave the current channel
+	 * including transmit any CTS packets, etc. */
 	int (*passive_scan)(struct ieee80211_hw *hw, int state,
-                            struct ieee80211_scan_conf *conf);
+			    struct ieee80211_scan_conf *conf);
 
 	/* Ask the hardware to service the scan request, no need to start
 	 * the scan state machine in stack. */
 	int (*hw_scan)(struct ieee80211_hw *hw, u8 *ssid, size_t len);
 
-        /* return low-level statistics */
+	/* return low-level statistics */
 	int (*get_stats)(struct ieee80211_hw *hw,
 			 struct ieee80211_low_level_stats *stats);
 
-        /* Enable/disable test modes; mode = IEEE80211_TEST_* */
+	/* Enable/disable test modes; mode = IEEE80211_TEST_* */
 	int (*test_mode)(struct ieee80211_hw *hw, int mode);
 
 	/* Configuration of test parameters */
 	int (*test_param)(struct ieee80211_hw *hw, int param, int value);
 
-        /* For devices that generate their own beacons and probe response
-         * or association responses this updates the state of privacy_invoked
-         * returns 0 for success or an error number */
+	/* For devices that generate their own beacons and probe response
+	 * or association responses this updates the state of privacy_invoked
+	 * returns 0 for success or an error number */
 	int (*set_privacy_invoked)(struct ieee80211_hw *hw,
 				   int privacy_invoked);
 
 	/* For devices that have internal sequence counters, allow 802.11
 	 * code to access the current value of a counter */
 	int (*get_sequence_counter)(struct ieee80211_hw *hw,
-	                            u8* addr, u8 keyidx, u8 txrx,
+				    u8* addr, u8 keyidx, u8 txrx,
 				    u32* iv32, u16* iv16);
 
 	/* Configuration of RTS threshold (if device needs it) */
