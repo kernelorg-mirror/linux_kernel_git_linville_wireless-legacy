@@ -349,7 +349,7 @@ static int ioctl_standard_call(struct net_device *	dev,
 					   iwr->u.data.length *
 					   descr->token_size);
 			if (err)
-				ret =  -EFAULT;
+				ret = -EFAULT;
 		}
 
 		/* Generate an event to notify listeners of the change */
@@ -501,7 +501,7 @@ static inline int ioctl_private_call(struct net_device *	dev,
 			err = copy_to_user(iwr->u.data.pointer, extra,
 					   extra_size);
 			if (err)
-				ret =  -EFAULT;
+				ret = -EFAULT;
 		}
 
 		/* Cleanup - I told you it wasn't that long ;-) */

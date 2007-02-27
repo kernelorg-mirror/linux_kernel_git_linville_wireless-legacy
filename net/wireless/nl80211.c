@@ -149,7 +149,7 @@ static int nl80211_get_cmdlist(struct sk_buff *skb, struct genl_info *info)
 	goto put_drv;
 
  nla_put_failure:
- 	err = -ENOBUFS;
+	err = -ENOBUFS;
 	nlmsg_free(msg);
  put_drv:
 	cfg80211_put_dev(drv);
@@ -1040,7 +1040,7 @@ int nl80211_init(void)
 	}
 	return 0;
  err_out:
- 	genl_unregister_family(&nl80211_fam);
+	genl_unregister_family(&nl80211_fam);
 	return err;
 }
 

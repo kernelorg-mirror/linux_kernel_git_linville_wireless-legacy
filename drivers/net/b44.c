@@ -751,8 +751,8 @@ static void b44_recycle_rx(struct b44 *bp, int src_idx, u32 dest_idx_unmasked)
 
 	if (bp->flags & B44_FLAG_RX_RING_HACK)
 		b44_sync_dma_desc_for_device(bp->sdev, bp->rx_ring_dma,
-			                    dest_idx * sizeof(dest_desc),
-			                    DMA_BIDIRECTIONAL);
+					     dest_idx * sizeof(dest_desc),
+					     DMA_BIDIRECTIONAL);
 
 	dma_sync_single_for_device(&bp->sdev->dev, le32_to_cpu(src_desc->addr),
 				   RX_PKT_BUF_SZ,
