@@ -399,7 +399,7 @@ uart_ioctl(struct inode *inode, struct file *filp,
 			   alright */
 			if (!device->isl_load_fw)
 				return -ENOTTY;
-			err = request_firmware(&fw_entry, fw_name, netdev->class_dev.dev);
+			err = request_firmware(&fw_entry, fw_name, &netdev->dev);
 			if (err) {
 				printk(KERN_ERR "%s: Request firmware for '%s' failed: %i\n",
 				       DRV_NAME, fw_name, err);

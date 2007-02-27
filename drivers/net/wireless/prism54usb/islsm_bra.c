@@ -226,7 +226,7 @@ int islsm_request_firmware(const struct firmware **fw, struct islsm *islsm) {
 	
 	FN_ENTER;
 
-	err = request_firmware(fw, fw_name, netdev->class_dev.dev);
+	err = request_firmware(fw, fw_name, &netdev->dev);
 	if (err) {
 		printk(KERN_ERR "%s: Request firmware for '%s' failed: %i\n",
 		       DRV_NAME, fw_name, err);
