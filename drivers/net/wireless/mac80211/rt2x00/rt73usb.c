@@ -488,7 +488,7 @@ static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (channel == rt2x00dev->rx_params.channel)
+	if (channel == rt2x00dev->rx_status.channel)
 		return;
 
 	if (txpower == 0xff)
@@ -609,8 +609,8 @@ static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Update active info for RX.
 	 */
-	rt2x00dev->rx_params.freq = freq;
-	rt2x00dev->rx_params.channel = channel;
+	rt2x00dev->rx_status.freq = freq;
+	rt2x00dev->rx_status.channel = channel;
 
 	rt2x00dev->tx_power = txpower;
 
@@ -667,7 +667,7 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (rt2x00dev->rx_params.antenna == antenna_rx)
+	if (rt2x00dev->rx_status.antenna == antenna_rx)
 		return;
 
 	rt2x00_register_read(rt2x00dev, PHY_CSR0, &reg);
@@ -776,7 +776,7 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Update active info for RX.
 	 */
-	rt2x00dev->rx_params.antenna = antenna_rx;
+	rt2x00dev->rx_status.antenna = antenna_rx;
 }
 
 static void rt73usb_config_duration(struct rt2x00_dev *rt2x00dev,
@@ -842,7 +842,7 @@ static void rt73usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (rt2x00dev->rx_params.phymode == phymode)
+	if (rt2x00dev->rx_status.phymode == phymode)
 		return;
 
 	if (phymode == MODE_IEEE80211A &&
@@ -862,7 +862,7 @@ static void rt73usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Update physical mode for rx ring.
 	 */
-	rt2x00dev->rx_params.phymode = phymode;
+	rt2x00dev->rx_status.phymode = phymode;
 }
 
 static void rt73usb_config_mac_address(struct rt2x00_dev *rt2x00dev,
@@ -911,7 +911,7 @@ static void rt73usb_link_tuner(struct work_struct *work)
 	/*
 	 * Determine upper and lower limit for BBP17 register.
 	 */
-	if (rt2x00dev->rx_params.phymode == MODE_IEEE80211A) {
+	if (rt2x00dev->rx_status.phymode == MODE_IEEE80211A) {
 		up_bound = 0x48;
 		low_bound = 0x28;
 	} else {
@@ -992,7 +992,7 @@ static void rt73usb_enable_led(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_write(rt2x00dev, MAC_CSR14, reg);
 
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_RADIO_STATUS, 1);
-	if (rt2x00dev->rx_params.phymode == MODE_IEEE80211A)
+	if (rt2x00dev->rx_status.phymode == MODE_IEEE80211A)
 		rt2x00_set_field16(
 			&rt2x00dev->led_reg, MCU_LEDCS_LINK_A_STATUS, 1);
 	else
@@ -1536,10 +1536,10 @@ static int rt73usb_init_channel_time(struct rt2x00_dev *rt2x00dev)
 		return 0;
 
 	/*
-	 * Invalidate the rx_params.channel value to make sure
+	 * Invalidate the rx_status.channel value to make sure
 	 * the config channel will be correctly executed.
 	 */
-	rt2x00dev->rx_params.channel = 0;
+	rt2x00dev->rx_status.channel = 0;
 
 	/*
 	 * Determine channel_change_time
@@ -2028,24 +2028,24 @@ static void rt73usb_rxdone(struct work_struct *work)
 			memcpy(skb_put(skb, size),
 				rt2x00_data_addr(entry), size);
 
-			rt2x00dev->rx_params.rate = device_signal_to_rate(
+			rt2x00dev->rx_status.rate = device_signal_to_rate(
 				&rt2x00dev->hwmodes[0],
 				rt2x00_get_field32(word1, RXD_W1_SIGNAL),
 				rt2x00_get_field32(word0, RXD_W0_OFDM));
 
-			rt2x00dev->rx_params.ssi =
+			rt2x00dev->rx_status.ssi =
 				rt2x00_get_field32(word1, RXD_W1_RSSI);
-			rt2x00dev->rx_params.noise =
+			rt2x00dev->rx_status.noise =
 				rt2x00_get_link_noise(&rt2x00dev->link);
 
 			__ieee80211_rx(rt2x00dev->hw,
-				skb, &rt2x00dev->rx_params);
+				skb, &rt2x00dev->rx_status);
 
 			/*
 			 * Update link statistics
 			 */
 			rt2x00_update_link_rssi(&rt2x00dev->link,
-				rt2x00dev->rx_params.ssi);
+				rt2x00dev->rx_status.ssi);
 		}
 
 		SET_FLAG(entry, ENTRY_OWNER_NIC);

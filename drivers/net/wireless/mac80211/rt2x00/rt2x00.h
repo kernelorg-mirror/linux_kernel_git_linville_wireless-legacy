@@ -1033,7 +1033,7 @@ struct rt2x00_dev {
 	/*
 	 * RX configuration information.
 	 */
-	struct ieee80211_rx_status rx_params;
+	struct ieee80211_rx_status rx_status;
 
 	/*
 	 * Scanning structure.
