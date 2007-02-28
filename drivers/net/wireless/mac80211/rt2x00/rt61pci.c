@@ -71,10 +71,8 @@ static inline void rt2x00_register_read(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 *value)
 {
-	__le32 reg;
 	readl(rt2x00dev->csr_addr + MAC_CSR0);
-	reg = (__force __le32)readl(rt2x00dev->csr_addr + offset);
-	*value = le32_to_cpu(reg);
+	*value = readl(rt2x00dev->csr_addr + offset);
 }
 
 static inline void rt2x00_register_multiread(
@@ -89,9 +87,8 @@ static inline void rt2x00_register_write(
 	const struct rt2x00_dev *rt2x00dev,
 	const unsigned long offset, u32 value)
 {
-	__le32 reg = cpu_to_le32(value);
 	readl(rt2x00dev->csr_addr + MAC_CSR0);
-	writel((__force u32)reg, rt2x00dev->csr_addr + offset);
+	writel(value, rt2x00dev->csr_addr + offset);
 }
 
 static inline void rt2x00_register_multiwrite(
