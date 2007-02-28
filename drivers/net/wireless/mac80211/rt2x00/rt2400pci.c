@@ -444,7 +444,7 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 }
 
 static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
-	int rf2, int channel, int freq)
+	int rf2, int channel, int freq, int txpower)
 {
 	u32 rf1 = rt2x00dev->rf1;
 	u32 rf3 = rt2x00dev->rf3;
@@ -669,8 +669,7 @@ static void rt2400pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	rt2x00dev->rx_status.phymode = phymode;
 }
 
-static void rt2400pci_config_mac_address(struct rt2x00_dev *rt2x00dev,
-	void *addr)
+static void rt2400pci_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 {
 	/*
 	 * The MAC address is passed to us as an array of bytes,
@@ -1210,7 +1209,8 @@ static int rt2400pci_init_channel_time(struct rt2x00_dev *rt2x00dev)
 	rt2400pci_config_channel(rt2x00dev,
 		rt2x00dev->hwmodes[0].channels[0].val,
 		rt2x00dev->hwmodes[0].channels[0].chan,
-		rt2x00dev->hwmodes[0].channels[0].freq);
+		rt2x00dev->hwmodes[0].channels[0].freq,
+		0);
 	jiffies_end = jiffies;
 
 	rt2x00dev->hw->channel_change_time =
@@ -1941,7 +1941,7 @@ static int rt2400pci_add_interface(struct ieee80211_hw *hw,
 		 * Before doing anything else, the MAC address
 		 * of this device should be initialized correctly.
 		 */
-		rt2400pci_config_mac_address(rt2x00dev, conf->mac_addr);
+		rt2400pci_config_mac_addr(rt2x00dev, conf->mac_addr);
 
 		/*
 		 * Initialize the device.
@@ -2044,7 +2044,7 @@ static int rt2400pci_config(struct ieee80211_hw *hw,
 	}
 
 	rt2400pci_config_channel(rt2x00dev,
-		conf->channel_val, conf->channel, conf->freq);
+		conf->channel_val, conf->channel, conf->freq, 0);
 	rt2400pci_config_txpower(rt2x00dev, conf->power_level);
 	rt2400pci_config_antenna(rt2x00dev,
 		conf->antenna_sel_tx, conf->antenna_sel_rx);
@@ -2149,7 +2149,8 @@ static void rt2400pci_scan(struct work_struct *work)
 		rt2400pci_config_channel(rt2x00dev,
 			scan->conf.scan_channel_val,
 			scan->conf.scan_channel,
-			scan->conf.scan_freq);
+			scan->conf.scan_freq,
+			0);
 
 		rt2400pci_config_txpower(rt2x00dev,
 			scan->conf.scan_power_level);
@@ -2160,7 +2161,8 @@ static void rt2400pci_scan(struct work_struct *work)
 		rt2400pci_config_channel(rt2x00dev,
 			scan->conf.running_channel_val,
 			scan->conf.running_channel,
-			scan->conf.running_freq);
+			scan->conf.running_freq,
+			0);
 
 		rt2400pci_config_txpower(rt2x00dev,
 			scan->conf.running_power_level);
@@ -2397,6 +2399,25 @@ static struct ieee80211_ops rt2400pci_mac80211_ops = {
 	.tx_last_beacon		= rt2400pci_tx_last_beacon,
 };
 
+static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
+	.initialize		= rt2400pci_initialize,
+	.uninitialize		= rt2400pci_uninitialize,
+	.enable_radio		= rt2400pci_enable_radio,
+	.disable_radio		= rt2400pci_disable_radio,
+	.toggle_rx		= rt2400pci_toggle_rx,
+	.write_tx_data		= rt2400pci_write_tx_data,
+	.kick_tx_queue		= rt2400pci_kick_tx_queue,
+	.config_type		= rt2400pci_config_type,
+	.config_phymode		= rt2400pci_config_phymode,
+	.config_channel		= rt2400pci_config_channel,
+	.config_mac_addr	= rt2400pci_config_mac_addr,
+	.config_bssid		= rt2400pci_config_bssid,
+	.config_promisc		= rt2400pci_config_promisc,
+	.config_txpower		= rt2400pci_config_txpower,
+	.config_antenna		= rt2400pci_config_antenna,
+	.config_duration	= rt2400pci_config_duration,
+};
+
 /*
  * Device initialization functions.
  */
@@ -2564,7 +2585,7 @@ static int rt2400pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Write MAC address to register.
 	 */
-	rt2400pci_config_mac_address(rt2x00dev, addr);
+	rt2400pci_config_mac_addr(rt2x00dev, addr);
 
 	/*
 	 * Copy MAC address to the hw structure.
@@ -2785,6 +2806,8 @@ static int rt2400pci_alloc_dev(struct pci_dev *pci_dev,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = pci_dev;
+	rt2x00dev->lib_ops = &rt2400pci_rt2x00_ops;
+	rt2x00dev->hw_ops = &rt2400pci_mac80211_ops;
 	rt2x00dev->hw = hw;
 
 	/*

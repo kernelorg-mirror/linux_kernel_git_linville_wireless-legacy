@@ -744,8 +744,7 @@ static void rt2500pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	rt2x00dev->rx_status.phymode = phymode;
 }
 
-static void rt2500pci_config_mac_address(struct rt2x00_dev *rt2x00dev,
-	void *addr)
+static void rt2500pci_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 {
 	/*
 	 * The MAC address is passed to us as an array of bytes,
@@ -2107,7 +2106,7 @@ static int rt2500pci_add_interface(struct ieee80211_hw *hw,
 		 * Before doing anything else, the MAC address
 		 * of this device should be initialized correctly.
 		 */
-		rt2500pci_config_mac_address(rt2x00dev, conf->mac_addr);
+		rt2500pci_config_mac_addr(rt2x00dev, conf->mac_addr);
 
 		/*
 		 * Initialize the device.
@@ -2555,6 +2554,25 @@ static struct ieee80211_ops rt2500pci_mac80211_ops = {
 	.tx_last_beacon		= rt2500pci_tx_last_beacon,
 };
 
+static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
+	.initialize		= rt2500pci_initialize,
+	.uninitialize		= rt2500pci_uninitialize,
+	.enable_radio		= rt2500pci_enable_radio,
+	.disable_radio		= rt2500pci_disable_radio,
+	.toggle_rx		= rt2500pci_toggle_rx,
+	.write_tx_data		= rt2500pci_write_tx_data,
+	.kick_tx_queue		= rt2500pci_kick_tx_queue,
+	.config_type		= rt2500pci_config_type,
+	.config_phymode		= rt2500pci_config_phymode,
+	.config_channel		= rt2500pci_config_channel,
+	.config_mac_addr	= rt2500pci_config_mac_addr,
+	.config_bssid		= rt2500pci_config_bssid,
+	.config_promisc		= rt2500pci_config_promisc,
+	.config_txpower		= rt2500pci_config_txpower,
+	.config_antenna		= rt2500pci_config_antenna,
+	.config_duration	= rt2500pci_config_duration,
+};
+
 /*
  * Device initialization functions.
  */
@@ -2740,7 +2758,7 @@ static int rt2500pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Write MAC address to register.
 	 */
-	rt2500pci_config_mac_address(rt2x00dev, addr);
+	rt2500pci_config_mac_addr(rt2x00dev, addr);
 
 	/*
 	 * Copy MAC address to the hw structure.
@@ -3097,6 +3115,8 @@ static int rt2500pci_alloc_dev(struct pci_dev *pci_dev,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = pci_dev;
+	rt2x00dev->lib_ops = &rt2500pci_rt2x00_ops;
+	rt2x00dev->hw_ops = &rt2500pci_mac80211_ops;
 	rt2x00dev->hw = hw;
 
 	/*

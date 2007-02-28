@@ -750,8 +750,7 @@ static void rt2500usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 	rt2x00dev->rx_status.phymode = phymode;
 }
 
-static void rt2500usb_config_mac_address(struct rt2x00_dev *rt2x00dev,
-	void *addr)
+static void rt2500usb_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 {
 	/*
 	 * The MAC address is passed to us as an array of bytes,
@@ -2013,7 +2012,7 @@ static int rt2500usb_add_interface(struct ieee80211_hw *hw,
 		 * Before doing anything else, the MAC address
 		 * of this device should be initialized correctly.
 		 */
-		rt2500usb_config_mac_address(rt2x00dev, conf->mac_addr);
+		rt2500usb_config_mac_addr(rt2x00dev, conf->mac_addr);
 
 		/*
 		 * Initialize the device.
@@ -2481,6 +2480,23 @@ static struct ieee80211_ops rt2500usb_mac80211_ops = {
 	.beacon_update		= rt2500usb_beacon_update,
 };
 
+static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
+	.initialize		= rt2500usb_initialize,
+	.uninitialize		= rt2500usb_uninitialize,
+	.enable_radio		= rt2500usb_enable_radio,
+	.disable_radio		= rt2500usb_disable_radio,
+	.toggle_rx		= rt2500usb_toggle_rx,
+	.write_tx_data		= rt2500usb_write_tx_data,
+	.config_type		= rt2500usb_config_type,
+	.config_phymode		= rt2500usb_config_phymode,
+	.config_channel		= rt2500usb_config_channel,
+	.config_mac_addr	= rt2500usb_config_mac_addr,
+	.config_bssid		= rt2500usb_config_bssid,
+	.config_txpower		= rt2500usb_config_txpower,
+	.config_antenna		= rt2500usb_config_antenna,
+	.config_duration	= rt2500usb_config_duration,
+};
+
 /*
  * Device initialization functions.
  */
@@ -2613,7 +2629,7 @@ static int rt2500usb_init_hw_mac(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Write MAC address to register.
 	 */
-	rt2500usb_config_mac_address(rt2x00dev, addr);
+	rt2500usb_config_mac_addr(rt2x00dev, addr);
 
 	/*
 	 * Copy MAC address to the hw structure.
@@ -2961,6 +2977,8 @@ static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = usb_intf;
+	rt2x00dev->lib_ops = &rt2500usb_rt2x00_ops;
+	rt2x00dev->hw_ops = &rt2500usb_mac80211_ops;
 	rt2x00dev->hw = hw;
 
 	/*

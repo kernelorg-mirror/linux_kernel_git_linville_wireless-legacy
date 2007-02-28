@@ -644,7 +644,7 @@ static void rt73usb_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 }
 
 static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
-	int antenna_tx, int antenna_rx, int phymode)
+	int antenna_tx, int antenna_rx)
 {
 	u32 reg;
 	u8 reg_r3;
@@ -660,7 +660,7 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_register_read(rt2x00dev, PHY_CSR0, &reg);
 
-	if (phymode == MODE_IEEE80211A) {
+	if (rt2x00dev->curr_hwmode == HWMODE_A) {
 		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA)) {
 			rt2x00_bbp_write(rt2x00dev, 17, 0x38);
 			rt2x00_bbp_write(rt2x00dev, 96, 0x78);
@@ -720,13 +720,13 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 	    rt2x00_rf(&rt2x00dev->chip, RF5225)) {
 		if (antenna_rx == 0) {		/* Diversity. */
 			reg_r4 |= 0x02;
-			if (phymode != MODE_IEEE80211A)
+			if (rt2x00dev->curr_hwmode != HWMODE_A)
 				reg_r4 |= 0x20;
 			reg_r4 &= frame_type;
 		} else if (antenna_rx == 1) {	/* RX: Antenna A */
 			reg_r4 |= 0x01;
 			reg_r4 &= frame_type;
-			if (phymode == MODE_IEEE80211A)
+			if (rt2x00dev->curr_hwmode == HWMODE_A)
 				reg_r77 &= ~0x03;
 			else
 				reg_r77 |= 0x03;
@@ -734,7 +734,7 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 		} else if (antenna_rx == 2) {	/* RX: Antenna B */
 			reg_r4 |= 0x01;
 			reg_r4 &= frame_type;
-			if (phymode == MODE_IEEE80211A)
+			if (rt2x00dev->curr_hwmode == HWMODE_A)
 				reg_r77 |= 0x03;
 			else
 				reg_r77 &= ~0x03;
@@ -853,8 +853,7 @@ static void rt73usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 	rt2x00dev->rx_status.phymode = phymode;
 }
 
-static void rt73usb_config_mac_address(struct rt2x00_dev *rt2x00dev,
-	void *addr)
+static void rt73usb_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 {
 	u32 reg;
 
@@ -2284,7 +2283,7 @@ static int rt73usb_add_interface(struct ieee80211_hw *hw,
 		 * Before doing anything else, the MAC address
 		 * of this device should be initialized correctly.
 		 */
-		rt73usb_config_mac_address(rt2x00dev, conf->mac_addr);
+		rt73usb_config_mac_addr(rt2x00dev, conf->mac_addr);
 
 		/*
 		 * Initialize the device.
@@ -2391,7 +2390,7 @@ static int rt73usb_config(struct ieee80211_hw *hw,
 		conf->power_level);
 	rt73usb_config_txpower(rt2x00dev, conf->power_level);
 	rt73usb_config_antenna(rt2x00dev,
-		conf->antenna_sel_tx, conf->antenna_sel_rx, conf->phymode);
+		conf->antenna_sel_tx, conf->antenna_sel_rx);
 	rt73usb_config_duration(rt2x00dev,
 		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME));
 	rt73usb_config_phymode(rt2x00dev, conf->phymode);
@@ -2791,6 +2790,23 @@ static struct ieee80211_ops rt73usb_mac80211_ops = {
 	.beacon_update		= rt73usb_beacon_update,
 };
 
+static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
+	.initialize		= rt73usb_initialize,
+	.uninitialize		= rt73usb_uninitialize,
+	.enable_radio		= rt73usb_enable_radio,
+	.disable_radio		= rt73usb_disable_radio,
+	.toggle_rx		= rt73usb_toggle_rx,
+	.write_tx_data		= rt73usb_write_tx_data,
+	.config_type		= rt73usb_config_type,
+	.config_phymode		= rt73usb_config_phymode,
+	.config_channel		= rt73usb_config_channel,
+	.config_mac_addr	= rt73usb_config_mac_addr,
+	.config_bssid		= rt73usb_config_bssid,
+	.config_txpower		= rt73usb_config_txpower,
+	.config_antenna		= rt73usb_config_antenna,
+	.config_duration	= rt73usb_config_duration,
+};
+
 /*
  * Device initialization functions.
  */
@@ -2953,7 +2969,7 @@ static int rt73usb_init_hw_mac(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Write MAC address to register.
 	 */
-	rt73usb_config_mac_address(rt2x00dev, addr);
+	rt73usb_config_mac_addr(rt2x00dev, addr);
 
 	/*
 	 * Copy MAC address to the hw structure.
@@ -3295,6 +3311,8 @@ static int rt73usb_alloc_dev(struct usb_interface *usb_intf,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = usb_intf;
+	rt2x00dev->lib_ops = &rt73usb_rt2x00_ops;
+	rt2x00dev->hw_ops = &rt73usb_mac80211_ops;
 	rt2x00dev->hw = hw;
 
 	/*

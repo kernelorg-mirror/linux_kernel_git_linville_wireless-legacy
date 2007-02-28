@@ -750,7 +750,7 @@ static void rt61pci_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 }
 
 static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
-	int antenna_tx, int antenna_rx, int phymode)
+	int antenna_tx, int antenna_rx)
 {
 	u32 reg;
 	u8 reg_r3;
@@ -766,7 +766,7 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_register_read(rt2x00dev, PHY_CSR0, &reg);
 
-	if (phymode == MODE_IEEE80211A) {
+	if (rt2x00dev->curr_hwmode == HWMODE_A) {
 		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_A)) {
 			rt2x00_bbp_write(rt2x00dev, 17, 0x38);
 			rt2x00_bbp_write(rt2x00dev, 96, 0x78);
@@ -828,18 +828,18 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
 		if (antenna_rx == 0) {		/* Diversity. */
 			reg_r4 |= 0x02;
-			if (phymode != MODE_IEEE80211A)
+			if (rt2x00dev->curr_hwmode != HWMODE_A)
 				reg_r4 |= 0x20;
 		} else if (antenna_rx == 1) {	/* RX: Antenna A */
 			reg_r4 |= 0x01;
-			if (phymode == MODE_IEEE80211A)
+			if (rt2x00dev->curr_hwmode == HWMODE_A)
 				reg_r77 &= ~0x03;
 			else
 				reg_r77 |= 0x03;
 			rt2x00_bbp_write(rt2x00dev, 77, reg_r77);
 		} else if (antenna_rx == 2) {	/* RX: Antenna B */
 			reg_r4 |= 0x01;
-			if (phymode == MODE_IEEE80211A)
+			if (rt2x00dev->curr_hwmode == HWMODE_A)
 				reg_r77 |= 0x03;
 			else
 				reg_r77 &= ~0x03;
@@ -970,8 +970,7 @@ static void rt61pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	rt2x00dev->rx_status.phymode = phymode;
 }
 
-static void rt61pci_config_mac_address(struct rt2x00_dev *rt2x00dev,
-	void *addr)
+static void rt61pci_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 {
 	u32 reg;
 
@@ -2569,7 +2568,7 @@ static int rt61pci_add_interface(struct ieee80211_hw *hw,
 		 * Before doing anything else, the MAC address
 		 * of this device should be initialized correctly.
 		 */
-		rt61pci_config_mac_address(rt2x00dev, conf->mac_addr);
+		rt61pci_config_mac_addr(rt2x00dev, conf->mac_addr);
 
 		/*
 		 * Initialize the device.
@@ -2676,7 +2675,7 @@ static int rt61pci_config(struct ieee80211_hw *hw,
 		conf->power_level);
 	rt61pci_config_txpower(rt2x00dev, conf->power_level);
 	rt61pci_config_antenna(rt2x00dev,
-		conf->antenna_sel_tx, conf->antenna_sel_rx, conf->phymode);
+		conf->antenna_sel_tx, conf->antenna_sel_rx);
 	rt61pci_config_duration(rt2x00dev,
 		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME));
 	rt61pci_config_phymode(rt2x00dev, conf->phymode);
@@ -3011,6 +3010,25 @@ static struct ieee80211_ops rt61pci_mac80211_ops = {
 	.beacon_update		= rt61pci_beacon_update,
 };
 
+static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
+	.initialize		= rt61pci_initialize,
+	.uninitialize		= rt61pci_uninitialize,
+	.enable_radio		= rt61pci_enable_radio,
+	.disable_radio		= rt61pci_disable_radio,
+	.toggle_rx		= rt61pci_toggle_rx,
+	.write_tx_data		= rt61pci_write_tx_data,
+	.kick_tx_queue		= rt61pci_kick_tx_queue,
+	.config_type		= rt61pci_config_type,
+	.config_phymode		= rt61pci_config_phymode,
+	.config_channel		= rt61pci_config_channel,
+	.config_mac_addr	= rt61pci_config_mac_addr,
+	.config_bssid		= rt61pci_config_bssid,
+	.config_promisc		= rt61pci_config_promisc,
+	.config_txpower		= rt61pci_config_txpower,
+	.config_antenna		= rt61pci_config_antenna,
+	.config_duration	= rt61pci_config_duration,
+};
+
 /*
  * Device initialization functions.
  */
@@ -3239,7 +3257,7 @@ static int rt61pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Write MAC address to register.
 	 */
-	rt61pci_config_mac_address(rt2x00dev, addr);
+	rt61pci_config_mac_addr(rt2x00dev, addr);
 
 	/*
 	 * Copy MAC address to the hw structure.
@@ -3594,6 +3612,8 @@ static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = pci_dev;
+	rt2x00dev->lib_ops = &rt61pci_rt2x00_ops;
+	rt2x00dev->hw_ops = &rt61pci_mac80211_ops;
 	rt2x00dev->hw = hw;
 
 	/*
