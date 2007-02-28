@@ -1339,37 +1339,6 @@ enum ring_index {
 	})
 
 /*
- * IEEE stack callback functions declarations.
- */
-static int rt61pci_tx(struct ieee80211_hw *hw,
-	struct sk_buff *skb, struct ieee80211_tx_control *control);
-static int rt61pci_reset(struct ieee80211_hw *hw);
-static int rt61pci_add_interface(struct ieee80211_hw *hw,
-	struct ieee80211_if_init_conf *conf);
-static void rt61pci_remove_interface(struct ieee80211_hw *hw,
-	struct ieee80211_if_init_conf *conf);
-static int rt61pci_config(struct ieee80211_hw *hw,
-	struct ieee80211_conf *conf);
-static int rt61pci_config_interface(struct ieee80211_hw *hw, int if_id,
-	struct ieee80211_if_conf *conf);
-static void rt61pci_set_multicast_list(struct ieee80211_hw *hw,
-	unsigned short flags, int mc_count);
-static int rt61pci_passive_scan(struct ieee80211_hw *hw,
-	int state, struct ieee80211_scan_conf *conf);
-static int rt61pci_get_stats(struct ieee80211_hw *hw,
-	struct ieee80211_low_level_stats *stats);
-static int rt61pci_set_retry_limit(struct ieee80211_hw *hw,
-	u32 short_retry, u32 long_retry);
-static int rt61pci_conf_tx(struct ieee80211_hw *hw,
-	int queue, const struct ieee80211_tx_queue_params *params);
-static int rt61pci_get_tx_stats(struct ieee80211_hw *hw,
-	struct ieee80211_tx_queue_stats *stats);
-static u64 rt61pci_get_tsf(struct ieee80211_hw *hw);
-static void rt61pci_reset_tsf(struct ieee80211_hw *hw);
-static int rt61pci_beacon_update(struct ieee80211_hw *hw,
-	struct sk_buff *skb, struct ieee80211_tx_control *control);
-
-/*
  * LED control functions.
  */
 static void rt61pci_enable_led(struct rt2x00_dev *rt2x00dev);
