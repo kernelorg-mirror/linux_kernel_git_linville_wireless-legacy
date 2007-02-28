@@ -433,20 +433,15 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2x00_set_field32(&reg, TXRX_CSR9_TBTT_ENABLE, 1);
 	}
 
-	if (type == IEEE80211_IF_TYPE_IBSS) {
-		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC_MODE, 2);
-		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_GEN, 1);
-	} else if (type == IEEE80211_IF_TYPE_STA) {
-		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC_MODE, 1);
-		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_GEN, 0);
-	} else if (type == IEEE80211_IF_TYPE_AP) {
-		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC_MODE, 0);
-		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_GEN, 1);
-	} else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
-		   !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
-		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC_MODE, 0);
-		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_GEN, 0);
-	}
+	rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_GEN, 0);
+	if (type == IEEE80211_IF_TYPE_IBSS || type == IEEE80211_IF_TYPE_AP)
+		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC, 2);
+	else if (type == IEEE80211_IF_TYPE_STA)
+		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC, 1);
+	else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+		 !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC, 0);
+
 	rt2x00_register_write(rt2x00dev, TXRX_CSR9, reg);
 
 	/*

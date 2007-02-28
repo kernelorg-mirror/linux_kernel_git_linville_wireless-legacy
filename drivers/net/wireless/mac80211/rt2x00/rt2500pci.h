@@ -268,7 +268,7 @@
 /*
  * CSR14: Synchronization control register.
  * TSF_COUNT: Enable tsf auto counting.
- * TSF_SYNC: Tsf sync, 0: disable, 1: infra, 2: ad-hoc mode.
+ * TSF_SYNC: Tsf sync, 0: disable, 1: infra, 2: ad-hoc/master mode.
  * TBCN: Enable tbcn with reload value.
  * TCFP: Enable tcfp & cfp / cp switching.
  * TATIMW: Enable tatimw & atim window switching.

@@ -340,13 +340,13 @@ struct hw_pairwise_ta_entry {
  * TXRX_CSR9: Synchronization control register.
  * BEACON_INTERVAL: In unit of 1/16 TU.
  * TSF_TICKING: Enable TSF auto counting.
- * TSF_SYNC_MODE: Enable TSF sync, 0: disable, 1: infra mode, 2: ad-hoc mode.
+ * TSF_SYNC: Tsf sync, 0: disable, 1: infra, 2: ad-hoc/master mode.
  * BEACON_GEN: Enable beacon generator.
  */
 #define TXRX_CSR9			0x3064
 #define TXRX_CSR9_BEACON_INTERVAL	FIELD32(0x0000ffff)
 #define TXRX_CSR9_TSF_TICKING		FIELD32(0x00010000)
-#define TXRX_CSR9_TSF_SYNC_MODE		FIELD32(0x00060000)
+#define TXRX_CSR9_TSF_SYNC		FIELD32(0x00060000)
 #define TXRX_CSR9_TBTT_ENABLE		FIELD32(0x00080000)
 #define TXRX_CSR9_BEACON_GEN		FIELD32(0x00100000)
 #define TXRX_CSR9_TIMESTAMP_COMPENSATE	FIELD32(0xff000000)

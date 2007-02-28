@@ -443,30 +443,15 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2x00_set_field16(&reg, TXRX_CSR19_TBCN, 1);
 	}
 
-	if (type == IEEE80211_IF_TYPE_IBSS) {
+	rt2x00_set_field16(&reg, TXRX_CSR19_BEACON_GEN, 0);
+	if (type == IEEE80211_IF_TYPE_IBSS || type == IEEE80211_IF_TYPE_AP)
 		rt2x00_set_field16(&reg, TXRX_CSR19_TSF_SYNC, 2);
-		rt2x00_set_field16(&reg, TXRX_CSR19_BEACON_GEN, 1);
-	} else if (type == IEEE80211_IF_TYPE_STA) {
+	else if (type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field16(&reg, TXRX_CSR19_TSF_SYNC, 1);
-		rt2x00_set_field16(&reg, TXRX_CSR19_BEACON_GEN, 0);
-	} else if (type == IEEE80211_IF_TYPE_AP) {
+	else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+		 !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
 		rt2x00_set_field16(&reg, TXRX_CSR19_TSF_SYNC, 0);
-		rt2x00_set_field16(&reg, TXRX_CSR19_BEACON_GEN, 1);
-	} else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
-		   !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
-		rt2x00_set_field16(&reg, TXRX_CSR19_TSF_SYNC, 0);
-		rt2x00_set_field16(&reg, TXRX_CSR19_BEACON_GEN, 0);
-	}
 
-	/*
-	 * Beacon generation will fail initially.
-	 * To prevent this we need to register the TXRX_CSR19
-	 * register several times.
-	 */
-	rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
-	rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
-	rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
-	rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
 
 	/*
