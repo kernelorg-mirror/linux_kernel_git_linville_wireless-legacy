@@ -37,8 +37,6 @@
 #include <linux/delay.h>
 #include <linux/netdevice.h>
 
-#include <net/mac80211.h>
-
 #include "rt2x00.h"
 #include "rt2x00lib.h"
 

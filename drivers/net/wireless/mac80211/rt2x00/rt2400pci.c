@@ -24,6 +24,11 @@
 	Supported chipsets: RT2460.
  */
 
+/*
+ * Set enviroment defines for rt2x00.h
+ */
+#define DRV_NAME "rt2400pci"
+
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/version.h>
@@ -31,21 +36,10 @@
 #include <linux/pci.h>
 #include <linux/dma-mapping.h>
 #include <linux/delay.h>
-#include <linux/skbuff.h>
-#include <linux/netdevice.h>
 #include <linux/etherdevice.h>
-#include <linux/wireless.h>
 #include <linux/eeprom_93cx6.h>
 
-#include <net/iw_handler.h>
-#include <net/mac80211.h>
-
 #include <asm/io.h>
-
-/*
- * Set enviroment defines for rt2x00.h
- */
-#define DRV_NAME "rt2400pci"
 
 #include "rt2x00.h"
 #include "rt2x00lib.h"

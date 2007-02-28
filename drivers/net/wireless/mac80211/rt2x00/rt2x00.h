@@ -28,6 +28,10 @@
 #ifndef RT2X00_H
 #define RT2X00_H
 
+#include <linux/skbuff.h>
+#include <linux/workqueue.h>
+#include <net/mac80211.h>
+
 #if defined( CONFIG_RT2X00_DEBUGFS) || defined( CONFIG_RT2X00_DEBUGFS_MODULE)
 #define CONFIG_RT2X00_DEBUGFS
 #include "rt2x00debug.h"

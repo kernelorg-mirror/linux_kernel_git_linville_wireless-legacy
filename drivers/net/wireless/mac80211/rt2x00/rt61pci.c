@@ -24,6 +24,11 @@
 	Supported chipsets: RT2561, RT2561s, RT2661.
  */
 
+/*
+ * Set enviroment defines for rt2x00.h
+ */
+#define DRV_NAME "rt61pci"
+
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/version.h>
@@ -31,23 +36,12 @@
 #include <linux/pci.h>
 #include <linux/dma-mapping.h>
 #include <linux/delay.h>
-#include <linux/skbuff.h>
-#include <linux/netdevice.h>
 #include <linux/etherdevice.h>
-#include <linux/wireless.h>
 #include <linux/eeprom_93cx6.h>
 #include <linux/firmware.h>
 #include <linux/crc-itu-t.h>
 
-#include <net/iw_handler.h>
-#include <net/mac80211.h>
-
 #include <asm/io.h>
-
-/*
- * Set enviroment defines for rt2x00.h
- */
-#define DRV_NAME "rt61pci"
 
 #include "rt2x00.h"
 #include "rt2x00lib.h"

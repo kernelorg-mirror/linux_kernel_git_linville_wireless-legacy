@@ -24,26 +24,20 @@
 	Supported chipsets: RT2573.
  */
 
+/*
+ * Set enviroment defines for rt2x00.h
+ */
+#define DRV_NAME "rt73usb"
+
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/version.h>
 #include <linux/init.h>
 #include <linux/usb.h>
 #include <linux/delay.h>
-#include <linux/skbuff.h>
-#include <linux/netdevice.h>
 #include <linux/etherdevice.h>
-#include <linux/wireless.h>
 #include <linux/firmware.h>
 #include <linux/crc-itu-t.h>
-
-#include <net/iw_handler.h>
-#include <net/mac80211.h>
-
-/*
- * Set enviroment defines for rt2x00.h
- */
-#define DRV_NAME "rt73usb"
 
 #include "rt2x00.h"
 #include "rt2x00lib.h"
