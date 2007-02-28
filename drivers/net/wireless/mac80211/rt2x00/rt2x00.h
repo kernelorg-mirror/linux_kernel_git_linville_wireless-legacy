@@ -811,49 +811,7 @@ struct interface {
 	 * in monitor mode that that have been added.
 	 */
 	short monitor_count;
-
-	/*
-	 * Sequence number for software controled sequence counters.
-	 */
-	u16 sequence;
 };
-
-static inline void rt2x00_add_interface(struct interface *intf,
-	struct ieee80211_if_init_conf *conf)
-{
-	/*
-	 * We support muliple monitor mode interfaces.
-	 * All we need to do is increase the monitor_count.
-	 */
-	if (conf->type == IEEE80211_IF_TYPE_MNTR) {
-		intf->monitor_count++;
-	} else {
-		intf->id = conf->if_id;
-		intf->type = conf->type;
-		if (conf->type == IEEE80211_IF_TYPE_AP)
-			memcpy(&intf->bssid, conf->mac_addr, ETH_ALEN);
-		intf->promisc = 0;
-		intf->sequence = 0;
-	}
-}
-
-static inline void rt2x00_remove_interface(struct interface *intf,
-	struct ieee80211_if_init_conf *conf)
-{
-	/*
-	 * We support muliple monitor mode interfaces.
-	 * All we need to do is decrease the monitor_count.
-	 */
-	if (conf->type == IEEE80211_IF_TYPE_MNTR) {
-		intf->monitor_count--;
-	} else if (intf->type == conf->type) {
-		intf->id = 0;
-		intf->type = -EINVAL;
-		memset(&intf->bssid, 0x00, ETH_ALEN);
-		intf->promisc = 0;
-		intf->sequence = 0;
-	}
-}
 
 /*
  * Scanning structure.
@@ -900,46 +858,11 @@ struct scanning {
 	struct work_struct work;
 };
 
-static inline void rt2x00_start_scan(struct scanning *scan,
-	struct ieee80211_scan_conf *conf, int state)
-{
-	init_completion(&scan->completion);
-
-	memcpy(&scan->conf, conf, sizeof(*conf));
-
-	scan->state = state;
-
-	/*
-	 * Set initial status to SCANNING_WAITING to prevent scanning
-	 * to begin while there are still TX packets queued.
-	 */
-	scan->status = SCANNING_WAITING;
-}
-
 static inline void rt2x00_signal_scan(struct scanning *scan, short status)
 {
 	scan->status = status;
 
 	complete_all(&scan->completion);
-}
-
-static inline int rt2x00_wait_scan(struct scanning *scan)
-{
-	/*
-	 * Only wait for completion when the status
-	 * indicates we should. The SCANNING_READY
-	 * and SCANNING_CANCELLED are both states
-	 * which indicate complete_all has already
-	 * been called.
-	 */
-	if (scan->status == SCANNING_WAITING)
-		wait_for_completion(&scan->completion);
-
-	/*
-	 * Status field will have been updated by the handler
-	 * that has called complete_all() on our complete structure.
-	 */
-	return scan->status;
 }
 
 /*
@@ -1202,27 +1125,6 @@ static inline void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
 	rt2x00dev->eeprom[word] = cpu_to_le16(data);
 }
 
-static inline void rt2x00_update_tx_stats(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_tx_status *tx_status, const int status,
-	const int is_ack, const int is_rts)
-{
-	struct ieee80211_low_level_stats *stats = &rt2x00dev->low_level_stats;
-
-	if (is_ack)
-		tx_status->flags |= IEEE80211_TX_STATUS_ACK;
-	tx_status->excessive_retries = (status == TX_FAIL_RETRY);
-
-	if (!is_ack && status == TX_FAIL_RETRY)
-		stats->dot11ACKFailureCount++;
-
-	if (is_rts) {
-		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
-			stats->dot11RTSSuccessCount++;
-		else
-			stats->dot11RTSFailureCount++;
-	}
-}
-
 /*
  * Device specific rate value.
  * We will have to create the device specific rate value
@@ -1299,83 +1201,6 @@ static inline void device_rate_entry(struct ieee80211_rate *entry,
 				      PREAMBLE);
 	entry->min_rssi_ack = 0;
 	entry->min_rssi_ack_delta = 0;
-}
-
-static inline int device_signal_to_rate(struct ieee80211_hw_mode *mode,
-	u8 signal, u8 ofdm)
-{
-	unsigned int i;
-	u8 plcp;
-	u8 rate;
-
-	for (i = 0; i < mode->num_rates; i++) {
-		/*
-		 * When frame was received with an OFDM bitrate,
-		 * the signal is the PLCP value. If it was received with
-		 * a CCK bitrate the signal is the rate in 0.5kbit/s.
-		 */
-		if (!ofdm) {
-			rate = DEVICE_GET_RATE_FIELD(mode->rates[i].val, RATE);
-			if (rate == signal)
-				return mode->rates[i].val;
-		} else {
-			plcp = DEVICE_GET_RATE_FIELD(mode->rates[i].val, PLCP);
-			if (plcp == signal) {
-				/*
-				 * Check for preamble bit.
-				 */
-				if (signal & 0x08)
-					return mode->rates[i].val2;
-				return mode->rates[i].val;
-			}
-		}
-	}
-
-	return 0;
-}
-
-/*
- * Sequence number handlers.
- */
-static inline int rt2x00_require_sequence(struct ieee80211_hdr *ieee80211hdr)
-{
-	/*
-	 * Check if the packet has a header
-	 * that contains a seq_ctrl field.
-	 */
-	if (ieee80211_get_hdrlen(
-		le16_to_cpu(ieee80211hdr->frame_control)) >= IEEE80211_HEADER)
-		return 1;
-	return 0;
-}
-
-static inline void rt2x00_set_sequence(struct sk_buff *skb, u16 *seq)
-{
-	struct ieee80211_hdr *ieee80211hdr =
-		(struct ieee80211_hdr*)skb->data;
-
-	/*
-	 * Only attach the sequence number, when
-	 * the buffer requires it.
-	 */
-	if (!rt2x00_require_sequence(ieee80211hdr))
-		return;
-
-	/*
-	 * Set the sequence number for this frame,
-	 * but do not change the fragment number.
-	 */
-	ieee80211hdr->seq_ctrl |= cpu_to_le16(*seq & IEEE80211_SCTL_SEQ);
-
-	/*
-	 * Since the dscape stack sends all packets and
-	 * fragments individually, we need to check if there
-	 * will be new fragments following.
-	 * If this is the last or only fragment, the sequence
-	 * counter should be increased.
-	 */
-	if (!ieee80211_get_morefrag(ieee80211hdr))
-		*seq = (*seq + 0x10) & IEEE80211_SCTL_SEQ;
 }
 
 /*
