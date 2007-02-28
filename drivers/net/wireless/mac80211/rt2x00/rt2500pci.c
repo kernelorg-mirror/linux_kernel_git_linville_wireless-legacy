@@ -114,7 +114,7 @@ static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	u32 reg;
 
 	/*
-	 *  Wait untill the BBP becomes ready.
+	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
 		ERROR("BBPCSR register busy. Write failed.\n");
@@ -139,7 +139,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	u32 reg;
 
 	/*
-	 *  Wait untill the BBP becomes ready.
+	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
 		ERROR("BBPCSR register busy. Read failed.\n");
@@ -157,7 +157,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_write(rt2x00dev, BBPCSR, reg);
 
 	/*
-	 *  Wait untill the BBP becomes ready.
+	 *  Wait until the BBP becomes ready.
 	 */
 	reg = rt2x00_bbp_check(rt2x00dev);
 	if (reg == 0xffff)
@@ -720,7 +720,7 @@ static void rt2500pci_link_tuner(struct work_struct *work)
 		return;
 
 	/*
-	 * Retreive link quality.
+	 * Retrieve link quality.
 	 */
 	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
 	if (!rssi)
@@ -837,8 +837,8 @@ static int rt2500pci_set_state(struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_write(rt2x00dev, PWRCSR1, reg);
 
 	/*
-	 * Device is not guarenteed to be in the requested state yet.
-	 * We must wait untill the register indicates that the
+	 * Device is not guaranteed to be in the requested state yet.
+	 * We must wait until the register indicates that the
 	 * device has entered the correct state.
 	 */
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {

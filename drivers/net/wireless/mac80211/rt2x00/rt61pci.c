@@ -120,7 +120,7 @@ static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	u32 reg;
 
 	/*
-	 *  Wait untill the BBP becomes ready.
+	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
 		ERROR("PHY_CSR3 register busy. Write failed.\n");
@@ -145,7 +145,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	u32 reg;
 
 	/*
-	 *  Wait untill the BBP becomes ready.
+	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
 		ERROR("PHY_CSR3 register busy. Read failed.\n");
@@ -163,7 +163,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_write(rt2x00dev, PHY_CSR3, reg);
 
 	/*
-	 *  Wait untill the BBP becomes ready.
+	 *  Wait until the BBP becomes ready.
 	 */
 	reg = rt2x00_bbp_check(rt2x00dev);
 	if (reg == 0xffff)
@@ -948,7 +948,7 @@ static void rt61pci_link_tuner(struct work_struct *work)
 	u8 low_bound;
 
 	/*
-	 * Retreive link quality.
+	 * Retrieve link quality.
 	 */
 	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
 	if (!rssi)
@@ -960,7 +960,7 @@ static void rt61pci_link_tuner(struct work_struct *work)
 	rt61pci_activity_led(rt2x00dev, rssi);
 
 	/*
-	 * Determine upper and lower limit for BBP17 register.
+	 * Determine upper and lower limits for BBP17 register.
 	 */
 	if (rt2x00dev->rx_status.phymode == MODE_IEEE80211A) {
 		up_bound = 0x48;
@@ -1111,8 +1111,8 @@ static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
 	}
 
 	/*
-	 * Device is not guarenteed to be in the requested state yet.
-	 * We must wait untill the register indicates that the
+	 * Device is not guaranteed to be in the requested state yet.
+	 * We must wait until the register indicates that the
 	 * device has entered the correct state.
 	 */
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
