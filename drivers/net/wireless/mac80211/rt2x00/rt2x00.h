@@ -28,6 +28,11 @@
 #ifndef RT2X00_H
 #define RT2X00_H
 
+#if defined( CONFIG_RT2X00_DEBUGFS) || defined( CONFIG_RT2X00_DEBUGFS_MODULE)
+#define CONFIG_RT2X00_DEBUGFS
+#include "rt2x00debug.h"
+#endif /* CONFIG_RT2X00_DEBUGFS */
+
 /*
  * Module information.
  */
@@ -951,6 +956,13 @@ struct rt2x00_dev {
 	 * Base address of device registers (PCI devices only).
 	 */
 	void __iomem *csr_addr;
+
+	/*
+	 * If enabled, the structure for the debugfs files.
+	 */
+#ifdef CONFIG_RT2X00_DEBUGFS
+	struct rt2x00debug debug;
+#endif /* CONFIG_RT2X00_DEBUGFS */
 
 	/*
 	 * Queue for deferred work.

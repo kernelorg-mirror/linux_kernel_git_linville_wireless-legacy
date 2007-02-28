@@ -81,3 +81,11 @@ config RT73USB_DEBUG
 	depends on RT73USB
 	---help---
 	Enable debugging output.
+
+config RT2X00_DEBUGFS
+	tristate "Ralink debugfs support"
+	depends on RT2X00 && DEBUG_FS
+	---help---
+	Enable creation of debugfs files for the rt2x00 drivers.
+	These debugfs files support both reading and writing of the
+	most important register types of the rt2x00 devices.

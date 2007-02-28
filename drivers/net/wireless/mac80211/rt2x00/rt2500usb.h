@@ -54,6 +54,7 @@
 #define CSR_REG_SIZE			0x0100
 #define EEPROM_BASE			0x0000
 #define EEPROM_SIZE			0x006a
+#define BBP_SIZE			0x0060
 
 /*
  * Control/Status Registers(CSR).
