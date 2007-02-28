@@ -16,12 +16,6 @@ config RT2400PCI
 
 	When compiled as a module, this driver will be called "rt2400pci.ko".
 
-config RT2400PCI_DEBUG
-	bool "Ralink rt2400 debug output"
-	depends on RT2400PCI
-	---help---
-	Enable debugging output.
-
 config RT2500PCI
 	tristate "Ralink rt2500 pci/pcmcia support"
 	depends on RT2X00 && PCI
@@ -30,12 +24,6 @@ config RT2500PCI
 	This is an experimental driver for the Ralink rt2500 wireless chip.
 
 	When compiled as a module, this driver will be called "rt2500pci.ko".
-
-config RT2500PCI_DEBUG
-	bool "Ralink rt2500 debug output"
-	depends on RT2500PCI
-	---help---
-	Enable debugging output.
 
 config RT61PCI
 	tristate "Ralink rt61 pci/pcmcia support"
@@ -47,12 +35,6 @@ config RT61PCI
 
 	When compiled as a module, this driver will be called "rt61pci.ko".
 
-config RT61PCI_DEBUG
-	bool "Ralink rt61 debug output"
-	depends on RT61PCI
-	---help---
-	Enable debugging output.
-
 config RT2500USB
 	tristate "Ralink rt2500 usb support"
 	depends on RT2X00 && USB
@@ -60,12 +42,6 @@ config RT2500USB
 	This is an experimental driver for the Ralink rt2500 wireless chip.
 
 	When compiled as a module, this driver will be called "rt2500usb.ko".
-
-config RT2500USB_DEBUG
-	bool "Ralink rt2500 debug output"
-	depends on RT2500USB
-	---help---
-	Enable debugging output.
 
 config RT73USB
 	tristate "Ralink rt73 usb support"
@@ -76,12 +52,6 @@ config RT73USB
 
 	When compiled as a module, this driver will be called "rt73usb.ko".
 
-config RT73USB_DEBUG
-	bool "Ralink rt73 debug output"
-	depends on RT73USB
-	---help---
-	Enable debugging output.
-
 config RT2X00_DEBUGFS
 	tristate "Ralink debugfs support"
 	depends on RT2X00 && DEBUG_FS
@@ -89,3 +59,9 @@ config RT2X00_DEBUGFS
 	Enable creation of debugfs files for the rt2x00 drivers.
 	These debugfs files support both reading and writing of the
 	most important register types of the rt2x00 devices.
+
+config RT2X00_DEBUG
+	bool "Ralink debug output"
+	depends on RT2X00
+	---help---
+	Enable debugging output for all rt2x00 modules

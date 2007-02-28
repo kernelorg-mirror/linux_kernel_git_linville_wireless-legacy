@@ -49,10 +49,6 @@
  */
 #define DRV_NAME "rt61pci"
 
-#ifdef CONFIG_RT61PCI_DEBUG
-#define CONFIG_RT2X00_DEBUG
-#endif /* CONFIG_RT61PCI_DEBUG */
-
 #include "rt2x00.h"
 #include "rt2x00pci.h"
 #include "rt61pci.h"
@@ -3879,10 +3875,10 @@ MODULE_SUPPORTED_DEVICE("Ralink RT2561, RT2561s & RT2661 "
 MODULE_DEVICE_TABLE(pci, rt61pci_device_table);
 MODULE_LICENSE("GPL");
 
-#ifdef CONFIG_RT61PCI_DEBUG
+#ifdef CONFIG_RT2X00_DEBUG
 module_param_named(debug, rt2x00_debug_level, bool, S_IWUSR | S_IRUGO);
 MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
-#endif /* CONFIG_RT61PCI_DEBUG */
+#endif /* CONFIG_RT2X00_DEBUG */
 
 static struct pci_driver rt61pci_driver = {
 	.name		= DRV_NAME,

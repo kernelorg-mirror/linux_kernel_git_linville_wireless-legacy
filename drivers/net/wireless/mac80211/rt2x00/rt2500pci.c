@@ -47,10 +47,6 @@
  */
 #define DRV_NAME "rt2500pci"
 
-#ifdef CONFIG_RT2500PCI_DEBUG
-#define CONFIG_RT2X00_DEBUG
-#endif /* CONFIG_RT2500PCI_DEBUG */
-
 #include "rt2x00.h"
 #include "rt2x00pci.h"
 #include "rt2500pci.h"
@@ -3349,10 +3345,10 @@ MODULE_SUPPORTED_DEVICE("Ralink RT2560 PCI & PCMCIA chipset based cards");
 MODULE_DEVICE_TABLE(pci, rt2500pci_device_table);
 MODULE_LICENSE("GPL");
 
-#ifdef CONFIG_RT2500PCI_DEBUG
+#ifdef CONFIG_RT2X00_DEBUG
 module_param_named(debug, rt2x00_debug_level, bool, S_IWUSR | S_IRUGO);
 MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
-#endif /* CONFIG_RT2500PCI_DEBUG */
+#endif /* CONFIG_RT2X00_DEBUG */
 
 static struct pci_driver rt2500pci_driver = {
 	.name		= DRV_NAME,
