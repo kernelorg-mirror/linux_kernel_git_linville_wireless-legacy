@@ -170,6 +170,7 @@ struct wiphy *wiphy_new(struct cfg80211_ops *ops, int sizeof_priv)
 	mutex_unlock(&cfg80211_drv_mutex);
 
 	mutex_init(&drv->mtx);
+	mutex_init(&drv->devlist_mtx);
 	INIT_LIST_HEAD(&drv->netdev_list);
 
 	device_initialize(&drv->wiphy.dev);
@@ -228,6 +229,7 @@ EXPORT_SYMBOL(wiphy_unregister);
 void cfg80211_dev_free(struct cfg80211_registered_device *drv)
 {
 	mutex_destroy(&drv->mtx);
+	mutex_destroy(&drv->devlist_mtx);
 	kfree(drv);
 }
 
@@ -251,20 +253,20 @@ static int cfg80211_netdev_notifier_call(struct notifier_block * nb,
 
 	switch (state) {
 	case NETDEV_REGISTER:
-		mutex_lock(&rdev->mtx);
+		mutex_lock(&rdev->devlist_mtx);
 		list_add(&dev->ieee80211_ptr->list, &rdev->netdev_list);
 		if (sysfs_create_link(&dev->dev.kobj, &rdev->wiphy.dev.kobj,
 				      "phy80211")) {
 			printk(KERN_ERR "wireless: failed to add phy80211 symlink to netdev!\n");
 		}
 		dev->ieee80211_ptr->netdev = dev;
-		mutex_unlock(&rdev->mtx);
+		mutex_unlock(&rdev->devlist_mtx);
 		break;
 	case NETDEV_UNREGISTER:
-		mutex_lock(&rdev->mtx);
+		mutex_lock(&rdev->devlist_mtx);
 		sysfs_remove_link(&dev->dev.kobj, "phy80211");
 		list_del(&dev->ieee80211_ptr->list);
-		mutex_unlock(&rdev->mtx);
+		mutex_unlock(&rdev->devlist_mtx);
 		break;
 	}
 

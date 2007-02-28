@@ -25,6 +25,7 @@ struct cfg80211_registered_device {
 	int idx;
 
 	/* associate netdev list */
+	struct mutex devlist_mtx;
 	struct list_head netdev_list;
 
 	/* must be last because of the way we do wiphy_priv(),

@@ -248,10 +248,17 @@ static int nl80211_get_intfs(struct sk_buff *skb, struct genl_info *info)
 	}
 
 	array_idx = 1;
+	err = 0;
+	mutex_lock(&drv->devlist_mtx);
 	list_for_each_entry(wdev, &drv->netdev_list, list) {
-		if (addifidx(wdev->netdev, msg, &array_idx))
-			goto msg_free;
+		err = addifidx(wdev->netdev, msg, &array_idx);
+		if (err)
+			break;
 	}
+	mutex_unlock(&drv->devlist_mtx);
+	if (err)
+		goto msg_free;
+
 	nla_nest_end(msg, start);
 
 	genlmsg_end(msg, hdr);
