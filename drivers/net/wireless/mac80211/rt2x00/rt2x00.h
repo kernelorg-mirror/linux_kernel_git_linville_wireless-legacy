@@ -522,7 +522,8 @@ struct data_entry {
 	 */
 	unsigned int flags;
 #define ENTRY_OWNER_NIC		0x00000001
-#define ENTRY_RTS_CTS_FRAME	0x00000002
+#define ENTRY_TXDONE		0x00000002
+#define ENTRY_RTS_CTS_FRAME	0x00000004
 
 	/*
 	 * extra register field
