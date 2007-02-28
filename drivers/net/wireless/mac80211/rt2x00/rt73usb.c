@@ -3470,6 +3470,7 @@ static struct usb_device_id rt73usb_device_table[] = {
 	/* Belkin */
 	{ USB_DEVICE(0x050d, 0x7050) },
 	{ USB_DEVICE(0x050d, 0x705a) },
+	{ USB_DEVICE(0x050d, 0x905b) },
 	/* Billionton */
 	{ USB_DEVICE(0x1631, 0xc019) },
 	/* CNet */
@@ -3480,6 +3481,8 @@ static struct usb_device_id rt73usb_device_table[] = {
 	/* D-Link */
 	{ USB_DEVICE(0x07d1, 0x3c03) },
 	{ USB_DEVICE(0x07d1, 0x3c04) },
+	/* Gemtek */
+	{ USB_DEVICE(0x15a9, 0x0004) },
 	/* Gigabyte */
 	{ USB_DEVICE(0x1044, 0x8008) },
 	{ USB_DEVICE(0x1044, 0x800a) },
@@ -3487,6 +3490,7 @@ static struct usb_device_id rt73usb_device_table[] = {
 	{ USB_DEVICE(0x1472, 0x0009) },
 	/* Hercules */
 	{ USB_DEVICE(0x06f8, 0xe010) },
+	{ USB_DEVICE(0x06f8, 0xe020) },
 	/* Linksys */
 	{ USB_DEVICE(0x13b1, 0x0020) },
 	{ USB_DEVICE(0x13b1, 0x0023) },
@@ -3505,6 +3509,8 @@ static struct usb_device_id rt73usb_device_table[] = {
 	{ USB_DEVICE(0x0df6, 0x90ac) },
 	/* Surecom */
 	{ USB_DEVICE(0x0769, 0x31f3) },
+	/* Planex */
+	{ USB_DEVICE(0x2019, 0xab01) },
 	{ 0, }
 };
 
