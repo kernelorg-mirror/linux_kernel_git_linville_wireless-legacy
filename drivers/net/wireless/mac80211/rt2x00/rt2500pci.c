@@ -717,6 +717,7 @@ static void rt2500pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 static void rt2500pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	const int phymode)
 {
+	struct ieee80211_hw_mode *mode;
 	struct ieee80211_rate *rate;
 
 	/*
@@ -725,16 +726,15 @@ static void rt2500pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	if (rt2x00dev->rx_status.phymode == phymode)
 		return;
 
-	if (phymode == MODE_IEEE80211A &&
-	    rt2x00_rf(&rt2x00dev->chip, RF5222))
-		rate = &rt2x00dev->hwmodes[2].rates[
-			rt2x00dev->hwmodes[2].num_rates - 1];
+	if (phymode == MODE_IEEE80211A)
+		rt2x00dev->curr_hwmode = HWMODE_A;
 	else if (phymode == MODE_IEEE80211B)
-		rate = &rt2x00dev->hwmodes[1].rates[
-			rt2x00dev->hwmodes[1].num_rates - 1];
+		rt2x00dev->curr_hwmode = HWMODE_B;
 	else
-		rate = &rt2x00dev->hwmodes[0].rates[
-			rt2x00dev->hwmodes[0].num_rates - 1];
+		rt2x00dev->curr_hwmode = HWMODE_G;
+
+	mode = &rt2x00dev->hwmodes[rt2x00dev->curr_hwmode];
+	rate = &mode->rates[mode->num_rates - 1];
 
 	rt2500pci_config_rate(rt2x00dev, rate->val2);
 
@@ -2733,7 +2733,6 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_get_field16(eeprom, EEPROM_CALIBRATE_OFFSET_RSSI);
 	if (rt2x00dev->hw->max_rssi == 0x00 || rt2x00dev->hw->max_rssi == (s8)0xff)
 		rt2x00dev->hw->max_rssi = MAX_RX_SSI;
-	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 
 	return 0;
 }
@@ -2929,6 +2928,9 @@ static void rt2500pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
 
 static int rt2500pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 {
+	struct ieee80211_channel *channels;
+	struct ieee80211_rate *rates;
+	int status = -ENOMEM;
 	int num_modes;
 	int num_channels;
 
@@ -2947,64 +2949,88 @@ static int rt2500pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
 	}
 
 	rt2x00dev->hwmodes =
-		kzalloc((sizeof(struct ieee80211_hw_mode) * num_modes),
-		GFP_KERNEL);
+		kzalloc(sizeof(struct ieee80211_hw_mode) * num_modes,
+			GFP_KERNEL);
 	if (!rt2x00dev->hwmodes)
 		goto exit;
 
-	rt2x00dev->hwmodes[0].channels =
-		kzalloc((sizeof(struct ieee80211_channel) * num_channels),
+	channels = kzalloc(sizeof(struct ieee80211_channel) * num_channels,
 		GFP_KERNEL);
-	if (!rt2x00dev->hwmodes[0].channels)
+	if (!channels)
 		goto exit_free_modes;
 
-	rt2x00dev->hwmodes[0].rates =
-		kzalloc((sizeof(struct ieee80211_rate) * 12),
-		GFP_KERNEL);
-	if (!rt2x00dev->hwmodes[0].rates)
+	rates = kzalloc(sizeof(struct ieee80211_rate) * 12, GFP_KERNEL);
+	if (!rates)
 		goto exit_free_channels;
 
 	/*
-	 * Intitialize 802.11g
-	 * Rates: CCK, OFDM.
-	 * Channels: OFDM.
+	 * Initialize channels and rate arrays.
 	 */
-	rt2x00dev->hwmodes[0].mode = MODE_IEEE80211G;
-	rt2x00dev->hwmodes[0].num_channels = 14;
-	rt2x00dev->hwmodes[0].num_rates = 12;
+	rt2500pci_init_hw_channels(rt2x00dev, channels);
+	rt2500pci_init_hw_rates(rt2x00dev, rates);
 
 	/*
 	 * Intitialize 802.11b
 	 * Rates: CCK.
 	 * Channels: OFDM.
 	 */
-	rt2x00dev->hwmodes[1].mode = MODE_IEEE80211B;
-	rt2x00dev->hwmodes[1].num_channels = 14;
-	rt2x00dev->hwmodes[1].num_rates = 4;
-	rt2x00dev->hwmodes[1].channels = rt2x00dev->hwmodes[0].channels;
-	rt2x00dev->hwmodes[1].rates = rt2x00dev->hwmodes[0].rates;
+	rt2x00dev->hwmodes[HWMODE_B].mode = MODE_IEEE80211B;
+	rt2x00dev->hwmodes[HWMODE_B].num_channels = 14;
+	rt2x00dev->hwmodes[HWMODE_B].num_rates = 4;
+	rt2x00dev->hwmodes[HWMODE_B].channels = channels;
+	rt2x00dev->hwmodes[HWMODE_B].rates = rates;
+
+	/*
+	 * Intitialize 802.11g
+	 * Rates: CCK, OFDM.
+	 * Channels: OFDM.
+	 */
+	rt2x00dev->hwmodes[HWMODE_G].mode = MODE_IEEE80211G;
+	rt2x00dev->hwmodes[HWMODE_G].num_channels = 14;
+	rt2x00dev->hwmodes[HWMODE_G].num_rates = 12;
+	rt2x00dev->hwmodes[HWMODE_G].channels = channels;
+	rt2x00dev->hwmodes[HWMODE_G].rates = rates;
 
 	/*
 	 * Intitialize 802.11a
 	 * Rates: OFDM.
 	 * Channels: OFDM, UNII, HiperLAN2.
 	 */
-	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		rt2x00dev->hwmodes[2].mode = MODE_IEEE80211A;
-		rt2x00dev->hwmodes[2].num_channels = 37;
-		rt2x00dev->hwmodes[2].num_rates = 8;
-		rt2x00dev->hwmodes[2].channels = &rt2x00dev->hwmodes[0].channels[14];
-		rt2x00dev->hwmodes[2].rates = &rt2x00dev->hwmodes[0].rates[4];
+	if (num_modes == 3) {
+		rt2x00dev->hwmodes[HWMODE_A].mode = MODE_IEEE80211A;
+		rt2x00dev->hwmodes[HWMODE_A].num_channels = 23;
+		rt2x00dev->hwmodes[HWMODE_A].num_rates = 8;
+		rt2x00dev->hwmodes[HWMODE_A].channels = &channels[14];
+		rt2x00dev->hwmodes[HWMODE_A].rates = &rates[4];
 	}
 
-	rt2500pci_init_hw_channels(rt2x00dev, rt2x00dev->hwmodes[0].channels);
-	rt2500pci_init_hw_rates(rt2x00dev, rt2x00dev->hwmodes[0].rates);
+	/*
+	 * Register the working modes.
+	 */
+	status = ieee80211_register_hwmode(rt2x00dev->hw,
+		&rt2x00dev->hwmodes[HWMODE_G]);
+	if (status)
+		goto exit_free_rates;
 
-	return num_modes;
+	status = ieee80211_register_hwmode(rt2x00dev->hw,
+		&rt2x00dev->hwmodes[HWMODE_B]);
+	if (status)
+		goto exit_free_rates;
+
+	if (num_modes == 3) {
+		status = ieee80211_register_hwmode(rt2x00dev->hw,
+			&rt2x00dev->hwmodes[HWMODE_A]);
+		if (status)
+			goto exit_free_rates;
+	}
+
+	return 0;
+
+exit_free_rates:
+	kfree(rates);
 
 exit_free_channels:
-	kfree(rt2x00dev->hwmodes[0].channels);
-	rt2x00dev->hwmodes[0].channels = NULL;
+	kfree(channels);
 
 exit_free_modes:
 	kfree(rt2x00dev->hwmodes);
@@ -3012,13 +3038,12 @@ exit_free_modes:
 
 exit:
 	ERROR("Allocation ieee80211 modes failed.\n");
-	return -ENOMEM;
+	return status;
 }
 
 static int rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int status;
-	int i, num_modes;
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return 0;
@@ -3042,21 +3067,17 @@ static int rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
 		IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
 		IEEE80211_HW_MONITOR_DURING_OPER;
 	rt2x00dev->hw->extra_tx_headroom = 0;
+	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
+	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 	rt2x00dev->hw->queues = RING_NUM_TX;
-
-	num_modes = rt2500pci_init_hw_modes(rt2x00dev);
-	if (num_modes <= 0)
-		return num_modes;
 
 	if (ieee80211_register_hw(rt2x00dev->hw))
 		return -EIO;
-	for (i = 0; i < num_modes; i++) {
-		status = ieee80211_register_hwmode(rt2x00dev->hw,
-						   &rt2x00dev->hwmodes[i]);
-		if (status) {
-			ieee80211_unregister_hw(rt2x00dev->hw);
-			return status;
-		}
+
+	status = rt2500pci_init_hw_modes(rt2x00dev);
+	if (status) {
+		ieee80211_unregister_hw(rt2x00dev->hw);
+		return status;
 	}
 
 	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
@@ -3102,8 +3123,8 @@ static void rt2500pci_free_dev(struct rt2x00_dev *rt2x00dev)
 	 * Free ieee80211_hw memory.
 	 */
 	if (likely(rt2x00dev->hwmodes)) {
-		kfree(rt2x00dev->hwmodes[0].channels);
-		kfree(rt2x00dev->hwmodes[0].rates);
+		kfree(rt2x00dev->hwmodes->channels);
+		kfree(rt2x00dev->hwmodes->rates);
 		kfree(rt2x00dev->hwmodes);
 		rt2x00dev->hwmodes = NULL;
 	}

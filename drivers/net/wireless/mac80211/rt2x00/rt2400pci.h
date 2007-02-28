@@ -37,6 +37,7 @@
  * Max RSSI value, required for RSSI <-> dBm conversion.
  */
 #define MAX_RX_SSI			100
+#define MAX_RX_NOISE			-110
 
 /*
  * Register layout information.
