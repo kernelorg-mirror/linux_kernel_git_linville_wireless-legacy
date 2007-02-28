@@ -889,18 +889,6 @@ static void rt2500usb_disable_led(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_write(rt2x00dev, MAC_CSR20, reg);
 }
 
-static void rt2500usb_activity_led(struct rt2x00_dev *rt2x00dev, char activity)
-{
-	u16 reg;
-
-	if (rt2x00dev->led_mode != LED_MODE_TXRX_ACTIVITY)
-		return;
-
-	rt2x00_register_read(rt2x00dev, MAC_CSR20, &reg);
-	rt2x00_set_field16(&reg, MAC_CSR20_ACTIVITY, activity);
-	rt2x00_register_write(rt2x00dev, MAC_CSR20, reg);
-}
-
 /*
  * Device state switch.
  * This will put the device to sleep, or awake it.
@@ -951,16 +939,11 @@ static int rt2500usb_set_state(struct rt2x00_dev *rt2x00dev,
  * Initialization functions.
  */
 static int rt2500usb_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, void (*handler)(struct work_struct *),
-	const u16 max_entries, const u16 data_size, const u16 desc_size)
+	enum ring_index ring_type, const u16 max_entries,
+	const u16 data_size, const u16 desc_size)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	unsigned int i;
-
-	/*
-	 * Initialize work structure for deferred work.
-	 */
-	INIT_WORK(&ring->irq_work, handler);
 
 	ring->stats.limit = max_entries;
 	ring->data_size = data_size;
@@ -1023,20 +1006,15 @@ static void rt2500usb_free_ring(struct rt2x00_dev *rt2x00dev,
 static int rt2500usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 {
 	if (rt2500usb_alloc_dma_ring(rt2x00dev, RING_RX,
-		&rt2500usb_rxdone, RX_ENTRIES, DATA_FRAME_SIZE,
-		RXD_DESC_SIZE) ||
+		RX_ENTRIES, DATA_FRAME_SIZE, RXD_DESC_SIZE) ||
 	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_TX,
-		&rt2500usb_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_ATIM,
-		&rt2500usb_txdone, ATIM_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		ATIM_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_PRIO,
-		&rt2500usb_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_BEACON,
-		&rt2500usb_beacondone, BEACON_ENTRIES, MGMT_FRAME_SIZE,
-		TXD_DESC_SIZE)) {
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE)) {
 		return -ENOMEM;
 	}
 
@@ -1069,7 +1047,7 @@ static void rt2500usb_init_rxring(struct rt2x00_dev *rt2x00dev,
 			usb_rcvbulkpipe(usb_dev, 1),
 			ring->entry[i].skb->data,
 			ring->entry[i].skb->len,
-			rt2500usb_interrupt,
+			rt2500usb_interrupt_rxdone,
 			&ring->entry[i]);
 	}
 
@@ -1687,7 +1665,7 @@ static int rt2500usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 		usb_sndbulkpipe(usb_dev, 1),
 		skb->data,
 		length,
-		rt2500usb_interrupt,
+		rt2500usb_interrupt_txdone,
 		entry);
 	usb_submit_urb(entry->priv, GFP_ATOMIC);
 
@@ -1702,11 +1680,10 @@ static int rt2500usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 /*
  * Interrupt functions.
  */
-static void rt2500usb_beacondone(struct work_struct *work)
+static void rt2500usb_interrupt_beacondone(struct urb *urb)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
-	struct data_entry *entry;
+	struct data_entry *entry = (struct data_entry*)urb->context;
+	struct data_ring *ring = entry->ring;
 
 	if (!GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO))
 		return;
@@ -1732,162 +1709,136 @@ static void rt2500usb_beacondone(struct work_struct *work)
 	}
 }
 
-static void rt2500usb_rxdone(struct work_struct *work)
+static void rt2500usb_interrupt_rxdone(struct urb *urb)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
+	struct data_entry *entry = (struct data_entry*)urb->context;
+	struct data_ring *ring = entry->ring;
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
-	struct data_entry *entry;
+	struct data_desc *rxd = (struct data_desc*)
+		(entry->skb->data + urb->actual_length - ring->desc_size);
 	struct sk_buff *skb;
-	struct data_desc *rxd;
-	struct urb *urb;
 	u32 word0;
 	u32 word1;
+	int signal;
+	int rssi;
+	int ofdm;
 	u16 size;
 
-	while (1) {
-		entry = rt2x00_get_data_entry(ring);
-		rxd = (struct data_desc*)
-			(entry->skb->data + urb->actual_length - ring->desc_size);
-		urb = entry->priv;
-		rt2x00_desc_read(rxd, 0, &word0);
-		rt2x00_desc_read(rxd, 1, &word1);
+	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
+	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
+		return;
 
-		if (GET_FLAG(entry, ENTRY_OWNER_NIC))
-			break;
-
-		/*
-		 * There has been a problem. Ignore packet.
-		 */
-		if (urb->status) {
-			SET_FLAG(entry, ENTRY_OWNER_NIC);
-			usb_submit_urb(urb, GFP_ATOMIC);
-			rt2x00_ring_index_inc(ring);
-			continue;
-		}
-
-		/*
-		 * Received USB packets have 4 bytes of extra data.
-		 */
-		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
-		size -= 4;
-
-		/*
-		 * TODO: Don't we need to keep statistics
-		 * updated about events like CRC and physical errors?
-		 */
-		if (!rt2x00_get_field32(word0, RXD_W0_CRC) &&
-		    !rt2x00_get_field32(word0, RXD_W0_PHYSICAL_ERROR)) {
-			skb = dev_alloc_skb(size + NET_IP_ALIGN);
-			if (!skb)
-				break;
-
-			skb_reserve(skb, NET_IP_ALIGN);
-			skb_put(skb, ring->data_size + ring->desc_size);
-
-			urb->transfer_buffer = skb->data;
-			urb->transfer_buffer_length = skb->len;
-
-			rt2x00dev->rx_status.rate = device_signal_to_rate(
-				&rt2x00dev->hwmodes[0],
-				rt2x00_get_field32(word1, RXD_W1_SIGNAL),
-				rt2x00_get_field32(word0, RXD_W0_OFDM));
-
-			rt2x00dev->rx_status.ssi =
-				rt2x00_get_field32(word1, RXD_W1_RSSI);
-			rt2x00dev->rx_status.noise =
-				rt2x00_get_link_noise(&rt2x00dev->link);
-
-			/*
-			 * Received USB packets have 4 bytes of extra data,
-			 * Trim the skb_buffer to only contain the valid
-			 * frame data (so ignore the device's descriptor).
-			 */
-			size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
-			size -= FCS_LEN;
-			skb_trim(entry->skb, size);
-
-			__ieee80211_rx(rt2x00dev->hw,
-				entry->skb, &rt2x00dev->rx_status);
-			entry->skb = skb;
-
-			/*
-			 * Update link statistics
-			 */
-			rt2x00_update_link_rssi(&rt2x00dev->link,
-				rt2x00dev->rx_status.ssi);
-		}
-
-		SET_FLAG(entry, ENTRY_OWNER_NIC);
-		usb_submit_urb(urb, GFP_ATOMIC);
-
-		rt2x00_ring_index_inc(ring);
-	}
+	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
 
 	/*
-	 * Update LED.
+	 * Check if the received data is simply too small
+	 * to be actually valid, or if the urb is signaling
+	 * a problem.
 	 */
-	rt2500usb_activity_led(rt2x00dev, 0);
+	if (urb->actual_length < entry->ring->desc_size || urb->status)
+		goto skip_entry;
+
+	rt2x00_desc_read(rxd, 0, &word0);
+	rt2x00_desc_read(rxd, 1, &word1);
+
+	/*
+	 * TODO: Don't we need to keep statistics
+	 * updated about events like CRC and physical errors?
+	 */
+	if (rt2x00_get_field32(word0, RXD_W0_CRC) ||
+	    rt2x00_get_field32(word0, RXD_W0_PHYSICAL_ERROR))
+		goto skip_entry;
+
+	/*
+	 * Allocate a new sk_buffer to replace the sk_buffer
+	 * that has been filled in by the device.
+	 */
+	skb = dev_alloc_skb(NET_IP_ALIGN + ring->data_size + ring->desc_size);
+	if (!skb)
+		return;
+
+	skb_reserve(skb, NET_IP_ALIGN);
+	skb_put(skb, ring->data_size + ring->desc_size);
+
+	urb->transfer_buffer = skb->data;
+	urb->transfer_buffer_length = skb->len;
+
+	signal = rt2x00_get_field32(word1, RXD_W1_SIGNAL);
+	rssi = rt2x00_get_field32(word1, RXD_W1_RSSI);
+	ofdm = rt2x00_get_field32(word0, RXD_W0_OFDM);
+	rt2x00lib_update_rx_stats(rt2x00dev, signal, rssi, ofdm);
+
+	/*
+	 * Received USB packets have 4 bytes of extra data,
+	 * Trim the skb_buffer to only contain the valid
+	 * frame data (so ignore the device's descriptor).
+	 */
+	size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
+	size -= FCS_LEN;
+	skb_trim(entry->skb, size);
+
+	/*
+	 * Send frame to stack, and set the new sk_buffer
+	 * in its place to be able to receive new frames
+	 * in the new buffer.
+	 */
+	ieee80211_rx_irqsafe(rt2x00dev->hw, entry->skb, &rt2x00dev->rx_status);
+	entry->skb = skb;
+
+	/*
+	 * Update link statistics
+	 */
+	rt2x00_update_link_rssi(&rt2x00dev->link, rt2x00dev->rx_status.ssi);
+
+skip_entry:
+	if (!GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO))
+		return;
+
+	SET_FLAG(entry, ENTRY_OWNER_NIC);
+	usb_submit_urb(urb, GFP_ATOMIC);
+	rt2x00_ring_index_inc(ring);
 }
 
-static void rt2500usb_txdone(struct work_struct *work)
+static void rt2500usb_interrupt_txdone(struct urb *urb)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
+	struct data_entry *entry = (struct data_entry*)urb->context;
+	struct data_ring *ring = entry->ring;
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
-	struct data_entry *entry;
-	struct data_desc *txd;
-	struct urb *urb;
+	struct data_desc *txd = (struct data_desc *)entry->skb->data;
 	u32 word;
 	int tx_status;
 	int ack;
-	int rts;
 
-	 while (!rt2x00_ring_empty(ring)) {
-		entry = rt2x00_get_data_entry_done(ring);
-		txd = (struct data_desc *)entry->skb->data;
-		urb = entry->priv;
-		rt2x00_desc_read(txd, 0, &word);
+	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
+	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
+		return;
 
-		if (GET_FLAG(entry, ENTRY_OWNER_NIC))
-			break;
+	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
 
-		entry->tx_status.flags = 0;
-		entry->tx_status.queue_length = entry->ring->stats.limit;
-		entry->tx_status.queue_number = entry->tx_status.control.queue;
+	rt2x00_desc_read(txd, 0, &word);
 
-		/*
-		 * Check if we have received an
-		 * ACK response when ACK was requested and status
-		 * was succesfull.
-		 */
-		ack = rt2x00_get_field32(word, TXD_W0_ACK);
-		rts = GET_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-		tx_status = !urb->status ? TX_SUCCESS : TX_FAIL_RETRY;
-		rt2x00_update_tx_stats(rt2x00dev, &entry->tx_status, tx_status,
-			ack, rts);
+	ack = rt2x00_get_field32(word, TXD_W0_ACK);
+	tx_status = !urb->status ? TX_SUCCESS : TX_FAIL_RETRY;
+	rt2x00lib_update_tx_stats(entry, tx_status, ack, 0);
 
-		rt2x00_bbp_read(rt2x00dev, 0,
-			(u8*)&entry->tx_status.ack_signal);
+	skb_pull(entry->skb, ring->desc_size);
 
-		skb_pull(entry->skb, ring->desc_size);
+	/*
+	 * If this is not an RTS frame send the tx_status to mac80211,
+	 * that method also cleans up the skb structure. When this
+	 * is a RTS frame, that it is our job to clean this structure up.
+	 */
+	if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
+		ieee80211_tx_status_irqsafe(rt2x00dev->hw,
+			entry->skb, &entry->tx_status);
+	else
+		dev_kfree_skb(entry->skb);
 
-		/*
-		 * If this is not an RTS frame send the tx_status to mac80211,
-		 * that method also cleans up the skb structure. When this
-		 * is a RTS frame, that it is our job to clean this structure up.
-		 */
-		if (!rts)
-			ieee80211_tx_status(rt2x00dev->hw,
-				entry->skb, &entry->tx_status);
-		else
-			dev_kfree_skb(entry->skb);
+	entry->skb = NULL;
 
-		CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-		entry->skb = NULL;
+	CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
 
-		rt2x00_ring_index_done_inc(entry->ring);
-	}
+	rt2x00_ring_index_done_inc(entry->ring);
 
 	/*
 	 * Check if we are waiting on an empty queue
@@ -1904,29 +1855,9 @@ static void rt2500usb_txdone(struct work_struct *work)
 	 * we must make sure the packet queue in the mac80211 stack
 	 * is reenabled when the txdone handler has finished.
 	 */
-	entry = ring->entry;
 	if (!rt2x00_ring_full(ring))
 		ieee80211_wake_queue(rt2x00dev->hw,
 			entry->tx_status.control.queue);
-}
-
-static void rt2500usb_interrupt(struct urb *urb)
-{
-	struct data_entry *entry = (struct data_entry*)urb->context;
-	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
-
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
-		return;
-
-	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
-
-	if (urb->status)
-		return;
-
-	if (entry->ring->type == RING_RX)
-		rt2500usb_activity_led(rt2x00dev, 1);
-
-	queue_work(rt2x00dev->workqueue, &entry->ring->irq_work);
 }
 
 /*
@@ -2427,7 +2358,7 @@ static int rt2500usb_beacon_update(struct ieee80211_hw *hw,
 		usb_sndbulkpipe(usb_dev, 1),
 		skb->data,
 		length,
-		rt2500usb_interrupt,
+		rt2500usb_interrupt_beacondone,
 		beacon);
 
 	beacon->skb = skb;
@@ -2444,7 +2375,7 @@ static int rt2500usb_beacon_update(struct ieee80211_hw *hw,
 		usb_sndbulkpipe(usb_dev, 1),
 		&guardian->reg,
 		1,
-		rt2500usb_interrupt,
+		rt2500usb_interrupt_beacondone,
 		guardian);
 
 	/*

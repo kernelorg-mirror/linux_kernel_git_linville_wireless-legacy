@@ -1385,7 +1385,6 @@ static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev);
 /*
  * Interrupt functions.
  */
-static void rt61pci_beacondone(struct work_struct *work);
 static void rt61pci_rxdone(struct work_struct *work);
 static void rt61pci_txdone(struct work_struct *work);
 static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance);
