@@ -1,6 +1,6 @@
 config P54_COMMON
 	tristate "Softmac Prism54 support"
-	depends on NET_RADIO && MAC80211 && FW_LOADER && EXPERIMENTAL
+	depends on MAC80211 && WLAN_80211 && FW_LOADER && EXPERIMENTAL
 config P54_USB
 	tristate "Prism54 USB support"
 	depends on P54_COMMON && USB

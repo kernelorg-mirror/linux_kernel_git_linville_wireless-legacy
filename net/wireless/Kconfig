@@ -29,3 +29,18 @@ config NL80211
 
          If unsure, say Y.
 
+config WIRELESS_EXT
+	bool "Wireless extensions"
+	default n
+	---help---
+	  This option enables the legacy wireless extensions
+	  (wireless network interface configuration via ioctls.)
+
+	  Wireless extensions are being replaced by cfg80211 and
+	  will be required only by legacy drivers that implement
+	  wireless extension handlers. This option does not
+	  affect the wireless-extension backward compatibility
+	  code in cfg80211.
+
+	  Say N (if you can) unless you know you need wireless
+	  extensions for external modules.

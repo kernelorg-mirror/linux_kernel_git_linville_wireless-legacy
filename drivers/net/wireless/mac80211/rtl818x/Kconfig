@@ -4,5 +4,5 @@ config RTL818X
 
 config RTL8187
 	tristate "Realtek 8187 USB support"
-	depends on NET_RADIO && MAC80211 && USB && EXPERIMENTAL
+	depends on MAC80211 && USB && WLAN_80211 && EXPERIMENTAL
 	select RTL818X
