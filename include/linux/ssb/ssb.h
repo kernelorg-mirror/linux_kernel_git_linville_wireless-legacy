@@ -169,26 +169,35 @@ struct ssb_device {
 	 * is an optimization. */
 	const struct ssb_bus_ops *ops;
 
-	struct device dev;
+	struct device *dev;
 	struct ssb_bus *bus;
 	struct ssb_device_id id;
 
 	u8 core_index;
 	unsigned int irq;
+
+	/* Internal-only stuff follows. */
+	void *drvdata;		/* Per-device data */
 	void *devtypedata;	/* Per-devicetype (eg 802.11) data */
 };
-#define dev_to_ssb_dev(_dev) container_of(_dev, struct ssb_device, dev)
+
+/* Go from struct device to struct ssb_device. */
+static inline
+struct ssb_device * dev_to_ssb_dev(struct device *dev)
+{
+	return dev_get_drvdata(dev);
+}
 
 /* Device specific user data */
 static inline
 void ssb_set_drvdata(struct ssb_device *dev, void *data)
 {
-	dev_set_drvdata(&dev->dev, data);
+	dev->drvdata = data;
 }
 static inline
 void * ssb_get_drvdata(struct ssb_device *dev)
 {
-	return dev_get_drvdata(&dev->dev);
+	return dev->drvdata;
 }
 
 /* Devicetype specific user data. This is per device-type (not per device) */
@@ -228,7 +237,6 @@ enum ssb_bustype {
 	SSB_BUSTYPE_SSB,	/* This SSB bus is the system bus */
 	SSB_BUSTYPE_PCI,	/* SSB is connected to PCI bus */
 	SSB_BUSTYPE_PCMCIA,	/* SSB is connected to PCMCIA bus */
-	//TODO SSB_BUSTYPE_JTAG,
 };
 
 /* board_vendor */

@@ -333,31 +333,11 @@ int ssb_bus_scan(struct ssb_bus *bus,
 		dev->bus = bus;
 		dev->ops = bus->ops;
 
-		switch (bus->bustype) {
-		case SSB_BUSTYPE_PCI:
-#ifdef CONFIG_SSB_PCIHOST
-			dev->irq = bus->host_pci->irq;
-			dev->dev.parent = &bus->host_pci->dev;
-#endif
-			break;
-		case SSB_BUSTYPE_PCMCIA:
-#ifdef CONFIG_SSB_PCMCIAHOST
-			dev->dev.parent = &bus->host_pcmcia->dev;
-#endif
-			break;
-		case SSB_BUSTYPE_SSB:
-			break;
-		}
-
 		ssb_dprintk(KERN_INFO PFX
 			    "Core %d found: %s "
 			    "(cc 0x%03X, rev 0x%02X, vendor 0x%04X)\n",
 			    i, ssb_core_name(dev->id.coreid),
 			    dev->id.coreid, dev->id.revision, dev->id.vendor);
-
-		dev->dev.bus = &ssb_bustype;
-		snprintf(dev->dev.bus_id, sizeof(dev->dev.bus_id),
-			 "ssb%02x:%02x", bus->busnumber, i);
 
 		switch (dev->id.coreid) {
 		case SSB_DEV_80211:

@@ -1546,7 +1546,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_microcode%d%s.fw",
 			 (rev >= 5 ? 5 : rev),
 			 modparam_fwpostfix);
-		err = request_firmware(&dev->ucode, buf, &dev->dev->dev);
+		err = request_firmware(&dev->ucode, buf, dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: Microcode \"%s\" not available or load failed.\n",
@@ -1560,7 +1560,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			 "bcm43xx_pcm%d%s.fw",
 			 (rev < 5 ? 4 : 5),
 			 modparam_fwpostfix);
-		err = request_firmware(&dev->pcm, buf, &dev->dev->dev);
+		err = request_firmware(&dev->pcm, buf, dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: PCM \"%s\" not available or load failed.\n",
@@ -1600,7 +1600,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 			 nr, modparam_fwpostfix);
 
-		err = request_firmware(&dev->initvals0, buf, &dev->dev->dev);
+		err = request_firmware(&dev->initvals0, buf, dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: InitVals \"%s\" not available or load failed.\n",
@@ -1635,7 +1635,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 				 nr, modparam_fwpostfix);
 
-			err = request_firmware(&dev->initvals1, buf, &dev->dev->dev);
+			err = request_firmware(&dev->initvals1, buf, dev->dev->dev);
 			if (err) {
 				printk(KERN_ERR PFX
 				       "Error: InitVals \"%s\" not available or load failed.\n",
@@ -3767,7 +3767,7 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 	hw->max_signal = BCM43xx_RX_MAX_SSI;
 	hw->max_noise = -110;
 	hw->queues = 1;
-	SET_IEEE80211_DEV(hw, &dev->dev);
+	SET_IEEE80211_DEV(hw, dev->dev);
 	if (is_valid_ether_addr(sprom->r1.et1mac))
 		SET_IEEE80211_PERM_ADDR(hw, sprom->r1.et1mac);
 	else
