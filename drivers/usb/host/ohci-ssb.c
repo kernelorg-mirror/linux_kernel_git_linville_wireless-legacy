@@ -48,6 +48,7 @@ static int ssb_ohci_reset(struct usb_hcd *hcd)
 
 static int ssb_ohci_start(struct usb_hcd *hcd)
 {
+//TODO
 	return 0;
 }
 
@@ -87,7 +88,7 @@ static void ssb_ohci_detach(struct ssb_device *dev)
 	usb_remove_hcd(hcd);
 	iounmap(hcd->regs);
 	usb_put_hcd(hcd);
-	ssb_device_disable(dev, ohcidev->enable_flags);
+	ssb_device_disable(dev, 0);
 }
 
 static int ssb_ohci_attach(struct ssb_device *dev)
@@ -161,7 +162,7 @@ static int ssb_ohci_suspend(struct ssb_device *dev, pm_message_t state)
 	struct usb_hcd *hcd = ssb_get_drvdata(dev);
 	struct ssb_ohci_device *ohcidev = hcd_to_ssb_ohci(hcd);
 
-	ssb_device_disable(dev, ohcidev->enable_flags);
+	ssb_device_disable(dev, 0);
 
 	return 0;
 }

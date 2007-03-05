@@ -324,6 +324,7 @@ static int ssb_devices_register(struct ssb_bus *bus)
 {
 	struct ssb_device *sdev;
 	struct device *dev;
+	struct __ssb_dev_wrapper *devwrap;
 	int i, err = 0;
 	int dev_idx = 0;
 
@@ -343,19 +344,20 @@ static int ssb_devices_register(struct ssb_bus *bus)
 			continue;
 		}
 
-		dev = kzalloc(sizeof(struct device), GFP_KERNEL);
-		if (!dev) {
+		devwrap = kzalloc(sizeof(*devwrap), GFP_KERNEL);
+		if (!devwrap) {
 			ssb_printk(KERN_ERR PFX
 				   "Could not allocate device\n");
 			err = -ENOMEM;
 			goto error;
 		}
+		dev = &devwrap->dev;
+		devwrap->sdev = sdev;
 
 		dev->release = ssb_release_dev;
 		dev->bus = &ssb_bustype;
 		snprintf(dev->bus_id, sizeof(dev->bus_id),
 			 "ssb%d:%d", bus->busnumber, dev_idx);
-		dev_set_drvdata(dev, sdev);
 
 		switch (bus->bustype) {
 		case SSB_BUSTYPE_PCI:

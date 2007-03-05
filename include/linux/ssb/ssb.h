@@ -163,6 +163,12 @@ struct ssb_device_id {
 #define SSB_ANY_ID		0xFFFF
 #define SSB_ANY_REV		0xFF
 
+/* Some kernel subsystems poke with dev->drvdata, so we must use the
+ * following ugly workaround to get from struct device to struct ssb_device */
+struct __ssb_dev_wrapper {
+	struct device dev; /* _must_ be at the beginning. */
+	struct ssb_device *sdev;
+};
 
 struct ssb_device {
 	/* Having a copy of the ops pointer in each dev struct
@@ -185,7 +191,8 @@ struct ssb_device {
 static inline
 struct ssb_device * dev_to_ssb_dev(struct device *dev)
 {
-	return dev_get_drvdata(dev);
+	struct __ssb_dev_wrapper *wrap = (struct __ssb_dev_wrapper *)dev;
+	return wrap->sdev;
 }
 
 /* Device specific user data */
