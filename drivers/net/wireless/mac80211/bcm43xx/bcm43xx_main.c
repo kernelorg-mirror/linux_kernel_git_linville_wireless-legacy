@@ -52,7 +52,6 @@
 #include "bcm43xx_xmit.h"
 #include "bcm43xx_sysfs.h"
 #include "bcm43xx_lo.h"
-#include "bcm43xx_pci.h"
 #include "bcm43xx_pcmcia.h"
 
 
@@ -3922,14 +3921,39 @@ static struct ssb_driver bcm43xx_ssb_driver = {
 	.resume		= bcm43xx_resume,
 };
 
+#ifdef CONFIG_BCM43XX_MAC80211_PCI
+/* The PCI frontend stub */
+static const struct pci_device_id bcm43xx_pci_tbl[] = {
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4301) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4307) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4311) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4312) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4318) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4319) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4320) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4321) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4324) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4325) },
+	{ 0 },
+};
+MODULE_DEVICE_TABLE(pci, bcm43xx_pci_tbl);
+
+static struct pci_driver bcm43xx_pci_driver = {
+	.name		= "bcm43xx-pci",
+	.id_table	= bcm43xx_pci_tbl,
+};
+#endif /* CONFIG_BCM43XX_MAC80211_PCI */
+
 static int __init bcm43xx_init(void)
 {
 	int err;
 
 	bcm43xx_debugfs_init();
-	err = bcm43xx_pci_init();
+#ifdef CONFIG_BCM43XX_MAC80211_PCI
+	err = ssb_pcihost_register(&bcm43xx_pci_driver);
 	if (err)
 		goto err_dfs_exit;
+#endif
 	err = bcm43xx_pcmcia_init();
 	if (err)
 		goto err_pci_exit;
@@ -3942,7 +3966,9 @@ static int __init bcm43xx_init(void)
 err_pcmcia_exit:
 	bcm43xx_pcmcia_exit();
 err_pci_exit:
-	bcm43xx_pci_exit();
+#ifdef CONFIG_BCM43XX_MAC80211_PCI
+	ssb_pcihost_unregister(&bcm43xx_pci_driver);
+#endif
 err_dfs_exit:
 	bcm43xx_debugfs_exit();
 	return err;
@@ -3952,7 +3978,9 @@ static void __exit bcm43xx_exit(void)
 {
 	ssb_driver_unregister(&bcm43xx_ssb_driver);
 	bcm43xx_pcmcia_exit();
-	bcm43xx_pci_exit();
+#ifdef CONFIG_BCM43XX_MAC80211_PCI
+	ssb_pcihost_unregister(&bcm43xx_pci_driver);
+#endif
 	bcm43xx_debugfs_exit();
 }
 
