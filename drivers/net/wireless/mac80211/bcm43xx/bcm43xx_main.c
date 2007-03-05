@@ -2866,10 +2866,8 @@ static int bcm43xx_config_interface(struct ieee80211_hw *hw,
 		if (bcm43xx_is_mode(wl, IEEE80211_IF_TYPE_AP)) {
 			assert(conf->type == IEEE80211_IF_TYPE_AP);
 			bcm43xx_set_ssid(dev, conf->ssid, conf->ssid_len);
-			if (conf->beacon) {
+			if (conf->beacon)
 				bcm43xx_refresh_templates(dev, conf->beacon);
-				kfree(conf->beacon_control);
-			}
 		}
 	}
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
