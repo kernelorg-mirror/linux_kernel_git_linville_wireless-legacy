@@ -142,6 +142,16 @@ config USB_OHCI_HCD_PCI
 	  Enables support for PCI-bus plug-in USB controller cards.
 	  If unsure, say Y.
 
+config USB_OHCI_HCD_SSB
+	bool "OHCI support for the Broadcom SSB OHCI core"
+	depends on USB_OHCI_HCD && SSB && ((USB_OHCI_HCD=m && SSB) || (USB_OHCI_HCD=y && SSB=y))
+	default y
+	---help---
+	  Support for the Sonics Silicon Backplane (SSB) attached
+	  Broadcom USB OHCI core.
+
+	  If unsure, say Y.
+
 config USB_OHCI_BIG_ENDIAN_DESC
 	bool
 	depends on USB_OHCI_HCD
@@ -223,14 +233,4 @@ config USB_SL811_CS
 
 	  To compile this driver as a module, choose M here: the
 	  module will be called "sl811_cs".
-
-config USB_SSB_HCD
-	tristate "SSB Broadcom OHCI support"
-	depends on SSB
-	default M
-	help
-	  Support for the Sonics Silicon Backplane attached
-	  Broadcom USB OHCI core.
-
-	  If unsure, say M
 
