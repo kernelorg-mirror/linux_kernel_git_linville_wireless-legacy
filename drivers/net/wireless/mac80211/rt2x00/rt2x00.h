@@ -984,7 +984,7 @@ struct rt2x00_dev {
 	 * If enabled, the structure for the debugfs files.
 	 */
 #ifdef CONFIG_RT2X00_DEBUGFS
-	struct rt2x00debug debug;
+	void *debugfs_data;
 #endif /* CONFIG_RT2X00_DEBUGFS */
 
 	/*
