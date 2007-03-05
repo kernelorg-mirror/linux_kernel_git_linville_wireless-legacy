@@ -49,6 +49,8 @@ static struct pci_driver bcm43xx_pci_driver = {
 	.id_table	= bcm43xx_pci_tbl,
 };
 
+#include "bcm43xx_pci.h"
+
 
 int bcm43xx_pci_init(void)
 {
