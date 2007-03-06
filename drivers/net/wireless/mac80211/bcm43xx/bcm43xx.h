@@ -812,8 +812,7 @@ int bcm43xx_using_pio(struct bcm43xx_wldev *dev)
 static inline
 struct bcm43xx_wldev * dev_to_bcm43xx_wldev(struct device *dev)
 {
-	struct ssb_device *ssb_dev;
-	ssb_dev = container_of(dev, struct ssb_device, dev);
+	struct ssb_device *ssb_dev = dev_to_ssb_dev(dev);
 	return ssb_get_drvdata(ssb_dev);
 }
 

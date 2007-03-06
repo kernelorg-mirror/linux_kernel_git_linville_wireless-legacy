@@ -22,6 +22,8 @@
 #define SSB_OHCI_TMSLOW_HOSTMODE	(1 << 29)
 
 struct ssb_ohci_device {
+	struct ohci_hcd ohci; /* _must_ be at the beginning. */
+
 	u32 enable_flags;
 };
 
@@ -41,10 +43,68 @@ static const struct ssb_device_id ssb_ohci_table[] = {
 MODULE_DEVICE_TABLE(ssb, ssb_ohci_table);
 
 
+static int ssb_ohci_reset(struct usb_hcd *hcd)
+{
+	struct ssb_ohci_device *ohcidev = hcd_to_ssb_ohci(hcd);
+	struct ohci_hcd *ohci = &ohcidev->ohci;
+	int err;
+
+	ohci_hcd_init(ohci);
+	err = ohci_init(ohci);
+
+	return err;
+}
+
+static int ssb_ohci_start(struct usb_hcd *hcd)
+{
+	struct ssb_ohci_device *ohcidev = hcd_to_ssb_ohci(hcd);
+	struct ohci_hcd *ohci = &ohcidev->ohci;
+	int err;
+
+	err = ohci_run(ohci);
+	if (err < 0) {
+		ohci_err(ohci, "can't start\n");
+		ohci_stop(hcd);
+	}
+
+	return err;
+}
+
+#ifdef CONFIG_PM
+static int ssb_ohci_hcd_suspend(struct usb_hcd *hcd, pm_message_t message)
+{
+	struct ssb_ohci_device *ohcidev = hcd_to_ssb_ohci(hcd);
+	struct ohci_hcd *ohci = &ohcidev->ohci;
+	unsigned long flags;
+
+	spin_lock_irqsave(&ohci->lock, flags);
+
+	ohci_writel(ohci, OHCI_INTR_MIE, &ohci->regs->intrdisable);
+	ohci_readl(ohci, &ohci->regs->intrdisable); /* commit write */
+
+	/* make sure snapshot being resumed re-enumerates everything */
+	if (message.event == PM_EVENT_PRETHAW)
+		ohci_usb_reset(ohci);
+
+	clear_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+
+	spin_unlock_irqrestore(&ohci->lock, flags);
+
+	return 0;
+}
+
+static int ssb_ohci_hcd_resume(struct usb_hcd *hcd)
+{
+	set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+	usb_hcd_resume_root_hub(hcd);
+	return 0;
+}
+#endif /* CONFIG_PM */
+
 static const struct hc_driver ssb_ohci_hc_driver = {
 	.description		= "ssb-usb-ohci",
-	.product_desc		= "SSB OHCI Controller"
-	.hcd_priv_size		= sizeof(ssb_ohci_device),
+	.product_desc		= "SSB OHCI Controller",
+	.hcd_priv_size		= sizeof(struct ssb_ohci_device),
 
 	.irq			= ohci_irq,
 	.flags			= HCD_MEMORY | HCD_USB11,
@@ -52,6 +112,12 @@ static const struct hc_driver ssb_ohci_hc_driver = {
 	.reset			= ssb_ohci_reset,
 	.start			= ssb_ohci_start,
 	.stop			= ohci_stop,
+	.shutdown		= ohci_shutdown,
+
+#ifdef CONFIG_PM
+	.suspend		= ssb_ohci_hcd_suspend,
+	.resume			= ssb_ohci_hcd_resume,
+#endif
 
 	.urb_enqueue		= ohci_urb_enqueue,
 	.urb_dequeue		= ohci_urb_dequeue,
@@ -61,10 +127,13 @@ static const struct hc_driver ssb_ohci_hc_driver = {
 
 	.hub_status_data	= ohci_hub_status_data,
 	.hub_control		= ohci_hub_control,
+	.hub_irq_enable		= ohci_rhsc_enable,
+
 #ifdef CONFIG_PM
 	.bus_suspend		= ohci_bus_suspend,
 	.bus_resume		= ohci_bus_resume,
 #endif
+
 	.start_port_reset	= ohci_start_port_reset,
 };
 
@@ -72,12 +141,11 @@ static const struct hc_driver ssb_ohci_hc_driver = {
 static void ssb_ohci_detach(struct ssb_device *dev)
 {
 	struct usb_hcd *hcd = ssb_get_drvdata(dev);
-	struct ssb_ohci_device *ohcidev = hcd_to_ssb_ohci(hcd);
 
 	usb_remove_hcd(hcd);
 	iounmap(hcd->regs);
 	usb_put_hcd(hcd);
-	ssb_device_disable(dev, ohcidev->enable_flags);
+	ssb_device_disable(dev, 0);
 }
 
 static int ssb_ohci_attach(struct ssb_device *dev)
@@ -92,8 +160,8 @@ static int ssb_ohci_attach(struct ssb_device *dev)
 
 	ssb_device_enable(dev, flags);
 
-	hcd = usb_create_hcd(&ssb_ohci_hc_driver, &dev->dev,
-			     dev->dev.bus_id);
+	hcd = usb_create_hcd(&ssb_ohci_hc_driver, dev->dev,
+			     dev->dev->bus_id);
 	if (!hcd)
 		goto err_dev_disable;
 	ohcidev = hcd_to_ssb_ohci(hcd);
@@ -110,7 +178,7 @@ static int ssb_ohci_attach(struct ssb_device *dev)
 		goto err_iounmap;
 
 	ssb_set_drvdata(dev, hcd);
-out:
+
 	return err;
 
 err_iounmap:
@@ -148,10 +216,7 @@ static void ssb_ohci_remove(struct ssb_device *dev)
 #ifdef CONFIG_PM
 static int ssb_ohci_suspend(struct ssb_device *dev, pm_message_t state)
 {
-	struct usb_hcd *hcd = ssb_get_drvdata(dev);
-	struct ssb_ohci_device *ohcidev = hcd_to_ssb_ohci(hcd);
-
-	ssb_device_disable(dev, ohcidev->enable_flags);
+	ssb_device_disable(dev, 0);
 
 	return 0;
 }
@@ -178,16 +243,3 @@ static struct ssb_driver ssb_ohci_driver = {
 	.suspend	= ssb_ohci_suspend,
 	.resume		= ssb_ohci_resume,
 };
-
-static int ssb_ohci_init(void)
-{
-	return ssb_driver_register(&ssb_ohci_driver);
-}
-
-static void ssb_ohci_exit(void)
-{
-	ssb_driver_unregister(&ssb_ohci_driver);
-}
-
-module_init(ssb_ohci_init)
-module_exit(ssb_ohci_exit)

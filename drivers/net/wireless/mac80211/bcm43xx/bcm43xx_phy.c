@@ -1190,7 +1190,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	/* Force to channel 7, even if not supported. */
 	bcm43xx_radio_selectchannel(dev, 7, 0);
 
-	if (phy->radio_ver != 0x2050) {
+	if (phy->radio_ver == 0x2050) {
 		bcm43xx_radio_write16(dev, 0x0075, 0x0080);
 		bcm43xx_radio_write16(dev, 0x0079, 0x0081);
 	}

@@ -328,11 +328,11 @@ dma_addr_t map_descbuffer(struct bcm43xx_dmaring *ring,
 	dma_addr_t dmaaddr;
 
 	if (tx) {
-		dmaaddr = dma_map_single(&ring->dev->dev->dev,
+		dmaaddr = dma_map_single(ring->dev->dev->dev,
 					 buf, len,
 					 DMA_TO_DEVICE);
 	} else {
-		dmaaddr = dma_map_single(&ring->dev->dev->dev,
+		dmaaddr = dma_map_single(ring->dev->dev->dev,
 					 buf, len,
 					 DMA_FROM_DEVICE);
 	}
@@ -347,11 +347,11 @@ void unmap_descbuffer(struct bcm43xx_dmaring *ring,
 		      int tx)
 {
 	if (tx) {
-		dma_unmap_single(&ring->dev->dev->dev,
+		dma_unmap_single(ring->dev->dev->dev,
 				 addr, len,
 				 DMA_TO_DEVICE);
 	} else {
-		dma_unmap_single(&ring->dev->dev->dev,
+		dma_unmap_single(ring->dev->dev->dev,
 				 addr, len,
 				 DMA_FROM_DEVICE);
 	}
@@ -364,7 +364,7 @@ void sync_descbuffer_for_cpu(struct bcm43xx_dmaring *ring,
 {
 	assert(!ring->tx);
 
-	dma_sync_single_for_cpu(&ring->dev->dev->dev,
+	dma_sync_single_for_cpu(ring->dev->dev->dev,
 				addr, len, DMA_FROM_DEVICE);
 }
 
@@ -375,7 +375,7 @@ void sync_descbuffer_for_device(struct bcm43xx_dmaring *ring,
 {
 	assert(!ring->tx);
 
-	dma_sync_single_for_device(&ring->dev->dev->dev,
+	dma_sync_single_for_device(ring->dev->dev->dev,
 				   addr, len, DMA_FROM_DEVICE);
 }
 
@@ -395,7 +395,7 @@ void free_descriptor_buffer(struct bcm43xx_dmaring *ring,
 
 static int alloc_ringmemory(struct bcm43xx_dmaring *ring)
 {
-	struct device *dev = &(ring->dev->dev->dev);
+	struct device *dev = ring->dev->dev->dev;
 
 	ring->descbase = dma_alloc_coherent(dev, BCM43xx_DMA_RINGMEMSIZE,
 					    &(ring->dmabase), GFP_KERNEL);
@@ -410,7 +410,7 @@ static int alloc_ringmemory(struct bcm43xx_dmaring *ring)
 
 static void free_ringmemory(struct bcm43xx_dmaring *ring)
 {
-	struct device *dev = &(ring->dev->dev->dev);
+	struct device *dev = ring->dev->dev->dev;
 
 	dma_free_coherent(dev, BCM43xx_DMA_RINGMEMSIZE,
 			  ring->descbase, ring->dmabase);

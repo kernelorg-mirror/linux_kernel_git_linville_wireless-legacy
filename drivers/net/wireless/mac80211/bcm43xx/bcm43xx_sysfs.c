@@ -204,7 +204,7 @@ static DEVICE_ATTR(shortpreamble, 0644,
 
 int bcm43xx_sysfs_register(struct bcm43xx_wldev *wldev)
 {
-	struct device *dev = &wldev->dev->dev;
+	struct device *dev = wldev->dev->dev;
 	int err;
 
 	assert(bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED);
@@ -225,7 +225,7 @@ err_remove_interfmode:
 
 void bcm43xx_sysfs_unregister(struct bcm43xx_wldev *wldev)
 {
-	struct device *dev = &wldev->dev->dev;
+	struct device *dev = wldev->dev->dev;
 
 	device_remove_file(dev, &dev_attr_shortpreamble);
 	device_remove_file(dev, &dev_attr_interference);

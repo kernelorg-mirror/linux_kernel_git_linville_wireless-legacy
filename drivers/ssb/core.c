@@ -61,14 +61,14 @@ found:
 static struct ssb_device * ssb_device_get(struct ssb_device *dev)
 {
 	if (dev)
-		get_device(&dev->dev);
+		get_device(dev->dev);
 	return dev;
 }
 
 static void ssb_device_put(struct ssb_device *dev)
 {
 	if (dev)
-		put_device(&dev->dev);
+		put_device(dev->dev);
 }
 
 static int ssb_bus_resume(struct ssb_bus *bus)
@@ -161,9 +161,9 @@ int ssb_devices_freeze(struct ssb_bus *bus)
 
 	for (i = 0; i < bus->nr_devices; i++) {
 		dev = &(bus->devices[i]);
-		if (!dev->dev.driver)
+		if (!dev->dev->driver)
 			continue;
-		drv = drv_to_ssb_drv(dev->dev.driver);
+		drv = drv_to_ssb_drv(dev->dev->driver);
 		if (drv && drv->suspend) {
 			err = drv->suspend(dev, state);
 			if (err)
@@ -183,9 +183,9 @@ int ssb_devices_thaw(struct ssb_bus *bus)
 
 	for (i = 0; i < bus->nr_devices; i++) {
 		dev = &(bus->devices[i]);
-		if (!dev->dev.driver)
+		if (!dev->dev->driver)
 			continue;
-		drv = drv_to_ssb_drv(dev->dev.driver);
+		drv = drv_to_ssb_drv(dev->dev->driver);
 		if (drv && drv->resume) {
 			err = drv->resume(dev);
 			if (err)
@@ -267,7 +267,7 @@ static int ssb_bus_match(struct device *dev, struct device_driver *drv)
 	return 0;
 }
 
-struct bus_type ssb_bustype = {
+static struct bus_type ssb_bustype = {
 	.name		= NULL, /* Intentionally NULL to indicate early boot */
 	.match		= ssb_bus_match,
 	.probe		= ssb_device_probe,
@@ -291,16 +291,22 @@ static void ssb_buses_unlock(void)
 		mutex_unlock(&buses_mutex);
 }
 
-void ssb_bus_unregister(struct ssb_bus *bus)
+static void ssb_devices_unregister(struct ssb_bus *bus)
 {
-	struct ssb_device *dev;
+	struct ssb_device *sdev;
 	int i;
 
-	ssb_buses_lock();
 	for (i = bus->nr_devices - 1; i >= 0; i--) {
-		dev = &(bus->devices[i]);
-		device_unregister(&dev->dev);
+		sdev = &(bus->devices[i]);
+		if (sdev->dev)
+			device_unregister(sdev->dev);
 	}
+}
+
+void ssb_bus_unregister(struct ssb_bus *bus)
+{
+	ssb_buses_lock();
+	ssb_devices_unregister(bus);
 	list_del(&bus->list);
 	ssb_buses_unlock();
 
@@ -311,31 +317,105 @@ EXPORT_SYMBOL(ssb_bus_unregister);
 
 static void ssb_release_dev(struct device *dev)
 {
-	/* Nothing, devices are allocated together with struct ssb_bus. */
+	kfree(dev);
+}
+
+static int ssb_devices_register(struct ssb_bus *bus)
+{
+	struct ssb_device *sdev;
+	struct device *dev;
+	struct __ssb_dev_wrapper *devwrap;
+	int i, err = 0;
+	int dev_idx = 0;
+
+	for (i = 0; i < bus->nr_devices; i++) {
+		sdev = &(bus->devices[i]);
+
+		/* We don't register SSB-system devices to the kernel,
+		 * as the drivers for them are built into SSB. */
+		switch (sdev->id.coreid) {
+		case SSB_DEV_CHIPCOMMON:
+		case SSB_DEV_PCI:
+		case SSB_DEV_PCIE:
+		case SSB_DEV_PCMCIA:
+		case SSB_DEV_MIPS:
+		case SSB_DEV_MIPS_3302:
+		case SSB_DEV_EXTIF:
+			continue;
+		}
+
+		devwrap = kzalloc(sizeof(*devwrap), GFP_KERNEL);
+		if (!devwrap) {
+			ssb_printk(KERN_ERR PFX
+				   "Could not allocate device\n");
+			err = -ENOMEM;
+			goto error;
+		}
+		dev = &devwrap->dev;
+		devwrap->sdev = sdev;
+
+		dev->release = ssb_release_dev;
+		dev->bus = &ssb_bustype;
+		snprintf(dev->bus_id, sizeof(dev->bus_id),
+			 "ssb%d:%d", bus->busnumber, dev_idx);
+
+		switch (bus->bustype) {
+		case SSB_BUSTYPE_PCI:
+#ifdef CONFIG_SSB_PCIHOST
+			sdev->irq = bus->host_pci->irq;
+			dev->parent = &bus->host_pci->dev;
+#endif
+			break;
+		case SSB_BUSTYPE_PCMCIA:
+#ifdef CONFIG_SSB_PCMCIAHOST
+			dev->parent = &bus->host_pcmcia->dev;
+#endif
+			break;
+		case SSB_BUSTYPE_SSB:
+			break;
+		}
+
+		err = device_register(dev);
+		if (err) {
+			ssb_printk(KERN_ERR PFX
+				   "Could not register %s\n",
+				   dev->bus_id);
+			kfree(dev);
+			goto error;
+		}
+		sdev->dev = dev;
+		dev_idx++;
+	}
+
+	return 0;
+error:
+	/* Unwind the already registered devices. */
+	ssb_devices_unregister(bus);
+	return err;
 }
 
 /* Needs ssb_buses_lock() */
 static int ssb_attach_queued_buses(void)
 {
 	struct ssb_bus *bus, *n;
-	struct ssb_device *dev;
-	int i, err;
+	int err = 0;
+	int drop_them_all = 0;
 
 	list_for_each_entry_safe(bus, n, &attach_queue, list) {
-		for (i = 0; i < bus->nr_devices; i++) {
-			dev = &(bus->devices[i]);
-
-			dev->dev.release = ssb_release_dev;
-			err = device_register(&dev->dev);
-			if (err) {
-				ssb_printk(KERN_ERR PFX
-					   "Could not register %s\n",
-					   dev->dev.bus_id);
-			}
+		if (drop_them_all) {
+			list_del(&bus->list);
+			continue;
+		}
+		err = ssb_devices_register(bus);
+		if (err) {
+			drop_them_all = 1;
+			list_del(&bus->list);
+			continue;
 		}
 		list_move_tail(&bus->list, &buses);
 	}
-	return 0;
+
+	return err;
 }
 
 static void ssb_get_boardtype(struct ssb_bus *bus)
@@ -822,7 +902,7 @@ EXPORT_SYMBOL(ssb_dma_translation);
 
 int ssb_dma_set_mask(struct ssb_device *ssb_dev, u64 mask)
 {
-	struct device *dev = &ssb_dev->dev;
+	struct device *dev = ssb_dev->dev;
 
 #ifdef CONFIG_SSB_PCIHOST
 	if (ssb_dev->bus->bustype == SSB_BUSTYPE_PCI &&
@@ -944,6 +1024,8 @@ static int __init ssb_modinit(void)
 	ssb_buses_lock();
 	err = ssb_attach_queued_buses();
 	ssb_buses_unlock();
+	if (err)
+		bus_unregister(&ssb_bustype);
 
 	return err;
 }
