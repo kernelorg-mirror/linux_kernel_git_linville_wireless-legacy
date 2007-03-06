@@ -590,7 +590,7 @@ static inline u32 bcm43xx_interrupt_disable(struct bcm43xx_wldev *dev, u32 mask)
 static void bcm43xx_synchronize_irq(struct bcm43xx_wldev *dev)
 {
 	synchronize_irq(dev->dev->irq);
-	tasklet_disable(&dev->isr_tasklet);
+	tasklet_kill(&dev->isr_tasklet);
 }
 
 /* DummyTransmission function, as documented on
@@ -2316,7 +2316,6 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 
 	if (badness > BADNESS_LIMIT) {
 		spin_lock_irqsave(&dev->wl->irq_lock, flags);
-		tasklet_enable(&dev->isr_tasklet);
 		bcm43xx_interrupt_enable(dev, savedirqs);
 		if (bcm43xx_using_pio(dev))
 			bcm43xx_pio_thaw_txqueues(dev);
@@ -2921,7 +2920,6 @@ static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev)
 		goto out;
 	}
 	dev->started = 1;
-	tasklet_enable(&dev->isr_tasklet);
 	bcm43xx_interrupt_enable(dev, dev->irq_savedstate);
 	bcm43xx_mac_enable(dev);
 
@@ -3692,7 +3690,6 @@ static int bcm43xx_one_core_attach(struct ssb_device *dev,
 	tasklet_init(&wldev->isr_tasklet,
 		     (void (*)(unsigned long))bcm43xx_interrupt_tasklet,
 		     (unsigned long)wldev);
-	tasklet_disable_nosync(&wldev->isr_tasklet);
 	if (modparam_pio)
 		wldev->__using_pio = 1;
 	INIT_LIST_HEAD(&wldev->list);
