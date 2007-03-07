@@ -163,6 +163,8 @@ int ssb_devices_freeze(struct ssb_bus *bus)
 		dev = &(bus->devices[i]);
 		if (!dev->dev->driver)
 			continue;
+		if (!device_is_registered(dev->dev))
+			continue;
 		drv = drv_to_ssb_drv(dev->dev->driver);
 		if (drv && drv->suspend) {
 			err = drv->suspend(dev, state);
@@ -184,6 +186,8 @@ int ssb_devices_thaw(struct ssb_bus *bus)
 	for (i = 0; i < bus->nr_devices; i++) {
 		dev = &(bus->devices[i]);
 		if (!dev->dev->driver)
+			continue;
+		if (!device_is_registered(dev->dev))
 			continue;
 		drv = drv_to_ssb_drv(dev->dev->driver);
 		if (drv && drv->resume) {
