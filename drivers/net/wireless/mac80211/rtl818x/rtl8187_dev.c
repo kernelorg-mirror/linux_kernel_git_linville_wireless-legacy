@@ -477,16 +477,19 @@ static int rtl8187_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 
 	rtl818x_iowrite8(priv, &priv->map->SIFS, 0x22);
 
+	if (conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME)
+		rtl818x_iowrite8(priv, &priv->map->SLOT, 0x9);
+	else
+		rtl818x_iowrite8(priv, &priv->map->SLOT, 0x14);
+
 	switch (conf->phymode) {
 	case MODE_IEEE80211B:
 		rtl818x_iowrite8(priv, &priv->map->DIFS, 0x24);
-		rtl818x_iowrite8(priv, &priv->map->SLOT, 0x14);
 		rtl818x_iowrite8(priv, &priv->map->EIFS, 91 - 0x24);
 		rtl818x_iowrite8(priv, &priv->map->CW_VAL, 0xa5);
 		break;
 	case MODE_IEEE80211G:
 		rtl818x_iowrite8(priv, &priv->map->DIFS, 0x14);
-		rtl818x_iowrite8(priv, &priv->map->SLOT, 0x9);
 		rtl818x_iowrite8(priv, &priv->map->EIFS, 91 - 0x14);
 		rtl818x_iowrite8(priv, &priv->map->CW_VAL, 0x73);
 		break;
