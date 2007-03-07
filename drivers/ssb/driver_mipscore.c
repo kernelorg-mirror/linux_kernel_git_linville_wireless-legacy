@@ -15,7 +15,7 @@
 #include <linux/serial_reg.h>
 #include <asm/time.h>
 
-#include "../ssb_private.h"
+#include "ssb_private.h"
 
 
 static inline u32 mips_read32(struct ssb_mipscore *mcore,

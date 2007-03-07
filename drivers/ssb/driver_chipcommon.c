@@ -12,7 +12,7 @@
 #include <linux/ssb/ssb_regs.h>
 #include <linux/pci.h>
 
-#include "../ssb_private.h"
+#include "ssb_private.h"
 
 
 /* Clock sources */

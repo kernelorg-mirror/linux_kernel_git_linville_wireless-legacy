@@ -12,7 +12,7 @@
 #include <linux/pci.h>
 #include <linux/delay.h>
 
-#include "../ssb_private.h"
+#include "ssb_private.h"
 
 
 static inline
