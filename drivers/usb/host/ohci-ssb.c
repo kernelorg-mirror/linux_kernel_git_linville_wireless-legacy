@@ -194,6 +194,15 @@ static int ssb_ohci_probe(struct ssb_device *dev,
 			  const struct ssb_device_id *id)
 {
 	int err;
+	u16 chipid_top;
+
+	chipid_top = (dev->bus->chip_id & 0xFF00);
+	if (chipid_top != 0x4700 &&
+	    chipid_top != 0x5300) {
+		/* USBcores are only connected on embedded devices. */
+		return -ENODEV;
+	}
+	/* TODO: Probably need more checks here whether the core is connected. */
 
 	if (usb_disabled())
 		return -ENODEV;
