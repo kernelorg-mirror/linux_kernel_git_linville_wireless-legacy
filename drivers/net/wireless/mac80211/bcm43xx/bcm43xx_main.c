@@ -3038,6 +3038,7 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 static void setup_struct_phy_for_init(struct bcm43xx_wldev *dev,
 				      struct bcm43xx_phy *phy)
 {
+	struct bcm43xx_txpower_lo_control *lo;
 	int i;
 
 	memset(phy->minlowsig, 0xFF, sizeof(phy->minlowsig));
@@ -3050,9 +3051,11 @@ static void setup_struct_phy_for_init(struct bcm43xx_wldev *dev,
 	phy->aci_wlan_automatic = 0;
 	phy->aci_hw_rssi = 0;
 
-	if (phy->lo_control) {
-		memset(phy->lo_control, 0, sizeof(*(phy->lo_control)));
-		phy->lo_control->txctl2 = 0xFFFF;
+	lo = phy->lo_control;
+	if (lo) {
+		memset(lo, 0, sizeof(*(phy->lo_control)));
+		lo->rebuild = 1;
+		lo->tx_bias = 0xFF;
 	}
 	phy->max_lb_gain = 0;
 	phy->trsw_rx_gain = 0;

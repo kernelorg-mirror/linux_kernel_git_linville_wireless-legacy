@@ -8,10 +8,10 @@ struct bcm43xx_wldev;
 /* Local Oscillator control value-pair. */
 struct bcm43xx_loctl {
 	/* Control values. */
-	s8 v0;
-	s8 v1;
+	s8 i;
+	s8 q;
 	/* "Used by hardware" flag. */
-	u8 used:1;
+	u8 used;
 };
 
 /* TX Power LO Control Array.
@@ -28,8 +28,14 @@ struct bcm43xx_loctl {
 struct bcm43xx_txpower_lo_control {
 #define BCM43xx_NR_BB	9
 #define BCM43xx_NR_RF	16
-	struct bcm43xx_loctl flagged[ BCM43xx_NR_BB ][ BCM43xx_NR_RF ];
-	struct bcm43xx_loctl unflagged[ BCM43xx_NR_BB ][ BCM43xx_NR_RF ];
+	/* LO Control values, with PAD Mixer */
+	struct bcm43xx_loctl with_padmix[ BCM43xx_NR_BB ][ BCM43xx_NR_RF ];
+	/* LO Control values, without PAD Mixer */
+	struct bcm43xx_loctl no_padmix[ BCM43xx_NR_BB ][ BCM43xx_NR_RF ];
+
+	/* Flag to indicate a complete rebuild of the two tables above
+	 * to the LO measuring code. */
+	u8 rebuild;
 
 	/* Lists of valid RF and BB attenuation values for this device. */
 	struct bcm43xx_rfatt_list rfatt_list;
@@ -39,16 +45,17 @@ struct bcm43xx_txpower_lo_control {
 	struct bcm43xx_rfatt rfatt;
 	struct bcm43xx_bbatt bbatt;
 
-	u16 txctl1;
-	//TODO rename: This is the "Minimum TX Bias". Move to PHY struct?
-	u16 txctl2;
+	/* Current TX Bias value */
+	u8 tx_bias;
+	/* Current TX Magnification Value (if used by the device) */
+	u8 tx_magn;
 
 	/* GPHY LO is measured. */
-	u8 lo_measured:1;
-	/* One or more loctl in the flagged or unflagged arrays
-	 * are used (see "used" flag of struct bcm43xx_loctl)
+	u8 lo_measured;
+	/* One or more loctl in the padmix or no_padmix arrays
+	 * is used (see "used" flag in struct bcm43xx_loctl)
 	 */
-	u8 some_loctl_is_used:1;
+	u8 some_loctl_is_used;
 
 	/* Saved device PowerVector */
 	u64 power_vector;

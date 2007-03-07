@@ -109,40 +109,40 @@ static void generate_rfatt_list(struct bcm43xx_wldev *dev,
 
 	/* APHY.rev < 5 || GPHY.rev < 6 */
 	static const struct bcm43xx_rfatt rfatt_0[] = {
-		{ .att = 3,  .flag = 0, },
-		{ .att = 1,  .flag = 0, },
-		{ .att = 5,  .flag = 0, },
-		{ .att = 7,  .flag = 0, },
-		{ .att = 9,  .flag = 0, },
-		{ .att = 2,  .flag = 0, },
-		{ .att = 0,  .flag = 0, },
-		{ .att = 4,  .flag = 0, },
-		{ .att = 6,  .flag = 0, },
-		{ .att = 8,  .flag = 0, },
-		{ .att = 1,  .flag = 1, },
-		{ .att = 2,  .flag = 1, },
-		{ .att = 3,  .flag = 1, },
-		{ .att = 4,  .flag = 1, },
+		{ .att = 3,  .with_padmix = 0, },
+		{ .att = 1,  .with_padmix = 0, },
+		{ .att = 5,  .with_padmix = 0, },
+		{ .att = 7,  .with_padmix = 0, },
+		{ .att = 9,  .with_padmix = 0, },
+		{ .att = 2,  .with_padmix = 0, },
+		{ .att = 0,  .with_padmix = 0, },
+		{ .att = 4,  .with_padmix = 0, },
+		{ .att = 6,  .with_padmix = 0, },
+		{ .att = 8,  .with_padmix = 0, },
+		{ .att = 1,  .with_padmix = 1, },
+		{ .att = 2,  .with_padmix = 1, },
+		{ .att = 3,  .with_padmix = 1, },
+		{ .att = 4,  .with_padmix = 1, },
 	};
 	/* Radio.rev == 8 && Radio.version == 0x2050 */
 	static const struct bcm43xx_rfatt rfatt_1[] = {
-		{ .att = 2,   .flag = 1, },
-		{ .att = 4,   .flag = 1, },
-		{ .att = 6,   .flag = 1, },
-		{ .att = 8,   .flag = 1, },
-		{ .att = 10,  .flag = 1, },
-		{ .att = 12,  .flag = 1, },
-		{ .att = 14,  .flag = 1, },
+		{ .att = 2,   .with_padmix = 1, },
+		{ .att = 4,   .with_padmix = 1, },
+		{ .att = 6,   .with_padmix = 1, },
+		{ .att = 8,   .with_padmix = 1, },
+		{ .att = 10,  .with_padmix = 1, },
+		{ .att = 12,  .with_padmix = 1, },
+		{ .att = 14,  .with_padmix = 1, },
 	};
 	/* Otherwise */
 	static const struct bcm43xx_rfatt rfatt_2[] = {
-		{ .att = 0,  .flag = 1, },
-		{ .att = 2,  .flag = 1, },
-		{ .att = 4,  .flag = 1, },
-		{ .att = 6,  .flag = 1, },
-		{ .att = 8,  .flag = 1, },
-		{ .att = 9,  .flag = 1, },
-		{ .att = 9,  .flag = 1, },
+		{ .att = 0,  .with_padmix = 1, },
+		{ .att = 2,  .with_padmix = 1, },
+		{ .att = 4,  .with_padmix = 1, },
+		{ .att = 6,  .with_padmix = 1, },
+		{ .att = 8,  .with_padmix = 1, },
+		{ .att = 9,  .with_padmix = 1, },
+		{ .att = 9,  .with_padmix = 1, },
 	};
 
 	if ((phy->type == BCM43xx_PHYTYPE_A && phy->rev < 5) ||
@@ -194,7 +194,6 @@ static void bcm43xx_shm_clear_tssi(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
-//FIXME: Check if SHM offsets are OK for v4 firmware.
 	switch (phy->type) {
 	case BCM43xx_PHYTYPE_A:
 		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED, 0x0068, 0x7F7F);
@@ -384,10 +383,10 @@ void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev)
 		} else
 			loctl1 = loctl0;
 
-		tmp =  ((u16)loctl0->v1 & 0xF);
-		tmp |= ((u16)loctl0->v0 & 0xF) << 4;
-		tmp |= ((u16)loctl1->v1 & 0xF) << 8;
-		tmp |= ((u16)loctl1->v0 & 0xF) << 12;
+		tmp =  ((u16)loctl0->q & 0xF);
+		tmp |= ((u16)loctl0->i & 0xF) << 4;
+		tmp |= ((u16)loctl1->q & 0xF) << 8;
+		tmp |= ((u16)loctl1->i & 0xF) << 12;//FIXME?
 		bcm43xx_phy_write(dev, 0x3A0 + (i / 2),
 				  tmp);
 	}
@@ -1609,22 +1608,23 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		else
 			bcm43xx_radio_write16(dev, 0x0078, phy->initval);
 	}
-	if (phy->lo_control->txctl2 == 0xFFFF) {
+	if (phy->lo_control->tx_bias == 0xFF) {
 		bcm43xx_lo_g_measure(dev);
 	} else {
 		if (has_tx_magnification(phy)) {
-			bcm43xx_radio_write16(dev, 0x0052,
-					      (phy->txctl1 << 4)
-					      | phy->lo_control->txctl2);
+			bcm43xx_radio_write16(dev, 0x52,
+					      (bcm43xx_radio_read16(dev, 0x52) & 0xFF00) |
+					      phy->lo_control->tx_bias |
+					      phy->lo_control->tx_magn);
 		} else {
-			bcm43xx_radio_write16(dev, 0x0052,
-					      (bcm43xx_radio_read16(dev, 0x0052)
-					       & 0xFFF0) | phy->txctl1);
+			bcm43xx_radio_write16(dev, 0x52,
+					      (bcm43xx_radio_read16(dev, 0x52) & 0xFFF0) |
+					      phy->lo_control->tx_bias);
 		}
 		if (phy->rev >= 6) {
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x36),
 					  (bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x36))
-					   & 0x0FFF) | (phy->lo_control->txctl2 << 12));
+					   & 0x0FFF) | (phy->lo_control->tx_bias << 12));
 		}
 		if (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_PACTRL)
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2E), 0x8075);
@@ -4016,20 +4016,21 @@ void bcm43xx_radio_set_txpower_a(struct bcm43xx_wldev *dev, u16 txpower)
 void bcm43xx_radio_set_txpower_bg(struct bcm43xx_wldev *dev,
 				  s16 baseband_attenuation,
 				  s16 radio_attenuation,
-				  s16 txctl1)
+				  s16 _tx_magn)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	u16 txctl2 = phy->lo_control->txctl2;
+	u8 tx_bias = phy->lo_control->tx_bias;
+	u8 tx_magn;
 
 	if (baseband_attenuation < 0)
 		baseband_attenuation = phy->bbatt;
 	if (radio_attenuation < 0)
 		radio_attenuation = phy->rfatt;
-	if (txctl1 < 0)
-		txctl1 = phy->txctl1;
+	if (_tx_magn < 0)
+		_tx_magn = phy->lo_control->tx_magn;
+	tx_magn = _tx_magn;
 	phy->bbatt = baseband_attenuation;
 	phy->rfatt = radio_attenuation;
-	phy->txctl1 = txctl1;
 
 	/* Set Baseband Attenuation on device. */
 	bcm43xx_phy_set_baseband_attenuation(dev, baseband_attenuation);
@@ -4045,25 +4046,25 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_wldev *dev,
 				       & 0xFFF0) | radio_attenuation);
 	}
 
-	/* Set txctl values on device. */
-	if (phy->radio_ver == 0x2050) {
+	if (phy->radio_ver == 0x2050) {//FIXME: It seems like tx_magn and tx_bias are swapped in this func.
 		if (phy->radio_rev < 6) {
 			bcm43xx_radio_write16(dev, 0x0043,
 					      (bcm43xx_radio_read16(dev, 0x0043)
-					       & 0xFF8F) | (txctl1 << 4));
+					       & 0xFF8F) | tx_magn);
 		} else if (phy->radio_rev != 8) {
 			bcm43xx_radio_write16(dev, 0x0052,
 					      (bcm43xx_radio_read16(dev, 0x0052)
-					       & 0xFF8F) | (txctl1 << 4));
+					       & 0xFF8F) | tx_magn);
 		} else {
-			bcm43xx_radio_write16(dev, 0x0052,
-					      (txctl1 << 4) | txctl2);
+			bcm43xx_radio_write16(dev, 0x52,
+					      (bcm43xx_radio_read16(dev, 0x52) & 0xFF00) |
+					      tx_magn | tx_bias);
 		}
 	}
 	if (phy->radio_rev != 8) {
 		bcm43xx_radio_write16(dev, 0x0052,
 				      (bcm43xx_radio_read16(dev, 0x0052)
-				       & 0xFFF0) | txctl2);
+				       & 0xFFF0) | tx_bias);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_G)
 		bcm43xx_lo_adjust(dev);

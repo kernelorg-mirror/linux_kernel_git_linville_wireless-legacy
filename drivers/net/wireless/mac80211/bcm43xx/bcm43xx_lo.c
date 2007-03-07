@@ -45,20 +45,20 @@ static void bcm43xx_lo_write(struct bcm43xx_wldev *dev,
 	u16 reg;
 
 	if (BCM43xx_DEBUG) {
-		if (unlikely(abs(control->v0) > 16 ||
-			     abs(control->v1) > 16)) {
+		if (unlikely(abs(control->i) > 16 ||
+			     abs(control->q) > 16)) {
 			printk(KERN_ERR PFX "ERROR: Invalid LO control pair "
-					    "(first: %d, second: %d)\n",
-			       control->v0, control->v1);
+					    "(I: %d, Q: %d)\n",
+			       control->i, control->q);
 			dump_stack();
 			return;
 		}
 	}
 
-	value = (u8)(control->v1);
-	value |= ((u8)(control->v0)) << 8;
+	value = (u8)(control->q);
+	value |= ((u8)(control->i)) << 8;
 
-	reg = (phy->type == BCM43xx_PHYTYPE_B) ? 0x002F : 0x0810;
+	reg = (phy->type == BCM43xx_PHYTYPE_B) ? 0x002F : BCM43xx_PHY_LO_CTL;
 	bcm43xx_phy_write(dev, reg, value);
 }
 
@@ -79,10 +79,10 @@ struct bcm43xx_loctl * bcm43xx_get_loctl(struct bcm43xx_wldev *dev,
 			bbatt->att);
 	}
 
-	if (rfatt->flag)
-		ret = &(c->flagged[bbatt->att][rfatt->att]);
+	if (rfatt->with_padmix)
+		ret = &(c->with_padmix[bbatt->att][rfatt->att]);
 	else
-		ret = &(c->unflagged[bbatt->att][rfatt->att]);
+		ret = &(c->no_padmix[bbatt->att][rfatt->att]);
 
 	return ret;
 }
@@ -99,14 +99,14 @@ static int bcm43xx_call_for_each_loctl(struct bcm43xx_wldev *dev,
 
 	for (i = 0; i < BCM43xx_NR_BB; i++) {
 		for (j = 0; j < BCM43xx_NR_RF; j++) {
-			err = func(dev, &(ctl->flagged[i][j]));
+			err = func(dev, &(ctl->with_padmix[i][j]));
 			if (unlikely(err))
 				return err;
 		}
 	}
 	for (i = 0; i < BCM43xx_NR_BB; i++) {
 		for (j = 0; j < BCM43xx_NR_RF; j++) {
-			err = func(dev, &(ctl->unflagged[i][j]));
+			err = func(dev, &(ctl->no_padmix[i][j]));
 			if (unlikely(err))
 				return err;
 		}
@@ -279,96 +279,94 @@ trsw_rx &= (BCM43xx_PHY_RFOVERVAL_TRSWRX | BCM43xx_PHY_RFOVERVAL_BW);
 /* TXCTL Register and Value Table.
  * Returns the "TXCTL Register".
  * "value" is the "TXCTL Value".
- * "flag" is the "Flag value".
+ * "pad_mix_gain" is the PAD Mixer Gain.
  */
 static u16 lo_txctl_register_table(struct bcm43xx_wldev *dev,
-				   u16 *value, u16 *flag)
+				   u16 *value, u16 *pad_mix_gain)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	u16 reg, v, f;
+	u16 reg, v, padmix;
 
 	if (phy->type == BCM43xx_PHYTYPE_B) {
 		v = 0x30;
 		if (phy->radio_rev <= 5) {
 			reg = 0x43;
-			f = 0;
+			padmix = 0;
 		} else {
 			reg = 0x52;
-			f = 5;
+			padmix = 5;
 		}
 	} else {
 		if (phy->rev >= 2 && phy->radio_rev == 8) {
 			reg = 0x43;
 			v = 0x10;
-			f = 2;
+			padmix = 2;
 		} else {
 			reg = 0x52;
 			v = 0x30;
-			f = 5;
+			padmix = 5;
 		}
 	}
 	if (value)
 		*value = v;
-	if (flag)
-		*flag = f;
+	if (pad_mix_gain)
+		*pad_mix_gain = padmix;
 
 	return reg;
 }
 
 static void lo_measure_txctl_values(struct bcm43xx_wldev *dev)
-{//TODO review and fix
+{
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
-	u16 i, j;
-	u16 tmp0;
 	u16 reg, mask;
-	s32 stmp0, stmp1, stmp2;
-	s16 loopback_gain, trsw_rx, pga;
+	u16 trsw_rx, pga;
 	u16 radio_pctl_reg;
-	/* LocalOscillator/Measure/TXCTL2Values */
-	static const u8 txctl2_values[] = {
+
+	static const u8 tx_bias_values[] = {
 		0x09, 0x08, 0x0A, 0x01, 0x00,
-		0x02, 0x05, 0x04, 0x06, 0x00,
+		0x02, 0x05, 0x04, 0x06,
+	};
+	static const u8 tx_magn_values[] = {
+		0x70, 0x40,
 	};
 
 	if (!has_loopback_gain(phy)) {
 		radio_pctl_reg = 6;
-		loopback_gain = 0;
 		trsw_rx = 2;
 		pga = 0;
 	} else {
+		int lb_gain; /* Loopback gain (in dB) */
+
 		trsw_rx = 0;
-		stmp0 = phy->max_lb_gain;
-		if (stmp0 < 0)
-			stmp0++;
-		stmp0 /= 2;
-		loopback_gain = stmp0;
-		if (stmp0 > 10) {
+		lb_gain = phy->max_lb_gain / 2;
+		if (lb_gain > 10) {
 			radio_pctl_reg = 0;
-			stmp1 = abs(10 - stmp0) / 6;
-			pga = limit_value(stmp1, 0, 15);
+			pga = abs(10 - lb_gain) / 6;
+			pga = limit_value(pga, 0, 15);
 		} else {
+			int cmp_val;
+			int tmp;
+
 			pga = 0;
-			stmp1 = 0x24;
+			cmp_val = 0x24;
 			if ((phy->rev >= 2) &&
 			    (phy->radio_ver == 0x2050) &&
 			    (phy->radio_rev == 8))
-				stmp1 = 0x3C;
-			if ((10 - stmp0) < stmp1)
-				stmp1 = (10 - stmp0);
-			if (stmp1 < -3)
-				stmp1 += 6;
+				cmp_val = 0x3C;
+			tmp = lb_gain;
+			if ((10 - lb_gain) < cmp_val)
+				tmp = (10 - lb_gain);
+			if (tmp < 0)
+				tmp += 6;
 			else
-				stmp1 += 3;
-			stmp2 = 0x24 / 4;
-			if ((phy->rev >= 2) &&
-			    (phy->radio_ver == 0x2050) &&
-			    (phy->radio_rev == 8))
-				stmp2 = 0x3C / 4;
-			if ((stmp1 / 4) >= stmp2)
-				radio_pctl_reg = stmp2;
+				tmp += 3;
+			cmp_val /= 4;
+			tmp /= 4;
+			if (tmp >= cmp_val)
+				radio_pctl_reg = cmp_val;
 			else
-				radio_pctl_reg = stmp1 / 4;
+				radio_pctl_reg = tmp;
 		}
 	}
 	bcm43xx_radio_write16(dev, 0x43,
@@ -377,43 +375,45 @@ static void lo_measure_txctl_values(struct bcm43xx_wldev *dev)
 	bcm43xx_phy_set_baseband_attenuation(dev, 2);
 
 	reg = lo_txctl_register_table(dev, &mask, NULL);
+	mask = ~mask;
 	bcm43xx_radio_write16(dev, reg,
 			      bcm43xx_radio_read16(dev, reg)
-			      & mask);//FIXME
+			      & mask);
 
 	if (has_tx_magnification(phy)) {
-		u32 minimum = 0xFFFFFFFF;
-		u16 txctl1;
-		u16 txctl2;
+		int i, j;
+		int feedthrough;
+		int min_feedth = 0xFFFF;
+		u8 tx_magn, tx_bias;
 
-		for (i = 0; i < 2; i++) {
-			txctl1 = (i == 0) ? 0x7 : 0x4;
-			bcm43xx_radio_write16(dev, 0x0052,
-					      (bcm43xx_radio_read16(dev, 0x0052)
-					       & 0xFF0F) | (txctl1 << 4));
-			for (j = 0; j < ARRAY_SIZE(txctl2_values); j++) {
-				txctl2 = txctl2_values[j];
-				bcm43xx_radio_write16(dev, 0x0052,
-						      (bcm43xx_radio_read16(dev, 0x0052)
-						       & 0xFFF0) | txctl2);
-				tmp0 = lo_measure_feedthrough(dev, 0, pga, trsw_rx);
-				if (tmp0 < minimum) {
-					lo->txctl1 = txctl1;
-					lo->txctl2 = txctl2;
-					minimum = tmp0;
+		for (i = 0; i < ARRAY_SIZE(tx_magn_values); i++) {
+			tx_magn = tx_magn_values[i];
+			bcm43xx_radio_write16(dev, 0x52,
+					      (bcm43xx_radio_read16(dev, 0x52)
+					       & 0xFF0F) | tx_magn);
+			for (j = 0; j < ARRAY_SIZE(tx_bias_values); j++) {
+				tx_bias = tx_bias_values[j];
+				bcm43xx_radio_write16(dev, 0x52,
+						      (bcm43xx_radio_read16(dev, 0x52)
+						       & 0xFFF0) | tx_bias);
+				feedthrough = lo_measure_feedthrough(dev, 0, pga, trsw_rx);
+				if (feedthrough < min_feedth) {
+					lo->tx_bias = tx_bias;
+					lo->tx_magn = tx_magn;
+					min_feedth = feedthrough;
 				}
-				if (lo->txctl2 == 0)
+				if (lo->tx_bias == 0)
 					break;
 			}
-			bcm43xx_radio_write16(dev, 0x0052,
-					      (lo->txctl1 << 4)
-					      | lo->txctl2);
+			bcm43xx_radio_write16(dev, 0x52,
+					      (bcm43xx_radio_read16(dev, 0x52)
+					       & 0xFF00) | lo->tx_bias | lo->tx_magn);
 		}
 	} else {
-		lo->txctl2 = 0; /* txctl2 is unused for this radio. */
-		bcm43xx_radio_write16(dev, 0x0052,
-				      bcm43xx_radio_read16(dev, 0x0052)
-				      & 0xFFF0);
+		lo->tx_magn = 0; /* unused */
+		bcm43xx_radio_write16(dev, 0x52,
+				      bcm43xx_radio_read16(dev, 0x52)
+				      & 0xFFF0); /* TX bias == 0 */
 	}
 }
 
@@ -429,13 +429,13 @@ static void lo_read_power_vector(struct bcm43xx_wldev *dev)
 
 	for (i = 0; i < 8; i += 2) {
 		tmp = bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED,
-					 0x89C + i);
-		tmp &= 0xFF;//FIXME?
+					 0x310 + i);
+		/* Clear the top byte. We get holes in the bitmap... */
+		tmp &= 0xFF;
 		power_vector |= (tmp << (i * 8));
-	}
-	for (i = 0; i < 8; i += 2) {
+		/* Clear the vector on the device. */
 		bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED,
-				    0x89C + i, 0);
+				    0x310 + i, 0);
 	}
 
 	if (power_vector)
@@ -448,7 +448,7 @@ static void lo_read_power_vector(struct bcm43xx_wldev *dev)
 			 * to this bit.
 			 */
 			rf_offset = i / lo->rfatt_list.len;
-			bb_offset = i % lo->rfatt_list.len;
+			bb_offset = i % lo->rfatt_list.len;//FIXME?
 			loctl = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rf_offset],
 						  &lo->bbatt_list.list[bb_offset]);
 			/* And mark it as "used", as the device told us
@@ -460,59 +460,66 @@ static void lo_read_power_vector(struct bcm43xx_wldev *dev)
 	}
 }
 
-/* LocalOscillator/Measure/LOGainValues */
+/* 802.11/LO/GPHY/MeasuringGains */
 static void lo_measure_gain_values(struct bcm43xx_wldev *dev,
-				   s16 control)
+				   s16 max_rx_gain,
+				   int use_trsw_rx)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	u16 tmp;
-	u16 abs_ctl = abs(control);
 
-	if (phy->rev <= 1 || !phy->gmode) {
-		phy->lo_gain[0] = 32;
-		phy->lo_gain[2] = 0;
-		if (abs_ctl >= 20) {
-			phy->lo_gain[1] = 1;
-			phy->lo_gain[3] = 2;
-		} else if (control >= 18) {
-			phy->lo_gain[1] = 1;
-			phy->lo_gain[3] = 1;
-		} else if (control >= 15) {
-			phy->lo_gain[1] = 1;
-			phy->lo_gain[3] = 0;
+	if (max_rx_gain < 0)
+		max_rx_gain = 0;
+
+	if (has_loopback_gain(phy)) {
+		int trsw_rx = 0;
+		int trsw_rx_gain;
+
+		if (use_trsw_rx) {
+			trsw_rx_gain = phy->trsw_rx_gain / 2;
+			if (max_rx_gain >= trsw_rx_gain) {
+				trsw_rx_gain = max_rx_gain - trsw_rx_gain;
+				trsw_rx = 0x20;
+			}
+		} else
+			trsw_rx_gain = max_rx_gain;
+		if (trsw_rx_gain < 9) {
+			phy->lna_lod_gain = 0;
 		} else {
-			phy->lo_gain[1] = 0;
-			phy->lo_gain[3] = 0;
+			phy->lna_lod_gain = 1;
+			trsw_rx_gain -= 8;
 		}
+		trsw_rx_gain = limit_value(trsw_rx_gain, 0, 0x2D);
+		phy->pga_gain = trsw_rx_gain / 3;
+		if (phy->pga_gain >= 5) {
+			phy->pga_gain -= 5;
+			phy->lna_gain = 2;
+		} else
+			phy->lna_gain = 0;
 	} else {
-		phy->lo_gain[0] = 0;
-		if (abs_ctl >= phy->trsw_rx_gain / 2) {
-			control = abs_ctl - (phy->trsw_rx_gain / 2);
-			phy->lo_gain[0] = 32;
-		}
-		if (control <= 8) {
-			phy->lo_gain[1] = 0;
+		phy->lna_gain = 0;
+		phy->trsw_rx_gain = 0x20;
+		if (max_rx_gain >= 0x14) {
+			phy->lna_lod_gain = 1;
+			phy->pga_gain = 2;
+		} else if (max_rx_gain >= 0x12) {
+			phy->lna_lod_gain = 1;
+			phy->pga_gain = 1;
+		} else if (max_rx_gain >= 0xF) {
+			phy->lna_lod_gain = 1;
+			phy->pga_gain = 0;
 		} else {
-			phy->lo_gain[1] = 1;
-			control -= 8;
-		}
-		control = limit_value(control, 0, 45);
-		control /= 3;
-		if (control >= 5) {
-			phy->lo_gain[2] = 2;
-			phy->lo_gain[3] = control - 5;
-		} else {
-			phy->lo_gain[2] = 0;
-			phy->lo_gain[3] = control;
+			phy->lna_lod_gain = 0;
+			phy->pga_gain = 0;
 		}
 	}
 
-	tmp = bcm43xx_radio_read16(dev, 0x007A);
-	if (phy->lo_gain[1] == 0)
+	tmp = bcm43xx_radio_read16(dev, 0x7A);
+	if (phy->lna_lod_gain == 0)
 		tmp &= ~0x0008;
 	else
 		tmp |= 0x0008;
-	bcm43xx_radio_write16(dev, 0x007A, tmp);
+	bcm43xx_radio_write16(dev, 0x7A, tmp);
 }
 
 static void lo_measure_setup(struct bcm43xx_wldev *dev,
@@ -520,11 +527,10 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 {
 	struct ssb_sprom *sprom = &dev->dev->bus->sprom;
 	struct bcm43xx_phy *phy = &dev->phy;
-	const int is_initializing = (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZING);
-	const int hwpctl = has_hardware_pctl(phy);
+	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	u16 tmp;
 
-	if (hwpctl) {
+	if (has_hardware_pctl(phy)) {
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_LO_MASK);
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_EXTG(0x01));
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_DACCTL);
@@ -542,9 +548,9 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x16), 0x410);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x17), 0x820);
 	}
-	if (!is_initializing && hwpctl)
+	if (!lo->rebuild && has_hardware_pctl(phy))
 		lo_read_power_vector(dev);
-	if (phy->gmode) {
+	if (phy->rev >= 2) {
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_ANALOGOVER);
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_ANALOGOVERVAL);
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_RFOVER);
@@ -579,12 +585,12 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 	}
 	bcm43xx_mmio_stacksave(stack, 0x3F4);
 	bcm43xx_mmio_stacksave(stack, 0x3E2);
-	bcm43xx_phy_stacksave(stack, 0x15);//FIXME: New specs say Radio Reg 0x15
 	bcm43xx_radio_stacksave(stack, 0x43);
 	bcm43xx_radio_stacksave(stack, 0x7A);
+	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_PGACTL);
 	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x2A));
-	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x35));
-	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x60));
+	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_SYNCCTL);
+	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_DACCTL);
 
 	if (!has_tx_magnification(phy)) {
 		tmp = bcm43xx_radio_read16(dev, 0x52);
@@ -610,8 +616,8 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 	bcm43xx_phy_write(dev, tmp, 0x007F);
 
 	tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_PHY,
-				     BCM43xx_PHY_BASE(0x35));
-	bcm43xx_phy_write(dev, 0x0035, tmp & 0xFF7F);
+				     BCM43xx_PHY_SYNCCTL);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_SYNCCTL, tmp & 0xFF7F);
 	tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_RADIO, 0x7A);
 	bcm43xx_radio_write16(dev, 0x007A, tmp & 0xFFF0);
 
@@ -623,13 +629,13 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2B), 0x1003);
 	} else
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2B), 0x0802);
-	if (phy->gmode)
+	if (phy->rev >= 2)
 		bcm43xx_dummy_transmission(dev);
 	bcm43xx_radio_selectchannel(dev, 6, 0);
 	bcm43xx_radio_read16(dev, 0x51); /* dummy read */
 	if (phy->type == BCM43xx_PHYTYPE_G)
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0);
-	if (is_initializing)
+	if (lo->rebuild)
 		lo_measure_txctl_values(dev);
 	if (phy->type == BCM43xx_PHYTYPE_G && phy->rev >= 3) {
 		bcm43xx_phy_write(dev, BCM43xx_PHY_LO_MASK, 0xC078);
@@ -646,158 +652,156 @@ static void lo_measure_restore(struct bcm43xx_wldev *dev,
 			       u8 old_channel)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	const int is_initializing = (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZING);
-	const int hwpctl = has_hardware_pctl(phy);
+	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	u16 tmp;
 
-	if (phy->gmode) {
-		bcm43xx_phy_write(dev, 0x0015, 0xE300);
-		tmp = (phy->lo_gain[3] << 8);
-		bcm43xx_phy_write(dev, 0x0812, tmp | 0x00A0);
+	if (phy->rev >= 2) {
+		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xE300);
+		tmp = (phy->pga_gain << 8);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, tmp | 0xA0);
 		udelay(5);
-		bcm43xx_phy_write(dev, 0x0812, tmp | 0x00A2);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, tmp | 0xA2);
 		udelay(2);
-		bcm43xx_phy_write(dev, 0x0812, tmp | 0x00A3);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, tmp | 0xA3);
 	} else {
-		tmp = (phy->lo_gain[3] & 0x00FF) | 0xEFA0;
-		bcm43xx_phy_write(dev, 0x0015, tmp);
+		tmp = (phy->pga_gain | 0xEFA0);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, tmp);
 	}
-	if (hwpctl) {
+	if (has_hardware_pctl(phy)) {
 		bcm43xx_gphy_dc_lt_init(dev);
 	} else {
-		if (is_initializing)
+		if (lo->rebuild)
 			bcm43xx_lo_adjust_to(dev, 3, 2, 0);
 		else
 			bcm43xx_lo_adjust(dev);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_G) {
 		if (phy->rev >= 3)
-			bcm43xx_phy_write(dev, 0x002E, 0xC078);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2E), 0xC078);
 		else
-			bcm43xx_phy_write(dev, 0x002E, 0x8078);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2E), 0x8078);
 		if (phy->rev >= 2)
-			bcm43xx_phy_write(dev, 0x002F, 0x0202);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0x0202);
 		else
-			bcm43xx_phy_write(dev, 0x002F, 0x0101);
+			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0x0101);
 	}
-	bcm43xx_mmio_stackrestore(stack, 0x03F4);
-	bcm43xx_phy_stackrestore(stack, 0x0015);//FIXME: New specs say Radio Reg 0x15
-	bcm43xx_phy_stackrestore(stack, 0x002A);
-	bcm43xx_phy_stackrestore(stack, 0x0035);
-	bcm43xx_phy_stackrestore(stack, 0x0060);
-	bcm43xx_radio_stackrestore(stack, 0x0043);
-	bcm43xx_radio_stackrestore(stack, 0x007A);
-	if (!(phy->radio_ver == 0x2050 && phy->radio_rev == 8)) {
-		tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_RADIO,
-					     0x0052);
-		bcm43xx_radio_write16(dev, 0x0052,
-				      (bcm43xx_radio_read16(dev, 0x0052)
+	bcm43xx_mmio_stackrestore(stack, 0x3F4);
+	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_PGACTL);
+	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x2A));
+	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_SYNCCTL);
+	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_DACCTL);
+	bcm43xx_radio_stackrestore(stack, 0x43);
+	bcm43xx_radio_stackrestore(stack, 0x7A);
+	if (!has_tx_magnification(phy)) {
+		tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_RADIO, 0x52);
+		bcm43xx_radio_write16(dev, 0x52,
+				      (bcm43xx_radio_read16(dev, 0x52)
 				       & 0xFF0F) | tmp);
 	}
-	bcm43xx_mmio_stackrestore(stack, 0x03E2);
+	bcm43xx_mmio_stackrestore(stack, 0x3E2);
 	if (phy->type == BCM43xx_PHYTYPE_B &&
 	    phy->radio_ver == 0x2050 &&
 	    phy->radio_rev <= 5) {
-		bcm43xx_phy_stackrestore(stack, 0x0030);
-		bcm43xx_phy_stackrestore(stack, 0x0006);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x30));
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x06));
 	}
-	if (phy->gmode) {
-		bcm43xx_phy_stackrestore(stack, 0x0814);
-		bcm43xx_phy_stackrestore(stack, 0x0815);
-		bcm43xx_phy_stackrestore(stack, 0x0802);
-		bcm43xx_phy_stackrestore(stack, 0x0811);
-		bcm43xx_phy_stackrestore(stack, 0x0812);
-		bcm43xx_phy_stackrestore(stack, 0x003E);
-		bcm43xx_phy_stackrestore(stack, 0x0429);
+	if (phy->rev >= 2) {
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_ANALOGOVER);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_ANALOGOVERVAL);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_CLASSCTL);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_RFOVER);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_RFOVERVAL);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x3E));
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_CRS0);
 	}
-	if (hwpctl) {
+	if (has_hardware_pctl(phy)) {
 		tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_PHY,
-					     0x080F);
+					     BCM43xx_PHY_LO_MASK);
 		tmp &= 0xBFFF;
-		bcm43xx_phy_write(dev, 0x080F, tmp);
-		bcm43xx_phy_stackrestore(stack, 0x0801);
-		bcm43xx_phy_stackrestore(stack, 0x0060);
-		bcm43xx_phy_stackrestore(stack, 0x0014);
-		bcm43xx_phy_stackrestore(stack, 0x0478);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_LO_MASK, tmp);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_EXTG(0x01));
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_DACCTL);
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x14));
+		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_OFDM(0x78));
 	}
 	bcm43xx_radio_selectchannel(dev, old_channel, 1);
 }
 
+struct bcm43xx_lo_statemachine {
+	int current_state;
+	int nr_measured;
+	int state_val_multiplier;
+	u16 lowest_feedth;
+	struct bcm43xx_loctl min_loctl;
+};
+
 /* Loop over each possible value in this state. */
 static int lo_probe_possible_loctls(struct bcm43xx_wldev *dev,
-				    struct bcm43xx_loctl *loctl,
-				    struct bcm43xx_loctl *last_loctl,
-				    int *current_state,
-				    u16 *lowest_result)
+				    struct bcm43xx_loctl *probe_loctl,
+				    struct bcm43xx_lo_statemachine *d)
 {
-	static const struct bcm43xx_loctl modifiers[] = {
-		{ .v0 =  1,  .v1 =  1, },
-		{ .v0 =  1,  .v1 =  0, },
-		{ .v0 =  1,  .v1 = -1, },
-		{ .v0 =  0,  .v1 = -1, },
-		{ .v0 = -1,  .v1 = -1, },
-		{ .v0 = -1,  .v1 =  0, },
-		{ .v0 = -1,  .v1 =  1, },
-		{ .v0 =  0,  .v1 =  1, },
-	};
-	const int is_initializing = (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZING);
 	struct bcm43xx_phy *phy = &dev->phy;
-	int multiplier = 1; /* State Value Multiplier. */
-	struct bcm43xx_loctl orig_loctl;
+	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	struct bcm43xx_loctl test_loctl;
+	struct bcm43xx_loctl orig_loctl;
 	struct bcm43xx_loctl prev_loctl = {
-		.v0 = -100,
-		.v1 = -100,
+		.i = -100,
+		.q = -100,
 	};
 	int i;
 	int begin, end;
 	int found_lower = 0;
-	u16 tmp;
+	u16 feedth;
 
-	if (is_initializing && phy->rev >= 2 && phy->gmode)
-		multiplier = 3;
+	static const struct bcm43xx_loctl modifiers[] = {
+		{ .i =  1,  .q =  1, },
+		{ .i =  1,  .q =  0, },
+		{ .i =  1,  .q = -1, },
+		{ .i =  0,  .q = -1, },
+		{ .i = -1,  .q = -1, },
+		{ .i = -1,  .q =  0, },
+		{ .i = -1,  .q =  1, },
+		{ .i =  0,  .q =  1, },
+	};
 
-	memcpy(&orig_loctl, loctl, sizeof(orig_loctl));
-
-	if (*current_state == 0) {
+	if (d->current_state == 0) {
 		begin = 1;
 		end = 8;
-	} else if (*current_state % 2 == 0) {
-		begin = *current_state - 1;
-		end = *current_state + 1;
+	} else if (d->current_state % 2 == 0) {
+		begin = d->current_state - 1;
+		end = d->current_state + 1;
 	} else {
-		begin = *current_state - 2;
-		end = *current_state + 2;
+		begin = d->current_state - 2;
+		end = d->current_state + 2;
 	}
 	if (begin < 1)
 		begin += 8;
 	if (end > 8)
 		end -= 8;
 
+	memcpy(&orig_loctl, probe_loctl, sizeof(struct bcm43xx_loctl));
 	i = begin;
+	d->current_state = i;
 	while (1) {
 		assert(i >= 1 && i <= 8);
-		memcpy(&test_loctl, &orig_loctl, sizeof(test_loctl));
-		test_loctl.v0 += modifiers[i - 1].v0 * multiplier;
-		test_loctl.v1 += modifiers[i - 1].v1 * multiplier;
-		if ((test_loctl.v0 != prev_loctl.v0 ||
-		     test_loctl.v1 != prev_loctl.v1) &&
-		    (abs(test_loctl.v0) <= 16 &&
-		     abs(test_loctl.v1) <= 16)) {
+		memcpy(&test_loctl, &orig_loctl, sizeof(struct bcm43xx_loctl));
+		test_loctl.i += modifiers[i - 1].i * d->state_val_multiplier;
+		test_loctl.q += modifiers[i - 1].q * d->state_val_multiplier;
+		if ((test_loctl.i != prev_loctl.i ||
+		     test_loctl.q != prev_loctl.q) &&
+		    (abs(test_loctl.i) <= 16 &&
+		     abs(test_loctl.q) <= 16)) {
 			bcm43xx_lo_write(dev, &test_loctl);
-			tmp = lo_measure_feedthrough(dev, phy->lo_gain[0],
-						  phy->lo_gain[2],
-						  phy->lo_gain[3]);
-			if (tmp < *lowest_result) {
+			feedth = lo_measure_feedthrough(dev, phy->lna_gain,
+							phy->pga_gain,
+							phy->trsw_rx_gain);
+			if (feedth < d->lowest_feedth) {
+				memcpy(probe_loctl, &test_loctl, sizeof(struct bcm43xx_loctl));
 				found_lower = 1;
-				*lowest_result = tmp;
-				*current_state = i;
-
-				if (!(phy->rev >= 2 && phy->gmode &&
-				      tmp >= 1500)) {
-					memcpy(last_loctl, &test_loctl, sizeof(test_loctl));
+				d->lowest_feedth = feedth;
+				if ((d->nr_measured < 2) &&
+				    (!has_loopback_gain(phy) || lo->rebuild))
 					break;
-				}
 			}
 		}
 		memcpy(&prev_loctl, &test_loctl, sizeof(prev_loctl));
@@ -807,6 +811,7 @@ static int lo_probe_possible_loctls(struct bcm43xx_wldev *dev,
 			i = 1;
 		else
 			i++;
+		d->current_state = i;
 	}
 
 	return found_lower;
@@ -814,126 +819,129 @@ static int lo_probe_possible_loctls(struct bcm43xx_wldev *dev,
 
 static void lo_probe_loctls_statemachine(struct bcm43xx_wldev *dev,
 					 struct bcm43xx_loctl *loctl,
-					 s32 *lo_measure_gain_val)
+					 int *max_rx_gain)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	const int is_initializing = (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZING);
-	u16 tmp;
-	u16 lowest_result;
-	int state = 0;
-	int nr_measured = 0;
+	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
+	struct bcm43xx_lo_statemachine d;
+	u16 feedth;
 	int found_lower;
-	struct bcm43xx_loctl last_loctl;
+	struct bcm43xx_loctl probe_loctl;
+	int max_repeat = 1, repeat_cnt = 0;
 
-	memcpy(&last_loctl, loctl, sizeof(last_loctl));
+	d.nr_measured = 0;
+	d.state_val_multiplier = 1;
+	if (has_loopback_gain(phy) && !lo->rebuild)
+		d.state_val_multiplier = 3;
 
-	bcm43xx_lo_write(dev, &last_loctl);
-	tmp = lo_measure_feedthrough(dev, phy->lo_gain[0],
-				  phy->lo_gain[2], phy->lo_gain[3]);
-	if (is_initializing || tmp >= 0x258) {
-		if (tmp >= 0x12C && !is_initializing)
-			*lo_measure_gain_val += 6;
-		else if (tmp <= 0x12C)
-			*lo_measure_gain_val += 12;
-		lo_measure_gain_values(dev, *lo_measure_gain_val);
-		tmp = lo_measure_feedthrough(dev, phy->lo_gain[0],
-					  phy->lo_gain[2],
-					  phy->lo_gain[3]);
-	}
-	lowest_result = tmp;
-
+	memcpy(&d.min_loctl, loctl, sizeof(struct bcm43xx_loctl));
+	if (has_loopback_gain(phy) && lo->rebuild)
+		max_repeat = 4;
 	do {
-		assert(state >= 0 && state <= 8);
-		found_lower = lo_probe_possible_loctls(dev, loctl, &last_loctl,
-						       &state, &lowest_result);
-		if (loctl->v0 == last_loctl.v0 &&
-		    loctl->v1 == last_loctl.v1)
-			break;
-		memcpy(&last_loctl, loctl, sizeof(last_loctl));
-		nr_measured++;
-	} while (nr_measured < 24 && found_lower);
+		bcm43xx_lo_write(dev, &d.min_loctl);
+		feedth = lo_measure_feedthrough(dev, phy->lna_gain,
+						phy->pga_gain,
+						phy->trsw_rx_gain);
+		if (!lo->rebuild && feedth < 0x258) {
+			if (feedth >= 0x12C)
+				*max_rx_gain += 6;
+			else
+				*max_rx_gain += 3;
+			feedth = lo_measure_feedthrough(dev, phy->lna_gain,
+							phy->pga_gain,
+							phy->trsw_rx_gain);
+		}
+		d.lowest_feedth = feedth;
 
-	memcpy(loctl, &last_loctl, sizeof(last_loctl));
-}
+		d.current_state = 0;
+		do {
+			assert(d.current_state >= 0 && d.current_state <= 8);
+			memcpy(&probe_loctl, &d.min_loctl, sizeof(struct bcm43xx_loctl));
+			found_lower = lo_probe_possible_loctls(dev, &probe_loctl, &d);
+			if (!found_lower)
+				break;
+			if ((probe_loctl.i == d.min_loctl.i) &&
+			    (probe_loctl.q == d.min_loctl.q))
+				break;
+			memcpy(&d.min_loctl, &probe_loctl, sizeof(struct bcm43xx_loctl));
+			d.nr_measured++;
+		} while (d.nr_measured < 24);
+		memcpy(loctl, &d.min_loctl, sizeof(struct bcm43xx_loctl));
 
-/* LocalOscillator/Measure "Deviation Measuring State Machine" */
-static void lo_do_measure(struct bcm43xx_wldev *dev,
-			  struct bcm43xx_loctl *loctl,
-			  s32 *lo_measure_gain_val)
-{
-//	struct bcm43xx_phy *phy = &dev->phy;
-//	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
-	int i;
-	int nr_loops = 1;
-
-//FIXME	if (phy->rev >= 2 && phy->gmode && !lo->some_loctl_is_used)
-//		nr_loops = 4;
-
-	for (i = 0; i < nr_loops; i++) {
-		lo_probe_loctls_statemachine(dev, loctl,
-					     lo_measure_gain_val);
-	}
+		if (has_loopback_gain(phy)) {
+			if (d.lowest_feedth > 0x1194)
+				*max_rx_gain -= 6;
+			else if (d.lowest_feedth < 0x5DC)
+				*max_rx_gain += 3;
+			if (repeat_cnt == 0) {
+				if (d.lowest_feedth <= 0x5DC) {
+					d.state_val_multiplier = 1;
+					repeat_cnt++;
+				} else
+					d.state_val_multiplier = 2;
+			} else if (repeat_cnt == 2)
+				d.state_val_multiplier = 1;
+		}
+		lo_measure_gain_values(dev, *max_rx_gain, has_loopback_gain(phy));
+	} while (++repeat_cnt < max_repeat);
 }
 
 static void lo_measure(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
-	const int is_initializing = (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZING);
 	struct bcm43xx_loctl loctl = {
-		.v0	= 0,
-		.v1	= 0,
+		.i	= 0,
+		.q	= 0,
 	};
 	struct bcm43xx_loctl *ploctl;
-	s32 lo_measure_gain_val;
-
-	u8 rfidx;
-	u8 bbidx;
+	int max_rx_gain;
+	int rfidx, bbidx;
 
 	/* Values from the "TXCTL Register and Value Table" */
 	u16 txctl_reg;
 	u16 txctl_value;
-	u16 txctl_flag;
+	u16 pad_mix_gain;
 
-	txctl_reg = lo_txctl_register_table(dev, &txctl_value, &txctl_flag);
+	txctl_reg = lo_txctl_register_table(dev, &txctl_value, &pad_mix_gain);
 
 	for (rfidx = 0; rfidx < lo->rfatt_list.len; rfidx++) {
 
-		bcm43xx_radio_write16(dev, 0x0043,
-				      (bcm43xx_radio_read16(dev, 0x0043)
+		bcm43xx_radio_write16(dev, 0x43,
+				      (bcm43xx_radio_read16(dev, 0x43)
 				       & 0xFFF0) | lo->rfatt_list.list[rfidx].att);
 		bcm43xx_radio_write16(dev, txctl_reg,
 				      (bcm43xx_radio_read16(dev, txctl_reg)
 				       & ~txctl_value)
-				      | (lo->rfatt_list.list[rfidx].flag ? txctl_value : 0));
+				      | (lo->rfatt_list.list[rfidx].with_padmix ? txctl_value : 0));
 
 		for (bbidx = 0; bbidx < lo->bbatt_list.len; bbidx++) {
-			int must_respect_flag = 0;
+			int padmix_force_disable = 1;
 
 			ploctl = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rfidx],
 						   &lo->bbatt_list.list[bbidx]);
-			if (!is_initializing) {
+			if (!lo->rebuild) {
 				if (!ploctl->used)
 					continue;
-				must_respect_flag = 1;
+				padmix_force_disable = 0;//FIXME
 			}
 			memcpy(&loctl, ploctl, sizeof(loctl));
 
-			lo_measure_gain_val = (lo->rfatt_list.list[rfidx].att * 2);
-			lo_measure_gain_val += (lo->bbatt_list.list[bbidx].att / 2);
-			if (must_respect_flag && lo->rfatt_list.list[rfidx].flag)
-				lo_measure_gain_val -= txctl_flag;
-			if (phy->gmode && phy->rev >= 2)
-				lo_measure_gain_val += phy->max_lb_gain & 0xFFFE;
-			lo_measure_gain_values(dev, lo_measure_gain_val);
+			max_rx_gain = lo->rfatt_list.list[rfidx].att * 2;
+			max_rx_gain += lo->bbatt_list.list[bbidx].att / 2;
+			if (!padmix_force_disable && lo->rfatt_list.list[rfidx].with_padmix)
+				max_rx_gain -= pad_mix_gain;
+			if (has_loopback_gain(phy))
+				max_rx_gain += phy->max_lb_gain;
+			lo_measure_gain_values(dev, max_rx_gain, has_loopback_gain(phy));
 
 			bcm43xx_phy_set_baseband_attenuation(dev, lo->bbatt_list.list[bbidx].att);
-			lo_do_measure(dev, &loctl, &lo_measure_gain_val);
-			memcpy(ploctl, &loctl, sizeof(loctl));
+			lo_probe_loctls_statemachine(dev, &loctl, &max_rx_gain);
 			if (phy->type == BCM43xx_PHYTYPE_B) {
-				ploctl->v0++;
-				ploctl->v1++;
+				loctl.i++;
+				loctl.q++;
 			}
+			memcpy(ploctl, &loctl, sizeof(loctl));
 		}
 	}
 }
@@ -944,12 +952,12 @@ static int do_validate_loctl(struct bcm43xx_wldev *dev,
 {
 	const int is_initializing = (bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZING);
 
-	if (unlikely(abs(control->v0) > 16 ||
-		     abs(control->v1) > 16 ||
+	if (unlikely(abs(control->i) > 16 ||
+		     abs(control->q) > 16 ||
 		     (is_initializing && control->used))) {
 		printk(KERN_ERR PFX "ERROR: LO control pair validation failed "
 				    "(first: %d, second: %d, used %u)\n",
-		       control->v0, control->v1, control->used);
+		       control->i, control->q, control->used);
 	}
 	return 0;
 }
@@ -982,7 +990,7 @@ void bcm43xx_lo_g_measure(struct bcm43xx_wldev *dev)
 	validate_all_loctls(dev);
 
 	phy->lo_control->lo_measured = 1;
-	return;
+	phy->lo_control->rebuild = 0;
 }
 
 void bcm43xx_lo_adjust(struct bcm43xx_wldev *dev)
@@ -1020,7 +1028,7 @@ struct bcm43xx_loctl * bcm43xx_loctl_current(struct bcm43xx_wldev *dev)
 	struct bcm43xx_rfatt rf;
 
 	memcpy(&rf, &lo->rfatt, sizeof(rf));
-	fixup_rfatt_for_txctl1(&rf, lo->txctl1);
+//BIIIG FIXME FIXME	fixup_rfatt_for_txctl1(&rf, lo->txctl1);
 
 	return bcm43xx_get_loctl(dev, &rf, &lo->bbatt);
 }
