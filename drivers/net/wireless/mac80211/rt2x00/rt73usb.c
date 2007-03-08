@@ -97,7 +97,7 @@ static inline void rt2x00_register_read(
 
 static inline void rt2x00_register_multiread(
 	const struct rt2x00_dev *rt2x00dev,
-	const u16 offset, u32 *value, const u32 length)
+	const u16 offset, void *value, const u32 length)
 {
 	rt2x00_vendor_request(
 		rt2x00dev, USB_MULTI_READ, USB_VENDOR_REQUEST_IN,
@@ -117,7 +117,7 @@ static inline void rt2x00_register_write(
 
 static inline void rt2x00_register_multiwrite(
 	const struct rt2x00_dev *rt2x00dev,
-	const u16 offset, u32 *value, const u32 length)
+	const u16 offset, void *value, const u32 length)
 {
 	rt2x00_vendor_request(
 		rt2x00dev, USB_MULTI_WRITE, USB_VENDOR_REQUEST_OUT,
@@ -244,19 +244,19 @@ static void rt73usb_write_csr(struct rt2x00_dev *rt2x00dev,
 static void rt73usb_read_eeprom(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_eeprom_read(rt2x00dev, word, (u16*)data);
+	rt2x00_eeprom_read(rt2x00dev, word, data);
 }
 
 static void rt73usb_write_eeprom(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_eeprom_write(rt2x00dev, word, *(u16*)data);
+	rt2x00_eeprom_write(rt2x00dev, word, *((u16*)data));
 }
 
 static void rt73usb_read_bbp(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_bbp_read(rt2x00dev, word, ((u8*)data));
+	rt2x00_bbp_read(rt2x00dev, word, data);
 }
 
 static void rt73usb_write_bbp(struct rt2x00_dev *rt2x00dev,
@@ -317,7 +317,7 @@ static void rt73usb_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 	 * that array is little endian, so no need for byte ordering.
 	 * We only need to set the BSS ID MASK at the correct offset.
 	 */
-	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR4, (u32*)bssid, ETH_ALEN);
+	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR4, bssid, ETH_ALEN);
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR5, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR5_BSS_ID_MASK, 3);
@@ -822,7 +822,7 @@ static void rt73usb_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 	 * We only need to set the MAC_CSR3_UNICAST_TO_ME_MASK
 	 * at the correct offset.
 	 */
-	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR2, (u32*)addr, ETH_ALEN);
+	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR2, addr, ETH_ALEN);
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR3, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR3_UNICAST_TO_ME_MASK, 0xff);
