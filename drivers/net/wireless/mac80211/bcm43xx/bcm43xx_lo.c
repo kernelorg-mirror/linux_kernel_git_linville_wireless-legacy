@@ -62,27 +62,53 @@ static void bcm43xx_lo_write(struct bcm43xx_wldev *dev,
 	bcm43xx_phy_write(dev, reg, value);
 }
 
+static inline
+void assert_rfatt_and_bbatt(const struct bcm43xx_rfatt *rfatt,
+			    const struct bcm43xx_bbatt *bbatt)
+{
+	if (BCM43xx_DEBUG) {
+		int err = 0;
+
+		if (unlikely(rfatt->att >= 16)) {
+			dprintk(KERN_ERR PFX "ERROR: invalid rf_att: %u\n",
+				rfatt->att);
+			err = 1;
+		}
+		if (unlikely(bbatt->att >= 9)) {
+			dprintk(KERN_ERR PFX "ERROR: invalid bband_att: %u\n",
+				bbatt->att);
+			err = 1;
+		}
+		if (unlikely(err))
+			dump_stack();
+	}
+}
+
+static
+struct bcm43xx_loctl * bcm43xx_get_loctl_nopadmix(struct bcm43xx_wldev *dev,
+						  const struct bcm43xx_rfatt *rfatt,
+						  const struct bcm43xx_bbatt *bbatt)
+{
+	struct bcm43xx_phy *phy = &dev->phy;
+	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
+
+	assert_rfatt_and_bbatt(rfatt, bbatt);
+	return &(lo->no_padmix[bbatt->att][rfatt->att]);
+}
+
 struct bcm43xx_loctl * bcm43xx_get_loctl(struct bcm43xx_wldev *dev,
 					 const struct bcm43xx_rfatt *rfatt,
 					 const struct bcm43xx_bbatt *bbatt)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	struct bcm43xx_txpower_lo_control *c = phy->lo_control;
+	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 	struct bcm43xx_loctl *ret;
 
-	if (unlikely(rfatt->att >= 16)) {
-		dprintk(KERN_ERR PFX "ERROR: get_loctl() invalid rf_att: %u\n",
-			rfatt->att);
-	}
-	if (unlikely(bbatt->att >= 9)) {
-		dprintk(KERN_ERR PFX "ERROR: get_loctl() invalid bband_att: %u\n",
-			bbatt->att);
-	}
-
+	assert_rfatt_and_bbatt(rfatt, bbatt);
 	if (rfatt->with_padmix)
-		ret = &(c->with_padmix[bbatt->att][rfatt->att]);
+		ret = &(lo->with_padmix[bbatt->att][rfatt->att]);
 	else
-		ret = &(c->no_padmix[bbatt->att][rfatt->att]);
+		ret = &(lo->no_padmix[bbatt->att][rfatt->att]);
 
 	return ret;
 }
@@ -455,7 +481,6 @@ static void lo_read_power_vector(struct bcm43xx_wldev *dev)
 			 * through the bitmap it is using it.
 			 */
 			loctl->used = 1;
-			lo->some_loctl_is_used = 1;
 		}
 	}
 }
@@ -916,20 +941,21 @@ static void lo_measure(struct bcm43xx_wldev *dev)
 				      | (lo->rfatt_list.list[rfidx].with_padmix ? txctl_value : 0));
 
 		for (bbidx = 0; bbidx < lo->bbatt_list.len; bbidx++) {
-			int padmix_force_disable = 1;
-
-			ploctl = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rfidx],
-						   &lo->bbatt_list.list[bbidx]);
-			if (!lo->rebuild) {
+			if (lo->rebuild) {
+				ploctl = bcm43xx_get_loctl_nopadmix(dev,
+							&lo->rfatt_list.list[rfidx],
+							&lo->bbatt_list.list[bbidx]);
+			} else {
+				ploctl = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rfidx],
+							   &lo->bbatt_list.list[bbidx]);
 				if (!ploctl->used)
 					continue;
-				padmix_force_disable = 0;//FIXME
 			}
 			memcpy(&loctl, ploctl, sizeof(loctl));
 
 			max_rx_gain = lo->rfatt_list.list[rfidx].att * 2;
 			max_rx_gain += lo->bbatt_list.list[bbidx].att / 2;
-			if (!padmix_force_disable && lo->rfatt_list.list[rfidx].with_padmix)
+			if (lo->rfatt_list.list[rfidx].with_padmix)
 				max_rx_gain -= pad_mix_gain;
 			if (has_loopback_gain(phy))
 				max_rx_gain += phy->max_lb_gain;
@@ -1028,7 +1054,7 @@ struct bcm43xx_loctl * bcm43xx_loctl_current(struct bcm43xx_wldev *dev)
 	struct bcm43xx_rfatt rf;
 
 	memcpy(&rf, &lo->rfatt, sizeof(rf));
-//BIIIG FIXME FIXME	fixup_rfatt_for_txctl1(&rf, lo->txctl1);
+	fixup_rfatt_for_txctl1(&rf, phy->txctl1);
 
 	return bcm43xx_get_loctl(dev, &rf, &lo->bbatt);
 }
@@ -1046,14 +1072,10 @@ void bcm43xx_loctl_mark_all_unused(struct bcm43xx_wldev *dev)
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
 
 	bcm43xx_call_for_each_loctl(dev, do_mark_unused);
-	lo->some_loctl_is_used = 0;
+	lo->rebuild = 1;
 }
 
 void bcm43xx_loctl_mark_cur_used(struct bcm43xx_wldev *dev)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
-	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
-
 	bcm43xx_loctl_current(dev)->used = 1;
-	lo->some_loctl_is_used = 1;
 }

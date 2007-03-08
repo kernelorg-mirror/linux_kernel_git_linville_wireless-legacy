@@ -52,10 +52,6 @@ struct bcm43xx_txpower_lo_control {
 
 	/* GPHY LO is measured. */
 	u8 lo_measured;
-	/* One or more loctl in the padmix or no_padmix arrays
-	 * is used (see "used" flag in struct bcm43xx_loctl)
-	 */
-	u8 some_loctl_is_used;
 
 	/* Saved device PowerVector */
 	u64 power_vector;
