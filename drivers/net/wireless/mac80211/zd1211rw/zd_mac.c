@@ -448,7 +448,7 @@ static int filter_ack(struct ieee80211_hw *dev, struct ieee80211_hdr *rx_hdr,
 
 	tx_hdr = (struct ieee80211_hdr *) skb->data;
 
-	if (!memcmp(tx_hdr->addr2, rx_hdr->addr1, ETH_ALEN))
+	if (!compare_ether_addr(tx_hdr->addr2, rx_hdr->addr1))
 		skb = __skb_dequeue(&mac->tx_queue);
 	else {
 		spin_unlock(&mac->tx_queue.lock);
