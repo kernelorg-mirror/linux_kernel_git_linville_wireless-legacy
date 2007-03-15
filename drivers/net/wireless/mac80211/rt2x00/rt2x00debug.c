@@ -31,8 +31,6 @@
 #include <linux/init.h>
 #include <linux/debugfs.h>
 
-#include <net/wireless.h>
-
 #include <asm/uaccess.h>
 
 #include "rt2x00debug.h"
@@ -45,6 +43,12 @@
 
 struct rt2x00debug_intf {
 	/*
+	 * Pointer to driver structure where
+	 * this debugfs entry belongs to.
+	 */
+	struct rt2x00_dev *rt2x00dev;
+
+	/*
 	 * Reference to the rt2x00debug structure
 	 * which can be used to communicate with
 	 * the registers.
@@ -53,12 +57,14 @@ struct rt2x00debug_intf {
 
 	/*
 	 * Debugfs entries for:
+	 * - driver folder
 	 * - driver file
 	 * - chipset file
 	 * - register offset/value files
 	 * - eeprom offset/value files
 	 * - bbp offset/value files
 	 */
+	struct dentry *driver_folder;
 	struct dentry *driver_entry;
 	struct dentry *chipset_entry;
 	struct dentry *csr_off_entry;
@@ -184,7 +190,7 @@ exit:
 		if (intf->offset_##__name > reg->length)		\
 			return -EINVAL;					\
 									\
-		return rt2x00debug_file_read(debug->rt2x00dev, buf,	\
+		return rt2x00debug_file_read(intf->rt2x00dev, buf,	\
 			offset, intf->offset_##__name, reg);		\
 	}
 
@@ -203,7 +209,7 @@ RT2X00DEBUGFS_OPS_READ(bbp);
 		if (intf->offset_##__name > reg->length)		\
 			return -EINVAL;					\
 									\
-		return rt2x00debug_file_write(debug->rt2x00dev, buf,	\
+		return rt2x00debug_file_write(intf->rt2x00dev, buf,	\
 			offset, intf->offset_##__name, length, reg);	\
 	}
 
@@ -240,8 +246,7 @@ static struct dentry *rt2x00debug_create_file_driver(const char *name,
 	data += sprintf(data, "compiled: %s %s\n", __DATE__, __TIME__);
 	blob->size = strlen(blob->data);
 
-	return debugfs_create_blob(name, S_IRUGO,
-		debug->wiphy->debugfsdir, blob);
+	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);
 }
 
 static struct dentry *rt2x00debug_create_file_chipset(const char *name,
@@ -260,20 +265,25 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 	data += sprintf(data, "bbp length: %d\n", debug->reg_bbp.length);
 	blob->size = strlen(blob->data);
 
-	return debugfs_create_blob(name, S_IRUGO,
-		debug->wiphy->debugfsdir, blob);
+	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);
 }
 
-int rt2x00debug_register(struct rt2x00debug *debug)
+void *rt2x00debug_register(struct rt2x00debug *debug, struct wiphy *wiphy,
+	struct rt2x00_dev *rt2x00dev)
 {
 	struct rt2x00debug_intf *intf;
 
 	intf = kzalloc(sizeof(struct rt2x00debug_intf), GFP_KERNEL);
 	if (!intf)
-		return -ENOMEM;
+		return NULL;
 
 	intf->debug = debug;
-	debug->priv = intf;
+	intf->rt2x00dev = rt2x00dev;
+
+	intf->driver_folder = debugfs_create_dir(debug->mod_name,
+		wiphy->debugfsdir);
+	if (IS_ERR(intf->driver_folder))
+		goto exit;
 
 	intf->driver_entry = rt2x00debug_create_file_driver("driver",
 		intf, &intf->driver_blob);
@@ -286,53 +296,50 @@ int rt2x00debug_register(struct rt2x00debug *debug)
 		goto exit;
 
 	intf->csr_off_entry = debugfs_create_u32("csr_offset",
-		S_IRUGO | S_IWUSR, debug->wiphy->debugfsdir,
-		&intf->offset_csr);
+		S_IRUGO | S_IWUSR, intf->driver_folder, &intf->offset_csr);
 	if (IS_ERR(intf->csr_off_entry))
 		goto exit;
 
 	intf->csr_val_entry = debugfs_create_file("csr_value",
-		S_IRUGO | S_IWUSR, debug->wiphy->debugfsdir, intf,
+		S_IRUGO | S_IWUSR, intf->driver_folder, intf,
 		&rt2x00debug_fop_csr);
 	if (IS_ERR(intf->csr_val_entry))
 		goto exit;
 
 	intf->eeprom_off_entry = debugfs_create_u32("eeprom_offset",
-		S_IRUGO | S_IWUSR, debug->wiphy->debugfsdir,
-		&intf->offset_eeprom);
+		S_IRUGO | S_IWUSR, intf->driver_folder, &intf->offset_eeprom);
 	if (IS_ERR(intf->eeprom_off_entry))
 		goto exit;
 
 	intf->eeprom_val_entry = debugfs_create_file("eeprom_value",
-		S_IRUGO | S_IWUSR, debug->wiphy->debugfsdir, intf,
+		S_IRUGO | S_IWUSR, intf->driver_folder, intf,
 		&rt2x00debug_fop_eeprom);
 	if (IS_ERR(intf->eeprom_val_entry))
 		goto exit;
 
 	intf->bbp_off_entry = debugfs_create_u32("bbp_offset",
-		S_IRUGO | S_IWUSR, debug->wiphy->debugfsdir,
-		&intf->offset_bbp);
+		S_IRUGO | S_IWUSR, intf->driver_folder, &intf->offset_bbp);
 	if (IS_ERR(intf->bbp_off_entry))
 		goto exit;
 
 	intf->bbp_val_entry = debugfs_create_file("bbp_value",
-		S_IRUGO | S_IWUSR, debug->wiphy->debugfsdir, intf,
+		S_IRUGO | S_IWUSR, intf->driver_folder, intf,
 		&rt2x00debug_fop_bbp);
 	if (IS_ERR(intf->bbp_val_entry))
 		goto exit;
 
-	return 0;
+	return intf;
 
 exit:
 	rt2x00debug_deregister(debug);
 
-	return -ENOMEM;
+	return NULL;
 }
 EXPORT_SYMBOL_GPL(rt2x00debug_register);
 
-void rt2x00debug_deregister(struct rt2x00debug *debug)
+void rt2x00debug_deregister(void *debugfs_data)
 {
-	struct rt2x00debug_intf *intf = debug->priv;
+	struct rt2x00debug_intf *intf = debugfs_data;
 
 	if (!intf)
 		return;
@@ -345,6 +352,7 @@ void rt2x00debug_deregister(struct rt2x00debug *debug)
 	debugfs_remove(intf->csr_off_entry);
 	debugfs_remove(intf->chipset_entry);
 	debugfs_remove(intf->driver_entry);
+	debugfs_remove(intf->driver_folder);
 	kfree(intf->chipset_blob.data);
 	kfree(intf->driver_blob.data);
 	kfree(intf);

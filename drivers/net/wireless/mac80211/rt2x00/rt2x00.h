@@ -32,11 +32,6 @@
 #include <linux/workqueue.h>
 #include <net/mac80211.h>
 
-#if defined( CONFIG_RT2X00_DEBUGFS) || defined( CONFIG_RT2X00_DEBUGFS_MODULE)
-#define CONFIG_RT2X00_DEBUGFS
-#include "rt2x00debug.h"
-#endif /* CONFIG_RT2X00_DEBUGFS */
-
 /*
  * Module information.
  */
@@ -983,9 +978,7 @@ struct rt2x00_dev {
 	/*
 	 * If enabled, the structure for the debugfs files.
 	 */
-#ifdef CONFIG_RT2X00_DEBUGFS
-	struct rt2x00debug debug;
-#endif /* CONFIG_RT2X00_DEBUGFS */
+	void *debugfs_data;
 
 	/*
 	 * Queue for deferred work.

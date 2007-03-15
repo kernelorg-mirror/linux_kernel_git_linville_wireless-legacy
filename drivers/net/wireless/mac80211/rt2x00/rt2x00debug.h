@@ -28,6 +28,8 @@
 #ifndef RT2X00DEBUG_H
 #define RT2X00DEBUG_H
 
+#include <net/wireless.h>
+
 struct rt2x00_dev;
 
 typedef void (debug_access_t)(struct rt2x00_dev *rt2x00dev,
@@ -42,11 +44,6 @@ struct rt2x00debug_reg {
 };
 
 struct rt2x00debug {
-	/*
-	 * wiphy structure this entry belongs to.
-	 */
-	struct wiphy *wiphy;
-
 	/*
 	 * Reference to the modules structure.
 	 */
@@ -64,21 +61,10 @@ struct rt2x00debug {
 	struct rt2x00debug_reg reg_csr;
 	struct rt2x00debug_reg reg_eeprom;
 	struct rt2x00debug_reg reg_bbp;
-
-	/*
-	 * Pointer to driver structure where
-	 * this debugfs entry belongs to.
-	 */
-	struct rt2x00_dev *rt2x00dev;
-
-	/*
-	 * Pointer to rt2x00debug private data,
-	 * individual driver should not touch this.
-	 */
-	void *priv;
 };
 
-extern int rt2x00debug_register(struct rt2x00debug *debug);
-extern void rt2x00debug_deregister(struct rt2x00debug *debug);
+void *rt2x00debug_register(struct rt2x00debug *debug, struct wiphy *wiphy,
+	struct rt2x00_dev *rt2x00dev);
+void rt2x00debug_deregister(void *debugfs_data);
 
 #endif /* RT2X00DEBUG_H */

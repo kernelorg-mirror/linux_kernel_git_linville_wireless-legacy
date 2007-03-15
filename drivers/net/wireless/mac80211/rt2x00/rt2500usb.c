@@ -228,7 +228,9 @@ rf_write:
 	rt2x00_register_write(rt2x00dev, PHY_CSR10, reg);
 }
 
-#ifdef CONFIG_RT2X00_DEBUGFS
+#if defined(CONFIG_RT2X00_DEBUGFS) || defined(CONFIG_RT2X00_DEBUGFS_MODULE)
+#include "rt2x00debug.h"
+
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u16)) )
 
 static void rt2500usb_read_csr(struct rt2x00_dev *rt2x00dev,
@@ -267,35 +269,40 @@ static void rt2500usb_write_bbp(struct rt2x00_dev *rt2x00dev,
 	rt2x00_bbp_write(rt2x00dev, word, *((u8*)data));
 }
 
+static struct rt2x00debug rt2500usb_rt2x00debug = {
+	.owner 		= THIS_MODULE,
+	.mod_name	= DRV_NAME,
+	.mod_version	= DRV_VERSION,
+	.reg_csr	= {
+		.read		= rt2500usb_read_csr,
+		.write		= rt2500usb_write_csr,
+		.word_size	= sizeof(u16),
+		.length		= CSR_REG_SIZE,
+	},
+	.reg_eeprom	= {
+		.read		= rt2500usb_read_eeprom,
+		.write		= rt2500usb_write_eeprom,
+		.word_size	= sizeof(u16),
+		.length		= EEPROM_SIZE,
+	},
+	.reg_bbp	= {
+		.read		= rt2500usb_read_bbp,
+		.write		= rt2500usb_write_bbp,
+		.word_size	= sizeof(u8),
+		.length		= BBP_SIZE,
+	},
+};
+
 static void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
-	struct rt2x00debug *debug = &rt2x00dev->debug;
-
-	debug->wiphy			= rt2x00dev->hw->wiphy;
-	debug->owner 			= THIS_MODULE;
-	debug->mod_name			= DRV_NAME;
-	debug->mod_version		= DRV_VERSION;
-	debug->reg_csr.read		= rt2500usb_read_csr;
-	debug->reg_csr.write		= rt2500usb_write_csr;
-	debug->reg_csr.word_size	= sizeof(u16);
-	debug->reg_csr.length		= CSR_REG_SIZE;
-	debug->reg_eeprom.read		= rt2500usb_read_eeprom;
-	debug->reg_eeprom.write		= rt2500usb_write_eeprom;
-	debug->reg_eeprom.word_size	= sizeof(u16);
-	debug->reg_eeprom.length	= EEPROM_SIZE;
-	debug->reg_bbp.read		= rt2500usb_read_bbp;
-	debug->reg_bbp.write		= rt2500usb_write_bbp;
-	debug->reg_bbp.word_size	= sizeof(u8);
-	debug->reg_bbp.length		= BBP_SIZE;
-	debug->rt2x00dev 		= rt2x00dev;
-
-	if (rt2x00debug_register(debug))
+	if (!rt2x00debug_register(&rt2500usb_rt2x00debug,
+		rt2x00dev->hw->wiphy, rt2x00dev))
 		ERROR("Failed to register debug handler.\n");
 }
 
 static void rt2500usb_close_debugfs(struct rt2x00_dev *rt2x00dev)
 {
-	rt2x00debug_deregister(&rt2x00dev->debug);
+	rt2x00debug_deregister(&rt2x00dev->debugfs_data);
 }
 #else /* CONFIG_RT2X00_DEBUGFS */
 static inline void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev){}
