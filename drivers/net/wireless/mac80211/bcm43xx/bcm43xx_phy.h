@@ -223,7 +223,9 @@ void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev);
 	 ((phy)->type == BCM43xx_PHYTYPE_G && (phy)->rev >= 6))
 /* Returns the boolean whether "TX Magnification" is enabled. */
 #define has_tx_magnification(phy) \
-	(((phy)->radio_ver == 0x2050) && ((phy)->radio_rev == 8))
+	(((phy)->rev >= 2) &&			\
+	 ((phy)->radio_ver == 0x2050) &&	\
+	 ((phy)->radio_rev == 8))
 /* Card uses the loopback gain stuff */
 #define has_loopback_gain(phy) \
 	(((phy)->rev > 1) || ((phy)->gmode))
@@ -231,7 +233,7 @@ void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev);
 /* Radio Attenuation (RF Attenuation) */
 struct bcm43xx_rfatt {
 	u8 att;		/* Attenuation value */
-	u8 flag:1;	/* RF Attenuation flag */
+	u8 with_padmix;	/* Flag, PAD Mixer enabled. */
 };
 struct bcm43xx_rfatt_list {
 	/* Attenuation values list */
