@@ -393,7 +393,7 @@ EXPORT_SYMBOL_GPL(p54_rx);
  * allocated areas.
  */
 static void p54_assign_address(struct ieee80211_hw *dev, struct sk_buff *skb,
-			       struct p54_control_hdr *data, size_t len,
+			       struct p54_control_hdr *data, u32 len,
 			       struct ieee80211_tx_control *control)
 {
 	struct p54_common *priv = dev->priv;
@@ -727,7 +727,7 @@ static int p54_get_tx_stats(struct ieee80211_hw *dev,
 	return 0;
 }
 
-static struct ieee80211_ops p54_ops = {
+static const struct ieee80211_ops p54_ops = {
 	.tx			= p54_tx,
 	.add_interface		= p54_add_interface,
 	.remove_interface	= p54_remove_interface,
