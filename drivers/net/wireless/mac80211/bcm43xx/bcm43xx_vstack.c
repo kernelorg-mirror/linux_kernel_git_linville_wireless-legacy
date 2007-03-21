@@ -6,7 +6,7 @@
                      Stefano Brivio <st3@riseup.net>
                      Danny van Dyk <kugelfang@gentoo.org>
                      Andreas Jaggi <andreas.jaggi@waterwave.ch>
-  Copyright (c) 2005, 2006 Michael Buesch <mbuesch@freenet.de>
+  Copyright (c) 2005-2007 Michael Buesch <mbuesch@freenet.de>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -29,6 +29,17 @@
 #include "bcm43xx_vstack.h"
 #include "bcm43xx_phy.h"
 #include "bcm43xx_tables.h"
+
+
+/* Set this to 1 to enable verbose VStack debugging */
+#define VSTACK_DEBUG_VERBOSE	0
+
+
+
+#if !BCM43xx_DEBUG
+# undef VSTACK_DEBUG_VERBOSE
+# define VSTACK_DEBUG_VERBOSE	0
+#endif
 
 
 void bcm43xx_vstack_free(struct bcm43xx_vstack *stack)
@@ -83,25 +94,44 @@ void bcm43xx_vstack_save(struct bcm43xx_vstack *stack,
 			 enum bcm43xx_vstack_type type,
 			 u16 offset, u16 value)
 {
-	struct bcm43xx_vstack_item *top;
+	struct bcm43xx_vstack_item *item;
 
 #if BCM43xx_DEBUG
+	int i;
+
 	assert(stack->nr_items <= 254);
 	if (unlikely(stack->top >= stack->nr_items)) {
 		printk(KERN_ERR PFX "bcm43xx_vstack_save() overflow\n");
 		dump_stack();
 		return;
 	}
+	for (i = 0; i < stack->top; i++) {
+		item = &(stack->items[i]);
+		if (item->offset != offset)
+			continue;
+		if (item->type != type)
+			continue;
+		printk(KERN_ERR PFX "bcm43xx_vstack_save() value 0x%04X "
+		       "(type %d, offset 0x%04X) saved twice\n",
+		       value, type, offset);
+		dump_stack();
+		return;
+	}
 #endif /* DEBUG */
 
-	top = &(stack->items[stack->top]);
-	top->value = value;
-	top->offset = offset;
-	top->type = type;
+	item = &(stack->items[stack->top]);
+	item->value = value;
+	item->offset = offset;
+	item->type = type;
 #if BCM43xx_DEBUG
-	top->did_restore = 0;
+	item->did_restore = 0;
 #endif /* DEBUG */
 	stack->top++;
+
+#if VSTACK_DEBUG_VERBOSE
+	printk(KERN_ERR PFX "VStack: saved 0x%04X (type %d, offset 0x%04X)\n",
+	       value, type, offset);
+#endif /* VERBOSE */
 }
 
 u16 bcm43xx_vstack_restore(struct bcm43xx_vstack *stack,
@@ -121,6 +151,10 @@ u16 bcm43xx_vstack_restore(struct bcm43xx_vstack *stack,
 #if BCM43xx_DEBUG
 		item->did_restore = 1;
 #endif /* DEBUG */
+#if VSTACK_DEBUG_VERBOSE
+		printk(KERN_ERR PFX "VStack: restored 0x%04X (type %d, offset 0x%04X)\n",
+		       item->value, type, offset);
+#endif /* VERBOSE */
 		return item->value;
 	}
 #if BCM43xx_DEBUG
