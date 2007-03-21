@@ -11,15 +11,20 @@
 struct bcm43xx_wldev;
 
 enum bcm43xx_vstack_type {
-	BCM43xx_VSTACK_PHY	= 0x0,
-	BCM43xx_VSTACK_RADIO	= 0x1,
-	BCM43xx_VSTACK_ILT	= 0x2,
-	BCM43xx_VSTACK_MMIO	= 0x3,
+	BCM43xx_VSTACK_PHY	= 0,
+	BCM43xx_VSTACK_RADIO	= 1,
+	BCM43xx_VSTACK_ILT	= 2,
+	BCM43xx_VSTACK_MMIO	= 3,
 };
 
 struct bcm43xx_vstack_item {
-	u16 offset_type;
+	u16 offset;
 	u16 value;
+	u8 type;
+#ifdef CONFIG_BCM43XX_MAC80211_DEBUG
+	/* Did we restore this value (at least once)? */
+	u8 did_restore;
+#endif /* DEBUG */
 };
 
 struct bcm43xx_vstack {

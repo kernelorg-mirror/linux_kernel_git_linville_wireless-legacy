@@ -43,6 +43,21 @@ void bcm43xx_vstack_free(struct bcm43xx_vstack *stack)
 
 void bcm43xx_vstack_cleanup(struct bcm43xx_vstack *stack)
 {
+#if BCM43xx_DEBUG
+	struct bcm43xx_vstack_item *item;
+	int i;
+
+	for (i = 0; i < stack->top; i++) {
+		item = &(stack->items[i]);
+		if (!item->did_restore) {
+			printk(KERN_ERR PFX "bcm43xx_vstack_cleanup() value 0x%04X "
+			       "(type %u, offset 0x%04X) not restored\n",
+			       item->value, item->type, item->offset);
+			dump_stack();
+		}
+		item->did_restore = 0;
+	}
+#endif /* DEBUG */
 	stack->top = 0;
 }
 
@@ -70,27 +85,22 @@ void bcm43xx_vstack_save(struct bcm43xx_vstack *stack,
 {
 	struct bcm43xx_vstack_item *top;
 
-	if (BCM43xx_DEBUG) {
-		if (unlikely((offset & 0xC000) != 0)) {
-			printk(KERN_ERR PFX "bcm43xx_vstack_save() upper two bits "
-					    "in \"offset\" set. They are used for "
-					    "type encoding and must be free.\n");
-			dump_stack();
-			return;
-		}
-		assert((type & ~0x3UL) == 0);
-		assert(stack->nr_items <= 254);
-		if (unlikely(stack->top >= stack->nr_items)) {
-			printk(KERN_ERR PFX "bcm43xx_vstack_save() overflow\n");
-			dump_stack();
-			return;
-		}
+#if BCM43xx_DEBUG
+	assert(stack->nr_items <= 254);
+	if (unlikely(stack->top >= stack->nr_items)) {
+		printk(KERN_ERR PFX "bcm43xx_vstack_save() overflow\n");
+		dump_stack();
+		return;
 	}
+#endif /* DEBUG */
 
 	top = &(stack->items[stack->top]);
 	top->value = value;
-	top->offset_type = offset;
-	top->offset_type |= (type << 14);
+	top->offset = offset;
+	top->type = type;
+#if BCM43xx_DEBUG
+	top->did_restore = 0;
+#endif /* DEBUG */
 	stack->top++;
 }
 
@@ -102,21 +112,23 @@ u16 bcm43xx_vstack_restore(struct bcm43xx_vstack *stack,
 	int i;
 
 	assert(stack->top <= stack->nr_items);
-	item = &(stack->items[0]);
-	for (i = 0; i < stack->top + 1; i++, item++) {
-		if ((item->offset_type & 0x3FFF) != offset)
+	for (i = 0; i < stack->top; i++) {
+		item = &(stack->items[i]);
+		if (item->offset != offset)
 			continue;
-		if (((item->offset_type & 0xC000) >> 14) != type)
+		if (item->type != type)
 			continue;
+#if BCM43xx_DEBUG
+		item->did_restore = 1;
+#endif /* DEBUG */
 		return item->value;
 	}
-
-	if (BCM43xx_DEBUG) {
-		printk(KERN_ERR PFX "bcm43xx_vstack_restore() value "
-				    "(%d, 0x%04X) not found\n",
-		       type, offset);
-		dump_stack();
-	}
+#if BCM43xx_DEBUG
+	printk(KERN_ERR PFX "bcm43xx_vstack_restore() value "
+			    "(type %d, offset 0x%04X) not found\n",
+	       type, offset);
+	dump_stack();
+#endif /* DEBUG */
 
 	return 0;
 }
