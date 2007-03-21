@@ -71,7 +71,7 @@ static inline void rt2x00_register_read(
 
 static inline void rt2x00_register_multiread(
 	const struct rt2x00_dev *rt2x00dev,
-	const unsigned long offset, u32 *value, const u16 length)
+	const unsigned long offset, void *value, const u16 length)
 {
 	readl(rt2x00dev->csr_addr + MAC_CSR0);
 	memcpy_fromio(value, rt2x00dev->csr_addr + offset, length);
@@ -87,7 +87,7 @@ static inline void rt2x00_register_write(
 
 static inline void rt2x00_register_multiwrite(
 	const struct rt2x00_dev *rt2x00dev,
-	const unsigned long offset, u32 *value, const u16 length)
+	const unsigned long offset, void *value, const u16 length)
 {
 	readl(rt2x00dev->csr_addr + MAC_CSR0);
 	memcpy_toio(rt2x00dev->csr_addr + offset, value, length);
@@ -237,19 +237,19 @@ static void rt61pci_write_csr(struct rt2x00_dev *rt2x00dev,
 static void rt61pci_read_eeprom(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_eeprom_read(rt2x00dev, word, (u16*)data);
+	rt2x00_eeprom_read(rt2x00dev, word, data);
 }
 
 static void rt61pci_write_eeprom(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_eeprom_write(rt2x00dev, word, *(u16*)data);
+	rt2x00_eeprom_write(rt2x00dev, word, *((u16*)data));
 }
 
 static void rt61pci_read_bbp(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_bbp_read(rt2x00dev, word, ((u8*)data));
+	rt2x00_bbp_read(rt2x00dev, word, data);
 }
 
 static void rt61pci_write_bbp(struct rt2x00_dev *rt2x00dev,
@@ -310,7 +310,7 @@ static void rt61pci_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 	 * that array is little endian, so no need for byte ordering.
 	 * We only need to set the BSS ID MASK at the correct offset.
 	 */
-	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR4, (u32*)bssid, ETH_ALEN);
+	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR4, bssid, ETH_ALEN);
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR5, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR5_BSS_ID_MASK, 3);
@@ -927,7 +927,7 @@ static void rt61pci_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 	 * We only need to set the MAC_CSR3_UNICAST_TO_ME_MASK
 	 * at the correct offset.
 	 */
-	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR2, (u32*)addr, ETH_ALEN);
+	rt2x00_register_multiwrite(rt2x00dev, MAC_CSR2, addr, ETH_ALEN);
 
 	rt2x00_register_read(rt2x00dev, MAC_CSR3, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR3_UNICAST_TO_ME_MASK, 0xff);
@@ -1688,7 +1688,6 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	rt61pci_enable_led(rt2x00dev);
 
 	ieee80211_start_queues(rt2x00dev->hw);
-	ieee80211_netif_oper(rt2x00dev->hw, NETIF_WAKE);
 
 	return 0;
 
@@ -1704,7 +1703,6 @@ static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
 		return;
 
-	ieee80211_netif_oper(rt2x00dev->hw, NETIF_STOP);
 	ieee80211_stop_queues(rt2x00dev->hw);
 
 	/*
@@ -2960,7 +2958,7 @@ static void rt61pci_load_firmware(const struct firmware *fw, void *context)
 	rt2x00_register_write(rt2x00dev, MCU_CNTL_CSR, reg);
 
 	rt2x00_register_multiwrite(
-		rt2x00dev, FIRMWARE_IMAGE_BASE, (u32*)fw->data, fw->size);
+		rt2x00dev, FIRMWARE_IMAGE_BASE, fw->data, fw->size);
 
 	rt2x00_set_field32(&reg, MCU_CNTL_CSR_SELECT_BANK, 0);
 	rt2x00_register_write(rt2x00dev, MCU_CNTL_CSR, reg);
@@ -3190,8 +3188,6 @@ static int rt61pci_probe(struct pci_dev *pci_dev,
 		goto exit_free_device;
 	}
 
-	ieee80211_netif_oper(hw, NETIF_ATTACH);
-
 	return 0;
 
 exit_free_device:
@@ -3217,7 +3213,6 @@ static void rt61pci_remove(struct pci_dev *pci_dev)
 	/*
 	 * Uninitialize the 80211 stack data.
 	 */
-	ieee80211_netif_oper(hw, NETIF_DETACH);
 	ieee80211_unregister_hw(hw);
 
 	/*
@@ -3248,8 +3243,6 @@ static int rt61pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	int status;
 
 	NOTICE("Going to sleep.\n");
-
-	ieee80211_netif_oper(hw, NETIF_DETACH);
 
 	/*
 	 * Disable the radio.
@@ -3310,8 +3303,6 @@ static int rt61pci_resume(struct pci_dev *pci_dev)
 	status = rt61pci_set_state(rt2x00dev, STATE_AWAKE);
 	if (status)
 		return status;
-
-	ieee80211_netif_oper(hw, NETIF_ATTACH);
 
 	return 0;
 }

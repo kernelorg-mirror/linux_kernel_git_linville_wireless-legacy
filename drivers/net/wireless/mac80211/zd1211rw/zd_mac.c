@@ -367,8 +367,8 @@ struct zd_rt_hdr {
 	struct ieee80211_radiotap_header rt_hdr;
 	u8  rt_flags;
 	u8  rt_rate;
-	u16 rt_channel;
-	u16 rt_chbitmask;
+	__le16 rt_channel;
+	__le16 rt_chbitmask;
 } __attribute__((packed));
 
 static void fill_rt_header(void *buffer, struct zd_mac *mac,
@@ -448,7 +448,7 @@ static int filter_ack(struct ieee80211_hw *dev, struct ieee80211_hdr *rx_hdr,
 
 	tx_hdr = (struct ieee80211_hdr *) skb->data;
 
-	if (!memcmp(tx_hdr->addr2, rx_hdr->addr1, ETH_ALEN))
+	if (!compare_ether_addr(tx_hdr->addr2, rx_hdr->addr1))
 		skb = __skb_dequeue(&mac->tx_queue);
 	else {
 		spin_unlock(&mac->tx_queue.lock);
@@ -591,7 +591,7 @@ static void zd_mac_set_multicast_list(struct ieee80211_hw *dev,
 	queue_work(zd_workqueue, &mac->set_multicast_hash_work);
 }
 
-static struct ieee80211_ops zd_ops = {
+static const struct ieee80211_ops zd_ops = {
 	.tx			= zd_mac_tx,
 	.open			= zd_mac_open,
 	.stop			= zd_mac_stop,

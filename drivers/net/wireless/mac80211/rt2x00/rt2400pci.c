@@ -68,7 +68,7 @@ static inline void rt2x00_register_read(
 
 static inline void rt2x00_register_multiread(
 	const struct rt2x00_dev *rt2x00dev,
-	const unsigned long offset, u32 *value, const u16 length)
+	const unsigned long offset, void *value, const u16 length)
 {
 	memcpy_fromio(value, rt2x00dev->csr_addr + offset, length);
 }
@@ -82,7 +82,7 @@ static inline void rt2x00_register_write(
 
 static inline void rt2x00_register_multiwrite(
 	const struct rt2x00_dev *rt2x00dev,
-	const unsigned long offset, u32 *value, const u16 length)
+	const unsigned long offset, void *value, const u16 length)
 {
 	memcpy_toio(rt2x00dev->csr_addr + offset, value, length);
 }
@@ -206,19 +206,19 @@ static void rt2400pci_write_csr(struct rt2x00_dev *rt2x00dev,
 static void rt2400pci_read_eeprom(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_eeprom_read(rt2x00dev, word, (u16*)data);
+	rt2x00_eeprom_read(rt2x00dev, word, data);
 }
 
 static void rt2400pci_write_eeprom(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_eeprom_write(rt2x00dev, word, *(u16*)data);
+	rt2x00_eeprom_write(rt2x00dev, word, *((u16*)data));
 }
 
 static void rt2400pci_read_bbp(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data)
 {
-	rt2x00_bbp_read(rt2x00dev, word, ((u8*)data));
+	rt2x00_bbp_read(rt2x00dev, word, data);
 }
 
 static void rt2400pci_write_bbp(struct rt2x00_dev *rt2x00dev,
@@ -276,7 +276,7 @@ static void rt2400pci_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 	 * The BSSID is passed to us as an array of bytes,
 	 * that array is little endian, so no need for byte ordering.
 	 */
-	rt2x00_register_multiwrite(rt2x00dev, CSR5, (u32*)bssid, ETH_ALEN);
+	rt2x00_register_multiwrite(rt2x00dev, CSR5, bssid, ETH_ALEN);
 }
 
 static void rt2400pci_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
@@ -631,7 +631,7 @@ static void rt2400pci_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 	 * The MAC address is passed to us as an array of bytes,
 	 * that array is little endian, so no need for byte ordering.
 	 */
-	rt2x00_register_multiwrite(rt2x00dev, CSR3, (u32*)addr, ETH_ALEN);
+	rt2x00_register_multiwrite(rt2x00dev, CSR3, addr, ETH_ALEN);
 }
 
 /*
@@ -1278,7 +1278,6 @@ static int rt2400pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	rt2400pci_enable_led(rt2x00dev);
 
 	ieee80211_start_queues(rt2x00dev->hw);
-	ieee80211_netif_oper(rt2x00dev->hw, NETIF_WAKE);
 
 	return 0;
 
@@ -1294,7 +1293,6 @@ static void rt2400pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
 		return;
 
-	ieee80211_netif_oper(rt2x00dev->hw, NETIF_STOP);
 	ieee80211_stop_queues(rt2x00dev->hw);
 
 	/*
@@ -2418,8 +2416,6 @@ static int rt2400pci_probe(struct pci_dev *pci_dev,
 		goto exit_free_device;
 	}
 
-	ieee80211_netif_oper(hw, NETIF_ATTACH);
-
 	return 0;
 
 exit_free_device:
@@ -2445,7 +2441,6 @@ static void rt2400pci_remove(struct pci_dev *pci_dev)
 	/*
 	 * Uninitialize the 80211 stack data.
 	 */
-	ieee80211_netif_oper(hw, NETIF_DETACH);
 	ieee80211_unregister_hw(hw);
 
 	/*
@@ -2476,8 +2471,6 @@ static int rt2400pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	int status;
 
 	NOTICE("Going to sleep.\n");
-
-	ieee80211_netif_oper(hw, NETIF_DETACH);
 
 	/*
 	 * Disable the radio.
@@ -2538,8 +2531,6 @@ static int rt2400pci_resume(struct pci_dev *pci_dev)
 	status = rt2400pci_set_state(rt2x00dev, STATE_AWAKE);
 	if (status)
 		return status;
-
-	ieee80211_netif_oper(hw, NETIF_ATTACH);
 
 	return 0;
 }

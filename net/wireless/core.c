@@ -264,8 +264,10 @@ static int cfg80211_netdev_notifier_call(struct notifier_block * nb,
 		break;
 	case NETDEV_UNREGISTER:
 		mutex_lock(&rdev->devlist_mtx);
-		sysfs_remove_link(&dev->dev.kobj, "phy80211");
-		list_del(&dev->ieee80211_ptr->list);
+		if (!list_empty(&dev->ieee80211_ptr->list)) {
+			sysfs_remove_link(&dev->dev.kobj, "phy80211");
+			list_del_init(&dev->ieee80211_ptr->list);
+		}
 		mutex_unlock(&rdev->devlist_mtx);
 		break;
 	}
