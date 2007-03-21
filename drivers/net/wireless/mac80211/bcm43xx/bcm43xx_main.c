@@ -3924,7 +3924,6 @@ static struct ssb_driver bcm43xx_ssb_driver = {
 #ifdef CONFIG_BCM43XX_MAC80211_PCI
 /* The PCI frontend stub */
 static const struct pci_device_id bcm43xx_pci_tbl[] = {
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4301) },
 	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4307) },
 	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4311) },
 	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4312) },
