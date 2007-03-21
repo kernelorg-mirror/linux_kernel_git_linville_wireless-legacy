@@ -3724,9 +3724,10 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_ANALOGOVERVAL);
 		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_CRS0);
 		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_CLASSCTL);
-		bcm43xx_write16(dev, BCM43xx_MMIO_PHY_RADIO,
-				bcm43xx_read16(dev, BCM43xx_MMIO_PHY_RADIO)
-				& 0x7FFF);
+		if (has_loopback_gain(phy)) {
+			bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_LO_MASK);
+			bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_LO_CTL);
+		}
 	}
 	if (i > 15)
 		ret = radio78;
