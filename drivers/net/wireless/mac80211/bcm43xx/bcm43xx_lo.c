@@ -562,10 +562,18 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x14));
 		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_HPWR_TSSICTL);
 
-		bcm43xx_phy_write(dev, BCM43xx_PHY_HPWR_TSSICTL, 0x100);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x01), 0x40);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_DACCTL, 0x40);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x14), 0x200);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_HPWR_TSSICTL,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_HPWR_TSSICTL)
+				  | 0x100);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x01),
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_EXTG(0x01))
+				  | 0x40);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_DACCTL,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_DACCTL)
+				  | 0x40);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x14),
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x14))
+				  | 0x200);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_B &&
 	    phy->radio_ver == 0x2050 &&
