@@ -3444,9 +3444,9 @@ static u16 radio2050_rfover_val(struct bcm43xx_wldev *dev,
 			if (phy_register == BCM43xx_PHY_RFOVER) {
 				return 0x9B3;
 			} else if (phy_register == BCM43xx_PHY_RFOVERVAL) {
-				extlna |= (i << 8);
 				if (extlna)
 					extlna |= 0x8000;
+				extlna |= (i << 8);
 				switch (lpd) {
 				case LPD(0, 1, 1):
 					return 0x8F92;
