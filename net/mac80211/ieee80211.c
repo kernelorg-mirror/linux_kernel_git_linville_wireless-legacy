@@ -33,9 +33,12 @@
 #include "aes_ccm.h"
 #include "ieee80211_led.h"
 #include "ieee80211_cfg.h"
-#include "ieee80211_sysfs.h"
 #include "debugfs.h"
-#include "key_sysfs.h"
+#include "debugfs_netdev.h"
+#include "debugfs_key.h"
+
+/* privid for wiphys to determine whether they belong to us or not */
+void *mac80211_wiphy_privid = &mac80211_wiphy_privid;
 
 /* See IEEE 802.1H for LLC/SNAP encapsulation/decapsulation */
 /* Ethernet-II snap header (RFC1042 for most EtherTypes) */
@@ -86,38 +89,29 @@ struct ieee80211_key *ieee80211_key_alloc(struct ieee80211_sub_if_data *sdata,
 					  int idx, size_t key_len, gfp_t flags)
 {
 	struct ieee80211_key *key;
-	int res;
 
 	key = kzalloc(sizeof(struct ieee80211_key) + key_len, flags);
 	if (!key)
 		return NULL;
-	if (sdata)
-		res = kobject_set_name(&key->kobj, "%d", idx);
-	else
-		res = kobject_set_name(&key->kobj, "key");
-	if (res) {
-		kfree(key);
-		return NULL;
-	}
-	ieee80211_key_sysfs_set_kset(key, sdata ? &sdata->key_kset : NULL);
-	kobject_init(&key->kobj);
+	kref_init(&key->kref);
 	return key;
+}
+
+void ieee80211_key_release(struct kref *kref)
+{
+	struct ieee80211_key *key;
+
+	key = container_of(kref, struct ieee80211_key, kref);
+	if (key->alg == ALG_CCMP)
+		ieee80211_aes_key_free(key->u.ccmp.tfm);
+	ieee80211_debugfs_key_remove(key);
+	kfree(key);
 }
 
 void ieee80211_key_free(struct ieee80211_key *key)
 {
 	if (key)
-		kobject_put(&key->kobj);
-}
-
-void ieee80211_key_release(struct kobject *kobj)
-{
-	struct ieee80211_key *key;
-
-	key = container_of(kobj, struct ieee80211_key, kobj);
-	if (key->alg == ALG_CCMP)
-		ieee80211_aes_key_free(key->u.ccmp.tfm);
-	kfree(key);
+		kref_put(&key->kref, ieee80211_key_release);
 }
 
 static int rate_list_match(const int *rate_list, int rate)
@@ -4520,6 +4514,8 @@ struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
 	if (!wiphy)
 		return NULL;
 
+	wiphy->privid = mac80211_wiphy_privid;
+
 	local = wiphy_priv(wiphy);
 	local->hw.wiphy = wiphy;
 
@@ -4645,9 +4641,8 @@ int ieee80211_register_hw(struct ieee80211_hw *hw)
 	result = register_netdevice(local->mdev);
 	if (result < 0)
 		goto fail_dev;
-	result = ieee80211_sysfs_add_netdevice(local->mdev);
-	if (result < 0)
-		goto fail_if_sysfs;
+
+	ieee80211_debugfs_add_netdev(IEEE80211_DEV_TO_SUB_IF(local->mdev));
 
 	result = ieee80211_init_rate_ctrl_alg(local, NULL);
 	if (result < 0) {
@@ -4682,8 +4677,7 @@ int ieee80211_register_hw(struct ieee80211_hw *hw)
 fail_wep:
 	rate_control_deinitialize(local);
 fail_rate:
-	ieee80211_sysfs_remove_netdevice(local->mdev);
-fail_if_sysfs:
+	ieee80211_debugfs_remove_netdev(IEEE80211_DEV_TO_SUB_IF(local->mdev));
 	unregister_netdevice(local->mdev);
 fail_dev:
 	rtnl_unlock();
@@ -4895,6 +4889,8 @@ static int __init ieee80211_init(void)
 		return ret;
 	}
 
+	ieee80211_debugfs_netdev_init();
+
 	return 0;
 }
 
@@ -4902,6 +4898,7 @@ static int __init ieee80211_init(void)
 static void __exit ieee80211_exit(void)
 {
 	ieee80211_wme_unregister();
+	ieee80211_debugfs_netdev_exit();
 }
 
 

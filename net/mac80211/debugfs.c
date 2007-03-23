@@ -303,6 +303,7 @@ void debugfs_hw_add(struct ieee80211_local *local)
 		return;
 
 	local->debugfs.stations = debugfs_create_dir("stations", phyd);
+	local->debugfs.keys = debugfs_create_dir("keys", phyd);
 
 	DEBUGFS_ADD(channel);
 	DEBUGFS_ADD(frequency);
@@ -430,4 +431,6 @@ void debugfs_hw_del(struct ieee80211_local *local)
 	local->debugfs.statistics = NULL;
 	debugfs_remove(local->debugfs.stations);
 	local->debugfs.stations = NULL;
+	debugfs_remove(local->debugfs.keys);
+	local->debugfs.keys = NULL;
 }
