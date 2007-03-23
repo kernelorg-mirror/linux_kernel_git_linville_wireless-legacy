@@ -97,7 +97,7 @@ struct ieee80211_key *ieee80211_key_alloc(struct ieee80211_sub_if_data *sdata,
 	return key;
 }
 
-void ieee80211_key_release(struct kref *kref)
+static void ieee80211_key_release(struct kref *kref)
 {
 	struct ieee80211_key *key;
 

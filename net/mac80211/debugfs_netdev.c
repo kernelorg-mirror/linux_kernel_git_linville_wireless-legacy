@@ -244,7 +244,7 @@ static void add_monitor_files(struct ieee80211_sub_if_data *sdata)
 	DEBUGFS_ADD(mode, monitor);
 }
 
-void add_files(struct ieee80211_sub_if_data *sdata)
+static void add_files(struct ieee80211_sub_if_data *sdata)
 {
 	if (!sdata->debugfsdir)
 		return;
@@ -337,7 +337,7 @@ static void del_monitor_files(struct ieee80211_sub_if_data *sdata)
 	DEBUGFS_DEL(mode, monitor);
 }
 
-void del_files(struct ieee80211_sub_if_data *sdata, int type)
+static void del_files(struct ieee80211_sub_if_data *sdata, int type)
 {
 	if (!sdata->debugfsdir)
 		return;
