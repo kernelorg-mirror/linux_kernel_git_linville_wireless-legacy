@@ -53,6 +53,9 @@ struct rtl818x_csr {
 	u8	CONFIG2;
 	__le32	ANAPARAM;
 	u8	MSR;
+#define RTL818X_MSR_NO_LINK		(0 << 2)
+#define RTL818X_MSR_ADHOC		(1 << 2)
+#define RTL818X_MSR_INFRA		(2 << 2)
 	u8	CONFIG3;
 #define RTL818X_CONFIG3_ANAPARAM_WRITE	(1 << 6)
 	u8	CONFIG4;
