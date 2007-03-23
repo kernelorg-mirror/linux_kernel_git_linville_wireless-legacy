@@ -396,7 +396,6 @@ static int rtl8187_open(struct ieee80211_hw *dev)
 
 	reg  = RTL818X_TX_CONF_CW_MIN |
 	       (7 << 21 /* MAX TX DMA */) |
-	       RTL818X_TX_CONF_DISCW |
 	       RTL818X_TX_CONF_NO_ICV;
 	rtl818x_iowrite32(priv, &priv->map->TX_CONF, reg);
 
