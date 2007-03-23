@@ -321,7 +321,10 @@ EXPORT_SYMBOL(ssb_bus_unregister);
 
 static void ssb_release_dev(struct device *dev)
 {
-	kfree(dev);
+	struct __ssb_dev_wrapper *devwrap;
+
+	devwrap = container_of(dev, struct __ssb_dev_wrapper, dev);
+	kfree(devwrap);
 }
 
 static int ssb_devices_register(struct ssb_bus *bus)

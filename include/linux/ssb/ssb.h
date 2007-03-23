@@ -166,7 +166,7 @@ struct ssb_device_id {
 /* Some kernel subsystems poke with dev->drvdata, so we must use the
  * following ugly workaround to get from struct device to struct ssb_device */
 struct __ssb_dev_wrapper {
-	struct device dev; /* _must_ be at the beginning. */
+	struct device dev;
 	struct ssb_device *sdev;
 };
 
@@ -191,7 +191,7 @@ struct ssb_device {
 static inline
 struct ssb_device * dev_to_ssb_dev(struct device *dev)
 {
-	struct __ssb_dev_wrapper *wrap = (struct __ssb_dev_wrapper *)dev;
+	struct __ssb_dev_wrapper *wrap = container_of(dev, struct __ssb_dev_wrapper, dev);
 	return wrap->sdev;
 }
 
