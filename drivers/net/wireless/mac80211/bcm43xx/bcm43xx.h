@@ -675,6 +675,22 @@ struct bcm43xx_wl {
 	u8 nr_devs;
 };
 
+/* Pointers to the firmware data and meta information about it. */
+struct bcm43xx_firmware {
+	/* Microcode */
+	const struct firmware *ucode;
+	/* PCM code */
+	const struct firmware *pcm;
+	/* Initial MMIO values 0 */
+	const struct firmware *initvals0;
+	/* Initial MMIO values 1 */
+	const struct firmware *initvals1;
+	/* Firmware revision */
+	u16 rev;
+	/* Firmware patchlevel */
+	u16 patch;
+};
+
 /* Device (802.11 core) initialization status. */
 enum {
 	BCM43xx_STAT_UNINIT,		/* Uninitialized. */
@@ -762,11 +778,8 @@ struct bcm43xx_wldev {
 	struct bcm43xx_vstack genstack;
 #define BCM43xx_GENSTACK_SIZE	23
 
-	/* The firmware for this wireless core. */
-	const struct firmware *ucode;
-	const struct firmware *pcm;
-	const struct firmware *initvals0;
-	const struct firmware *initvals1;
+	/* Firmware data */
+	struct bcm43xx_firmware fw;
 
 	/* Devicelist in struct bcm43xx_wl (all 802.11 cores) */
 	struct list_head list;
