@@ -387,7 +387,7 @@ static int ssb_devices_register(struct ssb_bus *bus)
 			ssb_printk(KERN_ERR PFX
 				   "Could not register %s\n",
 				   dev->bus_id);
-			kfree(dev);
+			kfree(devwrap);
 			goto error;
 		}
 		sdev->dev = dev;
