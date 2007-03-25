@@ -1,7 +1,7 @@
 /*
  * Linux driver for ADMtek ADM8211 (IEEE 802.11b wireless LAN card)
  *
- * Copyright (c) 2003, Jouni Malinen <jkmaline@cc.hut.fi>
+ * Copyright (c) 2003, Jouni Malinen <j@w1.fi>
  * Copyright (c) 2004-2005, Michael Wu <flamingice@sourmilk.net>
  *
  * This program is free software; you can redistribute it and/or modify

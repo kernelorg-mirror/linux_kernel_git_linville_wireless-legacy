@@ -2,7 +2,7 @@
 /*
  * Linux device driver for ADMtek ADM8211 (IEEE 802.11b MAC/BBP)
  *
- * Copyright (c) 2003, Jouni Malinen <jkmaline@cc.hut.fi>
+ * Copyright (c) 2003, Jouni Malinen <j@w1.fi>
  * Copyright (c) 2004-2005, Michael Wu <flamingice@sourmilk.net>
  * Some parts copyright (c) 2003 by David Young <dyoung@pobox.com>
  * and used with permission.
@@ -43,7 +43,7 @@
 
 #define RELEASE_DATE "20060414"
 
-MODULE_AUTHOR("Jouni Malinen <jkmaline@cc.hut.fi>, Michael Wu <flamingice@sourmilk.net>");
+MODULE_AUTHOR("Jouni Malinen <j@w1.fi>, Michael Wu <flamingice@sourmilk.net>");
 MODULE_DESCRIPTION("Driver for IEEE 802.11b wireless LAN cards based on ADMtek"
 		   " ADM8211");
 MODULE_SUPPORTED_DEVICE("ADM8211");
@@ -58,7 +58,7 @@ module_param(rx_ring_size, uint, 0);
 module_param(debug, int, 0);
 
 static const char *version = KERN_INFO "adm8211: " 
-"Copyright 2003, Jouni Malinen <jkmaline@cc.hut.fi>; "
+"Copyright 2003, Jouni Malinen <j@w1.fi>; "
 "Copyright 2004-2005, Michael Wu <flamingice@sourmilk.net>\n";
 
 
