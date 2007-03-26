@@ -578,11 +578,11 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 
 	err = p54p_upload_firmware(dev);
 	if (err)
-		goto err_iounmap;
+		goto err_free_desc;
 
 	err = p54p_read_eeprom(dev);
 	if (err)
-		goto err_iounmap;
+		goto err_free_desc;
 
 	priv->common.open = p54p_open;
 	priv->common.stop = p54p_stop;
@@ -594,7 +594,7 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 	if (err) {
 		printk(KERN_ERR "%s (prism54pci): Cannot register netdevice\n",
 		       pci_name(pdev));
-		goto err_free_desc;
+		goto err_free_common;
 	}
 
 	printk(KERN_INFO "%s: hwaddr " MAC_FMT ", isl38%02x\n",
@@ -603,8 +603,10 @@ static int __devinit p54p_probe(struct pci_dev *pdev,
 
 	return 0;
 
- err_free_desc:
+ err_free_common:
 	p54_free_common(dev);
+
+ err_free_desc:
 	pci_free_consistent(pdev, sizeof(*priv->ring_control),
 			    priv->ring_control, priv->ring_control_dma);
 
