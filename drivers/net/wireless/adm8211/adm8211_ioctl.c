@@ -294,7 +294,7 @@ static int adm8211_ioctl_siwessid(struct net_device *dev,
 	if (dwrq->flags == 0 || dwrq->length < 1)
 		len = 0;
 	else
-		len = min(dwrq->length - 1, IW_ESSID_MAX_SIZE);
+		len = min(dwrq->length, IW_ESSID_MAX_SIZE);
 
 	memcpy(priv->ieee80211.ssid, essid, len);
 	priv->ieee80211.ssid_len = len;
