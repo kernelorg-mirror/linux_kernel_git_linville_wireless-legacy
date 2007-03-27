@@ -3280,11 +3280,9 @@ static const iw_handler ieee80211_private_handler[] =
 
 const struct iw_handler_def ieee80211_iw_handler_def =
 {
-	.num_standard	= sizeof(ieee80211_handler) / sizeof(iw_handler),
-	.num_private	= sizeof(ieee80211_private_handler) /
-			  sizeof(iw_handler),
-	.num_private_args = sizeof(ieee80211_ioctl_priv) /
-			    sizeof(struct iw_priv_args),
+	.num_standard	= ARRAY_SIZE(ieee80211_handler),
+	.num_private	= ARRAY_SIZE(ieee80211_private_handler),
+	.num_private_args = ARRAY_SIZE(ieee80211_ioctl_priv),
 	.standard	= (iw_handler *) ieee80211_handler,
 	.private	= (iw_handler *) ieee80211_private_handler,
 	.private_args	= (struct iw_priv_args *) ieee80211_ioctl_priv,
