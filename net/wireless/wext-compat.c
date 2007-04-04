@@ -15,15 +15,6 @@
  * if explicitly asked for. This is probably not what most people
  * would expect, but perfectly fine in the WE API.
  *
- * NB: Note that each of the wrappers should check if the cfg80211
- * user provides the command, and for configure() it must also check
- * if that parameter can be set or not via get_config_valid()
- *
- * NB2: It's really bad that we can't report an error from the timer-
- * based commit... Hopefully get_config_valid() can catch everything?
- *
- * see set_essid for an example
- *
  * another question I just thought about.. does wext expect to see
  * the new config even if it wasn't committed... if so, we need to
  * look at the pending config in various _get_ calls...
@@ -55,11 +46,6 @@ static void cfg80211_wx_start_commit_timer(int ifindex)
 	 * be able to deal with an unassigned
 	 * dev->cfg80211_wext_pending_config pointer
 	 * as well as taking the rtnl lock (due to wext)! */
-}
-
-static struct cfg80211_config *get_pending_cfg(struct net_device *dev)
-{
-	return &dev->ieee80211_ptr->pending_config;
 }
 
 static int cfg80211_wx_set_commit(struct cfg80211_registered_device *drv,
@@ -279,23 +265,7 @@ static int cfg80211_wx_set_essid(struct cfg80211_registered_device *drv,
 				 char *extra)
 {
 	int err = -EOPNOTSUPP;
-	struct cfg80211_config *cfg;
 
-	if (!drv->ops->configure || !drv->ops->get_config_valid)
-		goto out;
-	if (!(drv->ops->get_config_valid(&drv->wiphy, net_dev)
-			& CFG80211_CFG_VALID_SSID))
-		goto out;
-
-	cfg = get_pending_cfg(net_dev);
-
-	memcpy(cfg->ssid, extra, data->essid.length);
-	cfg->ssid_len = data->essid.length;
-	cfg->valid |= CFG80211_CFG_VALID_SSID;
-
-	cfg80211_wx_start_commit_timer(net_dev->ifindex);
-	err = 0;
- out:
 	return err;
 }
 

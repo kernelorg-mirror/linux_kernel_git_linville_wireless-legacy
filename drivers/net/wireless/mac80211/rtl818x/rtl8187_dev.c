@@ -396,7 +396,6 @@ static int rtl8187_open(struct ieee80211_hw *dev)
 
 	reg  = RTL818X_TX_CONF_CW_MIN |
 	       (7 << 21 /* MAX TX DMA */) |
-	       RTL818X_TX_CONF_DISCW |
 	       RTL818X_TX_CONF_NO_ICV;
 	rtl818x_iowrite32(priv, &priv->map->TX_CONF, reg);
 
@@ -510,8 +509,15 @@ static int rtl8187_config_interface(struct ieee80211_hw *dev, int if_id,
 {
 	struct rtl8187_priv *priv = dev->priv;
 	int i;
+
 	for (i = 0; i < ETH_ALEN; i++)
 		rtl818x_iowrite8(priv, &priv->map->BSSID[i], conf->bssid[i]);
+
+	if (is_valid_ether_addr(conf->bssid))
+		rtl818x_iowrite8(priv, &priv->map->MSR, RTL818X_MSR_INFRA);
+	else
+		rtl818x_iowrite8(priv, &priv->map->MSR, RTL818X_MSR_NO_LINK);
+
 	return 0;
 }
 

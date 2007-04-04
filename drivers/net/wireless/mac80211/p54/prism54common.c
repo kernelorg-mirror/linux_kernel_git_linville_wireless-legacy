@@ -455,6 +455,7 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	struct p54_tx_control_allocdata *txhdr;
 	struct ieee80211_tx_control *control_copy;
 	size_t padding, len;
+	u8 rate;
 
 	padding = (unsigned long)(skb->data - (sizeof(*hdr) + sizeof(*txhdr))) & 3;
 	len = skb->len;
@@ -477,7 +478,12 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	p54_assign_address(dev, skb, hdr, skb->len, control_copy);
 
 	/* TODO: add support for alternate retry TX rates */
-	memset(txhdr->rateset, control->tx_rate, 8);
+	rate = control->tx_rate;
+	if (control->flags & IEEE80211_TXCTL_USE_RTS_CTS)
+		rate |= 0x40;
+	else if (control->flags & IEEE80211_TXCTL_USE_CTS_PROTECT)
+		rate |= 0x20;
+	memset(txhdr->rateset, rate, 8);
 	txhdr->wep_key_present = 0;
 	txhdr->wep_key_len = 0;
 	txhdr->frame_type = cpu_to_le32(0x4);

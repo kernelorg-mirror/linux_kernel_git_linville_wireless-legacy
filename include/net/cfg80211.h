@@ -11,47 +11,67 @@
  * Copyright 2006 Johannes Berg <johannes@sipsolutions.net>
  */
 
-#define SSID_MAX_LEN	32
+/**
+ * struct scan_channel - describes a single channel to scan
+ * @phymode: PHY mode for this channel
+ * @channel: channel number (1-14, ...)
+ * @active: scan actively or passively on this channel
+ */
+struct scan_channel {
+	int phymode;
+	u32 channel;
+	int active;
+};
 
 /**
- * struct cfg80211_config - description of a configuration (request)
+ * struct scan_params - describes scan parameters
+ * @n_channels: number of items in @channels array or -1 to indicate all
+ * 	channels should be scanned (in that case @channels will be %NULL)
+ * @active: when n_channels is -1 this determines active/passive scanning.
+ * @phymode: when n_channels is -1 this determines PHY mode to scan. It is
+ *	not possible to scan different PHY modes in one request w/o giving
+ *	a channel list.
+ * @channels: array containing @n_channels &struct scan_channel items
  */
-struct cfg80211_config {
-	/* see below */
-	u32 valid;
-
-	s8 ssid_len;
-	u8 ssid[SSID_MAX_LEN];
-
-	s32 rx_sensitivity;
-	u32 transmit_power;
-	u32 fragmentation_threshold;
-	u32 channel;
-};
-
-#define CFG80211_CFG_VALID_SSID			(1<<0)
-#define CFG80211_CFG_VALID_RX_SENSITIVITY	(1<<1)
-#define CFG80211_CFG_VALID_TRANSMIT_POWER	(1<<2)
-#define CFG80211_CFG_VALID_FRAG_THRESHOLD	(1<<3)
-#define CFG80211_CFG_VALID_CHANNEL		(1<<4)
-
-struct scan_channel {
-	u32 channel;
-	int active;
-};
-
 struct scan_params {
-	/* number of items in 'channels' array
-	 * or -1 to indicate scanning all channels
-	 * (in that case 'channels' is NULL) */
 	int n_channels;
-
-	/* use only when n_channels is -1 to determine
-	 * whether scanning should be active or not */
 	int active;
-
-	/* the channel list if any */
+	int phymode;
 	struct scan_channel *channels;
+};
+
+/**
+ * struct association_params - describes association parameters
+ * @valid: this member contains flags which items are valid
+ * @bssid: the BSSID of the BSS to associate [%ASSOC_PARAMS_BSSID]
+ * @timeout: timeout (in TU) [%ASSOC_PARAMS_TIMEOUT]
+ * @ie: information element(s) to include in the association frames [%ASSOC_PARAMS_IE]
+ * @ie_len: length of the information element(s)
+ * @ssid: the SSID, always valid.
+ * @ssid_len: length of the SSID
+ */
+struct association_params {
+	u8 *bssid;
+	u32 timeout;
+	u8 *ie;
+	int ie_len;
+	u8 *ssid;
+	int ssid_len;
+
+	unsigned int valid;
+};
+#define ASSOC_PARAMS_TIMEOUT	(1<<0)
+
+/**
+ * struct key_params - key information
+ */
+struct key_params {
+	u8 *key;
+	int key_len;
+	int key_id;
+	u32 key_type;
+	u8 *macaddress;
+	u32 cipher;
 };
 
 /* from net/wireless.h */
@@ -66,45 +86,21 @@ struct wiphy;
  * All callbacks except where otherwise noted should return 0
  * on success or a negative error code.
  *
- * @inject_packet: inject the given frame with the NL80211_FLAG_*
- *		   flags onto the given queue.
- *
  * @add_virtual_intf: create a new virtual interface with the given name
  *
  * @del_virtual_intf: remove the virtual interface determined by ifindex.
  *
- * @configure: configure the given interface as requested in the config struct.
- *	       must not ignore any configuration item, if something is
- *	       is requested that cannot be fulfilled return an error.
- *             This call does not actually initiate any association or such.
+ * @change_virtual_intf: change type of virtual interface
  *
- * @get_config: fill the given config structure with the current configuration
+ * @associate: associate with given parameters
  *
- * @get_config_valid: return a bitmask of CFG80211_CFG_VALID_* indicating
- *		      which parameters can be set.
- *
- * @associate: associate with previously given settings (SSID, BSSID
- *             if userspace roaming is enabled)
- *
- * @reassociate: reassociate with current settings (SSID, BSSID if
- *		 userspace roaming is enabled)
+ * @reassociate: reassociate with settings
  *
  * @disassociate: disassociate from current AP
  *
  * @deauth: deauth from current AP
  *
- * @initiate_scan: ...
- *
- * @set_roaming: set who gets to control roaming, the roaming_control
- *		 parameter is passed NL80211_ROAMING_CONTROL_* values.
- *
- * @get_roaming: return where roaming control currently is done or
- *		 a negative error.
- *
- * @set_fixed_bssid: set BSSID to use with userspace roaming, forces
- *		     reassociation if changing.
- * @get_fixed_bssid: get BSSID that is used with userspace roaming,
- *		     the bssid parameter has space for 6 bytes
+ * @initiate_scan: scan with the given information (see &struct scan_params above)
  *
  * @get_association: get BSSID of the BSS that the device is currently
  *		     associated to and return 1, or return 0 if not
@@ -113,26 +109,18 @@ struct wiphy;
  *		   authenticated with, must call next_bssid for each,
  *		   next_bssid returns non-zero on error, the given data
  *		   is to be passed to that callback
+ * @add_key: add a key using &struct key_params
+ * @del_key: delete a key using info from &struct key_params
  */
 struct cfg80211_ops {
-	int	(*inject_packet)(struct wiphy *wiphy, void *frame, int framelen,
-				 u32 flags, int queue);
-
-
 	int	(*add_virtual_intf)(struct wiphy *wiphy, char *name,
 				    unsigned int type);
 	int	(*del_virtual_intf)(struct wiphy *wiphy, int ifindex);
+	int	(*change_virtual_intf)(struct wiphy *wiphy, int ifindex,
+				       unsigned int type);
 
-
-	int	(*configure)(struct wiphy *wiphy, struct net_device *dev,
-			     struct cfg80211_config *cfg);
-	void	(*get_config)(struct wiphy *wiphy, struct net_device *dev,
-			      struct cfg80211_config *cfg);
-	u32	(*get_config_valid)(struct wiphy *wiphy,
-				    struct net_device *dev);
-
-
-	int	(*associate)(struct wiphy *wiphy, struct net_device *dev);
+	int	(*associate)(struct wiphy *wiphy, struct net_device *dev,
+			     struct association_params *params);
 	int	(*reassociate)(struct wiphy *wiphy, struct net_device *dev);
 	int	(*disassociate)(struct wiphy *wiphy, struct net_device *dev);
 	int	(*deauth)(struct wiphy *wiphy, struct net_device *dev);
@@ -142,21 +130,17 @@ struct cfg80211_ops {
 				 struct scan_params *params);
 
 
-	int	(*set_roaming)(struct wiphy *wiphy, struct net_device *dev,
-			       int roaming_control);
-	int	(*get_roaming)(struct wiphy *wiphy, struct net_device *dev);
-	int	(*set_fixed_bssid)(struct wiphy *wiphy, struct net_device *dev,
-				   u8 *bssid);
-	int	(*get_fixed_bssid)(struct wiphy *wiphy, struct net_device *dev,
-				   u8 *bssid);
-
-
 	int	(*get_association)(struct wiphy *wiphy, struct net_device *dev,
 				   u8 *bssid);
 
 	int	(*get_auth_list)(struct wiphy *wiphy, struct net_device *dev,
 				 void *data,
 				 int (*next_bssid)(void *data, u8 *bssid));
+
+	int	(*add_key)(struct wiphy *wiphy, struct net_device *dev,
+			   struct key_params *params);
+	int	(*del_key)(struct wiphy *wiphy, struct net_device *dev,
+			   struct key_params *params);
 };
 
 
