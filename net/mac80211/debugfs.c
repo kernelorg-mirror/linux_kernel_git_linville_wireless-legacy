@@ -162,8 +162,8 @@ static int print_devstats_##name(struct ieee80211_low_level_stats *stats,\
 	return scnprintf(buf, buflen, "%u\n", stats->name);		\
 }									\
 static ssize_t stats_ ##name## _read(struct file *file,			\
-			 	     char __user *userbuf,		\
-			 	     size_t count, loff_t *ppos)	\
+				     char __user *userbuf,		\
+				     size_t count, loff_t *ppos)	\
 {									\
 	return format_devstat_counter(file->private_data,		\
 				      userbuf,				\
