@@ -162,7 +162,7 @@ static int ssb_extpci_read_config(struct ssb_pcicore *pc,
 		val = 0xffffffff;
 		goto unmap;
 	}
-	
+
 	val = readl(mmio);
 	val >>= (8 * (off & 3));
 
