@@ -39,7 +39,6 @@
 #include <linux/workqueue.h>
 #include <linux/skbuff.h>
 #include <linux/dma-mapping.h>
-#include <net/iw_handler.h>
 
 #include "bcm43xx.h"
 #include "bcm43xx_main.h"
@@ -3173,7 +3172,6 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	bcm43xx_switch_analog(dev, 0);
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
-	bcm43xx_vstack_free(&dev->genstack);
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
 	ssb_device_disable(dev->dev, 0);
@@ -3213,15 +3211,10 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 		}
 	}
 	setup_struct_wldev_for_init(dev);
-	err = bcm43xx_vstack_alloc(dev, &dev->genstack,
-				   BCM43xx_GENSTACK_SIZE,
-				   GFP_KERNEL);
-	if (err)
-		goto err_kfree_lo_control;
 
 	err = bcm43xx_phy_init_tssi2dbm_table(dev);
 	if (err)
-		goto err_vstack_free;
+		goto err_kfree_lo_control;
 
 	/* Enable IRQ routing to this device. */
 	ssb_pcicore_dev_irqvecs_enable(&bus->pcicore, dev->dev);
@@ -3316,8 +3309,6 @@ err_chip_exit:
 err_kfree_tssitbl:
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
-err_vstack_free:
-	bcm43xx_vstack_free(&dev->genstack);
 err_kfree_lo_control:
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;

@@ -29,7 +29,6 @@
 
 #include "bcm43xx.h"
 #include "bcm43xx_lo.h"
-#include "bcm43xx_vstack.h"
 #include "bcm43xx_phy.h"
 #include "bcm43xx_main.h"
 

@@ -21,7 +21,6 @@
 #include "bcm43xx_leds.h"
 #include "bcm43xx_lo.h"
 #include "bcm43xx_phy.h"
-#include "bcm43xx_vstack.h"
 
 
 #define PFX				KBUILD_MODNAME ": "
@@ -477,7 +476,6 @@ struct net_device;
 struct pci_dev;
 struct bcm43xx_dmaring;
 struct bcm43xx_pioqueue;
-struct bcm43xx_vstack;
 
 struct bcm43xx_initval {
 	u16 offset;
@@ -573,7 +571,7 @@ struct bcm43xx_phy {
 	 * register ID is: 0x1 PHY, 0x2 Radio, 0x3 ILT
 	 */
 #define BCM43xx_INTERFSTACK_SIZE	26
-	u32 interfstack[BCM43xx_INTERFSTACK_SIZE];//FIXME use generic vstack
+	u32 interfstack[BCM43xx_INTERFSTACK_SIZE];//FIXME: use a data structure
 
 	/* Saved values from the NRSSI Slope calculation */
 	s16 nrssi[2];
@@ -771,12 +769,6 @@ struct bcm43xx_wldev {
 
 	/* Cached beacon template while uploading the template. */
 	struct sk_buff *cached_beacon;
-
-	/* Generic value stack used to tempoarly store
-	 * register values.
-	 */
-	struct bcm43xx_vstack genstack;
-#define BCM43xx_GENSTACK_SIZE	23
 
 	/* Firmware data */
 	struct bcm43xx_firmware fw;
