@@ -130,7 +130,7 @@ rx_queue_add(struct p54u_pipe *queue, usb_command_t *cmd)
 	if (!skb)
 		return -ENOMEM;
 
-	skb->input_dev = NETDEV_OF_P54U(p54u);
+	skb->iif = NETDEV_OF_P54U(p54u)->ifindex;
 
 	/* realign buffer */
 	skb_push(skb, skb_headroom(skb));

@@ -79,7 +79,7 @@ static unsigned char islsm_rate_table[N_KNOWN_RATES] = {
 static void
 input_data_frame(struct sk_buff *skb)
 {
-	struct net_device *netdev = skb->input_dev;
+	struct net_device *netdev = __dev_get_by_index(skb->iif);
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	struct islsm_rx_packet_header *data_head =
 	    (struct islsm_rx_packet_header *) (skb->data);
@@ -351,7 +351,7 @@ static
     void
 islsm_input_txack(struct sk_buff *skb, uint32_t lmac_addr)
 {
-	struct net_device *netdev = skb->input_dev;
+	struct net_device *netdev = __dev_get_by_index(skb->iif);
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 
 	if (isl_debug & L_SM_INPUT) {
@@ -383,7 +383,7 @@ static void islsm_input_freqdone(struct sk_buff *skb)
 /* first pass only copies the buffer */
 static void input_eeprom_frame(struct sk_buff *skb)
 {
-	struct net_device *netdev = skb->input_dev;
+	struct net_device *netdev = __dev_get_by_index(skb->iif);
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	union islsm_control_eeprom *txe = (void *) skb->data;
 	const char *data;
@@ -418,7 +418,7 @@ static void input_eeprom_frame(struct sk_buff *skb)
 static void
 islsm_input_islheader(struct sk_buff *skb)
 {
-	struct net_device *netdev = skb->input_dev;
+	struct net_device *netdev = __dev_get_by_index(skb->iif);
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	struct islsm_tx_control *rx = (void *) skb->data;
 	unsigned int trim_length = le16_to_cpu(rx->id.length);
@@ -468,7 +468,7 @@ islsm_input_islheader(struct sk_buff *skb)
 void
 islsm_data_input(struct sk_buff *skb)
 {
-	struct net_device *netdev = skb->input_dev;
+	struct net_device *netdev = __dev_get_by_index(skb->iif);
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	unsigned length = skb->len;
 	unsigned int magic1;
@@ -566,7 +566,7 @@ islsm_input_fault(struct sk_buff *skb)
 
 void islsm_bootup_input(struct sk_buff *skb)
 {
-	struct net_device *netdev = skb->input_dev;
+	struct net_device *netdev = __dev_get_by_index(skb->iif);
 	struct islsm *islsm = ISLSM_OF_NETDEV(netdev);
 	char *buffer = (char *) skb->data;
 	unsigned length = skb->len;
