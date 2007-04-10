@@ -1732,8 +1732,6 @@ static int ieee80211_ioctl_siwmode(struct net_device *dev,
 
 	if (sdata->type == IEEE80211_IF_TYPE_VLAN)
 		return -EOPNOTSUPP;
-	if (netif_running(dev))
-		return -EBUSY;
 
 	switch (*mode) {
 	case IW_MODE_MASTER:
@@ -1755,10 +1753,14 @@ static int ieee80211_ioctl_siwmode(struct net_device *dev,
 		return -EINVAL;
 	}
 
-	if (type != sdata->type) {
-		ieee80211_if_reinit(dev);
-		ieee80211_if_set_type(dev, type);
-	}
+	if (type == sdata->type)
+		return 0;
+	if (netif_running(dev))
+		return -EBUSY;
+
+	ieee80211_if_reinit(dev);
+	ieee80211_if_set_type(dev, type);
+
 	return 0;
 }
 
