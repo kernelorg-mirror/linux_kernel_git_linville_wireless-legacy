@@ -15,6 +15,14 @@ config RT2X00_LIB
 	tristate
 	depends on RT2X00
 
+config RT2X00_LIB_PCI
+	tristate
+	depends on RT2X00
+
+config RT2X00_LIB_USB
+	tristate
+	depends on RT2X00
+
 config RT2X00_LIB_FIRMWARE
 	boolean
 	depends on RT2X00
@@ -23,6 +31,7 @@ config RT2400PCI
 	tristate "Ralink rt2400 pci/pcmcia support"
 	depends on RT2X00 && PCI
 	select RT2X00_LIB
+	select RT2X00_LIB_PCI
 	select EEPROM_93CX6
 	---help---
 	This is an experimental driver for the Ralink rt2400 wireless chip.
@@ -33,6 +42,7 @@ config RT2500PCI
 	tristate "Ralink rt2500 pci/pcmcia support"
 	depends on RT2X00 && PCI
 	select RT2X00_LIB
+	select RT2X00_LIB_PCI
 	select EEPROM_93CX6
 	---help---
 	This is an experimental driver for the Ralink rt2500 wireless chip.
@@ -43,6 +53,7 @@ config RT61PCI
 	tristate "Ralink rt61 pci/pcmcia support"
 	depends on RT2X00 && FW_LOADER && PCI
 	select RT2X00_LIB
+	select RT2X00_LIB_PCI
 	select RT2X00_LIB_FIRMWARE
 	select CRC_ITU_T
 	select EEPROM_93CX6
@@ -55,6 +66,7 @@ config RT2500USB
 	tristate "Ralink rt2500 usb support"
 	depends on RT2X00 && USB
 	select RT2X00_LIB
+	select RT2X00_LIB_USB
 	---help---
 	This is an experimental driver for the Ralink rt2500 wireless chip.
 
@@ -64,6 +76,7 @@ config RT73USB
 	tristate "Ralink rt73 usb support"
 	depends on RT2X00 && FW_LOADER && USB
 	select RT2X00_LIB
+	select RT2X00_LIB_USB
 	select RT2X00_LIB_FIRMWARE
 	select CRC_ITU_T
 	---help---
