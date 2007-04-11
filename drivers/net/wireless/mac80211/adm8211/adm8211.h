@@ -498,19 +498,19 @@ static const struct ieee80211_rate adm8211_rates[] = {
 	{ .rate = 10,
 	  .val = 10,
 	  .val2 = -10,
-	  .flags = IEEE80211_RATE_PREAMBLE2 | IEEE80211_RATE_CCK },
+	  .flags = IEEE80211_RATE_CCK_2 },
 	{ .rate = 20,
 	  .val = 20,
 	  .val2 = -20,
-	  .flags = IEEE80211_RATE_PREAMBLE2 | IEEE80211_RATE_CCK_2 },
+	  .flags = IEEE80211_RATE_CCK_2 },
 	{ .rate = 55,
 	  .val = 55,
 	  .val2 = -55,
-	  .flags = IEEE80211_RATE_PREAMBLE2 | IEEE80211_RATE_CCK_2 },
+	  .flags = IEEE80211_RATE_CCK_2 },
 	{ .rate = 110,
 	  .val = 110,
 	  .val2 = -110,
-	  .flags = IEEE80211_RATE_PREAMBLE2 | IEEE80211_RATE_CCK_2 }
+	  .flags = IEEE80211_RATE_CCK_2 }
 };
 
 struct ieee80211_chan_range {
