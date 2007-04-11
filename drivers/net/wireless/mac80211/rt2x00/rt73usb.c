@@ -2982,6 +2982,7 @@ static struct usb_device_id rt73usb_device_table[] = {
 	{ USB_DEVICE(0x0769, 0x31f3) },
 	/* Planex */
 	{ USB_DEVICE(0x2019, 0xab01) },
+	{ USB_DEVICE(0x2019, 0xab50) },
 	{ 0, }
 };
 
