@@ -2747,7 +2747,8 @@ static void rt2500pci_remove(struct pci_dev *pci_dev)
 	/*
 	 * Uninitialize the 80211 stack data.
 	 */
-	ieee80211_unregister_hw(hw);
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+		ieee80211_unregister_hw(hw);
 
 	/*
 	 * Uninitialize and free the rt2500pci driver data.
