@@ -1,6 +1,7 @@
 config ZD1211RW
 	tristate "ZyDAS ZD1211/ZD1211B USB-wireless support"
 	depends on USB && IEEE80211_SOFTMAC && WLAN_80211 && EXPERIMENTAL
+	depends on ZD1211RW_MAC80211 != 'y'
 	select WIRELESS_EXT
 	select FW_LOADER
 	---help---
