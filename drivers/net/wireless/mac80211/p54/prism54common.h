@@ -164,7 +164,7 @@ struct p54_rx_hdr {
 	__le16 magic;
 	__le16 len;
 	__le16 freq;
-	u8 unknown1;
+	u8 antenna;
 	u8 rate;
 	u8 rssi;
 	u8 padding;
@@ -174,10 +174,11 @@ struct p54_rx_hdr {
 } __attribute__ ((packed));
 
 struct p54_frame_sent_hdr {
-	__le16 status;
+	u8 status;
+	u8 retries;
 	__le16 ack_rssi;
 	__le16 seq;
-	u16 unknown;
+	u16 rate;
 } __attribute__ ((packed));
 
 struct p54_tx_control_allocdata {
@@ -188,7 +189,9 @@ struct p54_tx_control_allocdata {
 	u8 wep_key[16];
 	__le32 frame_type;
 	u32 padding2;
-	__le32 magic4;
+	__le16 magic4;
+	u8 antenna;
+	u8 output_power;
 	__le32 magic5;
 	u8 align[0];
 } __attribute__ ((packed));
@@ -228,6 +231,23 @@ struct p54_tx_control_led {
 	__le16 led_temporary;
 	__le16 led_permanent;
 	__le16 duration;
+} __attribute__ ((packed));
+
+struct p54_tx_vdcf_queues {
+	__le16 aifs;
+	__le16 cwmin;
+	__le16 cwmax;
+	__le16 txop;
+} __attribute__ ((packed));
+
+struct p54_tx_control_vdcf {
+	u8 padding;
+	u8 slottime;
+	u8 magic1;
+	u8 magic2;
+	struct p54_tx_vdcf_queues queue[8];
+	u8 pad2[4];
+	__le16 frameburst;
 } __attribute__ ((packed));
 
 static const struct ieee80211_rate p54_rates[] = {
