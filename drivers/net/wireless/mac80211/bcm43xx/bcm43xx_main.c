@@ -4,7 +4,7 @@
 
   Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>
   Copyright (c) 2005 Stefano Brivio <st3@riseup.net>
-  Copyright (c) 2005, 2006 Michael Buesch <mbuesch@freenet.de>
+  Copyright (c) 2005, 2006 Michael Buesch <mb@bu3sch.de>
   Copyright (c) 2005 Danny van Dyk <kugelfang@gentoo.org>
   Copyright (c) 2005 Andreas Jaggi <andreas.jaggi@waterwave.ch>
 
@@ -39,7 +39,6 @@
 #include <linux/workqueue.h>
 #include <linux/skbuff.h>
 #include <linux/dma-mapping.h>
-#include <net/iw_handler.h>
 
 #include "bcm43xx.h"
 #include "bcm43xx_main.h"
@@ -674,9 +673,7 @@ static void key_write(struct bcm43xx_wldev *dev,
 	u16 kidx;
 
 	/* Key index/algo block */
-	kidx = index;
-	if (kidx >= 4)
-		kidx -= 4;
+	kidx = bcm43xx_kidx_to_fw(dev, index);
 	value = ((kidx << 4) | algorithm);
 	bcm43xx_shm_write16(dev, BCM43xx_SHM_SHARED,
 			    BCM43xx_SHM_SH_KEYIDXBLOCK +
@@ -764,6 +761,7 @@ static int bcm43xx_key_write(struct bcm43xx_wldev *dev,
 			     struct ieee80211_key_conf *keyconf)
 {
 	int i;
+	int sta_keys_start;
 
 	if (key_len > BCM43xx_SEC_KEYSIZE)
 		return -EINVAL;
@@ -772,7 +770,11 @@ static int bcm43xx_key_write(struct bcm43xx_wldev *dev,
 		 * Look if it already exists, if yes update, otherwise
 		 * allocate a new key.
 		 */
-		for (i = 8; i < dev->max_nr_keys; i++) {
+		if (bcm43xx_new_kidx_api(dev))
+			sta_keys_start = 4;
+		else
+			sta_keys_start = 8;
+		for (i = sta_keys_start; i < dev->max_nr_keys; i++) {
 			if (compare_ether_addr(dev->key[i].address, mac_addr) == 0) {
 				/* found existing */
 				index = i;
@@ -780,7 +782,7 @@ static int bcm43xx_key_write(struct bcm43xx_wldev *dev,
 			}
 		}
 		if (index < 0) {
-			for (i = 8; i < dev->max_nr_keys; i++) {
+			for (i = sta_keys_start; i < dev->max_nr_keys; i++) {
 				if (!dev->key[i].enabled) {
 					/* found empty */
 					index = i;
@@ -796,7 +798,7 @@ static int bcm43xx_key_write(struct bcm43xx_wldev *dev,
 		assert(index <= 3);
 
 	do_key_write(dev, index, algorithm, key, key_len, mac_addr);
-	if (index <= 3) {
+	if ((index <= 3) && !bcm43xx_new_kidx_api(dev)) {
 		/* Default RX key */
 		assert(mac_addr == NULL);
 		do_key_write(dev, index + 4, algorithm, key, key_len, NULL);
@@ -1524,14 +1526,14 @@ out:
 
 static void bcm43xx_release_firmware(struct bcm43xx_wldev *dev)
 {
-	release_firmware(dev->ucode);
-	dev->ucode = NULL;
-	release_firmware(dev->pcm);
-	dev->pcm = NULL;
-	release_firmware(dev->initvals0);
-	dev->initvals0 = NULL;
-	release_firmware(dev->initvals1);
-	dev->initvals1 = NULL;
+	release_firmware(dev->fw.ucode);
+	dev->fw.ucode = NULL;
+	release_firmware(dev->fw.pcm);
+	dev->fw.pcm = NULL;
+	release_firmware(dev->fw.initvals0);
+	dev->fw.initvals0 = NULL;
+	release_firmware(dev->fw.initvals1);
+	dev->fw.initvals1 = NULL;
 }
 
 static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
@@ -1541,11 +1543,11 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 	int nr;
 	char buf[22 + sizeof(modparam_fwpostfix) - 1] = { 0 };
 
-	if (!dev->ucode) {
+	if (!dev->fw.ucode) {
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_microcode%d%s.fw",
 			 (rev >= 5 ? 5 : rev),
 			 modparam_fwpostfix);
-		err = request_firmware(&dev->ucode, buf, dev->dev->dev);
+		err = request_firmware(&dev->fw.ucode, buf, dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: Microcode \"%s\" not available or load failed.\n",
@@ -1554,12 +1556,12 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		}
 	}
 
-	if (!dev->pcm) {
+	if (!dev->fw.pcm) {
 		snprintf(buf, ARRAY_SIZE(buf),
 			 "bcm43xx_pcm%d%s.fw",
 			 (rev < 5 ? 4 : 5),
 			 modparam_fwpostfix);
-		err = request_firmware(&dev->pcm, buf, dev->dev->dev);
+		err = request_firmware(&dev->fw.pcm, buf, dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: PCM \"%s\" not available or load failed.\n",
@@ -1568,7 +1570,7 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		}
 	}
 
-	if (!dev->initvals0) {
+	if (!dev->fw.initvals0) {
 		if (rev == 2 || rev == 4) {
 			switch (dev->phy.type) {
 			case BCM43xx_PHYTYPE_A:
@@ -1599,20 +1601,20 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 			 nr, modparam_fwpostfix);
 
-		err = request_firmware(&dev->initvals0, buf, dev->dev->dev);
+		err = request_firmware(&dev->fw.initvals0, buf, dev->dev->dev);
 		if (err) {
 			printk(KERN_ERR PFX
 			       "Error: InitVals \"%s\" not available or load failed.\n",
 			        buf);
 			goto error;
 		}
-		if (dev->initvals0->size % sizeof(struct bcm43xx_initval)) {
+		if (dev->fw.initvals0->size % sizeof(struct bcm43xx_initval)) {
 			printk(KERN_ERR PFX "InitVals fileformat error.\n");
 			goto error;
 		}
 	}
 
-	if (!dev->initvals1) {
+	if (!dev->fw.initvals1) {
 		if (rev >= 5) {
 			u32 sbtmstatehigh;
 
@@ -1634,14 +1636,14 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 				 nr, modparam_fwpostfix);
 
-			err = request_firmware(&dev->initvals1, buf, dev->dev->dev);
+			err = request_firmware(&dev->fw.initvals1, buf, dev->dev->dev);
 			if (err) {
 				printk(KERN_ERR PFX
 				       "Error: InitVals \"%s\" not available or load failed.\n",
 					buf);
 				goto error;
 			}
-			if (dev->initvals1->size % sizeof(struct bcm43xx_initval)) {
+			if (dev->fw.initvals1->size % sizeof(struct bcm43xx_initval)) {
 				printk(KERN_ERR PFX "InitVals fileformat error.\n");
 				goto error;
 			}
@@ -1668,8 +1670,8 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	int err = 0;
 
 	/* Upload Microcode. */
-	data = (__be32 *)(dev->ucode->data);
-	len = dev->ucode->size / sizeof(__be32);
+	data = (__be32 *)(dev->fw.ucode->data);
+	len = dev->fw.ucode->size / sizeof(__be32);
 	bcm43xx_shm_control_word(dev,
 				 BCM43xx_SHM_UCODE | BCM43xx_SHM_AUTOINC_W,
 				 0x0000);
@@ -1680,8 +1682,8 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	}
 
 	/* Upload PCM data. */
-	data = (__be32 *)(dev->pcm->data);
-	len = dev->pcm->size / sizeof(__be32);
+	data = (__be32 *)(dev->fw.pcm->data);
+	len = dev->fw.pcm->size / sizeof(__be32);
 	bcm43xx_shm_control_word(dev, BCM43xx_SHM_HW, 0x01EA);
 	bcm43xx_write32(dev, BCM43xx_MMIO_SHM_DATA, 0x00004000);
 	/* No need for autoinc bit in SHM_HW */
@@ -1735,6 +1737,9 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	       (fwdate >> 12) & 0xF, (fwdate >> 8) & 0xF, fwdate & 0xFF,
 	       (fwtime >> 11) & 0x1F, (fwtime >> 5) & 0x3F, fwtime & 0x1F);
 
+	dev->fw.rev = fwrev;
+	dev->fw.patch = fwpatch;
+
 out:
 	return err;
 }
@@ -1776,13 +1781,13 @@ static int bcm43xx_upload_initvals(struct bcm43xx_wldev *dev)
 {
 	int err;
 
-	err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->initvals0->data,
-				     dev->initvals0->size / sizeof(struct bcm43xx_initval));
+	err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->fw.initvals0->data,
+				     dev->fw.initvals0->size / sizeof(struct bcm43xx_initval));
 	if (err)
 		goto out;
-	if (dev->initvals1) {
-		err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->initvals1->data,
-					     dev->initvals1->size / sizeof(struct bcm43xx_initval));
+	if (dev->fw.initvals1) {
+		err = bcm43xx_write_initvals(dev, (struct bcm43xx_initval *)dev->fw.initvals1->data,
+					     dev->fw.initvals1->size / sizeof(struct bcm43xx_initval));
 		if (err)
 			goto out;
 	}
@@ -3167,7 +3172,6 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	bcm43xx_switch_analog(dev, 0);
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
-	bcm43xx_vstack_free(&dev->genstack);
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
 	ssb_device_disable(dev->dev, 0);
@@ -3207,15 +3211,10 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 		}
 	}
 	setup_struct_wldev_for_init(dev);
-	err = bcm43xx_vstack_alloc(dev, &dev->genstack,
-				   BCM43xx_GENSTACK_SIZE,
-				   GFP_KERNEL);
-	if (err)
-		goto err_kfree_lo_control;
 
 	err = bcm43xx_phy_init_tssi2dbm_table(dev);
 	if (err)
-		goto err_vstack_free;
+		goto err_kfree_lo_control;
 
 	/* Enable IRQ routing to this device. */
 	ssb_pcicore_dev_irqvecs_enable(&bus->pcicore, dev->dev);
@@ -3310,8 +3309,6 @@ err_chip_exit:
 err_kfree_tssitbl:
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
-err_vstack_free:
-	bcm43xx_vstack_free(&dev->genstack);
 err_kfree_lo_control:
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
@@ -3924,7 +3921,6 @@ static struct ssb_driver bcm43xx_ssb_driver = {
 #ifdef CONFIG_BCM43XX_MAC80211_PCI
 /* The PCI frontend stub */
 static const struct pci_device_id bcm43xx_pci_tbl[] = {
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4301) },
 	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4307) },
 	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4311) },
 	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4312) },
