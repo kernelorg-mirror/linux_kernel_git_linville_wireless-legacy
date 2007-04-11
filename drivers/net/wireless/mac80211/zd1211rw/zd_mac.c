@@ -512,7 +512,7 @@ static int zd_mac_add_interface(struct ieee80211_hw *dev,
 		mac->mode = conf->type;
 		break;
 	default:
-		return -1;
+		return -EOPNOTSUPP;
 	}
 
 	mac->hwaddr = conf->mac_addr;

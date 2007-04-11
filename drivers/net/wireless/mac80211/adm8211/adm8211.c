@@ -1512,7 +1512,7 @@ static int adm8211_add_interface(struct ieee80211_hw *dev,
 		priv->mode = conf->type;
 		break;
 	default:
-		return -1;
+		return -EOPNOTSUPP;
 	}
 
 	priv->mac_addr = conf->mac_addr;
