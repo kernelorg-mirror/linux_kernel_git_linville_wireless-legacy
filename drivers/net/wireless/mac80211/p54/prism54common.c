@@ -661,7 +661,7 @@ static int p54_add_interface(struct ieee80211_hw *dev,
 		priv->mode = conf->type;
 		break;
 	default:
-		return -1;
+		return -EOPNOTSUPP;
 	}
 
 	priv->mac_addr = conf->mac_addr;
@@ -670,7 +670,7 @@ static int p54_add_interface(struct ieee80211_hw *dev,
 	if (err) {
 		priv->mode = IEEE80211_IF_TYPE_MGMT;
 		skb_queue_purge(&priv->tx_queue);
-		return -1;
+		return err;
 	}
 
 	p54_set_filter(dev, 0, priv->mac_addr, NULL, 0, 1, 0, 0xF642);
