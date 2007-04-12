@@ -266,19 +266,19 @@ static struct rt2x00debug rt61pci_rt2x00debug = {
 		.read		= rt61pci_read_csr,
 		.write		= rt61pci_write_csr,
 		.word_size	= sizeof(u32),
-		.length		= CSR_REG_SIZE,
+		.word_count	= CSR_REG_SIZE / sizeof(u32),
 	},
 	.reg_eeprom	= {
 		.read		= rt61pci_read_eeprom,
 		.write		= rt61pci_write_eeprom,
 		.word_size	= sizeof(u16),
-		.length		= EEPROM_SIZE,
+		.word_count	= EEPROM_SIZE / sizeof(u16),
 	},
 	.reg_bbp	= {
 		.read		= rt61pci_read_bbp,
 		.write		= rt61pci_write_bbp,
 		.word_size	= sizeof(u8),
-		.length		= BBP_SIZE,
+		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
 

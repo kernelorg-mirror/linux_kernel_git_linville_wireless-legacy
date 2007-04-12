@@ -183,7 +183,7 @@ exit:
 		struct rt2x00debug *debug = intf->debug;		\
 		struct rt2x00debug_reg *reg = &debug->reg_##__name;	\
 									\
-		if (intf->offset_##__name > reg->length)		\
+		if (intf->offset_##__name > reg->word_count)		\
 			return -EINVAL;					\
 									\
 		return rt2x00debug_file_read(intf->rt2x00dev, buf,	\
@@ -202,7 +202,7 @@ RT2X00DEBUGFS_OPS_READ(bbp);
 		struct rt2x00debug *debug = intf->debug;		\
 		struct rt2x00debug_reg *reg = &debug->reg_##__name;	\
 									\
-		if (intf->offset_##__name > reg->length)		\
+		if (intf->offset_##__name > reg->word_count)		\
 			return -EINVAL;					\
 									\
 		return rt2x00debug_file_write(intf->rt2x00dev, buf,	\
@@ -256,9 +256,9 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 		return NULL;
 
 	blob->data = data;
-	data += sprintf(data, "csr length: %d\n", debug->reg_csr.length);
-	data += sprintf(data, "eeprom length: %d\n", debug->reg_eeprom.length);
-	data += sprintf(data, "bbp length: %d\n", debug->reg_bbp.length);
+	data += sprintf(data, "csr length: %d\n", debug->reg_csr.word_count);
+	data += sprintf(data, "eeprom length: %d\n", debug->reg_eeprom.word_count);
+	data += sprintf(data, "bbp length: %d\n", debug->reg_bbp.word_count);
 	blob->size = strlen(blob->data);
 
 	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);

@@ -40,7 +40,7 @@ struct rt2x00debug_reg {
 	debug_access_t *write;
 
 	unsigned int word_size;
-	unsigned int length;
+	unsigned int word_count;
 };
 
 struct rt2x00debug {
