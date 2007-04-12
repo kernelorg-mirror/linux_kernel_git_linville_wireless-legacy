@@ -19,16 +19,12 @@
  */
 
 /*
-	Module: rt2x00debug
-	Abstract: rt2x00debug specific routines.
+	Module: rt2x00lib
+	Abstract: rt2x00 debugfs specific routines.
 	Supported chipsets: RT2460, RT2560, RT2570,
 	rt2561, rt2561s, rt2661 & rt2573.
  */
 
-#include <linux/kernel.h>
-#include <linux/module.h>
-#include <linux/version.h>
-#include <linux/init.h>
 #include <linux/debugfs.h>
 
 #include <asm/uaccess.h>
@@ -358,23 +354,3 @@ void rt2x00debug_deregister(void *debugfs_data)
 	kfree(intf);
 }
 EXPORT_SYMBOL_GPL(rt2x00debug_deregister);
-
-/*
- * rt2x00debug module information.
- */
-MODULE_AUTHOR("http://rt2x00.serialmonkey.com");
-MODULE_DESCRIPTION("Debugfs support for rt2x00 drivers.");
-MODULE_LICENSE("GPL");
-
-static int __init rt2x00debug_init(void)
-{
-	return 0;
-}
-
-static void __exit rt2x00debug_exit(void)
-{
-
-}
-
-module_init(rt2x00debug_init);
-module_exit(rt2x00debug_exit);

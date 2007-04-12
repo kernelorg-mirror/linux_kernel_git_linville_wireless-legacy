@@ -85,7 +85,7 @@ config RT73USB
 	When compiled as a module, this driver will be called "rt73usb.ko".
 
 config RT2X00_DEBUGFS
-	tristate "Ralink debugfs support"
+	bool "Ralink debugfs support"
 	depends on RT2X00 && RT2X00_LIB && MAC80211_DEBUGFS
 	---help---
 	Enable creation of debugfs files for the rt2x00 drivers.
