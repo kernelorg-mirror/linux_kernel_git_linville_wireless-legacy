@@ -327,17 +327,15 @@ void *rt2x00debug_register(struct rt2x00debug *debug, struct wiphy *wiphy,
 	return intf;
 
 exit:
-	rt2x00debug_deregister(debug);
+	rt2x00debug_deregister(intf);
 
 	return NULL;
 }
 EXPORT_SYMBOL_GPL(rt2x00debug_register);
 
-void rt2x00debug_deregister(void *debugfs_data)
+void rt2x00debug_deregister(struct rt2x00debug_intf *intf)
 {
-	struct rt2x00debug_intf *intf = debugfs_data;
-
-	if (!intf)
+	if (unlikely(!intf))
 		return;
 
 	debugfs_remove(intf->bbp_val_entry);

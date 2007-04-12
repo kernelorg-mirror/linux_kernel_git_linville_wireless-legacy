@@ -295,14 +295,15 @@ static struct rt2x00debug rt2500usb_rt2x00debug = {
 
 static void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
-	if (!rt2x00debug_register(&rt2500usb_rt2x00debug,
-		rt2x00dev->hw->wiphy, rt2x00dev))
+	rt2x00dev->debugfs_intf = rt2x00debug_register(
+		&rt2500usb_rt2x00debug, rt2x00dev->hw->wiphy, rt2x00dev);
+	if (!rt2x00dev->debugfs_intf)
 		ERROR("Failed to register debug handler.\n");
 }
 
 static void rt2500usb_close_debugfs(struct rt2x00_dev *rt2x00dev)
 {
-	rt2x00debug_deregister(&rt2x00dev->debugfs_data);
+	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
 }
 #else /* CONFIG_RT2X00_DEBUGFS */
 static inline void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev){}

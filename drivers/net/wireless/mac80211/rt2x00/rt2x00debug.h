@@ -31,6 +31,7 @@
 #include <net/wireless.h>
 
 struct rt2x00_dev;
+struct rt2x00debug_intf;
 
 typedef void (debug_access_t)(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data);
@@ -65,6 +66,6 @@ struct rt2x00debug {
 
 void *rt2x00debug_register(struct rt2x00debug *debug, struct wiphy *wiphy,
 	struct rt2x00_dev *rt2x00dev);
-void rt2x00debug_deregister(void *debugfs_data);
+void rt2x00debug_deregister(struct rt2x00debug_intf *intf);
 
 #endif /* RT2X00DEBUG_H */
