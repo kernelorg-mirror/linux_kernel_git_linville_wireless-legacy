@@ -2717,7 +2717,6 @@ void ieee80211_scan_completed(struct ieee80211_hw *hw)
 	struct ieee80211_sub_if_data *sdata;
 	union iwreq_data wrqu;
 
-	printk(KERN_DEBUG "%s: scan completed\n", dev->name);
 	local->last_scan_completed = jiffies;
 	wmb();
 	local->sta_scanning = 0;
@@ -2861,8 +2860,6 @@ static int ieee80211_sta_start_scan(struct net_device *dev,
 			return 0;
 		return -EBUSY;
 	}
-
-	printk(KERN_DEBUG "%s: starting scan\n", dev->name);
 
 	if (local->ops->hw_scan) {
 		int rc = local->ops->hw_scan(local_to_hw(local),
