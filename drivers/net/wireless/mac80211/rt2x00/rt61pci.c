@@ -1631,27 +1631,14 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	u32 reg;
 
 	/*
-	 * Don't enable the radio twice.
-	 * or if the hardware button has been disabled.
-	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
-		return 0;
-
-	/*
 	 * Initialize all registers.
 	 */
 	if (rt61pci_init_rings(rt2x00dev) ||
 	    rt61pci_init_registers(rt2x00dev) ||
 	    rt61pci_init_bbp(rt2x00dev)) {
 		ERROR("Register initialization failed.\n");
-		goto exit_fail;
+		return -EIO;
 	}
-
-	/*
-	 * Determine channel change time.
-	 */
-	if (rt2x00lib_detect_channel_time(rt2x00dev))
-		goto exit_fail;
 
 	/*
 	 * Clear interrupts.
@@ -1661,8 +1648,6 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00_register_read(rt2x00dev, MCU_INT_SOURCE_CSR, &reg);
 	rt2x00_register_write(rt2x00dev, MCU_INT_SOURCE_CSR, reg);
-
-	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	/*
 	 * Enable interrupts.
@@ -1678,37 +1663,23 @@ static int rt61pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 * Enable RX.
 	 */
 	rt2x00_register_write(rt2x00dev, RX_CNTL_CSR, 0x00000001);
-	rt61pci_toggle_rx(rt2x00dev, 1);
 
 	/*
 	 * Enable LED
 	 */
 	rt61pci_enable_led(rt2x00dev);
 
-	ieee80211_start_queues(rt2x00dev->hw);
-
 	return 0;
-
-exit_fail:
-	rt61pci_uninitialize(rt2x00dev);
-	return -EIO;
 }
 
 static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
 	u32 reg;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
-		return;
-
-	ieee80211_stop_queues(rt2x00dev->hw);
-
 	/*
 	 * Disable LED
 	 */
 	rt61pci_disable_led(rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	rt2x00_register_write(rt2x00dev, MAC_CSR10, 0x00001818);
 
@@ -1727,8 +1698,6 @@ static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 	rt2x00_set_field32(&reg, TX_CNTL_CSR_ABORT_TX_AC3, 1);
 	rt2x00_set_field32(&reg, TX_CNTL_CSR_ABORT_TX_MGMT, 1);
 	rt2x00_register_write(rt2x00dev, TX_CNTL_CSR, reg);
-
-	rt61pci_toggle_rx(rt2x00dev, 0);
 
 	/*
 	 * Disable interrupts.
@@ -3217,7 +3186,7 @@ static void rt61pci_remove(struct pci_dev *pci_dev)
 	/*
 	 * Uninitialize and free the rt61pci driver data.
 	 */
-	rt61pci_disable_radio(rt2x00dev);
+	rt2x00lib_disable_radio(rt2x00dev);
 	rt61pci_uninitialize(rt2x00dev);
 	rt61pci_free_dev(rt2x00dev);
 
@@ -3246,7 +3215,7 @@ static int rt61pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	/*
 	 * Disable the radio.
 	 */
-	rt61pci_disable_radio(rt2x00dev);
+	rt2x00lib_disable_radio(rt2x00dev);
 
 	/*
 	 * Set device mode to sleep for power management.

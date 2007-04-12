@@ -40,6 +40,57 @@
 #include "rt2x00.h"
 #include "rt2x00lib.h"
 
+/*
+ * Radio control handlers.
+ */
+int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
+{
+	int status;
+
+	/*
+	 * Don't enable the radio twice.
+	 * or if the hardware button has been disabled.
+	 */
+	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+		return 0;
+
+	status = rt2x00dev->lib_ops->enable_radio(rt2x00dev);
+	if (status)
+		return status;
+
+	/*
+	 * Determine channel change time.
+	 */
+	if (rt2x00lib_detect_channel_time(rt2x00dev)) {
+		rt2x00dev->lib_ops->disable_radio(rt2x00dev);
+		return -EIO;
+	}
+
+	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
+
+	rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 1);
+
+	ieee80211_start_queues(rt2x00dev->hw);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_enable_radio);
+
+void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
+{
+	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+		return;
+
+	ieee80211_stop_queues(rt2x00dev->hw);
+
+	rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 0);
+
+	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
+
+	rt2x00dev->lib_ops->disable_radio(rt2x00dev);
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
+
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
 struct fw_entry {
 	u32	chip;
