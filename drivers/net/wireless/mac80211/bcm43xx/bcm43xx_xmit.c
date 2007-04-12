@@ -6,7 +6,7 @@
 
   Copyright (C) 2005 Martin Langer <martin-langer@gmx.de>
   Copyright (C) 2005 Stefano Brivio <st3@riseup.net>
-  Copyright (C) 2005, 2006 Michael Buesch <mbuesch@freenet.de>
+  Copyright (C) 2005, 2006 Michael Buesch <mb@bu3sch.de>
   Copyright (C) 2005 Danny van Dyk <kugelfang@gentoo.org>
   Copyright (C) 2005 Andreas Jaggi <andreas.jaggi@waterwave.ch>
 
@@ -246,11 +246,7 @@ static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 			/* Hardware appends ICV. */
 			plcp_fragment_len += txctl->icv_len;
 
-			/* We must adjust the key index here. We got the "physical"
-			 * key index, but the ucode uses it slightly different.
-			 */
-			if (key_idx >= 4)
-				key_idx -= 4;
+			key_idx = bcm43xx_kidx_to_fw(dev, key_idx);
 			mac_ctl |= (key_idx << BCM43xx_TX4_MAC_KEYIDX_SHIFT) &
 				   BCM43xx_TX4_MAC_KEYIDX;
 			mac_ctl |= (key->algorithm << BCM43xx_TX4_MAC_KEYALG_SHIFT) &
@@ -498,8 +494,8 @@ void bcm43xx_rx(struct bcm43xx_wldev *dev,
 		/* We must adjust the key index here. We want the "physical"
 		 * key index, but the ucode passed it slightly different.
 		 */
-		keyidx += 4;
-		assert((keyidx >= 4) && (keyidx < dev->max_nr_keys));
+		keyidx = bcm43xx_kidx_to_raw(dev, keyidx);
+		assert(keyidx < dev->max_nr_keys);
 
 		if (dev->key[keyidx].algorithm != BCM43xx_SEC_ALGO_NONE) {
 			/* Remove PROTECTED flag to mark it as decrypted. */

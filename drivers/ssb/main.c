@@ -321,7 +321,10 @@ EXPORT_SYMBOL(ssb_bus_unregister);
 
 static void ssb_release_dev(struct device *dev)
 {
-	kfree(dev);
+	struct __ssb_dev_wrapper *devwrap;
+
+	devwrap = container_of(dev, struct __ssb_dev_wrapper, dev);
+	kfree(devwrap);
 }
 
 static int ssb_devices_register(struct ssb_bus *bus)
@@ -384,7 +387,7 @@ static int ssb_devices_register(struct ssb_bus *bus)
 			ssb_printk(KERN_ERR PFX
 				   "Could not register %s\n",
 				   dev->bus_id);
-			kfree(dev);
+			kfree(devwrap);
 			goto error;
 		}
 		sdev->dev = dev;
@@ -410,6 +413,12 @@ static int ssb_attach_queued_buses(void)
 			list_del(&bus->list);
 			continue;
 		}
+		/* Can't init the PCIcore in ssb_bus_register(), as that
+		 * is too early in boot for embedded systems
+		 * (no udelay() available). So do it here in attach stage.
+		 */
+		ssb_pcicore_init(&bus->pcicore);
+
 		err = ssb_devices_register(bus);
 		if (err) {
 			drop_them_all = 1;
@@ -521,7 +530,6 @@ static int ssb_bus_register(struct ssb_bus *bus,
 	/* Initialize basic system devices (if available) */
 	ssb_chipcommon_init(&bus->chipco);
 	ssb_mipscore_init(&bus->mipscore);
-	ssb_pcicore_init(&bus->pcicore);
 
 	/* Queue it for attach */
 	list_add_tail(&bus->list, &attach_queue);

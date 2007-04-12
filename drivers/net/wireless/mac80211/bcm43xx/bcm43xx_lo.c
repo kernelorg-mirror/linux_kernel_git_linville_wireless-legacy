@@ -6,7 +6,7 @@
 
   Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>,
   Copyright (c) 2005, 2006 Stefano Brivio <st3@riseup.net>
-  Copyright (c) 2005-2007 Michael Buesch <mbuesch@freenet.de>
+  Copyright (c) 2005-2007 Michael Buesch <mb@bu3sch.de>
   Copyright (c) 2005, 2006 Danny van Dyk <kugelfang@gentoo.org>
   Copyright (c) 2005, 2006 Andreas Jaggi <andreas.jaggi@waterwave.ch>
 
@@ -29,7 +29,6 @@
 
 #include "bcm43xx.h"
 #include "bcm43xx_lo.h"
-#include "bcm43xx_vstack.h"
 #include "bcm43xx_phy.h"
 #include "bcm43xx_main.h"
 
@@ -547,8 +546,41 @@ static void lo_measure_gain_values(struct bcm43xx_wldev *dev,
 	bcm43xx_radio_write16(dev, 0x7A, tmp);
 }
 
+struct lo_g_saved_values {
+	u8 old_channel;
+
+	/* Core registers */
+	u16 reg_3F4;
+	u16 reg_3E2;
+
+	/* PHY registers */
+	u16 phy_lo_mask;
+	u16 phy_extg_01;
+	u16 phy_dacctl_hwpctl;
+	u16 phy_dacctl;
+	u16 phy_base_14;
+	u16 phy_hpwr_tssictl;
+	u16 phy_analogover;
+	u16 phy_analogoverval;
+	u16 phy_rfover;
+	u16 phy_rfoverval;
+	u16 phy_classctl;
+	u16 phy_base_3E;
+	u16 phy_crs0;
+	u16 phy_pgactl;
+	u16 phy_base_2A;
+	u16 phy_syncctl;
+	u16 phy_base_30;
+	u16 phy_base_06;
+
+	/* Radio registers */
+	u16 radio_43;
+	u16 radio_7A;
+	u16 radio_52;
+};
+
 static void lo_measure_setup(struct bcm43xx_wldev *dev,
-			     struct bcm43xx_vstack *stack)
+			     struct lo_g_saved_values *sav)
 {
 	struct ssb_sprom *sprom = &dev->dev->bus->sprom;
 	struct bcm43xx_phy *phy = &dev->phy;
@@ -556,16 +588,24 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 	u16 tmp;
 
 	if (has_hardware_pctl(phy)) {
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_LO_MASK);
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_EXTG(0x01));
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_DACCTL);
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x14));
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_HPWR_TSSICTL);
+		sav->phy_lo_mask = bcm43xx_phy_read(dev, BCM43xx_PHY_LO_MASK);
+		sav->phy_extg_01 = bcm43xx_phy_read(dev, BCM43xx_PHY_EXTG(0x01));
+		sav->phy_dacctl_hwpctl = bcm43xx_phy_read(dev, BCM43xx_PHY_DACCTL);
+		sav->phy_base_14 = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x14));
+		sav->phy_hpwr_tssictl = bcm43xx_phy_read(dev, BCM43xx_PHY_HPWR_TSSICTL);
 
-		bcm43xx_phy_write(dev, BCM43xx_PHY_HPWR_TSSICTL, 0x100);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x01), 0x40);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_DACCTL, 0x40);
-		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x14), 0x200);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_HPWR_TSSICTL,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_HPWR_TSSICTL)
+				  | 0x100);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x01),
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_EXTG(0x01))
+				  | 0x40);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_DACCTL,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_DACCTL)
+				  | 0x40);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x14),
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x14))
+				  | 0x200);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_B &&
 	    phy->radio_ver == 0x2050 &&
@@ -576,13 +616,13 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 	if (!lo->rebuild && has_hardware_pctl(phy))
 		lo_read_power_vector(dev);
 	if (phy->rev >= 2) {
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_ANALOGOVER);
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_ANALOGOVERVAL);
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_RFOVER);
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_RFOVERVAL);
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_CLASSCTL);
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x3E));
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_CRS0);
+		sav->phy_analogover = bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER);
+		sav->phy_analogoverval = bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL);
+		sav->phy_rfover = bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER);
+		sav->phy_rfoverval = bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL);
+		sav->phy_classctl = bcm43xx_phy_read(dev, BCM43xx_PHY_CLASSCTL);
+		sav->phy_base_3E = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x3E));
+		sav->phy_crs0 = bcm43xx_phy_read(dev, BCM43xx_PHY_CRS0);
 
 		bcm43xx_phy_write(dev, BCM43xx_PHY_CLASSCTL,
 				  bcm43xx_phy_read(dev, BCM43xx_PHY_CLASSCTL)
@@ -608,24 +648,22 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 		}
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x3E), 0);
 	}
-	bcm43xx_mmio_stacksave(stack, 0x3F4);
-	bcm43xx_mmio_stacksave(stack, 0x3E2);
-	bcm43xx_radio_stacksave(stack, 0x43);
-	bcm43xx_radio_stacksave(stack, 0x7A);
-	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_PGACTL);
-	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x2A));
-	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_SYNCCTL);
-	bcm43xx_phy_stacksave(stack, BCM43xx_PHY_DACCTL);
+	sav->reg_3F4 = bcm43xx_read16(dev, 0x3F4);
+	sav->reg_3E2 = bcm43xx_read16(dev, 0x3E2);
+	sav->radio_43 = bcm43xx_radio_read16(dev, 0x43);
+	sav->radio_7A = bcm43xx_radio_read16(dev, 0x7A);
+	sav->phy_pgactl = bcm43xx_phy_read(dev, BCM43xx_PHY_PGACTL);
+	sav->phy_base_2A = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x2A));
+	sav->phy_syncctl = bcm43xx_phy_read(dev, BCM43xx_PHY_SYNCCTL);
+	sav->phy_dacctl = bcm43xx_phy_read(dev, BCM43xx_PHY_DACCTL);
 
 	if (!has_tx_magnification(phy)) {
-		tmp = bcm43xx_radio_read16(dev, 0x52);
-		tmp &= 0x00F0;
-		bcm43xx_vstack_save(stack, BCM43xx_VSTACK_RADIO,
-				    0x52, tmp);
+		sav->radio_52 = bcm43xx_radio_read16(dev, 0x52);
+		sav->radio_52 &= 0x00F0;
 	}
 	if (phy->type == BCM43xx_PHYTYPE_B) {
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x30));
-		bcm43xx_phy_stacksave(stack, BCM43xx_PHY_BASE(0x06));
+		sav->phy_base_30 = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x30));
+		sav->phy_base_06 = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x06));
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x30), 0x00FF);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x06), 0x3F3F);
 	} else {
@@ -640,10 +678,9 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 	tmp = (phy->type == BCM43xx_PHYTYPE_G) ? BCM43xx_PHY_LO_MASK : BCM43xx_PHY_BASE(0x2E);
 	bcm43xx_phy_write(dev, tmp, 0x007F);
 
-	tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_PHY,
-				     BCM43xx_PHY_SYNCCTL);
+	tmp = sav->phy_syncctl;
 	bcm43xx_phy_write(dev, BCM43xx_PHY_SYNCCTL, tmp & 0xFF7F);
-	tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_RADIO, 0x7A);
+	tmp = sav->radio_7A;
 	bcm43xx_radio_write16(dev, 0x007A, tmp & 0xFFF0);
 
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2A), 0x8A3);
@@ -673,8 +710,7 @@ static void lo_measure_setup(struct bcm43xx_wldev *dev,
 }
 
 static void lo_measure_restore(struct bcm43xx_wldev *dev,
-			       struct bcm43xx_vstack *stack,
-			       u8 old_channel)
+			       struct lo_g_saved_values *sav)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
@@ -710,46 +746,44 @@ static void lo_measure_restore(struct bcm43xx_wldev *dev,
 		else
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0x0101);
 	}
-	bcm43xx_mmio_stackrestore(stack, 0x3F4);
-	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_PGACTL);
-	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x2A));
-	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_SYNCCTL);
-	bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_DACCTL);
-	bcm43xx_radio_stackrestore(stack, 0x43);
-	bcm43xx_radio_stackrestore(stack, 0x7A);
+	bcm43xx_write16(dev, 0x3F4, sav->reg_3F4);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, sav->phy_pgactl);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2A), sav->phy_base_2A);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_SYNCCTL, sav->phy_syncctl);
+	bcm43xx_phy_write(dev, BCM43xx_PHY_DACCTL, sav->phy_dacctl);
+	bcm43xx_radio_write16(dev, 0x43, sav->radio_43);
+	bcm43xx_radio_write16(dev, 0x7A, sav->radio_7A);
 	if (!has_tx_magnification(phy)) {
-		tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_RADIO, 0x52);
+		tmp = sav->radio_52;
 		bcm43xx_radio_write16(dev, 0x52,
 				      (bcm43xx_radio_read16(dev, 0x52)
 				       & 0xFF0F) | tmp);
 	}
-	bcm43xx_mmio_stackrestore(stack, 0x3E2);
+	bcm43xx_write16(dev, 0x3E2, sav->reg_3E2);
 	if (phy->type == BCM43xx_PHYTYPE_B &&
 	    phy->radio_ver == 0x2050 &&
 	    phy->radio_rev <= 5) {
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x30));
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x06));
+		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x30), sav->phy_base_30);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x06), sav->phy_base_06);
 	}
 	if (phy->rev >= 2) {
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_ANALOGOVER);
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_ANALOGOVERVAL);
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_CLASSCTL);
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_RFOVER);
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_RFOVERVAL);
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x3E));
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_CRS0);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER, sav->phy_analogover);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL, sav->phy_analogoverval);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_CLASSCTL, sav->phy_classctl);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER, sav->phy_rfover);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL, sav->phy_rfoverval);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x3E), sav->phy_base_3E);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_CRS0, sav->phy_crs0);
 	}
 	if (has_hardware_pctl(phy)) {
-		tmp = bcm43xx_vstack_restore(stack, BCM43xx_VSTACK_PHY,
-					     BCM43xx_PHY_LO_MASK);
-		tmp &= 0xBFFF;
+		tmp = (sav->phy_lo_mask & 0xBFFF);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_LO_MASK, tmp);
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_EXTG(0x01));
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_DACCTL);
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_BASE(0x14));
-		bcm43xx_phy_stackrestore(stack, BCM43xx_PHY_OFDM(0x78));
+		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x01), sav->phy_extg_01);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_DACCTL, sav->phy_dacctl_hwpctl);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x14), sav->phy_base_14);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_HPWR_TSSICTL, sav->phy_hpwr_tssictl);
 	}
-	bcm43xx_radio_selectchannel(dev, old_channel, 1);
+	bcm43xx_radio_selectchannel(dev, sav->old_channel, 1);
 }
 
 struct bcm43xx_lo_statemachine {
@@ -998,21 +1032,16 @@ static inline void validate_all_loctls(struct bcm43xx_wldev *dev) { }
 void bcm43xx_lo_g_measure(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	u8 old_channel;
-	struct bcm43xx_vstack *stack;
+	struct lo_g_saved_values sav;
 
 	assert(phy->type == BCM43xx_PHYTYPE_B ||
 	       phy->type == BCM43xx_PHYTYPE_G);
 
-	/* We use the generic value stack. */
-	stack = &dev->genstack;
-
-	old_channel = phy->channel;
-	lo_measure_setup(dev, stack);
+	sav.old_channel = phy->channel;
+	lo_measure_setup(dev, &sav);
 	lo_measure(dev);
-	lo_measure_restore(dev, stack, old_channel);
+	lo_measure_restore(dev, &sav);
 
-	bcm43xx_vstack_cleanup(stack);
 	validate_all_loctls(dev);
 
 	phy->lo_control->lo_measured = 1;

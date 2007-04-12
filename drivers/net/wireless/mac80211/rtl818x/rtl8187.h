@@ -73,7 +73,7 @@ static inline u8 rtl818x_ioread8(struct rtl8187_priv *priv, u8 __iomem *addr)
 	return val;
 }
 
-static inline u8 rtl818x_ioread16(struct rtl8187_priv *priv, __le16 __iomem *addr)
+static inline u16 rtl818x_ioread16(struct rtl8187_priv *priv, __le16 __iomem *addr)
 {
 	__le16 val;
 
@@ -84,7 +84,7 @@ static inline u8 rtl818x_ioread16(struct rtl8187_priv *priv, __le16 __iomem *add
 	return le16_to_cpu(val);
 }
 
-static inline u8 rtl818x_ioread32(struct rtl8187_priv *priv, __le32 __iomem *addr)
+static inline u32 rtl818x_ioread32(struct rtl8187_priv *priv, __le32 __iomem *addr)
 {
 	__le32 val;
 

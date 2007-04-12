@@ -224,16 +224,13 @@ enum nl80211_multicast_groups {
  * @NL80211_IFTYPE_ADHOC: independent BSS member
  * @NL80211_IFTYPE_STATION: managed BSS member
  * @NL80211_IFTYPE_AP: access point
+ * @NL80211_IFTYPE_AP_VLAN: VLAN interface for access points
  * @NL80211_IFTYPE_WDS: wireless distribution interface
- * @NL80211_IFTYPE_SECONDARY: ???
  * @NL80211_IFTYPE_MONITOR: monitor interface receiving all frames
  * @__NL80211_IFTYPE_AFTER_LAST: internal use
  *
  * These values are used with the NL80211_ATTR_IFTYPE
  * to set the type of an interface.
- * Note that these are intentionally compatible with
- * the IW_MODE_* constants except for the removal of
- * IW_MODE_AUTO.
  *
  */
 enum nl80211_iftype {
@@ -241,8 +238,8 @@ enum nl80211_iftype {
 	NL80211_IFTYPE_ADHOC,
 	NL80211_IFTYPE_STATION,
 	NL80211_IFTYPE_AP,
+	NL80211_IFTYPE_AP_VLAN,
 	NL80211_IFTYPE_WDS,
-	NL80211_IFTYPE_SECONDARY,
 	NL80211_IFTYPE_MONITOR,
 
 	/* keep last */

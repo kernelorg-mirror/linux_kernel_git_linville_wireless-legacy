@@ -483,15 +483,17 @@ int zd_mac_rx(struct ieee80211_hw *dev, const u8 *buffer, unsigned int length)
 	buffer += ZD_PLCP_HEADER_SIZE;
 
 	if (length == (10 /* IEEE80211_1ADDR_LEN */ + FCS_LEN) &&
-	    filter_ack(dev, (struct ieee80211_hdr *)buffer, &stats))
+	    filter_ack(dev, (struct ieee80211_hdr *)buffer, &stats) &&
+	    mac->mode != IEEE80211_IF_TYPE_MNTR)
 		return 0;
 
 	skb = dev_alloc_skb(sizeof(struct zd_rt_hdr) + length);
 	if (!skb)
 		return -ENOMEM;
-	if (mac->mode == IEEE80211_IF_TYPE_MNTR)
+	/* FIXME: reenable when mac80211 has support */
+	/*if (mac->mode == IEEE80211_IF_TYPE_MNTR)
 		fill_rt_header(skb_put(skb, sizeof(struct zd_rt_hdr)), mac,
-			       &stats, status);
+			       &stats, status);*/
 	memcpy(skb_put(skb, length), buffer, length);
 
 	ieee80211_rx_irqsafe(dev, skb, &stats);
@@ -508,11 +510,12 @@ static int zd_mac_add_interface(struct ieee80211_hw *dev,
 		return -1;
 
 	switch (conf->type) {
+	case IEEE80211_IF_TYPE_MNTR:
 	case IEEE80211_IF_TYPE_STA:
 		mac->mode = conf->type;
 		break;
 	default:
-		return -1;
+		return -EOPNOTSUPP;
 	}
 
 	mac->hwaddr = conf->mac_addr;

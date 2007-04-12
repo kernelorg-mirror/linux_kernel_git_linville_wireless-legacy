@@ -19,7 +19,3 @@ mac80211-objs := \
 	wme.o \
 	ieee80211_cfg.o \
 	$(mac80211-objs-y)
-
-ifeq ($(CONFIG_NET_SCHED),)
-  mac80211-objs += fifo_qdisc.o
-endif
