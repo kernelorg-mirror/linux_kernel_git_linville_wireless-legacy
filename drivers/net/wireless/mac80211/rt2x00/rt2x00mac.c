@@ -118,8 +118,8 @@ int rt2x00lib_reset(struct ieee80211_hw *hw)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
-	rt2x00dev->lib_ops->disable_radio(rt2x00dev);
-	return rt2x00dev->lib_ops->enable_radio(rt2x00dev);
+	rt2x00lib_disable_radio(rt2x00dev);
+	return rt2x00lib_enable_radio(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_reset);
 
@@ -172,7 +172,7 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 		/*
 		 * Enable radio.
 		 */
-		status = rt2x00dev->lib_ops->enable_radio(rt2x00dev);
+		status = rt2x00lib_enable_radio(rt2x00dev);
 		if (status)
 			return status;
 	}
@@ -238,7 +238,7 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	 */
 	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
 	    !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
-		rt2x00dev->lib_ops->disable_radio(rt2x00dev);
+		rt2x00lib_disable_radio(rt2x00dev);
 
 	/*
 	 * Check if we still have 1 non-monitor or a monitor
@@ -275,7 +275,7 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	 */
 	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
 		if (!conf->radio_enabled)
-			rt2x00dev->lib_ops->disable_radio(rt2x00dev);
+			rt2x00lib_disable_radio(rt2x00dev);
 		else {
 			rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 0);
 		}
@@ -297,7 +297,7 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
 		rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 1);
 	} else if (conf->radio_enabled)
-		return rt2x00dev->lib_ops->enable_radio(rt2x00dev);
+		return rt2x00lib_enable_radio(rt2x00dev);
 
 	return 0;
 }

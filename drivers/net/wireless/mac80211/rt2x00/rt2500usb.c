@@ -228,7 +228,7 @@ rf_write:
 	rt2x00_register_write(rt2x00dev, PHY_CSR10, reg);
 }
 
-#if defined(CONFIG_RT2X00_DEBUGFS) || defined(CONFIG_RT2X00_DEBUGFS_MODULE)
+#ifdef CONFIG_RT2X00_DEBUGFS
 #include "rt2x00debug.h"
 
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u16)) )
@@ -277,32 +277,33 @@ static struct rt2x00debug rt2500usb_rt2x00debug = {
 		.read		= rt2500usb_read_csr,
 		.write		= rt2500usb_write_csr,
 		.word_size	= sizeof(u16),
-		.length		= CSR_REG_SIZE,
+		.word_count	= CSR_REG_SIZE / sizeof(u16),
 	},
 	.reg_eeprom	= {
 		.read		= rt2500usb_read_eeprom,
 		.write		= rt2500usb_write_eeprom,
 		.word_size	= sizeof(u16),
-		.length		= EEPROM_SIZE,
+		.word_count	= EEPROM_SIZE / sizeof(u16),
 	},
 	.reg_bbp	= {
 		.read		= rt2500usb_read_bbp,
 		.write		= rt2500usb_write_bbp,
 		.word_size	= sizeof(u8),
-		.length		= BBP_SIZE,
+		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
 
 static void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
-	if (!rt2x00debug_register(&rt2500usb_rt2x00debug,
-		rt2x00dev->hw->wiphy, rt2x00dev))
+	rt2x00dev->debugfs_intf = rt2x00debug_register(
+		&rt2500usb_rt2x00debug, rt2x00dev->hw->wiphy, rt2x00dev);
+	if (!rt2x00dev->debugfs_intf)
 		ERROR("Failed to register debug handler.\n");
 }
 
 static void rt2500usb_close_debugfs(struct rt2x00_dev *rt2x00dev)
 {
-	rt2x00debug_deregister(&rt2x00dev->debugfs_data);
+	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
 }
 #else /* CONFIG_RT2X00_DEBUGFS */
 static inline void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev){}
@@ -1281,33 +1282,14 @@ static int rt2500usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 	unsigned int i;
 
 	/*
-	 * Don't enable the radio twice.
-	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
-		return 0;
-
-	/*
 	 * Initialize all registers.
 	 */
 	if (rt2500usb_init_rings(rt2x00dev) ||
 	    rt2500usb_init_registers(rt2x00dev) ||
 	    rt2500usb_init_bbp(rt2x00dev)) {
 		ERROR("Register initialization failed.\n");
-		goto exit_fail;
+		return -EIO;
 	}
-
-	/*
-	 * Determine channel change time.
-	 */
-	if (rt2x00lib_detect_channel_time(rt2x00dev))
-		goto exit_fail;
-
-	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
-
-	/*
-	 * Enable RX.
-	 */
-	rt2500usb_toggle_rx(rt2x00dev, 1);
 
 	ring = &rt2x00dev->ring[RING_RX];
 	for (i = 0; i < ring->stats.limit; i++) {
@@ -1320,13 +1302,7 @@ static int rt2500usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2500usb_enable_led(rt2x00dev);
 
-	ieee80211_start_queues(rt2x00dev->hw);
-
 	return 0;
-
-exit_fail:
-	rt2500usb_uninitialize(rt2x00dev);
-	return -EIO;
 }
 
 static void rt2500usb_disable_radio(struct rt2x00_dev *rt2x00dev)
@@ -1334,17 +1310,10 @@ static void rt2500usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 	struct data_ring *ring;
 	unsigned int i;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
-		return;
-
-	ieee80211_stop_queues(rt2x00dev->hw);
-
 	/*
 	 * Disable LED
 	 */
 	rt2500usb_disable_led(rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	rt2x00_register_write(rt2x00dev, MAC_CSR13, 0x2121);
 	rt2x00_register_write(rt2x00dev, MAC_CSR14, 0x2121);
@@ -1357,8 +1326,6 @@ static void rt2500usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Cancel RX and TX.
 	 */
-	rt2500usb_toggle_rx(rt2x00dev, 0);
-
 	rt2x00_vendor_request(rt2x00dev, USB_RX_CONTROL,
 		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0, REGISTER_TIMEOUT);
 
@@ -2545,12 +2512,13 @@ static void rt2500usb_disconnect(struct usb_interface *usb_intf)
 	/*
 	 * Uninitialize the 80211 stack data.
 	 */
-	ieee80211_unregister_hw(hw);
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+		ieee80211_unregister_hw(hw);
 
 	/*
 	 * Uninitialize and free the rt2500usb driver data.
 	 */
-	rt2500usb_disable_radio(rt2x00dev);
+	rt2x00lib_disable_radio(rt2x00dev);
 	rt2500usb_uninitialize(rt2x00dev);
 	rt2500usb_free_dev(rt2x00dev);
 
@@ -2579,7 +2547,7 @@ static int rt2500usb_suspend(struct usb_interface *usb_intf,
 	/*
 	 * Disable the radio.
 	 */
-	rt2500usb_disable_radio(rt2x00dev);
+	rt2x00lib_disable_radio(rt2x00dev);
 
 	/*
 	 * Set device mode to sleep for power management.
