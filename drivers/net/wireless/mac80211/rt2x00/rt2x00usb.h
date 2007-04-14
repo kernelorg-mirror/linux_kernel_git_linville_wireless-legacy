@@ -19,8 +19,8 @@
  */
 
 /*
-	Module: rt2x00
-	Abstract: rt2x00 global information.
+	Module: rt2x00usb
+	Abstract: Data structures for the rt2x00usb module.
 	Supported chipsets: rt2570 & rt2573.
  */
 
@@ -78,5 +78,12 @@
  */
 #undef BEACON_ENTRIES
 #define BEACON_ENTRIES 2
+
+/*
+ * Beacon handlers.
+ */
+int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
+	struct ieee80211_tx_control *control);
+void rt2x00usb_beacondone(struct urb *urb);
 
 #endif /* RT2X00USB_H */

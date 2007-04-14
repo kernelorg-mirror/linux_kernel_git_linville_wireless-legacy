@@ -19,8 +19,8 @@
  */
 
 /*
-	Module: rt2x00
-	Abstract: rt2x00 global information.
+	Module: rt2x00pci
+	Abstract: Data structures for the rt2x00pci module.
 	Supported chipsets: rt2400, rt2500, rt2561, rt2561s & rt2661.
  */
 
@@ -35,5 +35,12 @@
  */
 #define REGISTER_BUSY_COUNT	5
 #define REGISTER_BUSY_DELAY	100
+
+/*
+ * Beacon handlers.
+ */
+int rt2x00pci_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
+	struct ieee80211_tx_control *control);
+void rt2x00pci_beacondone(struct rt2x00_dev *rt2x00dev, const int queue);
 
 #endif /* RT2X00PCI_H */

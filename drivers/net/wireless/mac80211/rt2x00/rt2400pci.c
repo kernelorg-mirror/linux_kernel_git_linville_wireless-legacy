@@ -1486,26 +1486,20 @@ static void rt2400pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 	rt2x00_register_write(rt2x00dev, TXCSR0, reg);
 }
 
+void rt2400pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
+{
+	u32 reg;
+
+	rt2x00_register_read(rt2x00dev, CSR14, &reg);
+	if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
+		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
+		rt2x00_register_write(rt2x00dev, CSR14, reg);
+	}
+}
+
 /*
  * Interrupt functions.
  */
-static void rt2400pci_beacondone(struct rt2x00_dev *rt2x00dev)
-{
-	struct data_ring *ring = &rt2x00dev->ring[RING_BEACON];
-	struct data_entry *entry = rt2x00_get_data_entry(ring);
-	struct sk_buff *skb;
-
-	skb = ieee80211_beacon_get(rt2x00dev->hw,
-		rt2x00dev->interface.id, &entry->tx_status.control);
-	if (!skb)
-		return;
-
-	rt2x00dev->hw_ops->beacon_update(rt2x00dev->hw, skb,
-		&entry->tx_status.control);
-
-	dev_kfree_skb_any(skb);
-}
-
 static void rt2400pci_rxdone(struct work_struct *work)
 {
 	struct data_ring *ring =
@@ -1660,7 +1654,7 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 	 * 1 - Beacon timer expired interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TBCN_EXPIRE))
-		rt2400pci_beacondone(rt2x00dev);
+		rt2x00pci_beacondone(rt2x00dev, RING_BEACON);
 
 	/*
 	 * 2 - Rx ring done interrupt.
@@ -1780,41 +1774,6 @@ static void rt2400pci_reset_tsf(struct ieee80211_hw *hw)
 	rt2x00_register_write(rt2x00dev, CSR17, 0);
 }
 
-static int rt2400pci_beacon_update(struct ieee80211_hw *hw,
-	struct sk_buff *skb, struct ieee80211_tx_control *control)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	struct data_entry *entry;
-	u32 reg;
-
-	entry = rt2x00_get_data_entry(&rt2x00dev->ring[RING_BEACON]);
-
-	/*
-	 * Just in case the ieee80211 doesn't set this,
-	 * but we need this queue set for the descriptor
-	 * initialization.
-	 */
-	control->queue = IEEE80211_TX_QUEUE_BEACON;
-
-	/*
-	 * Update the beacon entry.
-	 */
-	memcpy(entry->data_addr, skb->data, skb->len);
-	rt2400pci_write_tx_desc(rt2x00dev, entry->priv,
-		(struct ieee80211_hdr *)skb->data, skb->len, control);
-
-	/*
-	 * Enable beacon generation.
-	 */
-	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
-		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
-		rt2x00_register_write(rt2x00dev, CSR14, reg);
-	}
-
-	return 0;
-}
-
 static int rt2400pci_tx_last_beacon(struct ieee80211_hw *hw)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
@@ -1839,7 +1798,7 @@ static const struct ieee80211_ops rt2400pci_mac80211_ops = {
 	.get_tx_stats		= rt2x00lib_get_tx_stats,
 	.get_tsf		= rt2400pci_get_tsf,
 	.reset_tsf		= rt2400pci_reset_tsf,
-	.beacon_update		= rt2400pci_beacon_update,
+	.beacon_update		= rt2x00pci_beacon_update,
 	.tx_last_beacon		= rt2400pci_tx_last_beacon,
 };
 
@@ -1849,8 +1808,10 @@ static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
 	.enable_radio		= rt2400pci_enable_radio,
 	.disable_radio		= rt2400pci_disable_radio,
 	.toggle_rx		= rt2400pci_toggle_rx,
+	.write_tx_desc		= rt2400pci_write_tx_desc,
 	.write_tx_data		= rt2400pci_write_tx_data,
 	.kick_tx_queue		= rt2400pci_kick_tx_queue,
+	.kick_beacon_gen	= rt2400pci_kick_beacon_gen,
 	.config_type		= rt2400pci_config_type,
 	.config_phymode		= rt2400pci_config_phymode,
 	.config_channel		= rt2400pci_config_channel,

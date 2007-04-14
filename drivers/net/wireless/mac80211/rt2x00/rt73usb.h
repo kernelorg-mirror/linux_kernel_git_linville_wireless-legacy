@@ -932,7 +932,6 @@ static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
 /*
  * Interrupt functions.
  */
-static void rt73usb_interrupt_beacondone(struct urb *urb);
 static void rt73usb_interrupt_rxdone(struct urb *urb);
 static void rt73usb_interrupt_txdone(struct urb *urb);
 

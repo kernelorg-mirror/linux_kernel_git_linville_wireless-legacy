@@ -733,7 +733,6 @@ static void rt2500usb_disable_led(struct rt2x00_dev *rt2x00dev);
 /*
  * Interrupt functions.
  */
-static void rt2500usb_interrupt_beacondone(struct urb *urb);
 static void rt2500usb_interrupt_rxdone(struct urb *urb);
 static void rt2500usb_interrupt_txdone(struct urb *urb);
 
