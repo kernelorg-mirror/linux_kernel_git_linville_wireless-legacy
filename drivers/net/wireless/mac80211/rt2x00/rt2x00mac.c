@@ -25,6 +25,11 @@
 	rt2561, rt2561s, rt2661 & rt2573.
  */
 
+/*
+ * Set enviroment defines for rt2x00.h
+ */
+#define DRV_NAME "rt2x00lib"
+
 #include <linux/netdevice.h>
 
 #include "rt2x00.h"

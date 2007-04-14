@@ -24,6 +24,15 @@
 	Supported chipsets: rt2570 & rt2573.
  */
 
+/*
+ * Set enviroment defines for rt2x00.h
+ */
+#define DRV_NAME "rt2x00usb"
+
+#include <linux/kernel.h>
+#include <linux/module.h>
+#include <linux/version.h>
+#include <linux/init.h>
 #include <linux/usb.h>
 
 #include "rt2x00.h"
@@ -147,3 +156,28 @@ void rt2x00usb_beacondone(struct urb *urb)
 	}
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_beacondone);
+
+/*
+ * rt2x00usb module information.
+ */
+static char version[] =
+	DRV_NAME " - " DRV_VERSION " (" DRV_RELDATE ") by " DRV_PROJECT;
+
+MODULE_AUTHOR(DRV_PROJECT);
+MODULE_VERSION(DRV_VERSION);
+MODULE_DESCRIPTION("rt2x00 library");
+MODULE_LICENSE("GPL");
+
+static int __init rt2x00usb_init(void)
+{
+	printk(KERN_INFO "Loading module: %s.\n", version);
+	return 0;
+}
+
+static void __exit rt2x00usb_exit(void)
+{
+	printk(KERN_INFO "Unloading module: %s.\n", version);
+}
+
+module_init(rt2x00usb_init);
+module_exit(rt2x00usb_exit);
