@@ -915,9 +915,4 @@ static void rt2400pci_disable_led(struct rt2x00_dev *rt2x00dev);
 static void rt2400pci_activity_led(struct rt2x00_dev *rt2x00dev,
 	char activity);
 
-/*
- * Interrupt functions.
- */
-static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance);
-
 #endif /* RT2400PCI_H */

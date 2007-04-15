@@ -1345,9 +1345,4 @@ static void rt61pci_enable_led(struct rt2x00_dev *rt2x00dev);
 static void rt61pci_disable_led(struct rt2x00_dev *rt2x00dev);
 static void rt61pci_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
 
-/*
- * Interrupt functions.
- */
-static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance);
-
 #endif /* RT61PCI_H */

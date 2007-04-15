@@ -786,98 +786,6 @@ static int rt2400pci_set_state(struct rt2x00_dev *rt2x00dev,
 /*
  * Initialization functions.
  */
-static int rt2400pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, const u16 max_entries,
-	const u16 data_size, const u16 desc_size)
-{
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-	unsigned int i;
-
-	ring->stats.limit = max_entries;
-	ring->data_size = data_size;
-	ring->desc_size = desc_size;
-
-	/*
-	 * Allocate all ring entries.
-	 */
-	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
-		GFP_KERNEL);
-	if (!ring->entry)
-		return -ENOMEM;
-
-	/*
-	 * Allocate DMA memory for descriptor and buffer.
-	 */
-	ring->data_addr = pci_alloc_consistent(rt2x00dev_pci(rt2x00dev),
-		rt2x00_get_ring_size(ring), &ring->data_dma);
-	if (!ring->data_addr) {
-		kfree(ring->entry);
-		return -ENOMEM;
-	}
-
-	/*
-	 * Initialize all ring entries to contain valid
-	 * addresses.
-	 */
-	for (i = 0; i < ring->stats.limit; i++) {
-		ring->entry[i].flags = 0;
-		ring->entry[i].ring = ring;
-		ring->entry[i].skb = NULL;
-		ring->entry[i].priv = ring->data_addr
-			+ (i * ring->desc_size);
-		ring->entry[i].data_addr = ring->data_addr
-			+ (ring->stats.limit * ring->desc_size)
-			+ (i * ring->data_size);
-		ring->entry[i].data_dma = ring->data_dma
-			+ (ring->stats.limit * ring->desc_size)
-			+ (i * ring->data_size);
-	}
-
-	return 0;
-}
-
-static void rt2400pci_free_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
-{
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-
-	if (ring->data_addr)
-		pci_free_consistent(rt2x00dev_pci(rt2x00dev),
-			rt2x00_get_ring_size(ring),
-			ring->data_addr, ring->data_dma);
-	ring->data_addr = NULL;
-
-	kfree(ring->entry);
-	ring->entry = NULL;
-}
-
-static int rt2400pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
-{
-	if (rt2400pci_alloc_dma_ring(rt2x00dev, RING_RX,
-		RX_ENTRIES, DATA_FRAME_SIZE, RXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_TX,
-		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_ATIM,
-		ATIM_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_PRIO,
-		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_BEACON,
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE)) {
-		return -ENOMEM;
-	}
-
-	return 0;
-}
-
-static void rt2400pci_free_rings(struct rt2x00_dev *rt2x00dev)
-{
-	rt2400pci_free_ring(rt2x00dev, RING_RX);
-	rt2400pci_free_ring(rt2x00dev, RING_TX);
-	rt2400pci_free_ring(rt2x00dev, RING_ATIM);
-	rt2400pci_free_ring(rt2x00dev, RING_PRIO);
-	rt2400pci_free_ring(rt2x00dev, RING_BEACON);
-}
-
 static void rt2400pci_init_rxring(struct rt2x00_dev *rt2x00dev,
 	enum ring_index ring_type)
 {
@@ -1137,78 +1045,6 @@ continue_csr_init:
 	DEBUG("...End initialization from EEPROM.\n");
 
 	return 0;
-}
-
-/*
- * Device initialization functions.
- */
-static int rt2400pci_initialize(struct rt2x00_dev *rt2x00dev)
-{
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		return 0;
-
-	/*
-	 * Allocate all data rings.
-	 */
-	if (rt2400pci_allocate_dma_rings(rt2x00dev)) {
-		ERROR("DMA allocation failed.\n");
-		goto exit_fail;
-	}
-
-	/*
-	 * Reset the channel_change_time value
-	 * to make sure it will be correctly initialized
-	 * after the radio has been enabled.
-	 */
-	rt2x00dev->hw->channel_change_time = 0;
-
-	/*
-	 * Register interrupt handler.
-	 */
-	if (request_irq(rt2x00dev_pci(rt2x00dev)->irq, rt2400pci_interrupt,
-		IRQF_SHARED, DRV_NAME, rt2x00dev)) {
-		ERROR("IRQ %d allocation failed.\n",
-			rt2x00dev_pci(rt2x00dev)->irq);
-		goto exit_fail;
-	}
-
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
-
-	return 0;
-
-exit_fail:
-	rt2400pci_free_rings(rt2x00dev);
-
-	return -EIO;
-}
-
-static void rt2400pci_uninitialize(struct rt2x00_dev *rt2x00dev)
-{
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		return;
-
-	/*
-	 * Cancel scanning.
-	 */
-	if (rt2x00dev->scan)
-		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_CANCELLED);
-
-	/*
-	 * Flush out all pending work.
-	 */
-	flush_workqueue(rt2x00dev->workqueue);
-
-	/*
-	 * Free DMA rings.
-	 */
-	rt2400pci_free_rings(rt2x00dev);
-
-	/*
-	 * Free irq line.
-	 */
-	free_irq(rt2x00dev_pci(rt2x00dev)->irq, rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_INITIALIZED);
 }
 
 /*
@@ -1778,8 +1614,9 @@ static const struct ieee80211_ops rt2400pci_mac80211_ops = {
 };
 
 static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
-	.initialize		= rt2400pci_initialize,
-	.uninitialize		= rt2400pci_uninitialize,
+	.irq_handler		= rt2400pci_interrupt,
+	.initialize		= rt2x00pci_initialize,
+	.uninitialize		= rt2x00pci_uninitialize,
 	.enable_radio		= rt2400pci_enable_radio,
 	.disable_radio		= rt2400pci_disable_radio,
 	.toggle_rx		= rt2400pci_toggle_rx,
@@ -1890,6 +1727,9 @@ static int rt2400pci_alloc_rings(struct rt2x00_dev *rt2x00dev)
 		rt2x00dev->ring[i].tx_params.cw_min = 5;
 		rt2x00dev->ring[i].tx_params.cw_max = 10;
 	}
+
+	rt2x00dev->rxd_size = RXD_DESC_SIZE;
+	rt2x00dev->txd_size = TXD_DESC_SIZE;
 
 	return 0;
 }
@@ -2359,7 +2199,7 @@ static void rt2400pci_remove(struct pci_dev *pci_dev)
 	 * Uninitialize and free the rt2400pci driver data.
 	 */
 	rt2x00lib_disable_radio(rt2x00dev);
-	rt2400pci_uninitialize(rt2x00dev);
+	rt2x00pci_uninitialize(rt2x00dev);
 	rt2400pci_free_dev(rt2x00dev);
 
 	/*
@@ -2399,7 +2239,7 @@ static int rt2400pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	/*
 	 * Uninitialize device and hardware.
 	 */
-	rt2400pci_uninitialize(rt2x00dev);
+	rt2x00pci_uninitialize(rt2x00dev);
 	rt2400pci_free_dev(rt2x00dev);
 
 	/*

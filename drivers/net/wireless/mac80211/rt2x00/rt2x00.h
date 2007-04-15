@@ -697,6 +697,11 @@ static inline void rt2x00_signal_scan(struct scanning *scan, short status)
  */
 struct rt2x00lib_ops {
 	/*
+	 * Interrupt handlers.
+	 */
+	irq_handler_t irq_handler;
+
+	/*
 	 * Device initialization/deinitialization handlers.
 	 */
 	int (*initialize)(struct rt2x00_dev *rt2x00dev);
@@ -897,6 +902,12 @@ struct rt2x00_dev {
 	 * after that the beacon and RX ring follow.
 	 */
 	struct data_ring *ring;
+
+	/*
+	 * Descriptor size for each ring type.
+	 */
+	unsigned int rxd_size;
+	unsigned int txd_size;
 };
 
 static inline struct data_ring* rt2x00_get_ring(

@@ -1182,9 +1182,4 @@ static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev);
 static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev,
 	char activity);
 
-/*
- * Interrupt functions.
- */
-static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance);
-
 #endif /* RT2500PCI_H */
