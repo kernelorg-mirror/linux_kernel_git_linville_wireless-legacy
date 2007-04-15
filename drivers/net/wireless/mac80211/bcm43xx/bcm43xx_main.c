@@ -115,11 +115,11 @@ MODULE_DEVICE_TABLE(ssb, bcm43xx_ssb_tbl);
  * data in there. This data is the same for all devices, so we don't
  * get concurrency issues */
 #define RATETAB_ENT(_rateid, _flags) \
-	{						\
-		.rate	= (((_rateid) * 10) / 2),	\
-		.val	= (_rateid),			\
-		.val2	= (_rateid),			\
-		.flags	= (_flags),			\
+	{							\
+		.rate	= BCM43xx_RATE_TO_BASE100KBPS(_rateid),	\
+		.val	= (_rateid),				\
+		.val2	= (_rateid),				\
+		.flags	= (_flags),				\
 	}
 static struct ieee80211_rate __bcm43xx_ratetable[] = {
 	RATETAB_ENT(BCM43xx_CCK_RATE_1MB, IEEE80211_RATE_CCK),
