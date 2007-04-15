@@ -397,9 +397,10 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 }
 
 static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
-	int rf2, int channel, int freq, int txpower)
+	int value, int channel, int freq, int txpower)
 {
 	u32 rf1 = rt2x00dev->rf1;
+	u32 rf2 = value;
 	u32 rf3 = rt2x00dev->rf3;
 
 	/*

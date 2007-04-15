@@ -726,7 +726,7 @@ struct rt2x00lib_ops {
 	 */
 	void (*config_type)(struct rt2x00_dev *rt2x00dev, int type);
 	void (*config_phymode)(struct rt2x00_dev *rt2x00dev, const int phy);
-	void (*config_channel)(struct rt2x00_dev *rt2x00dev, const int rf2,
+	void (*config_channel)(struct rt2x00_dev *rt2x00dev, const int value,
 		const int channel, const int freq, const int txpower);
 	void (*config_mac_addr)(struct rt2x00_dev *rt2x00dev, u8 *mac);
 	void (*config_bssid)(struct rt2x00_dev *rt2x00dev, u8 *bssid);

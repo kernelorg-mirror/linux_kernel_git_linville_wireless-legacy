@@ -443,9 +443,10 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 }
 
 static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
-	int rf2, int channel, int freq, int txpower)
+	int value, int channel, int freq, int txpower)
 {
 	u32 rf1 = rt2x00dev->rf1;
+	u32 rf2 = value;
 	u32 rf3 = rt2x00dev->rf3;
 	u32 rf4 = rt2x00dev->rf4;
 
@@ -459,6 +460,9 @@ static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
 		txpower = rt2x00dev->tx_power;
 	else
 		txpower = TXPOWER_TO_DEV(txpower);
+
+	if (rt2x00_rf(&rt2x00dev->chip, RF2525))
+		rf2 |= 0x00080000;
 
 	if ((rt2x00_rf(&rt2x00dev->chip, RF2523) ||
 	     rt2x00_rf(&rt2x00dev->chip, RF2524) ||
@@ -1920,7 +1924,6 @@ static void rt2500usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 	struct ieee80211_channel *channels)
 {
 	unsigned int i;
-	u32 rf2_base;
 	u16 eeprom;
 	static const struct {
 		unsigned int chip;
@@ -1973,10 +1976,6 @@ static void rt2500usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Set device specific value.
 	 */
-	rf2_base = 0;
-	if (rt2x00_rf(&rt2x00dev->chip, RF2525))
-		rf2_base = 0x00080000;
-
 	if (rt2x00_rf(&rt2x00dev->chip, RF2522)) {
 		static const u32 vals[] = {
 			0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016,
@@ -1998,7 +1997,7 @@ static void rt2500usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		};
 
 		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = vals[i] | rf2_base;
+			channels[i].val = vals[i];
 	} else if (rt2x00_rf(&rt2x00dev->chip, RF2525E)) {
 		static const u32 vals[] = {
 			0x0000089a, 0x0000089e, 0x0000089e, 0x000008a2,

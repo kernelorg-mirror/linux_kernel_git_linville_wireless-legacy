@@ -421,10 +421,11 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 }
 
 static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
-	int rf2, int channel, int freq, int txpower)
+	int value, int channel, int freq, int txpower)
 {
 	u8 reg = 0;
 	u32 rf1 = 0;
+	u32 rf2 = value;
 	u32 rf3 = 0;
 	u32 rf4 = 0;
 
