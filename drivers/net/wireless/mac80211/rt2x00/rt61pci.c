@@ -2280,324 +2280,56 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt61pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
-{
-	u8 *addr;
-
-	/*
-	 * Get the pointer to the MAC address in the EEPROM.
-	 */
-	addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
-
-	/*
-	 * Check if a valid MAC address is present.
-	 */
-	if (!is_valid_ether_addr(addr)) {
-		ERROR("Invalid MAC address: " MAC_FMT ".\n", MAC_ARG(addr));
-		return -EINVAL;
-	}
-
-	/*
-	 * Write MAC address to register.
-	 */
-	rt61pci_config_mac_addr(rt2x00dev, addr);
-
-	/*
-	 * Copy MAC address to the hw structure.
-	 */
-	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, addr);
-
-	return 0;
-}
-
-static void rt61pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_channel *channels)
-{
-	unsigned int i;
-	u16 eeprom;
-
-	/*
-	 * Channel initialization.
-	 * First we set the basic variables.
-	 */
-	for (i = 0; i < 13; i++) {
-		channels[i].chan = i + 1;
-		channels[i].freq = 2407 + ((i + 1) * 5);
-		channels[i].flag = IEEE80211_CHAN_W_IBSS |
-			IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-		channels[i].antenna_max = 0xff;
-	}
-
-	channels[13].chan = 14;
-	channels[13].freq = 2484;
-	channels[13].flag = IEEE80211_CHAN_W_IBSS |
-		IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-	channels[13].antenna_max = 0xff;
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-		for (i = 14; i < 38; i++) {
-			if (i < 22)
-				channels[i].chan = 36;
-			else if (i < 33)
-				channels[i].chan = 100;
-			else
-				channels[i].chan = 149;
-			channels[i].chan += ((i - 14) * 4);
-			channels[i].freq = ((i - 13) + 1000) * 5;
-			channels[i].flag = IEEE80211_CHAN_W_IBSS |
-				IEEE80211_CHAN_W_ACTIVE_SCAN |
-				IEEE80211_CHAN_W_SCAN;
-			channels[i].antenna_max = 0xff;
-		}
-	}
-
-	/*
-	 * Set device specific value.
-	 */
-	if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE)) {
-		static const u32 vals[] = {
-			0x00004786, 0x00004786, 0x0000478a, 0x0000478a,
-			0x0000478e, 0x0000478e, 0x00004792, 0x00004792,
-			0x00004796, 0x00004796, 0x0000479a, 0x0000479a,
-			0x0000479e, 0x000047a2
-		};
-
-		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = vals[i];
-
-		if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-		    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-			static const u32 vals_a[] = {
-				0x0000499a, 0x000049a2, 0x000049a6, 0x000049aa,
-				0x000049ae, 0x000049b2, 0x000049ba, 0x000049be,
-				0x00004a2a, 0x00004a2e, 0x00004a32, 0x00004a36,
-				0x00004a3a, 0x00004a82, 0x00004a86, 0x00004a8a,
-				0x00004a8e, 0x00004a92, 0x00004a9a, 0x00004aa2,
-				0x00004aa6, 0x00004aae, 0x00004ab2, 0x00004ab6
-			};
-
-			struct ieee80211_channel *chan = channels + 14;
-
-			for (i = 0; i < ARRAY_SIZE(vals_a); i++)
-				(chan++)->val = vals_a[i];
-		}
-	} else {
-		static const u32 vals[] = {
-			0x00004786, 0x00004786, 0x0000478a, 0x0000478a,
-			0x0000478e, 0x0000478e, 0x00004792, 0x00004792,
-			0x00004796, 0x00004796, 0x0000479a, 0x0000479a,
-			0x0000479e, 0x000047a2
-		};
-
-		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = vals[i];
-
-		if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-		    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-			static const u32 vals_a[] = {
-				0x0004481a, 0x00044682, 0x00044686, 0x0004468e,
-				0x00044692, 0x0004469a, 0x000446a2, 0x000446a6,
-				0x0004489a, 0x000448a2, 0x000448aa, 0x000448b2,
-				0x000448ba, 0x00044702, 0x00044706, 0x0004470e,
-				0x00044712, 0x0004471a, 0x00044722, 0x0004472e,
-				0x00044736, 0x0004490a, 0x00044912, 0x0004491a
-			};
-
-			struct ieee80211_channel *chan = channels + 14;
-
-			for (i = 0; i < ARRAY_SIZE(vals_a); i++)
-				(chan++)->val = vals_a[i];
-		}
-	}
-
-	/*
-	 * Set TX power, each EEPROM TXpower entry
-	 * contains the TXpower value for 2 channels.
-	 */
-	for (i = 0; i < EEPROM_TXPOWER_G_SIZE; i++) {
-		rt2x00_eeprom_read(rt2x00dev,
-			EEPROM_TXPOWER_G_START + i, &eeprom);
-
-		channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_1));
-
-		channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_2));
-	}
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-		for (i = 0; i < EEPROM_TXPOWER_A_SIZE; i++) {
-			rt2x00_eeprom_read(rt2x00dev,
-				EEPROM_TXPOWER_A_START + i, &eeprom);
-
-			channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
-				rt2x00_get_field16(eeprom,
-					EEPROM_TXPOWER_A_1));
-
-			channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
-				rt2x00_get_field16(eeprom,
-					EEPROM_TXPOWER_A_2));
-		}
-	}
-}
-
-static void rt61pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_rate *rates)
-{
-	/*
-	 * Rates initialization.
-	 */
-	device_rate_entry(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
-	device_rate_entry(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
-}
-
-static int rt61pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
-{
-	struct ieee80211_channel *channels;
-	struct ieee80211_rate *rates;
-	int status = -ENOMEM;
-	int num_modes;
-	int num_channels;
-
-	/*
-	 * RF2527 and RF2529 only supports 802.11b & 802.11g,
-	 * so we should allocate 14 OFDM channels, 4 CCK rates
-	 * and 8 OFDM rates.
-	 * RF5225 and RF5325 also supports 802.11a, so allocate an
-	 * additional 24 5.2GHz channels.
-	 */
-	num_modes = 2;
-	num_channels = 14;
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-		num_modes = 3;
-		num_channels = 38;
-	}
-
-	rt2x00dev->hwmodes =
-		kzalloc(sizeof(struct ieee80211_hw_mode) * num_modes,
-			GFP_KERNEL);
-	if (!rt2x00dev->hwmodes)
-		goto exit;
-
-	channels = kzalloc(sizeof(struct ieee80211_channel) * num_channels,
-		GFP_KERNEL);
-	if (!channels)
-		goto exit_free_modes;
-
-	rates = kzalloc(sizeof(struct ieee80211_rate) * 12, GFP_KERNEL);
-	if (!rates)
-		goto exit_free_channels;
-
-	/*
-	 * Initialize channels and rate arrays.
-	 */
-	rt61pci_init_hw_channels(rt2x00dev, channels);
-	rt61pci_init_hw_rates(rt2x00dev, rates);
-
-	/*
-	 * Initialize 802.11b
-	 * Rates: CCK.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_B].mode = MODE_IEEE80211B;
-	rt2x00dev->hwmodes[HWMODE_B].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_B].num_rates = 4;
-	rt2x00dev->hwmodes[HWMODE_B].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_B].rates = rates;
-
-	/*
-	 * Initialize 802.11g
-	 * Rates: CCK, OFDM.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_G].mode = MODE_IEEE80211G;
-	rt2x00dev->hwmodes[HWMODE_G].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_G].num_rates = 12;
-	rt2x00dev->hwmodes[HWMODE_G].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_G].rates = rates;
-
-	/*
-	 * Initialize 802.11a
-	 * Rates: OFDM.
-	 * Channels: OFDM, UNII, HiperLAN2.
-	 */
-	if (num_channels == 3) {
-		rt2x00dev->hwmodes[HWMODE_A].mode = MODE_IEEE80211A;
-		rt2x00dev->hwmodes[HWMODE_A].num_channels = 24;
-		rt2x00dev->hwmodes[HWMODE_A].num_rates = 8;
-		rt2x00dev->hwmodes[HWMODE_A].channels = &channels[14];
-		rt2x00dev->hwmodes[HWMODE_A].rates = &rates[4];
-	}
-
-	/*
-	 * Register the working modes.
-	 */
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_G]);
-	if (status)
-		goto exit_free_rates;
-
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_B]);
-	if (status)
-		goto exit_free_rates;
-
-	if (num_modes == 3) {
-		status = ieee80211_register_hwmode(rt2x00dev->hw,
-			&rt2x00dev->hwmodes[HWMODE_A]);
-		if (status)
-			goto exit_free_rates;
-	}
-
-	return 0;
-
-exit_free_rates:
-	kfree(rates);
-
-exit_free_channels:
-	kfree(channels);
-
-exit_free_modes:
-	kfree(rt2x00dev->hwmodes);
-	rt2x00dev->hwmodes = NULL;
-
-exit:
-	ERROR("ieee80211 modes allocation failed.\n");
-	return status;
-}
-
 static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	int status;
+	struct hw_mode_spec spec;
+	u8 *txpower;
+	char *mac_addr;
+	unsigned int i;
+
+	/*
+	 * RF value list for RF5225, RF5325, RF2527 & RF2529
+	 * Supports: 2.4 GHz
+	 */
+	static const u32 vals_bg[] = {
+		0x00004786, 0x00004786, 0x0000478a, 0x0000478a, 0x0000478e,
+		0x0000478e, 0x00004792, 0x00004792, 0x00004796, 0x00004796,
+		0x0000479a, 0x0000479a, 0x0000479e, 0x000047a2
+	};
+	
+	/*
+	 * RF value list for RF5225 & RF5325 (supplement to vals_bg)
+	 * Supports: 5.2 GHz, rf_sequence disabled
+	 */
+	static const u32 vals_a_1[] = {
+		0x0000499a, 0x000049a2, 0x000049a6, 0x000049aa, 0x000049ae,
+		0x000049b2, 0x000049ba, 0x000049be, 0x00004a2a, 0x00004a2e,
+		0x00004a32, 0x00004a36, 0x00004a3a, 0x00004a82, 0x00004a86,
+		0x00004a8a, 0x00004a8e, 0x00004a92, 0x00004a9a, 0x00004aa2,
+		0x00004aa6, 0x00004aae, 0x00004ab2, 0x00004ab6
+	};
+	
+	/*
+	 * RF value list for RF5225 & RF5325 (supplement to vals_bg)
+	 * Supports: 5.2 GHz, rf_sequence enabled
+	 */
+	static const u32 vals_a_2[] = {
+		0x0004481a, 0x00044682, 0x00044686, 0x0004468e, 0x00044692,
+		0x0004469a, 0x000446a2, 0x000446a6, 0x0004489a, 0x000448a2,
+		0x000448aa, 0x000448b2, 0x000448ba, 0x00044702, 0x00044706,
+		0x0004470e, 0x00044712, 0x0004471a, 0x00044722, 0x0004472e,
+		0x00044736, 0x0004490a, 0x00044912, 0x0004491a
+	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return 0;
 
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
-
-	/*
-	 * Read MAC address from EEPROM.
-	 */
-	status = rt61pci_init_hw_mac(rt2x00dev);
-	if (status)
-		return status;
+	mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
 
 	/*
 	 * Initialize all hw fields.
 	 */
+	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
 	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
 		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
 		IEEE80211_HW_WEP_INCLUDE_IV |
@@ -2609,18 +2341,42 @@ static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 	rt2x00dev->hw->queues = RING_NUM_TX;
 
-	if (ieee80211_register_hw(rt2x00dev->hw))
-		return -EIO;
+	/*
+	 * Convert tx_power array in eeprom.
+	 */
+	txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_G_START);
+	for (i = 0; i < 14; i++)
+		txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
-	status = rt61pci_init_hw_modes(rt2x00dev);
-	if (status) {
-		ieee80211_unregister_hw(rt2x00dev->hw);
-		return status;
+	/*
+	 * Initialize hw_mode information.
+	 */
+	spec.num_modes = 2;
+	spec.num_rates = 12;
+	spec.num_channels = 14;
+	spec.tx_power_a = NULL;
+	spec.tx_power_bg = txpower;
+	spec.tx_power_default = DEFAULT_TXPOWER;
+	spec.chan_val_a = NULL;
+	spec.chan_val_bg = vals_bg;
+
+	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
+	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
+		spec.num_modes = 3;
+		spec.num_channels += 24;
+
+		txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_A_START);
+		for (i = 0; i < 14; i++)
+			txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
+
+		spec.tx_power_a = txpower;
+		if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE))
+			spec.chan_val_a = vals_a_1;
+		else
+			spec.chan_val_a = vals_a_2;
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
-
-	return 0;
+	return rt2x00lib_init_hw(rt2x00dev, mac_addr, &spec);
 }
 
 static void rt61pci_load_firmware(const struct firmware *fw, void *context)
@@ -2780,12 +2536,7 @@ static void rt61pci_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	if (likely(rt2x00dev->hwmodes)) {
-		kfree(rt2x00dev->hwmodes->channels);
-		kfree(rt2x00dev->hwmodes->rates);
-		kfree(rt2x00dev->hwmodes);
-		rt2x00dev->hwmodes = NULL;
-	}
+	rt2x00lib_deinit_hw(rt2x00dev);
 }
 
 static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
@@ -2938,12 +2689,6 @@ static void rt61pci_remove(struct pci_dev *pci_dev)
 {
 	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	/*
-	 * Uninitialize the 80211 stack data.
-	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		ieee80211_unregister_hw(hw);
 
 	/*
 	 * Uninitialize and free the rt61pci driver data.

@@ -1026,25 +1026,6 @@ static inline void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
 	(int)( ((__value) & DEV_##__mask.bit_mask) >> DEV_##__mask.bit_offset )
 
 /*
- * Initialize a ieee80211_entry by filling in all fields and correctly
- * construct the device specific val and val2 fields.
- */
-static inline void device_rate_entry(struct ieee80211_rate *entry,
-	int rate, int mask, int plcp, int flags)
-{
-	entry->rate = rate;
-	entry->val = DEVICE_SET_RATE_FIELD(rate, RATE) |
-		DEVICE_SET_RATE_FIELD(mask, RATEMASK) |
-		DEVICE_SET_RATE_FIELD(plcp, PLCP);
-	entry->flags = flags;
-	entry->val2 = entry->val |
-		DEVICE_SET_RATE_FIELD(entry->flags & IEEE80211_RATE_PREAMBLE2,
-				      PREAMBLE);
-	entry->min_rssi_ack = 0;
-	entry->min_rssi_ack_delta = 0;
-}
-
-/*
  * Duration calculations
  * The rate variable passed is: 100kbs.
  * To convert from bytes to bits we multiply size with 8,

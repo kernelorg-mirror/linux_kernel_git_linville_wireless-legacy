@@ -1787,190 +1787,32 @@ static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt2400pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
-{
-	u8 *addr;
-
-	/*
-	 * Get the pointer to the MAC address in the EEPROM.
-	 */
-	addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
-
-	/*
-	 * Check if a valid MAC address is present.
-	 */
-	if (!is_valid_ether_addr(addr)) {
-		ERROR("Invalid MAC address: " MAC_FMT ".\n", MAC_ARG(addr));
-		return -EINVAL;
-	}
-
-	/*
-	 * Write MAC address to register.
-	 */
-	rt2400pci_config_mac_addr(rt2x00dev, addr);
-
-	/*
-	 * Copy MAC address to the hw structure.
-	 */
-	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, addr);
-
-	return 0;
-}
-
-static void rt2400pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_channel *channels)
-{
-	unsigned int i;
-	u16 eeprom;
-	static const u32 vals[] = {
-		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016,
-		0x000c202a, 0x000c203e, 0x000c2052, 0x000c2066,
-		0x000c207a, 0x000c208e, 0x000c20a2, 0x000c20b6,
-		0x000c20ca, 0x000c20fa
-	};
-
-	/*
-	 * Channel initialization.
-	 * First we set the basic variables.
-	 */
-	for (i = 0; i < 13; i++) {
-		channels[i].chan = i + 1;
-		channels[i].freq = 2407 + ((i + 1) * 5);
-		channels[i].flag = IEEE80211_CHAN_W_IBSS |
-			IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-		channels[i].val = vals[i];
-		channels[i].antenna_max = 0xff;
-	}
-
-	channels[13].chan = 14;
-	channels[13].freq = 2484;
-	channels[13].flag = IEEE80211_CHAN_W_IBSS |
-		IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-	channels[13].val = vals[13];
-	channels[13].antenna_max = 0xff;
-
-	/*
-	 * Set TX power, each EEPROM TXpower entry
-	 * contains the TXpower value for 2 channels.
-	 */
-	for (i = 0; i < EEPROM_TXPOWER_SIZE; i++) {
-		rt2x00_eeprom_read(rt2x00dev,
-			EEPROM_TXPOWER_START + i, &eeprom);
-
-		channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_1));
-
-		channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_2));
-	}
-
-	/*
-	 * Set device specific, but channel independent RF values.
-	 */
-	rt2x00dev->rf1 = 0x00022058;
-	if (rt2x00_rf(&rt2x00dev->chip, RF2420))
-		rt2x00dev->rf3 = 0x00000111;
-	else
-		rt2x00dev->rf3 = 0x00000101;
-}
-
-static void rt2400pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_rate *rates)
-{
-	/*
-	 * Rates initialization.
-	 */
-	device_rate_entry(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
-	device_rate_entry(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
-}
-
-static int rt2400pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
-{
-	struct ieee80211_channel *channels;
-	struct ieee80211_rate *rates;
-	int status = -ENOMEM;
-
-	/*
-	 * RT2400 only supports 802.11b.
-	 * Allocate memory for 14 OFDM channels and 4 CCK rates.
-	 */
-	rt2x00dev->hwmodes =
-		kzalloc(sizeof(struct ieee80211_hw_mode), GFP_KERNEL);
-	if (!rt2x00dev->hwmodes)
-		goto exit;
-
-	channels = kzalloc(sizeof(struct ieee80211_channel) * 14,
-		GFP_KERNEL);
-	if (!channels)
-		goto exit_free_modes;
-
-	rates = kzalloc(sizeof(struct ieee80211_rate) * 4, GFP_KERNEL);
-	if (!rates)
-		goto exit_free_channels;
-
-	/*
-	 * Initialize channels and rate arrays.
-	 */
-	rt2400pci_init_hw_channels(rt2x00dev, channels);
-	rt2400pci_init_hw_rates(rt2x00dev, rates);
-
-	/*
-	 * Intitialize 802.11b
-	 * Rates: CCK.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_B].mode = MODE_IEEE80211B;
-	rt2x00dev->hwmodes[HWMODE_B].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_B].num_rates = 4;
-	rt2x00dev->hwmodes[HWMODE_B].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_B].rates = rates;
-
-	/*
-	 * Register the working modes.
-	 */
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_B]);
-	if (status)
-		goto exit_free_rates;
-
-	return 0;
-
-exit_free_rates:
-	kfree(rates);
-
-exit_free_channels:
-	kfree(channels);
-
-exit_free_modes:
-	kfree(rt2x00dev->hwmodes);
-	rt2x00dev->hwmodes = NULL;
-
-exit:
-	ERROR("Allocation ieee80211 modes failed.\n");
-	return status;
-}
-
 static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	int status;
+	struct hw_mode_spec spec;
+	u8 *txpower;
+	char *mac_addr;
+	unsigned int i;
+
+	/*
+	 * RF value list for RF2420 & RF2421
+	 * Supports: 2.4 GHz
+	 */
+	static const u32 vals_bg[] = {
+		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
+		0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
+		0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
+	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return 0;
 
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
-
-	/*
-	 * Read MAC address from EEPROM.
-	 */
-	status = rt2400pci_init_hw_mac(rt2x00dev);
-	if (status)
-		return status;
+	mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
 
 	/*
 	 * Initialize all hw fields.
 	 */
+	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
 	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
 		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
 		IEEE80211_HW_WEP_INCLUDE_IV |
@@ -1982,18 +1824,41 @@ static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 	rt2x00dev->hw->queues = RING_NUM_TX;
 
-	if (ieee80211_register_hw(rt2x00dev->hw))
-		return -EIO;
+	/*
+	 * Set device specific, but channel independent RF values.
+	 */
+	rt2x00dev->rf1 = 0x00022058;
+	if (rt2x00_rf(&rt2x00dev->chip, RF2420))
+		rt2x00dev->rf3 = 0x00000111;
+	else
+		rt2x00dev->rf3 = 0x00000101;
 
-	status = rt2400pci_init_hw_modes(rt2x00dev);
-	if (status) {
-		ieee80211_unregister_hw(rt2x00dev->hw);
-		return status;
-	}
+	/*
+	 * Convert tx_power array in eeprom.
+	 */
+	txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_START);
+	for (i = 0; i < 14; i++)
+		txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+	/*
+	 * Initialize hw_mode information.
+	 */
+	spec.num_modes = 1;
+	spec.num_rates = 4;
+	spec.num_channels = 14;
+	spec.tx_power_a = NULL;
+	spec.tx_power_bg = txpower;
+	spec.tx_power_default = DEFAULT_TXPOWER;
+	spec.chan_val_a = NULL;
+	spec.chan_val_bg = vals_bg;
 
-	return 0;
+	/*
+	 * This driver does not need firmware,
+	 * just raise the correct flag and rt2x00lib will be happy.
+	 */
+	SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
+
+	return rt2x00lib_init_hw(rt2x00dev, mac_addr, &spec);
 }
 
 static void rt2400pci_free_dev(struct rt2x00_dev *rt2x00dev)
@@ -2033,12 +1898,7 @@ static void rt2400pci_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	if (likely(rt2x00dev->hwmodes)) {
-		kfree(rt2x00dev->hwmodes->channels);
-		kfree(rt2x00dev->hwmodes->rates);
-		kfree(rt2x00dev->hwmodes);
-		rt2x00dev->hwmodes = NULL;
-	}
+	rt2x00lib_deinit_hw(rt2x00dev);
 }
 
 static int rt2400pci_alloc_dev(struct pci_dev *pci_dev,
@@ -2188,12 +2048,6 @@ static void rt2400pci_remove(struct pci_dev *pci_dev)
 {
 	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	/*
-	 * Uninitialize the 80211 stack data.
-	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		ieee80211_unregister_hw(hw);
 
 	/*
 	 * Uninitialize and free the rt2400pci driver data.

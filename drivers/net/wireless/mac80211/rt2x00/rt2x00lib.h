@@ -31,10 +31,44 @@
 #include <linux/firmware.h>
 
 /*
+ * Details about the supported modes, rates and channels
+ * of a particular chipset. This is used by rt2x00lib
+ * to build the ieee80211_hw_mode array for mac80211.
+ */
+struct hw_mode_spec {
+	/*
+	 * Number of modes, rates and channels.
+	 */
+	int num_modes;
+	int num_rates;
+	int num_channels;
+
+	/*
+	 * txpower values.
+	 */
+	const u8 *tx_power_a;
+	const u8 *tx_power_bg;
+	u8 tx_power_default;
+
+	/*
+	 * Device/chipset specific value.
+	 */
+	const u32 *chan_val_a;
+	const u32 *chan_val_bg;
+};
+
+/*
  * Radio control handlers.
  */
 int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev);
 void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev);
+
+/*
+ * Driver initialization handlers.
+ */
+int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev, char *mac_addr,
+	struct hw_mode_spec *spec);
+void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev);
 
 /*
  * Firmware handlers.
@@ -52,8 +86,6 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	const int status, const int is_ack, const int retry);
 void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 	const int size, const int signal, const int rssi, const int ofdm);
-
-int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev);
 
 /*
  * mac80211 handlers.

@@ -1943,41 +1943,12 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt73usb_init_hw_mac(struct rt2x00_dev *rt2x00dev)
+static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	u8 *addr;
-
-	/*
-	 * Get the pointer to the MAC address in the EEPROM.
-	 */
-	addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
-
-	/*
-	 * Check if a valid MAC address is present.
-	 */
-	if (!is_valid_ether_addr(addr)) {
-		ERROR("Invalid MAC address: " MAC_FMT ".\n", MAC_ARG(addr));
-		return -EINVAL;
-	}
-
-	/*
-	 * Write MAC address to register.
-	 */
-	rt73usb_config_mac_addr(rt2x00dev, addr);
-
-	/*
-	 * Copy MAC address to the hw structure.
-	 */
-	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, addr);
-
-	return 0;
-}
-
-static void rt73usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_channel *channels)
-{
+	struct hw_mode_spec spec;
+	u8 *txpower;
+	char *mac_addr;
 	unsigned int i;
-	u16 eeprom;
 	static const struct {
 		unsigned int chip;
 		u32 val[3];
@@ -1987,269 +1958,38 @@ static void rt73usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
 		{ RF5225,	{ 0x00002ccc, 0x00000000 } },
 		{ RF2527,	{ 0x00002ccc, 0x00068455 } },
 	};
-	static const u32 vals[] = {
-		0x00000786, 0x00000786, 0x0000078a, 0x0000078a,
-		0x0000078e, 0x0000078e, 0x00000792, 0x00000792,
-		0x00000796, 0x00000796, 0x0000079a, 0x0000079a,
-		0x0000079e, 0x000007a2
+
+	/*
+	 * RF value list for RF5226, RF2528, RF5225 & RF2527
+	 * Supports: 2.4 GHz
+	 */
+	static const u32 vals_bg[] = {
+		0x00000786, 0x00000786, 0x0000078a, 0x0000078a, 0x0000078e,
+		0x0000078e, 0x00000792, 0x00000792, 0x00000796, 0x00000796,
+		0x0000079a, 0x0000079a, 0x0000079e, 0x000007a2
 	};
-
+	
 	/*
-	 * Channel initialization.
-	 * First we set the basic variables.
+	 * RF value list for RF5226 & RF5225 (supplement to vals_bg)
+	 * Supports: 5.2 GHz
 	 */
-	for (i = 0; i < 13; i++) {
-		channels[i].chan = i + 1;
-		channels[i].freq = 2407 + ((i + 1) * 5);
-		channels[i].flag = IEEE80211_CHAN_W_IBSS |
-			IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-		channels[i].antenna_max = 0xff;
-	}
-
-	channels[13].chan = 14;
-	channels[13].freq = 2484;
-	channels[13].flag = IEEE80211_CHAN_W_IBSS |
-		IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-	channels[13].antenna_max = 0xff;
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
-		for (i = 14; i < 38; i++) {
-			if (i < 22)
-				channels[i].chan = 36;
-			else if (i < 33)
-				channels[i].chan = 100;
-			else
-				channels[i].chan = 149;
-			channels[i].chan += ((i - 14) * 4);
-			channels[i].freq = ((i - 13) + 1000) * 5;
-			channels[i].flag = IEEE80211_CHAN_W_IBSS |
-				IEEE80211_CHAN_W_ACTIVE_SCAN |
-				IEEE80211_CHAN_W_SCAN;
-			channels[i].antenna_max = 0xff;
-		}
-	}
-
-	/*
-	 * Set device specific value.
-	 */
-	for (i = 0; i < ARRAY_SIZE(vals); i++)
-		channels[i].val = vals[i];
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
-		static const u32 vals_a[] = {
-			0x0000099a, 0x000009a2, 0x000009a6, 0x000009aa,
-			0x000009ae, 0x000009b2, 0x000009ba, 0x000009be,
-			0x00000a2a, 0x00000a2e, 0x00000a32, 0x00000a36,
-			0x00000a3a, 0x00000a82, 0x00000a86, 0x00000a8a,
-			0x00000a8e, 0x00000a92, 0x00000a9a, 0x00000aa2,
-			0x00000aa6, 0x00000aae, 0x00000ab2, 0x00000ab6
-		};
-
-		struct ieee80211_channel *chan = channels + 14;
-
-		for (i = 0; i < ARRAY_SIZE(vals_a); i++)
-			(chan++)->val = vals_a[i];
-	}
-
-	/*
-	 * Set TX power, each EEPROM TXpower entry
-	 * contains the TXpower value for 2 channels.
-	 */
-	for (i = 0; i < EEPROM_TXPOWER_G_SIZE; i++) {
-		rt2x00_eeprom_read(rt2x00dev,
-			EEPROM_TXPOWER_G_START + i, &eeprom);
-
-		channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_1));
-
-		channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_G_2));
-	}
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
-		for (i = 0; i < EEPROM_TXPOWER_A_SIZE; i++) {
-			rt2x00_eeprom_read(rt2x00dev,
-				EEPROM_TXPOWER_A_START + i, &eeprom);
-
-			channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
-				rt2x00_get_field16(eeprom,
-					EEPROM_TXPOWER_A_1));
-
-			channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
-				rt2x00_get_field16(eeprom,
-					EEPROM_TXPOWER_A_2));
-		}
-	}
-
-	/*
-	 * Set device specific, but channel independent RF values.
-	 */
-	for (i = 0; i < ARRAY_SIZE(rf); i++) {
-		if (rt2x00_rf(&rt2x00dev->chip, rf[i].chip)) {
-			rt2x00dev->rf1 = rf[i].val[0];
-			rt2x00dev->rf3 = rf[i].val[1];
-		}
-	}
-}
-
-static void rt73usb_init_hw_rates(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_rate *rates)
-{
-	/*
-	 * Rates initialization.
-	 */
-	device_rate_entry(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
-	device_rate_entry(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
-}
-
-static int rt73usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
-{
-	struct ieee80211_channel *channels;
-	struct ieee80211_rate *rates;
-	int status = -ENOMEM;
-	int num_modes;
-	int num_channels;
-
-	/*
-	 * RF2527 and RF2528 only supports 802.11b & 802.11g,
-	 * so we should allocate 14 OFDM channels, 4 CCK rates
-	 * and 8 OFDM rates.
-	 * RF5225 and RF5226 also supports 802.11a, so allocate an
-	 * additional 24 5.2GHz channels.
-	 */
-	num_modes = 2;
-	num_channels = 14;
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
-		num_modes = 3;
-		num_channels = 38;
-	}
-
-	rt2x00dev->hwmodes =
-		kzalloc(sizeof(struct ieee80211_hw_mode) * num_modes,
-			GFP_KERNEL);
-	if (!rt2x00dev->hwmodes)
-		goto exit;
-
-	channels = kzalloc(sizeof(struct ieee80211_channel) * num_channels,
-		GFP_KERNEL);
-	if (!channels)
-		goto exit_free_modes;
-
-	rates = kzalloc(sizeof(struct ieee80211_rate) * 12, GFP_KERNEL);
-	if (!rates)
-		goto exit_free_channels;
-
-	/*
-	 * Initialize channels and rate arrays.
-	 */
-	rt73usb_init_hw_channels(rt2x00dev, channels);
-	rt73usb_init_hw_rates(rt2x00dev, rates);
-
-	/*
-	 * Intitialize 802.11b
-	 * Rates: CCK.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_B].mode = MODE_IEEE80211B;
-	rt2x00dev->hwmodes[HWMODE_B].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_B].num_rates = 4;
-	rt2x00dev->hwmodes[HWMODE_B].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_B].rates = rates;
-
-	/*
-	 * Intitialize 802.11g
-	 * Rates: CCK, OFDM.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_G].mode = MODE_IEEE80211G;
-	rt2x00dev->hwmodes[HWMODE_G].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_G].num_rates = 12;
-	rt2x00dev->hwmodes[HWMODE_G].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_G].rates = rates;
-
-	/*
-	 * Intitialize 802.11a
-	 * Rates: OFDM.
-	 * Channels: OFDM, UNII, HiperLAN2.
-	 */
-	if (num_channels == 3) {
-		rt2x00dev->hwmodes[HWMODE_A].mode = MODE_IEEE80211A;
-		rt2x00dev->hwmodes[HWMODE_A].num_channels = 24;
-		rt2x00dev->hwmodes[HWMODE_A].num_rates = 8;
-		rt2x00dev->hwmodes[HWMODE_A].channels = &channels[14];
-		rt2x00dev->hwmodes[HWMODE_A].rates = &rates[4];
-	}
-
-	/*
-	 * Register the working modes.
-	 */
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_G]);
-	if (status)
-		goto exit_free_rates;
-
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_B]);
-	if (status)
-		goto exit_free_rates;
-
-	if (num_modes == 3) {
-		status = ieee80211_register_hwmode(rt2x00dev->hw,
-			&rt2x00dev->hwmodes[HWMODE_A]);
-		if (status)
-			goto exit_free_rates;
-	}
-
-	return 0;
-
-exit_free_rates:
-	kfree(rates);
-
-exit_free_channels:
-	kfree(channels);
-
-exit_free_modes:
-	kfree(rt2x00dev->hwmodes);
-	rt2x00dev->hwmodes = NULL;
-
-exit:
-	ERROR("Allocation ieee80211 modes failed.\n");
-	return status;
-}
-
-static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
-{
-	int status;
+	static const u32 vals_a[] = {
+		0x0000099a, 0x000009a2, 0x000009a6, 0x000009aa, 0x000009ae,
+		0x000009b2, 0x000009ba, 0x000009be, 0x00000a2a, 0x00000a2e,
+		0x00000a32, 0x00000a36, 0x00000a3a, 0x00000a82, 0x00000a86,
+		0x00000a8a, 0x00000a8e, 0x00000a92, 0x00000a9a, 0x00000aa2,
+		0x00000aa6, 0x00000aae, 0x00000ab2, 0x00000ab6
+	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return 0;
 
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_usb(rt2x00dev)->dev);
-
-	/*
-	 * Read MAC address from EEPROM.
-	 */
-	status = rt73usb_init_hw_mac(rt2x00dev);
-	if (status)
-		return status;
+	mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
 
 	/*
 	 * Initialize all hw fields.
 	 */
+	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_usb(rt2x00dev)->dev);
 	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
 		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
 		IEEE80211_HW_WEP_INCLUDE_IV |
@@ -2261,18 +2001,49 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 	rt2x00dev->hw->queues = RING_NUM_TX;
 
-	if (ieee80211_register_hw(rt2x00dev->hw))
-		return -EIO;
-
-	status = rt73usb_init_hw_modes(rt2x00dev);
-	if (status) {
-		ieee80211_unregister_hw(rt2x00dev->hw);
-		return status;
+	/*
+	 * Set device specific, but channel independent RF values.
+	 */
+	for (i = 0; i < ARRAY_SIZE(rf); i++) {
+		if (rt2x00_rf(&rt2x00dev->chip, rf[i].chip)) {
+			rt2x00dev->rf1 = rf[i].val[0];
+			rt2x00dev->rf3 = rf[i].val[1];
+		}
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+	/*
+	 * Convert tx_power array in eeprom.
+	 */
+	txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_G_START);
+	for (i = 0; i < 14; i++)
+		txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
-	return 0;
+	/*
+	 * Initialize hw_mode information.
+	 */
+	spec.num_modes = 2;
+	spec.num_rates = 12;
+	spec.num_channels = 14;
+	spec.tx_power_a = NULL;
+	spec.tx_power_bg = txpower;
+	spec.tx_power_default = DEFAULT_TXPOWER;
+	spec.chan_val_a = NULL;
+	spec.chan_val_bg = vals_bg;
+
+	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
+	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
+		spec.num_modes = 3;
+		spec.num_channels += 24;
+
+		txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_A_START);
+		for (i = 0; i < 14; i++)
+			txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
+
+		spec.tx_power_a = txpower;
+		spec.chan_val_a = vals_a;
+	}
+
+	return rt2x00lib_init_hw(rt2x00dev, mac_addr, &spec);
 }
 
 static void rt73usb_load_firmware(const struct firmware *fw, void *context)
@@ -2391,12 +2162,7 @@ static void rt73usb_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	if (likely(rt2x00dev->hwmodes)) {
-		kfree(rt2x00dev->hwmodes->channels);
-		kfree(rt2x00dev->hwmodes->rates);
-		kfree(rt2x00dev->hwmodes);
-		rt2x00dev->hwmodes = NULL;
-	}
+	rt2x00lib_deinit_hw(rt2x00dev);
 }
 
 static int rt73usb_alloc_dev(struct usb_interface *usb_intf,
@@ -2511,12 +2277,6 @@ static void rt73usb_disconnect(struct usb_interface *usb_intf)
 {
 	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	/*
-	 * Uninitialize the 80211 stack data.
-	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		ieee80211_unregister_hw(hw);
 
 	/*
 	 * Uninitialize and free the rt73usb driver data.

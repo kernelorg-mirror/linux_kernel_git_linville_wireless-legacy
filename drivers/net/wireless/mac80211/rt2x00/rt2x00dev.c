@@ -40,6 +40,48 @@
 #include "rt2x00.h"
 #include "rt2x00lib.h"
 
+static int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev)
+{
+	struct ieee80211_hw_mode *mode;
+	unsigned long jiffies_start;
+	unsigned long jiffies_end;
+
+	/*
+	 * Only initialize the channel_change_time
+	 * if it has not been set previously.
+	 */
+	if (rt2x00dev->hw->channel_change_time)
+		return 0;
+
+	/*
+	 * Invalidate the rx_status.channel value to make sure
+	 * the config channel will be correctly executed.
+	 */
+	rt2x00dev->rx_status.channel = 0;
+
+	/*
+	 * Determine channel_change_time
+	 * by measuring the time it takes
+	 * to switch the channel.
+	 */
+	jiffies_start = jiffies;
+	mode = &rt2x00dev->hwmodes[rt2x00dev->curr_hwmode];
+	rt2x00dev->lib_ops->config_channel(rt2x00dev,
+		mode->channels[0].val,
+		mode->channels[0].chan,
+		mode->channels[0].freq,
+		mode->channels[0].power_level);
+	jiffies_end = jiffies;
+
+	rt2x00dev->hw->channel_change_time =
+		jiffies_to_usecs((long)jiffies_end - (long)jiffies_start);
+
+	NOTICE("Channel change time has been set to %d.\n",
+		rt2x00dev->hw->channel_change_time);
+
+	return 0;
+}
+
 /*
  * Radio control handlers.
  */
@@ -90,6 +132,231 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->lib_ops->disable_radio(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
+
+/*
+ * Driver initialization handlers.
+ */
+#define create_channel_a(__entry, __channel, __tx_power, __value)	\
+({									\
+	(__entry)->chan = (__channel);					\
+	(__entry)->freq = ( 5000 + (5 * (__channel)));			\
+	(__entry)->val = __value;					\
+	(__entry)->flag =						\
+		IEEE80211_CHAN_W_IBSS |					\
+		IEEE80211_CHAN_W_ACTIVE_SCAN |				\
+		IEEE80211_CHAN_W_SCAN;					\
+	(__entry)->power_level = __tx_power;				\
+	(__entry)->antenna_max = 0xff;					\
+})
+
+#define create_channel_bg(__entry, __channel, __tx_power, __value)	\
+({									\
+	(__entry)->chan = (__channel);					\
+	(__entry)->freq = 2407 + (5 * (__channel));			\
+	(__entry)->val = __value;					\
+	(__entry)->flag =						\
+		IEEE80211_CHAN_W_IBSS |					\
+		IEEE80211_CHAN_W_ACTIVE_SCAN |				\
+		IEEE80211_CHAN_W_SCAN;					\
+	(__entry)->power_level = __tx_power;				\
+	(__entry)->antenna_max = 0xff;					\
+})
+
+#define create_rate(__entry, __rate, __mask, __plcp, __flags)		\
+({									\
+	(__entry)->rate = (__rate);					\
+	(__entry)->val =						\
+		DEVICE_SET_RATE_FIELD((__rate), RATE) |			\
+		DEVICE_SET_RATE_FIELD((__mask), RATEMASK) |		\
+		DEVICE_SET_RATE_FIELD((__plcp), PLCP);			\
+	(__entry)->flags = (__flags);					\
+	(__entry)->val2 = (__entry)->val;				\
+	if ((__entry)->flags & IEEE80211_RATE_PREAMBLE2)		\
+		(__entry)->val2 |= DEVICE_SET_RATE_FIELD(1, PREAMBLE);	\
+	(__entry)->min_rssi_ack = 0;					\
+	(__entry)->min_rssi_ack_delta = 0;				\
+})
+
+static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
+	struct hw_mode_spec *spec)
+{
+	struct ieee80211_hw *hw = rt2x00dev->hw;
+	struct ieee80211_hw_mode *hwmodes;
+	struct ieee80211_channel *channels;
+	struct ieee80211_rate *rates;
+	unsigned int i;
+	unsigned char tx_power;
+
+	hwmodes = kzalloc(sizeof(*hwmodes) * spec->num_modes, GFP_KERNEL);
+	if (!hwmodes)
+		goto exit;
+
+	channels = kzalloc(sizeof(*channels) * spec->num_channels, GFP_KERNEL);
+	if (!channels)
+		goto exit_free_modes;
+
+	rates = kzalloc(sizeof(*rates) * spec->num_rates, GFP_KERNEL);
+	if (!rates)
+		goto exit_free_channels;
+
+	/*
+	 * Initialize Rate list.
+	 */
+	create_rate(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
+	create_rate(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
+	create_rate(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
+	create_rate(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
+
+	if (spec->num_rates > 4) {
+		create_rate(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
+		create_rate(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
+		create_rate(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
+		create_rate(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
+		create_rate(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
+		create_rate(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
+		create_rate(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
+		create_rate(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
+	}
+
+	/*
+	 * Initialize Channel list.
+	 */
+	for (i = 0; i < 14; i++)
+		create_channel_bg(&channels[i], i + 1,
+			spec->tx_power_bg[i], spec->chan_val_bg[i]);
+
+	if (spec->num_channels > 14) {
+		for (i = 14; i < spec->num_channels; i++) {
+			if (i < 22)
+				channels[i].chan = 36;
+			else if (i < 33)
+				channels[i].chan = 100;
+			else
+				channels[i].chan = 149;
+			channels[i].chan += ((i - 14) * 4);
+
+			if (spec->tx_power_a)
+				tx_power = spec->tx_power_a[i];
+			else
+				tx_power = spec->tx_power_default;
+
+			create_channel_a(&channels[i], channels[i].chan,
+				tx_power, spec->chan_val_a[i]);
+		}
+	}
+
+	/*
+	 * Intitialize 802.11b
+	 * Rates: CCK.
+	 * Channels: OFDM.
+	 */
+	if (spec->num_modes > HWMODE_B) {
+		hwmodes[HWMODE_B].mode = MODE_IEEE80211B;
+		hwmodes[HWMODE_B].num_channels = 14;
+		hwmodes[HWMODE_B].num_rates = 4;
+		hwmodes[HWMODE_B].channels = channels;
+		hwmodes[HWMODE_B].rates = rates;
+	}
+
+	/*
+	 * Intitialize 802.11g
+	 * Rates: CCK, OFDM.
+	 * Channels: OFDM.
+	 */
+	if (spec->num_modes > HWMODE_G) {
+		hwmodes[HWMODE_G].mode = MODE_IEEE80211G;
+		hwmodes[HWMODE_G].num_channels = 14;
+		hwmodes[HWMODE_G].num_rates = spec->num_rates;
+		hwmodes[HWMODE_G].channels = channels;
+		hwmodes[HWMODE_G].rates = rates;
+	}
+
+	/*
+	 * Intitialize 802.11a
+	 * Rates: OFDM.
+	 * Channels: OFDM, UNII, HiperLAN2.
+	 */
+	if (spec->num_modes > HWMODE_A) {
+		hwmodes[HWMODE_A].mode = MODE_IEEE80211A;
+		hwmodes[HWMODE_A].num_channels = spec->num_channels - 14;
+		hwmodes[HWMODE_A].num_rates = spec->num_rates - 4;
+		hwmodes[HWMODE_A].channels = &channels[14];
+		hwmodes[HWMODE_A].rates = &rates[4];
+	}
+
+	for (i = 0; i < spec->num_modes; i++) {
+		if (ieee80211_register_hwmode(hw, &hwmodes[i]))
+			goto exit_free_rates;
+	}
+
+	rt2x00dev->hwmodes = hwmodes;
+
+	return 0;
+
+exit_free_rates:
+	kfree(rates);
+
+exit_free_channels:
+	kfree(channels);
+
+exit_free_modes:
+	kfree(hwmodes);
+
+exit:
+	ERROR("Allocation ieee80211 modes failed.\n");
+	return -ENOMEM;
+}
+
+int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev, char *mac_addr,
+	struct hw_mode_spec *spec)
+{
+	int status;
+
+	/*
+	 * Initialize MAC address first.
+	 */
+	if (!is_valid_ether_addr(mac_addr)) {
+		ERROR("Invalid MAC addr: " MAC_FMT ".\n", MAC_ARG(mac_addr));
+		return -EINVAL;
+	}
+	rt2x00dev->lib_ops->config_mac_addr(rt2x00dev, mac_addr);
+	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, mac_addr);
+
+	/*
+	 * Initialize HW modes.
+	 */
+	status = rt2x00lib_init_hw_modes(rt2x00dev, spec);
+	if (status)
+		return status;
+
+	/*
+	 * Register HW.
+	 */
+	status = ieee80211_register_hw(rt2x00dev->hw);
+	if (status) {
+		rt2x00lib_deinit_hw(rt2x00dev);
+		return status;
+	}
+
+	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_init_hw);
+
+void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
+{
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+		ieee80211_unregister_hw(rt2x00dev->hw);
+
+	if (likely(rt2x00dev->hwmodes)) {
+		kfree(rt2x00dev->hwmodes->channels);
+		kfree(rt2x00dev->hwmodes->rates);
+		kfree(rt2x00dev->hwmodes);
+		rt2x00dev->hwmodes = NULL;
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_deinit_hw);
 
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
 struct fw_entry {
@@ -262,49 +529,6 @@ void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 	entry->skb = skb;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_rxdone);
-
-int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev)
-{
-	struct ieee80211_hw_mode *mode;
-	unsigned long jiffies_start;
-	unsigned long jiffies_end;
-
-	/*
-	 * Only initialize the channel_change_time
-	 * if it has not been set previously.
-	 */
-	if (rt2x00dev->hw->channel_change_time)
-		return 0;
-
-	/*
-	 * Invalidate the rx_status.channel value to make sure
-	 * the config channel will be correctly executed.
-	 */
-	rt2x00dev->rx_status.channel = 0;
-
-	/*
-	 * Determine channel_change_time
-	 * by measuring the time it takes
-	 * to switch the channel.
-	 */
-	jiffies_start = jiffies;
-	mode = &rt2x00dev->hwmodes[rt2x00dev->curr_hwmode];
-	rt2x00dev->lib_ops->config_channel(rt2x00dev,
-		mode->channels[0].val,
-		mode->channels[0].chan,
-		mode->channels[0].freq,
-		mode->channels[0].power_level);
-	jiffies_end = jiffies;
-
-	rt2x00dev->hw->channel_change_time =
-		jiffies_to_usecs((long)jiffies_end - (long)jiffies_start);
-
-	NOTICE("Channel change time has been set to %d.\n",
-		rt2x00dev->hw->channel_change_time);
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(rt2x00lib_detect_channel_time);
 
 /*
  * rt2x00lib module information.
