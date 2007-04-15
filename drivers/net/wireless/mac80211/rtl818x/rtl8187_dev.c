@@ -454,7 +454,7 @@ static int rtl8187_add_interface(struct ieee80211_hw *dev,
 		priv->mode = conf->type;
 		break;
 	default:
-		return -1;
+		return -EOPNOTSUPP;
 	}
 
 	priv->hwaddr = conf->mac_addr;

@@ -777,7 +777,7 @@ struct rt2x00_dev {
 	 */
 	unsigned int flags;
 #define DEVICE_ENABLED_RADIO		0x00000001
-#define DEVICE_ENABLED_RADIO_HW		0x00000002
+
 #define DEVICE_INITIALIZED		0x00000004
 #define DEVICE_INITIALIZED_HW		0x00000008
 
@@ -809,9 +809,10 @@ struct rt2x00_dev {
 	void __iomem *csr_addr;
 
 	/*
-	 * If enabled, the structure for the debugfs files.
+	 * If enabled, the debugfs interface that should be
+	 * used for deregistration of debugfs.
 	 */
-	void *debugfs_data;
+	struct rt2x00debug_intf *debugfs_intf;
 
 	/*
 	 * Queue for deferred work.

@@ -283,7 +283,7 @@ static void p54_rx_data(struct ieee80211_hw *dev, struct sk_buff *skb)
 	u16 freq = le16_to_cpu(hdr->freq);
 
 	rx_status.ssi = hdr->rssi;	/* TODO: check this */
-	rx_status.rate = min(hdr->rate + 1, 12);	/* TODO: check this */
+	rx_status.rate = hdr->rate & 0x0f;
 	rx_status.channel = freq == 2484 ? 14 : (freq - 2407)/5;
 	rx_status.freq = freq;
 	rx_status.phymode = MODE_IEEE80211G;
@@ -324,8 +324,11 @@ static void p54_rx_frame_sent(struct ieee80211_hw *dev, struct sk_buff *skb)
 			memcpy(&status.control, range->control,
 			       sizeof(status.control));
 			kfree(range->control);
-			if ((le16_to_cpu(payload->status) >> 8) & 1)
+			if (!payload->status)
 				status.flags |= IEEE80211_TX_STATUS_ACK;
+			else
+				status.excessive_retries = 1;
+			status.retry_count = payload->retries - 1;
 			status.ack_signal = le16_to_cpu(payload->ack_rssi);
 			skb_pull(entry, sizeof(*hdr) + sizeof(struct p54_tx_control_allocdata));
 			ieee80211_tx_status_irqsafe(dev, entry, &status);
@@ -477,6 +480,10 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	hdr->retry1 = hdr->retry2 = control->retry_limit;
 	p54_assign_address(dev, skb, hdr, skb->len, control_copy);
 
+	memset(txhdr->wep_key, 0x0, 16);
+	txhdr->padding = 0;
+	txhdr->padding2 = 0;
+
 	/* TODO: add support for alternate retry TX rates */
 	rate = control->tx_rate;
 	if (control->flags & IEEE80211_TXCTL_USE_RTS_CTS)
@@ -487,8 +494,9 @@ static int p54_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	txhdr->wep_key_present = 0;
 	txhdr->wep_key_len = 0;
 	txhdr->frame_type = cpu_to_le32(0x4);
-	txhdr->magic4 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
-			 0 : cpu_to_le32(0x7f020000);
+	txhdr->magic4 = 0;
+	txhdr->antenna = control->antenna_sel_tx;
+	txhdr->output_power = 0x7f; // HW Maximum
 	txhdr->magic5 = (control->flags & IEEE80211_TXCTL_NO_ACK) ?
 			 0 : cpu_to_le32(0x23);
 	if (padding)
@@ -661,7 +669,7 @@ static int p54_add_interface(struct ieee80211_hw *dev,
 		priv->mode = conf->type;
 		break;
 	default:
-		return -1;
+		return -EOPNOTSUPP;
 	}
 
 	priv->mac_addr = conf->mac_addr;
@@ -670,7 +678,7 @@ static int p54_add_interface(struct ieee80211_hw *dev,
 	if (err) {
 		priv->mode = IEEE80211_IF_TYPE_MGMT;
 		skb_queue_purge(&priv->tx_queue);
-		return -1;
+		return err;
 	}
 
 	p54_set_filter(dev, 0, priv->mac_addr, NULL, 0, 1, 0, 0xF642);

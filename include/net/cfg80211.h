@@ -94,8 +94,6 @@ struct wiphy;
  *
  * @associate: associate with given parameters
  *
- * @reassociate: reassociate with settings
- *
  * @disassociate: disassociate from current AP
  *
  * @deauth: deauth from current AP
@@ -121,7 +119,6 @@ struct cfg80211_ops {
 
 	int	(*associate)(struct wiphy *wiphy, struct net_device *dev,
 			     struct association_params *params);
-	int	(*reassociate)(struct wiphy *wiphy, struct net_device *dev);
 	int	(*disassociate)(struct wiphy *wiphy, struct net_device *dev);
 	int	(*deauth)(struct wiphy *wiphy, struct net_device *dev);
 

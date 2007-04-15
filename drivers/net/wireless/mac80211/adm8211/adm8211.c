@@ -1483,21 +1483,6 @@ static int adm8211_config_interface(struct ieee80211_hw *dev, int if_id,
 	return 0;
 }
 
-static int adm8211_scan(struct ieee80211_hw *dev, int state,
-			struct ieee80211_scan_conf *conf)
-{
-	struct adm8211_priv *priv = dev->priv;
-	if (state == IEEE80211_SCAN_START) {
-		priv->channel = conf->scan_channel;
-		adm8211_rf_set_channel(dev, conf->scan_channel);
-	} else if (state == IEEE80211_SCAN_END) {
-		priv->channel = conf->running_channel;
-		adm8211_rf_set_channel(dev, conf->running_channel);
-	}
-
-	return 0;
-}
-
 static int adm8211_add_interface(struct ieee80211_hw *dev,
 				 struct ieee80211_if_init_conf *conf)
 {
@@ -1512,7 +1497,7 @@ static int adm8211_add_interface(struct ieee80211_hw *dev,
 		priv->mode = conf->type;
 		break;
 	default:
-		return -1;
+		return -EOPNOTSUPP;
 	}
 
 	priv->mac_addr = conf->mac_addr;
@@ -1908,7 +1893,6 @@ static const struct ieee80211_ops adm8211_ops = {
 	.config			= adm8211_config,
 	.config_interface	= adm8211_config_interface,
 	.set_multicast_list	= adm8211_set_rx_mode,
-	.passive_scan		= adm8211_scan,
 	.get_stats		= adm8211_get_stats,
 	.get_tx_stats		= adm8211_get_tx_stats,
 	.get_tsf		= adm8211_get_tsft

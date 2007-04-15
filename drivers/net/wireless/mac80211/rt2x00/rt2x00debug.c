@@ -19,16 +19,12 @@
  */
 
 /*
-	Module: rt2x00debug
-	Abstract: rt2x00debug specific routines.
+	Module: rt2x00lib
+	Abstract: rt2x00 debugfs specific routines.
 	Supported chipsets: RT2460, RT2560, RT2570,
 	rt2561, rt2561s, rt2661 & rt2573.
  */
 
-#include <linux/kernel.h>
-#include <linux/module.h>
-#include <linux/version.h>
-#include <linux/init.h>
 #include <linux/debugfs.h>
 
 #include <asm/uaccess.h>
@@ -187,7 +183,7 @@ exit:
 		struct rt2x00debug *debug = intf->debug;		\
 		struct rt2x00debug_reg *reg = &debug->reg_##__name;	\
 									\
-		if (intf->offset_##__name > reg->length)		\
+		if (intf->offset_##__name > reg->word_count)		\
 			return -EINVAL;					\
 									\
 		return rt2x00debug_file_read(intf->rt2x00dev, buf,	\
@@ -206,7 +202,7 @@ RT2X00DEBUGFS_OPS_READ(bbp);
 		struct rt2x00debug *debug = intf->debug;		\
 		struct rt2x00debug_reg *reg = &debug->reg_##__name;	\
 									\
-		if (intf->offset_##__name > reg->length)		\
+		if (intf->offset_##__name > reg->word_count)		\
 			return -EINVAL;					\
 									\
 		return rt2x00debug_file_write(intf->rt2x00dev, buf,	\
@@ -260,9 +256,9 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 		return NULL;
 
 	blob->data = data;
-	data += sprintf(data, "csr length: %d\n", debug->reg_csr.length);
-	data += sprintf(data, "eeprom length: %d\n", debug->reg_eeprom.length);
-	data += sprintf(data, "bbp length: %d\n", debug->reg_bbp.length);
+	data += sprintf(data, "csr length: %d\n", debug->reg_csr.word_count);
+	data += sprintf(data, "eeprom length: %d\n", debug->reg_eeprom.word_count);
+	data += sprintf(data, "bbp length: %d\n", debug->reg_bbp.word_count);
 	blob->size = strlen(blob->data);
 
 	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);
@@ -331,17 +327,15 @@ void *rt2x00debug_register(struct rt2x00debug *debug, struct wiphy *wiphy,
 	return intf;
 
 exit:
-	rt2x00debug_deregister(debug);
+	rt2x00debug_deregister(intf);
 
 	return NULL;
 }
 EXPORT_SYMBOL_GPL(rt2x00debug_register);
 
-void rt2x00debug_deregister(void *debugfs_data)
+void rt2x00debug_deregister(struct rt2x00debug_intf *intf)
 {
-	struct rt2x00debug_intf *intf = debugfs_data;
-
-	if (!intf)
+	if (unlikely(!intf))
 		return;
 
 	debugfs_remove(intf->bbp_val_entry);
@@ -358,23 +352,3 @@ void rt2x00debug_deregister(void *debugfs_data)
 	kfree(intf);
 }
 EXPORT_SYMBOL_GPL(rt2x00debug_deregister);
-
-/*
- * rt2x00debug module information.
- */
-MODULE_AUTHOR("http://rt2x00.serialmonkey.com");
-MODULE_DESCRIPTION("Debugfs support for rt2x00 drivers.");
-MODULE_LICENSE("GPL");
-
-static int __init rt2x00debug_init(void)
-{
-	return 0;
-}
-
-static void __exit rt2x00debug_exit(void)
-{
-
-}
-
-module_init(rt2x00debug_init);
-module_exit(rt2x00debug_exit);
