@@ -487,23 +487,6 @@ static int ssb_bus_register(struct ssb_bus *bus,
 {
 	int err;
 
-	ssb_printk(KERN_INFO PFX "Sonics Silicon Backplane found on ");
-	switch (bus->bustype) {
-	case SSB_BUSTYPE_SSB:
-		ssb_printk("address 0x%08lX\n", baseaddr);
-		break;
-	case SSB_BUSTYPE_PCI:
-#ifdef CONFIG_SSB_PCIHOST
-		ssb_printk("PCI device %s\n", bus->host_pci->dev.bus_id);
-#endif
-		break;
-	case SSB_BUSTYPE_PCMCIA:
-#ifdef CONFIG_SSB_PCMCIAHOST
-		ssb_printk("PCMCIA device %s\n", bus->host_pcmcia->devname);
-#endif
-		break;
-	}
-
 	spin_lock_init(&bus->bar_lock);
 	INIT_LIST_HEAD(&bus->list);
 
@@ -566,6 +549,9 @@ int ssb_bus_pcibus_register(struct ssb_bus *bus,
 {
 	int err;
 
+	ssb_printk(KERN_INFO PFX "Sonics Silicon Backplane found on "
+		   "PCI device %s\n", bus->host_pci->dev.bus_id);
+
 	bus->bustype = SSB_BUSTYPE_PCI;
 	bus->host_pci = host_pci;
 	bus->ops = &ssb_pci_ops;
@@ -585,6 +571,9 @@ int ssb_bus_pcmciabus_register(struct ssb_bus *bus,
 {
 	int err;
 
+	ssb_printk(KERN_INFO PFX "Sonics Silicon Backplane found on "
+		   "PCMCIA device %s\n", bus->host_pcmcia->devname);
+
 	bus->bustype = SSB_BUSTYPE_PCMCIA;
 	bus->host_pcmcia = pcmcia_dev;
 	bus->ops = &ssb_pcmcia_ops;
@@ -602,6 +591,9 @@ int ssb_bus_ssbbus_register(struct ssb_bus *bus,
 			    void (*fill_sprom)(struct ssb_sprom *sprom))
 {
 	int err;
+
+	ssb_printk(KERN_INFO PFX "Sonics Silicon Backplane found at "
+		   "address 0x%08lX\n", baseaddr);
 
 	bus->bustype = SSB_BUSTYPE_SSB;
 	bus->ops = &ssb_ssb_ops;
