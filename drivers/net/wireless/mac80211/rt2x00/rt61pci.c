@@ -1134,16 +1134,11 @@ static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
  * Initialization functions.
  */
 static int rt61pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, work_func_t handler,
-	const u16 max_entries, const u16 data_size, const u16 desc_size)
+	enum ring_index ring_type, const u16 max_entries,
+	const u16 data_size, const u16 desc_size)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	unsigned int i;
-
-	/*
-	 * Initialize work structure for deferred work.
-	 */
-	INIT_WORK(&ring->irq_work, handler);
 
 	ring->stats.limit = max_entries;
 	ring->data_size = data_size;
@@ -1206,25 +1201,19 @@ static void rt61pci_free_ring(struct rt2x00_dev *rt2x00dev,
 static int rt61pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 {
 	if (rt61pci_alloc_dma_ring(rt2x00dev, RING_RX,
-		rt61pci_rxdone, RX_ENTRIES, DATA_FRAME_SIZE,
-		RXD_DESC_SIZE) ||
+		RX_ENTRIES, DATA_FRAME_SIZE, RXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_VO,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_VI,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_BE,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_AC_BK,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_PRIO,
-		rt61pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt61pci_alloc_dma_ring(rt2x00dev, RING_BEACON,
-		NULL, BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE) ) {
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE) ) {
 		return -ENOMEM;
 	}
 
@@ -1957,13 +1946,10 @@ void rt61pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
 /*
  * Interrupt functions.
  */
-static void rt61pci_rxdone(struct work_struct *work)
+static void rt61pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
+	struct data_ring *ring = &rt2x00dev->ring[queue];
 	struct data_entry *entry;
-	struct sk_buff *skb;
 	struct data_desc *rxd;
 	u32 word0;
 	u32 word1;
@@ -1981,8 +1967,6 @@ static void rt61pci_rxdone(struct work_struct *work)
 		if (rt2x00_get_field32(word0, RXD_W0_OWNER_NIC))
 			break;
 
-		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
-
 		/*
 		 * TODO: Don't we need to keep statistics
 		 * updated about events like CRC and physical errors?
@@ -1990,79 +1974,86 @@ static void rt61pci_rxdone(struct work_struct *work)
 		if (rt2x00_get_field32(word0, RXD_W0_CRC))
 			goto skip_entry;
 
-		skb = dev_alloc_skb(size + NET_IP_ALIGN);
-		if (!skb)
-			return;
-
-		skb_reserve(skb, NET_IP_ALIGN);
-
-		memcpy(skb_put(skb, size), entry->data_addr, size);
-
+		/*
+		 * Obtain the status about this packet.
+		 */
+		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
 		signal = rt2x00_get_field32(word1, RXD_W1_SIGNAL);
 		rssi = rt2x00_get_field32(word1, RXD_W1_RSSI);
 		ofdm = rt2x00_get_field32(word0, RXD_W0_OFDM);
-		rt2x00lib_update_rx_stats(rt2x00dev, signal, rssi, ofdm);
-
-		__ieee80211_rx(rt2x00dev->hw, skb, &rt2x00dev->rx_status);
 
 		/*
-		 * Update link statistics
+		 * Send the packet to upper layer.
 		 */
-		rt2x00_update_link_rssi(&rt2x00dev->link,
-			rt2x00dev->rx_status.ssi);
+		rt2x00lib_rxdone(entry, entry->data_addr, size,
+			signal, rssi, ofdm);
 
 skip_entry:
-		rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
-		rt2x00_desc_write(rxd, 0, word0);
+		if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+			rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
+			rt2x00_desc_write(rxd, 0, word0);
+		}
+
 		rt2x00_ring_index_inc(ring);
 	}
 }
 
-static void rt61pci_txdone(struct work_struct *work)
+static void rt61pci_txdone(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
+	struct data_ring *ring;
 	struct data_entry *entry;
 	struct data_desc *txd;
 	u32 word;
+	u32 reg;
+	int index;
 	int tx_status;
 	int retry;
 	int ack;
 
-	while (!rt2x00_ring_empty(ring)) {
-		entry = rt2x00_get_data_entry_done(ring);
+	while (1) {
+		rt2x00_register_read(rt2x00dev, STA_CSR4, &reg);
+		if (!rt2x00_get_field32(reg, STA_CSR4_VALID))
+			break;
+
+		/*
+		 * Skip this entry when it contains an invalid
+		 * ring identication number.
+		 */
+		ring = rt2x00_get_ring(rt2x00dev,
+			rt2x00_get_field32(reg, STA_CSR4_PID_TYPE));
+		if (unlikely(!ring))
+			continue;
+
+		/*
+		 * Skip this entry when it contains an invalid
+		 * index number.
+		 */
+		index = rt2x00_get_field32(reg, STA_CSR4_PID_SUBTYPE);
+		if (unlikely(index >= ring->stats.limit))
+			continue;
+
+		entry = &ring->entry[index];
 		txd = entry->priv;
 		rt2x00_desc_read(txd, 0, &word);
 
-		if (!GET_FLAG(entry, ENTRY_TXDONE) ||
-		    rt2x00_get_field32(word, TXD_W0_OWNER_NIC) ||
+		if (rt2x00_get_field32(word, TXD_W0_OWNER_NIC) ||
 		    !rt2x00_get_field32(word, TXD_W0_VALID))
 			return;
 
+		/*
+		 * Obtain the status about this packet.
+		 */
 		ack = rt2x00_get_field32(word, TXD_W0_ACK);
 		tx_status = rt2x00_get_field32(entry->reg, STA_CSR4_TX_RESULT);
 		retry = rt2x00_get_field32(entry->reg, STA_CSR4_RETRY_COUNT);
-		rt2x00lib_update_tx_stats(entry, tx_status, ack, retry);
+
+		rt2x00lib_txdone(entry, tx_status, ack, retry);
 
 		/*
-		 * If this is not an RTS frame send the tx_status to mac80211,
-		 * that method also cleans up the skb structure. When this
-		 * is a RTS frame, that it is our job to clean this structure up.
+		 * Make this entry available for reuse.
 		 */
-		if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
-			ieee80211_tx_status(rt2x00dev->hw,
-				entry->skb, &entry->tx_status);
-		else
-			dev_kfree_skb(entry->skb);
-
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
-		entry->skb = NULL;
-
-		CLEAR_FLAG(entry, ENTRY_TXDONE);
-		CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
 		rt2x00_ring_index_done_inc(entry->ring);
 	}
 
@@ -2083,17 +2074,31 @@ static void rt61pci_txdone(struct work_struct *work)
 	 * we must make sure the packet queue in the mac80211 stack
 	 * is reenabled when the txdone handler has finished.
 	 */
-	entry = ring->entry;
+	ring = &rt2x00dev->ring[RING_AC_VO];
 	if (!rt2x00_ring_full(ring))
 		ieee80211_wake_queue(rt2x00dev->hw,
-			entry->tx_status.control.queue);
+			ring->entry->tx_status.control.queue);
+	ring = &rt2x00dev->ring[RING_AC_VI];
+	if (!rt2x00_ring_full(ring))
+		ieee80211_wake_queue(rt2x00dev->hw,
+			ring->entry->tx_status.control.queue);
+	ring = &rt2x00dev->ring[RING_AC_BE];
+	if (!rt2x00_ring_full(ring))
+		ieee80211_wake_queue(rt2x00dev->hw,
+			ring->entry->tx_status.control.queue);
+	ring = &rt2x00dev->ring[RING_AC_BK];
+	if (!rt2x00_ring_full(ring))
+		ieee80211_wake_queue(rt2x00dev->hw,
+			ring->entry->tx_status.control.queue);
+	ring = &rt2x00dev->ring[RING_PRIO];
+	if (!rt2x00_ring_full(ring))
+		ieee80211_wake_queue(rt2x00dev->hw,
+			ring->entry->tx_status.control.queue);
 }
 
 static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 {
 	struct rt2x00_dev *rt2x00dev = dev_instance;
-	struct data_ring *ring;
-	int index;
 	u32 reg;
 
 	/*
@@ -2128,46 +2133,13 @@ static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 	 * 2 - Rx ring done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, INT_SOURCE_CSR_RXDONE))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_RX].irq_work);
+		rt61pci_rxdone(rt2x00dev, RING_RX);
 
 	/*
 	 * 3 - Tx ring done interrupt.
-	 * Keep looping while STA_CSR4 contains value data.
-	 * at each read the value will be reset to a new value,
-	 * which we should check since it contains the ring
-	 * and index number of the entry which has been
-	 * completely transmitted.
 	 */
-	if (rt2x00_get_field32(reg, INT_SOURCE_CSR_TXDONE)) {
-		while (1) {
-			rt2x00_register_read(rt2x00dev, STA_CSR4, &reg);
-			if (!rt2x00_get_field32(reg, STA_CSR4_VALID))
-				break;
-
-			/*
-			 * Skip this entry when it contains an invalid
-			 * ring identication number.
-			 */
-			ring = rt2x00_get_ring(rt2x00dev,
-				rt2x00_get_field32(reg, STA_CSR4_PID_TYPE));
-			if (unlikely(!ring))
-				continue;
-
-			/*
-			 * Skip this entry when it contains an invalid
-			 * index number.
-			 */
-			index = rt2x00_get_field32(reg, STA_CSR4_PID_SUBTYPE);
-			if (unlikely(index >= ring->stats.limit))
-				continue;
-
-			ring->entry[index].reg = reg;
-			SET_FLAG(&ring->entry[index], ENTRY_TXDONE);
-
-			queue_work(rt2x00dev->workqueue, &ring->irq_work);
-		}
-	}
+	if (rt2x00_get_field32(reg, INT_SOURCE_CSR_TXDONE))
+		rt61pci_txdone(rt2x00dev);
 
 	return IRQ_HANDLED;
 }

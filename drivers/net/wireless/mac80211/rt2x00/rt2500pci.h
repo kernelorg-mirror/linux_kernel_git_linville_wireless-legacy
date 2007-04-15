@@ -1185,8 +1185,6 @@ static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev,
 /*
  * Interrupt functions.
  */
-static void rt2500pci_rxdone(struct work_struct *work);
-static void rt2500pci_txdone(struct work_struct *work);
 static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance);
 
 #endif /* RT2500PCI_H */

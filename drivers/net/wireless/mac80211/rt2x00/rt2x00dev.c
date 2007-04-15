@@ -146,42 +146,69 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
 
-void rt2x00lib_update_tx_stats(struct data_entry *entry,
+/*
+ * Interrupt context handlers.
+ */
+void rt2x00lib_txdone(struct data_entry *entry,
 	const int status, const int is_ack, const int retry)
 {
-	struct ieee80211_low_level_stats *stats =
-		&entry->ring->rt2x00dev->low_level_stats;
+	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
+	struct ieee80211_tx_status *tx_status = &entry->tx_status;
+	struct ieee80211_low_level_stats *stats = &rt2x00dev->low_level_stats;
 
-	entry->tx_status.flags = 0;
-	entry->tx_status.ack_signal = 0;
-	entry->tx_status.excessive_retries = (status == TX_FAIL_RETRY);
-	entry->tx_status.retry_count = retry;
+	/*
+	 * Update TX statistics.
+	 */
+	tx_status->flags = 0;
+	tx_status->ack_signal = 0;
+	tx_status->excessive_retries = (status == TX_FAIL_RETRY);
+	tx_status->retry_count = retry;
 	if (is_ack)
-		entry->tx_status.flags |= IEEE80211_TX_STATUS_ACK;
+		tx_status->flags |= IEEE80211_TX_STATUS_ACK;
 
-	entry->tx_status.queue_length = entry->ring->stats.limit;
-	entry->tx_status.queue_number = entry->tx_status.control.queue;
+	tx_status->queue_length = entry->ring->stats.limit;
+	tx_status->queue_number = tx_status->control.queue;
 
 	if (!is_ack && status == TX_FAIL_RETRY)
 		stats->dot11ACKFailureCount++;
 
-	if (entry->tx_status.control.flags & IEEE80211_TXCTL_USE_RTS_CTS) {
+	if (tx_status->control.flags & IEEE80211_TXCTL_USE_RTS_CTS) {
 		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
 			stats->dot11RTSSuccessCount++;
 		else
 			stats->dot11RTSFailureCount++;
 	}
-}
-EXPORT_SYMBOL_GPL(rt2x00lib_update_tx_stats);
 
-void rt2x00lib_update_rx_stats(struct rt2x00_dev *rt2x00dev,
-	const int signal, const int rssi, const int ofdm)
+	/*
+	 * If this is not an RTS/CTS frame send the tx_status to mac80211,
+	 * that method also cleans up the skb structure. When this
+	 * is a RTS/CTS frame, that it is our job to clean this structure up.
+	 */
+	if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
+		ieee80211_tx_status_irqsafe(rt2x00dev->hw,
+			entry->skb, tx_status);
+	else
+		dev_kfree_skb(entry->skb);
+
+	entry->skb = NULL;
+	CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_txdone);
+
+void rt2x00lib_rxdone(struct data_entry *entry, char *data,
+	const int size, const int signal, const int rssi, const int ofdm)
 {
+	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
+	struct ieee80211_rx_status *rx_status = &rt2x00dev->rx_status;
 	struct ieee80211_hw_mode *mode;
 	struct ieee80211_rate *rate;
+	struct sk_buff *skb;
 	unsigned int i;
 	int val = 0;
 
+	/*
+	 * Update RX statistics.
+	 */
 	mode = &rt2x00dev->hwmodes[rt2x00dev->curr_hwmode];
 	for (i = 0; i < mode->num_rates; i++) {
 		rate = &mode->rates[i];
@@ -207,11 +234,34 @@ void rt2x00lib_update_rx_stats(struct rt2x00_dev *rt2x00dev,
 		}
 	}
 
-	rt2x00dev->rx_status.rate = val;
-	rt2x00dev->rx_status.ssi = rssi;
-	rt2x00dev->rx_status.noise = rt2x00_get_link_noise(&rt2x00dev->link);
+	rx_status->rate = val;
+	rx_status->ssi = rssi;
+	rx_status->noise = rt2x00_get_link_noise(&rt2x00dev->link);
+	rt2x00_update_link_rssi(&rt2x00dev->link, rssi);
+
+	/*
+	 * Let's allocate a sk_buff where we can store the received data in,
+	 * note that if data is NULL, we still have to allocate a sk_buff
+	 * but that we should use that to replace the sk_buff which is already
+	 * inside the entry.
+	 */
+	skb = dev_alloc_skb(size + NET_IP_ALIGN);
+	if (!skb)
+		return;
+
+	skb_reserve(skb, NET_IP_ALIGN);
+	skb_put(skb, size);
+
+	if (data) {
+		memcpy(skb->data, data, size);
+		entry->skb = skb;
+		skb = NULL;
+	}
+
+	ieee80211_rx_irqsafe(rt2x00dev->hw, entry->skb, rx_status);
+	entry->skb = skb;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_update_rx_stats);
+EXPORT_SYMBOL_GPL(rt2x00lib_rxdone);
 
 int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev)
 {

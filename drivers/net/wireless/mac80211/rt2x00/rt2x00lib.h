@@ -48,10 +48,10 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev);
 /*
  * Interrupt context handlers.
  */
-void rt2x00lib_update_tx_stats(struct data_entry *entry,
+void rt2x00lib_txdone(struct data_entry *entry,
 	const int status, const int is_ack, const int retry);
-void rt2x00lib_update_rx_stats(struct rt2x00_dev *rt2x00dev,
-	const int signal, const int rssi, const int ofdm);
+void rt2x00lib_rxdone(struct data_entry *entry, char *data,
+	const int size, const int signal, const int rssi, const int ofdm);
 
 int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev);
 

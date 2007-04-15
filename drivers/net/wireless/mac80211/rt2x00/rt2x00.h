@@ -420,11 +420,6 @@ struct data_ring {
 	struct rt2x00_dev *rt2x00dev;
 
 	/*
-	 * Work structure for bottom half interrupt handling.
-	 */
-	struct work_struct irq_work;
-
-	/*
 	 * Base address for the device specific data entries.
 	 */
 	struct data_entry *entry;

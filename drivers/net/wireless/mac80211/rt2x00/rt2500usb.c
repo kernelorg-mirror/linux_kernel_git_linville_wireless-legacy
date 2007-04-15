@@ -1597,7 +1597,6 @@ static void rt2500usb_interrupt_rxdone(struct urb *urb)
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_desc *rxd = (struct data_desc*)
 		(entry->skb->data + urb->actual_length - ring->desc_size);
-	struct sk_buff *skb;
 	u32 word0;
 	u32 word1;
 	int signal;
@@ -1631,52 +1630,33 @@ static void rt2500usb_interrupt_rxdone(struct urb *urb)
 		goto skip_entry;
 
 	/*
-	 * Allocate a new sk_buffer to replace the sk_buffer
-	 * that has been filled in by the device.
+	 * Obtain the status about this packet.
 	 */
-	skb = dev_alloc_skb(NET_IP_ALIGN + ring->data_size + ring->desc_size);
-	if (!skb)
-		return;
-
-	skb_reserve(skb, NET_IP_ALIGN);
-	skb_put(skb, ring->data_size + ring->desc_size);
-
-	urb->transfer_buffer = skb->data;
-	urb->transfer_buffer_length = skb->len;
-
+	size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT) - FCS_LEN;
 	signal = rt2x00_get_field32(word1, RXD_W1_SIGNAL);
 	rssi = rt2x00_get_field32(word1, RXD_W1_RSSI);
 	ofdm = rt2x00_get_field32(word0, RXD_W0_OFDM);
-	rt2x00lib_update_rx_stats(rt2x00dev, signal, rssi, ofdm);
 
 	/*
-	 * Received USB packets have 4 bytes of extra data,
 	 * Trim the skb_buffer to only contain the valid
 	 * frame data (so ignore the device's descriptor).
 	 */
-	size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
-	size -= FCS_LEN;
 	skb_trim(entry->skb, size);
 
 	/*
-	 * Send frame to stack, and set the new sk_buffer
-	 * in its place to be able to receive new frames
-	 * in the new buffer.
+	 * Send the packet to upper layer, and update urb.
 	 */
-	ieee80211_rx_irqsafe(rt2x00dev->hw, entry->skb, &rt2x00dev->rx_status);
-	entry->skb = skb;
-
-	/*
-	 * Update link statistics
-	 */
-	rt2x00_update_link_rssi(&rt2x00dev->link, rt2x00dev->rx_status.ssi);
+	rt2x00lib_rxdone(entry, NULL, ring->data_size + ring->desc_size,
+		signal, rssi, ofdm);
+	urb->transfer_buffer = entry->skb->data;
+	urb->transfer_buffer_length = entry->skb->len;
 
 skip_entry:
-	if (!GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO))
-		return;
+	if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+		SET_FLAG(entry, ENTRY_OWNER_NIC);
+		usb_submit_urb(urb, GFP_ATOMIC);
+	}
 
-	SET_FLAG(entry, ENTRY_OWNER_NIC);
-	usb_submit_urb(urb, GFP_ATOMIC);
 	rt2x00_ring_index_inc(ring);
 }
 
@@ -1698,27 +1678,22 @@ static void rt2500usb_interrupt_txdone(struct urb *urb)
 
 	rt2x00_desc_read(txd, 0, &word);
 
-	ack = rt2x00_get_field32(word, TXD_W0_ACK);
-	tx_status = !urb->status ? TX_SUCCESS : TX_FAIL_RETRY;
-	rt2x00lib_update_tx_stats(entry, tx_status, ack, 0);
-
+	/*
+	 * Remove the descriptor data from the buffer.
+	 */
 	skb_pull(entry->skb, ring->desc_size);
 
 	/*
-	 * If this is not an RTS frame send the tx_status to mac80211,
-	 * that method also cleans up the skb structure. When this
-	 * is a RTS frame, that it is our job to clean this structure up.
+	 * Obtain the status about this packet.
 	 */
-	if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
-		ieee80211_tx_status_irqsafe(rt2x00dev->hw,
-			entry->skb, &entry->tx_status);
-	else
-		dev_kfree_skb(entry->skb);
+	ack = rt2x00_get_field32(word, TXD_W0_ACK);
+	tx_status = !urb->status ? TX_SUCCESS : TX_FAIL_RETRY;
 
-	entry->skb = NULL;
+	rt2x00lib_txdone(entry, tx_status, ack, 0);
 
-	CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
+	/*
+	 * Make this entry available for reuse.
+	 */
 	rt2x00_ring_index_done_inc(entry->ring);
 
 	/*

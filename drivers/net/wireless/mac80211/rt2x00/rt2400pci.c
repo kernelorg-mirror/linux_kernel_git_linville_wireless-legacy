@@ -786,16 +786,11 @@ static int rt2400pci_set_state(struct rt2x00_dev *rt2x00dev,
  * Initialization functions.
  */
 static int rt2400pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, work_func_t handler,
-	const u16 max_entries, const u16 data_size, const u16 desc_size)
+	enum ring_index ring_type, const u16 max_entries,
+	const u16 data_size, const u16 desc_size)
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	unsigned int i;
-
-	/*
-	 * Initialize work structure for deferred work.
-	 */
-	INIT_WORK(&ring->irq_work, handler);
 
 	ring->stats.limit = max_entries;
 	ring->data_size = data_size;
@@ -858,19 +853,15 @@ static void rt2400pci_free_ring(struct rt2x00_dev *rt2x00dev,
 static int rt2400pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 {
 	if (rt2400pci_alloc_dma_ring(rt2x00dev, RING_RX,
-		rt2400pci_rxdone, RX_ENTRIES, DATA_FRAME_SIZE,
-		RXD_DESC_SIZE) ||
+		RX_ENTRIES, DATA_FRAME_SIZE, RXD_DESC_SIZE) ||
 	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_TX,
-		rt2400pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_ATIM,
-		rt2400pci_txdone, ATIM_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		ATIM_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_PRIO,
-		rt2400pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
+		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
 	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_BEACON,
-		NULL, BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE)) {
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE)) {
 		return -ENOMEM;
 	}
 
@@ -1500,13 +1491,10 @@ void rt2400pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
 /*
  * Interrupt functions.
  */
-static void rt2400pci_rxdone(struct work_struct *work)
+static void rt2400pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
+	struct data_ring *ring = &rt2x00dev->ring[queue];
 	struct data_entry *entry;
-	struct sk_buff *skb;
 	struct data_desc *rxd;
 	u32 word0;
 	u32 word2;
@@ -1523,8 +1511,6 @@ static void rt2400pci_rxdone(struct work_struct *work)
 		if (rt2x00_get_field32(word0, RXD_W0_OWNER_NIC))
 			break;
 
-		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
-
 		/*
 		 * TODO: Don't we need to keep statistics
 		 * updated about events like CRC and physical errors?
@@ -1533,23 +1519,25 @@ static void rt2400pci_rxdone(struct work_struct *work)
 		    rt2x00_get_field32(word0, RXD_W0_PHYSICAL_ERROR))
 			goto skip_entry;
 
-		skb = dev_alloc_skb(size + NET_IP_ALIGN);
-		if (!skb)
-			break;
-
-		skb_reserve(skb, NET_IP_ALIGN);
-
-		memcpy(skb_put(skb, size), entry->data_addr, size);
-
+		/*
+		 * Obtain the status about this packet.
+		 */
+		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
 		signal = rt2x00_get_field32(word2, RXD_W2_SIGNAL);
 		rssi = rt2x00_get_field32(word2, RXD_W2_RSSI);
-		rt2x00lib_update_rx_stats(rt2x00dev, signal, rssi, 0);
 
-		__ieee80211_rx(rt2x00dev->hw, skb, &rt2x00dev->rx_status);
+		/*
+		 * Send the packet to upper layer.
+		 */
+		rt2x00lib_rxdone(entry, entry->data_addr, size,
+			signal, rssi, 0);
 
 skip_entry:
-		rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
-		rt2x00_desc_write(rxd, 0, word0);
+		if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+			rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
+			rt2x00_desc_write(rxd, 0, word0);
+		}
+
 		rt2x00_ring_index_inc(ring);
 	}
 
@@ -1559,11 +1547,9 @@ skip_entry:
 	rt2400pci_activity_led(rt2x00dev, 0);
 }
 
-static void rt2400pci_txdone(struct work_struct *work)
+static void rt2400pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
+	struct data_ring *ring = &rt2x00dev->ring[queue];
 	struct data_entry *entry;
 	struct data_desc *txd;
 	u32 word;
@@ -1580,28 +1566,20 @@ static void rt2400pci_txdone(struct work_struct *work)
 		    !rt2x00_get_field32(word, TXD_W0_VALID))
 			break;
 
+		/*
+		 * Obtain the status about this packet.
+		 */
 		ack = rt2x00_get_field32(word, TXD_W0_ACK);
 		tx_status = rt2x00_get_field32(word, TXD_W0_RESULT);
 		retry = rt2x00_get_field32(word, TXD_W0_RETRY_COUNT);
-		rt2x00lib_update_tx_stats(entry, tx_status, ack, retry);
+
+		rt2x00lib_txdone(entry, tx_status, ack, retry);
 
 		/*
-		 * If this is not an RTS frame send the tx_status to mac80211,
-		 * that method also cleans up the skb structure. When this
-		 * is a RTS frame, that it is our job to clean this structure up.
+		 * Make this entry available for reuse.
 		 */
-		if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
-			ieee80211_tx_status(rt2x00dev->hw,
-				entry->skb, &entry->tx_status);
-		else
-			dev_kfree_skb(entry->skb);
-
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
-		entry->skb = NULL;
-
-		CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
 		rt2x00_ring_index_done_inc(ring);
 	}
 
@@ -1661,8 +1639,7 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 	 * Enable the TXRX activity led.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_RXDONE)) {
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_RX].irq_work);
+		rt2400pci_rxdone(rt2x00dev, RING_RX);
 		rt2400pci_activity_led(rt2x00dev, 1);
 	}
 
@@ -1670,22 +1647,19 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 	 * 3 - Atim ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_ATIMRING))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_ATIM].irq_work);
+		rt2400pci_txdone(rt2x00dev, RING_ATIM);
 
 	/*
 	 * 4 - Priority ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_PRIORING))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_PRIO].irq_work);
+		rt2400pci_txdone(rt2x00dev, RING_PRIO);
 
 	/*
 	 * 5 - Tx ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_TXRING))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_TX].irq_work);
+		rt2400pci_txdone(rt2x00dev, RING_TX);
 
 	return IRQ_HANDLED;
 }
