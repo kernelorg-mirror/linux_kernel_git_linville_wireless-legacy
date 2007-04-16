@@ -296,7 +296,7 @@ static struct rt2x00debug rt2500usb_rt2x00debug = {
 static void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
 	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		&rt2500usb_rt2x00debug, rt2x00dev->hw->wiphy, rt2x00dev);
+		rt2x00dev->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
 	if (!rt2x00dev->debugfs_intf)
 		ERROR("Failed to register debug handler.\n");
 }
@@ -1922,6 +1922,7 @@ static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
 	rt2x00dev->dev = usb_intf;
 	rt2x00dev->lib_ops = &rt2500usb_rt2x00_ops;
 	rt2x00dev->hw_ops = &rt2500usb_mac80211_ops;
+	rt2x00dev->debugfs = &rt2500usb_rt2x00debug;
 	rt2x00dev->hw = hw;
 
 	/*

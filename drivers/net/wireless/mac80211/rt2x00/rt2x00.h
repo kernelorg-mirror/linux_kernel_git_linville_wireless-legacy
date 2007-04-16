@@ -813,9 +813,11 @@ struct rt2x00_dev {
 	void __iomem *csr_addr;
 
 	/*
-	 * If enabled, the debugfs interface that should be
-	 * used for deregistration of debugfs.
+	 * If enabled, the debugfs interface structures
+	 * required for registration and deregistration
+	 * of debugfs.
 	 */
+	struct rt2x00debug *debugfs;
 	struct rt2x00debug_intf *debugfs_intf;
 
 	/*

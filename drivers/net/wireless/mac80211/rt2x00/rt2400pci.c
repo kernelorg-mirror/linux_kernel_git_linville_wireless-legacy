@@ -254,7 +254,7 @@ static struct rt2x00debug rt2400pci_rt2x00debug = {
 static void rt2400pci_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
 	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		&rt2400pci_rt2x00debug, rt2x00dev->hw->wiphy, rt2x00dev);
+		rt2x00dev->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
 	if (!rt2x00dev->debugfs_intf)
 		ERROR("Failed to register debug handler.\n");
 }
@@ -1909,6 +1909,7 @@ static int rt2400pci_alloc_dev(struct pci_dev *pci_dev,
 	rt2x00dev->dev = pci_dev;
 	rt2x00dev->lib_ops = &rt2400pci_rt2x00_ops;
 	rt2x00dev->hw_ops = &rt2400pci_mac80211_ops;
+	rt2x00dev->debugfs = &rt2400pci_rt2x00debug;
 	rt2x00dev->hw = hw;
 
 	/*
