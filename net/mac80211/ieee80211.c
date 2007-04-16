@@ -5011,7 +5011,6 @@ int ieee80211_netif_oper(struct ieee80211_hw *hw, Netif_Oper op)
 
 	return 0;
 }
-EXPORT_SYMBOL(ieee80211_netif_oper);
 
 void ieee80211_wake_queue(struct ieee80211_hw *hw, int queue)
 {
