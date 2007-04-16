@@ -284,10 +284,17 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 		hwmodes[HWMODE_A].rates = &rates[4];
 	}
 
-	for (i = 0; i < spec->num_modes; i++) {
-		if (ieee80211_register_hwmode(hw, &hwmodes[i]))
-			goto exit_free_rates;
-	}
+	if (spec->num_modes > HWMODE_G &&
+	    ieee80211_register_hwmode(hw, &hwmodes[HWMODE_B]))
+		goto exit_free_rates;
+
+	if (spec->num_modes > HWMODE_B &&
+	    ieee80211_register_hwmode(hw, &hwmodes[HWMODE_B]))
+		goto exit_free_rates;
+
+	if (spec->num_modes > HWMODE_A &&
+	    ieee80211_register_hwmode(hw, &hwmodes[HWMODE_B]))
+		goto exit_free_rates;
 
 	rt2x00dev->hwmodes = hwmodes;
 
