@@ -1312,7 +1312,7 @@ static void rt2400pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 	rt2x00_register_write(rt2x00dev, TXCSR0, reg);
 }
 
-void rt2400pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
+static void rt2400pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
 {
 	u32 reg;
 

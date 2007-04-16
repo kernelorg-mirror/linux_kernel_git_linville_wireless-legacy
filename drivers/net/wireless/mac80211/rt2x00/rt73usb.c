@@ -1556,7 +1556,7 @@ static int rt73usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 	return 0;
 }
 
-void rt73usb_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
+static void rt73usb_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
 {
 	u32 reg;
 

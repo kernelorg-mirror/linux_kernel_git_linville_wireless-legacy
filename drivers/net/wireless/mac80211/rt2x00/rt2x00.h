@@ -237,7 +237,7 @@ struct rt2x00_field32 {
 ({						\
 	BUILD_BUG_ON(!(__mask) ||		\
 		     !is_valid_mask(__mask) ||	\
-		     (__ffs((__mask) >= 16)));	\
+		     (__ffs(__mask) >= 16));	\
 	(struct rt2x00_field16) {		\
 		__ffs(__mask), (__mask)		\
 	};					\
@@ -247,7 +247,7 @@ struct rt2x00_field32 {
 ({						\
 	BUILD_BUG_ON(!(__mask) ||		\
 		     !is_valid_mask(__mask) ||	\
-		     (__ffs((__mask) >= 32)));	\
+		     (__ffs(__mask) >= 32));	\
 	(struct rt2x00_field32) {		\
 		__ffs(__mask), (__mask)		\
 	};					\

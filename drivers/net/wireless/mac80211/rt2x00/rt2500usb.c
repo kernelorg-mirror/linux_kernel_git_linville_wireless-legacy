@@ -1420,7 +1420,7 @@ static int rt2500usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 	return 0;
 }
 
-void rt2500usb_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
+static void rt2500usb_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
 {
 	u16 reg;
 
