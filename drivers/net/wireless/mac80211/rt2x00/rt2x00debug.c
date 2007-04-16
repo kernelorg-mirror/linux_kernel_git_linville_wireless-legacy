@@ -264,8 +264,8 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);
 }
 
-void *rt2x00debug_register(struct rt2x00debug *debug, struct wiphy *wiphy,
-	struct rt2x00_dev *rt2x00dev)
+struct rt2x00debug_intf* rt2x00debug_register(struct rt2x00debug *debug,
+	struct wiphy *wiphy, struct rt2x00_dev *rt2x00dev)
 {
 	struct rt2x00debug_intf *intf;
 
