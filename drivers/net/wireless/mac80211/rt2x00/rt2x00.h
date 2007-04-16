@@ -30,7 +30,10 @@
 
 #include <linux/skbuff.h>
 #include <linux/workqueue.h>
+
 #include <net/mac80211.h>
+
+#include "rt2x00debug.h"
 
 /*
  * Module information.

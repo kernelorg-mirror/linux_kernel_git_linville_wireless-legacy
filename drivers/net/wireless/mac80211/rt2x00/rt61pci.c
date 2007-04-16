@@ -218,8 +218,6 @@ static void rt2x00_mcu_request(const struct rt2x00_dev *rt2x00dev,
 }
 
 #ifdef CONFIG_RT2X00_DEBUGFS
-#include "rt2x00debug.h"
-
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
 static void rt61pci_read_csr(struct rt2x00_dev *rt2x00dev,
@@ -2547,7 +2545,9 @@ static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
 	rt2x00dev->dev = pci_dev;
 	rt2x00dev->lib_ops = &rt61pci_rt2x00_ops;
 	rt2x00dev->hw_ops = &rt61pci_mac80211_ops;
+#ifdef CONFIG_RT2X00_DEBUGFS
 	rt2x00dev->debugfs = &rt61pci_rt2x00debug;
+#endif /* CONFIG_RT2X00_DEBUGFS */
 	rt2x00dev->hw = hw;
 
 	/*
