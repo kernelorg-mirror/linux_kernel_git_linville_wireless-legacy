@@ -28,11 +28,13 @@
 #ifndef RT2X00_H
 #define RT2X00_H
 
+#include <linux/firmware.h>
 #include <linux/skbuff.h>
 #include <linux/workqueue.h>
 
 #include <net/mac80211.h>
 
+#include "rt2x00lib.h"
 #include "rt2x00debug.h"
 
 /*
@@ -703,12 +705,15 @@ struct rt2x00lib_ops {
 	 * Interrupt handlers.
 	 */
 	irq_handler_t irq_handler;
+	work_func_t link_tuner;
 
 	/*
 	 * Device initialization/deinitialization handlers.
 	 */
 	int (*initialize)(struct rt2x00_dev *rt2x00dev);
 	void (*uninitialize)(struct rt2x00_dev *rt2x00dev);
+	int (*load_firmware)(struct rt2x00_dev *rt2x00dev,
+		const struct firmware *fw);
 
 	/*
 	 * Radio control handlers.
@@ -758,6 +763,7 @@ struct rt2x00_dev {
 	 * macro's should be used for correct typecasting.
 	 */
 	void *dev;
+	struct device *device;
 #define rt2x00dev_pci(__dev)	( (struct pci_dev*)(__dev)->dev )
 #define rt2x00dev_usb(__dev)	( (struct usb_interface*)(__dev)->dev )
 
@@ -809,6 +815,11 @@ struct rt2x00_dev {
 	 * Chipset identification.
 	 */
 	struct rt2x00_chip chip;
+
+	/*
+	 * hw capability specifications.
+	 */
+	struct hw_mode_spec spec;
 
 	/*
 	 * Base address of device registers (PCI devices only).

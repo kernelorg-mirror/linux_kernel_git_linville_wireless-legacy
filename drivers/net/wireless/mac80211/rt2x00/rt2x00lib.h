@@ -28,7 +28,8 @@
 #ifndef RT2X00LIB_H
 #define RT2X00LIB_H
 
-#include <linux/firmware.h>
+struct rt2x00_dev;
+struct data_entry;
 
 /*
  * Details about the supported modes, rates and channels
@@ -36,6 +37,11 @@
  * to build the ieee80211_hw_mode array for mac80211.
  */
 struct hw_mode_spec {
+	/*
+	 * Default mac address.
+	 */
+	char *mac_addr;
+
 	/*
 	 * Number of modes, rates and channels.
 	 */
@@ -64,25 +70,17 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev);
 void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev);
 
 /*
- * Driver initialization handlers.
- */
-int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev, char *mac_addr,
-	struct hw_mode_spec *spec);
-void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev);
-
-/*
  * Firmware handlers.
  */
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
-int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev, struct device *dev,
-	void (*cont)(const struct firmware *fw, void *context));
 int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev);
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
 
 /*
  * Driver allocation handlers.
  */
-int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev, unsigned int ring_num);
+int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev);
+void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev);
 
 /*
  * Interrupt context handlers.

@@ -42,7 +42,6 @@
 #include <asm/io.h>
 
 #include "rt2x00.h"
-#include "rt2x00lib.h"
 #include "rt2x00pci.h"
 #include "rt2500pci.h"
 
@@ -248,22 +247,6 @@ static struct rt2x00debug rt2500pci_rt2x00debug = {
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
-
-static void rt2500pci_open_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		rt2x00dev->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
-	if (!rt2x00dev->debugfs_intf)
-		ERROR("Failed to register debug handler.\n");
-}
-
-static void rt2500pci_close_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
-}
-#else /* CONFIG_RT2X00_DEBUGFS */
-static inline void rt2500pci_open_debugfs(struct rt2x00_dev *rt2x00dev){}
-static inline void rt2500pci_close_debugfs(struct rt2x00_dev *rt2x00dev){}
 #endif /* CONFIG_RT2X00_DEBUGFS */
 
 /*
@@ -1752,6 +1735,7 @@ static const struct ieee80211_ops rt2500pci_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
 	.irq_handler		= rt2500pci_interrupt,
+	.link_tuner		= rt2500pci_link_tuner,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
 	.enable_radio		= rt2500pci_enable_radio,
@@ -1909,11 +1893,10 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
+static void rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	struct hw_mode_spec spec;
+	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
-	char *mac_addr;
 	unsigned int i;
 	static const struct {
 		unsigned int chip;
@@ -1970,14 +1953,11 @@ static int rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return 0;
-
-	mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+		return;
 
 	/*
 	 * Initialize all hw fields.
 	 */
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
 	rt2x00dev->hw->flags =  IEEE80211_HW_HOST_GEN_BEACON |
 		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
 		IEEE80211_HW_WEP_INCLUDE_IV |
@@ -1988,6 +1968,11 @@ static int rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 	rt2x00dev->hw->queues = RING_NUM_TX;
+
+	/*
+	 * This device supports ATIM
+	 */
+	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
 
 	/*
 	 * Set device specific, but channel independent RF values.
@@ -2010,77 +1995,30 @@ static int rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize hw_mode information.
 	 */
-	spec.num_modes = 2;
-	spec.num_rates = 12;
-	spec.num_channels = 14;
-	spec.tx_power_a = NULL;
-	spec.tx_power_bg = txpower;
-	spec.tx_power_default = DEFAULT_TXPOWER;
-	spec.chan_val_a = NULL;
+	spec->mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+	spec->num_modes = 2;
+	spec->num_rates = 12;
+	spec->num_channels = 14;
+	spec->tx_power_a = NULL;
+	spec->tx_power_bg = txpower;
+	spec->tx_power_default = DEFAULT_TXPOWER;
+	spec->chan_val_a = NULL;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF2522))
-		spec.chan_val_bg = vals_bg_1;
+		spec->chan_val_bg = vals_bg_1;
 	else if (rt2x00_rf(&rt2x00dev->chip, RF2523) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF2524) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF2525))
-		spec.chan_val_bg = vals_bg_2;
+		spec->chan_val_bg = vals_bg_2;
 	else if (rt2x00_rf(&rt2x00dev->chip, RF2525E) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF5222))
-		spec.chan_val_bg = vals_bg_3;
+		spec->chan_val_bg = vals_bg_3;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		spec.num_modes = 3;
-		spec.num_channels += 23;
-		spec.chan_val_a = vals_a;
+		spec->num_modes = 3;
+		spec->num_channels += 23;
+		spec->chan_val_a = vals_a;
 	}
-
-	/*
-	 * This driver does not need firmware,
-	 * just raise the correct flag and rt2x00lib will be happy.
-	 */
-	SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
-
-	return rt2x00lib_init_hw(rt2x00dev, mac_addr, &spec);
-}
-
-static void rt2500pci_free_dev(struct rt2x00_dev *rt2x00dev)
-{
-	/*
-	 * Close debugfs entry.
-	 */
-	rt2500pci_close_debugfs(rt2x00dev);
-
-	/*
-	 * Free workqueue.
-	 */
-	if (likely(rt2x00dev->workqueue)) {
-		destroy_workqueue(rt2x00dev->workqueue);
-		rt2x00dev->workqueue = NULL;
-	}
-
-	/*
-	 * Free ring structures.
-	 */
-	kfree(rt2x00dev->ring);
-	rt2x00dev->ring = NULL;
-
-	/*
-	 * Free EEPROM memory.
-	 */
-	kfree(rt2x00dev->eeprom);
-
-	/*
-	 * Release CSR memory.
-	 */
-	if (likely(rt2x00dev->csr_addr)) {
-		iounmap(rt2x00dev->csr_addr);
-		rt2x00dev->csr_addr = NULL;
-	}
-
-	/*
-	 * Free ieee80211_hw memory.
-	 */
-	rt2x00lib_deinit_hw(rt2x00dev);
 }
 
 static int rt2500pci_alloc_dev(struct pci_dev *pci_dev,
@@ -2089,6 +2027,7 @@ static int rt2500pci_alloc_dev(struct pci_dev *pci_dev,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = pci_dev;
+	rt2x00dev->device = &pci_dev->dev;
 	rt2x00dev->lib_ops = &rt2500pci_rt2x00_ops;
 	rt2x00dev->hw_ops = &rt2500pci_mac80211_ops;
 #ifdef CONFIG_RT2X00_DEBUGFS
@@ -2112,55 +2051,22 @@ static int rt2500pci_alloc_dev(struct pci_dev *pci_dev,
 	/*
 	 * Allocate eeprom data.
 	 */
-	if (rt2500pci_alloc_eeprom(rt2x00dev))
+	if (rt2500pci_alloc_eeprom(rt2x00dev) ||
+	    rt2500pci_init_eeprom(rt2x00dev))
 		goto exit;
 
 	/*
-	 * Create workqueue.
+	 * Initialize hw specifications.
 	 */
-	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
-	if (!rt2x00dev->workqueue)
-		goto exit;
+	rt2500pci_init_hw(rt2x00dev);
 
 	/*
-	 * Initialize configuration work.
+	 * Allocate device.
 	 */
-	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2500pci_link_tuner);
-
-	/*
-	 * Reset current working type.
-	 */
-	rt2x00dev->interface.type = -EINVAL;
-
-	/*
-	 * Intialize scanning attributes.
-	 */
-	rt2x00dev->scan = NULL;
-
-	/*
-	 * Allocate ring array.
-	 */
-	if (rt2x00lib_alloc_rings(rt2x00dev, RING_NUM))
-		goto exit;
-
-	/*
-	 * Initialize hardware.
-	 */
-	if (rt2500pci_init_eeprom(rt2x00dev) ||
-	    rt2500pci_init_hw(rt2x00dev)) {
-		ERROR("Failed to initialize device.\n");
-		goto exit;
-	}
-
-	/*
-	 * Open the debugfs entry.
-	 */
-	rt2500pci_open_debugfs(rt2x00dev);
-
-	return 0;
+	return rt2x00lib_alloc_dev(rt2x00dev);
 
 exit:
-	rt2500pci_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	return -ENODEV;
 }
@@ -2241,7 +2147,7 @@ static void rt2500pci_remove(struct pci_dev *pci_dev)
 	 */
 	rt2x00lib_disable_radio(rt2x00dev);
 	rt2x00pci_uninitialize(rt2x00dev);
-	rt2500pci_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	/*
 	 * Free the 80211 stack data.
@@ -2281,7 +2187,7 @@ static int rt2500pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	 * Uninitialize device and hardware.
 	 */
 	rt2x00pci_uninitialize(rt2x00dev);
-	rt2500pci_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	/*
 	 * Disable PCI.

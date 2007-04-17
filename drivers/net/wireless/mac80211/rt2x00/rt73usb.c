@@ -36,11 +36,9 @@
 #include <linux/usb.h>
 #include <linux/delay.h>
 #include <linux/etherdevice.h>
-#include <linux/firmware.h>
 #include <linux/crc-itu-t.h>
 
 #include "rt2x00.h"
-#include "rt2x00lib.h"
 #include "rt2x00usb.h"
 #include "rt73usb.h"
 
@@ -286,22 +284,6 @@ static struct rt2x00debug rt73usb_rt2x00debug = {
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
-
-static void rt73usb_open_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		rt2x00dev->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
-	if (!rt2x00dev->debugfs_intf)
-		ERROR("Failed to register debug handler.\n");
-}
-
-static void rt73usb_close_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
-}
-#else /* CONFIG_RT2X00_DEBUGFS */
-static inline void rt73usb_open_debugfs(struct rt2x00_dev *rt2x00dev){}
-static inline void rt73usb_close_debugfs(struct rt2x00_dev *rt2x00dev){}
 #endif /* CONFIG_RT2X00_DEBUGFS */
 
 /*
@@ -1041,6 +1023,73 @@ static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
 /*
  * Initialization functions.
  */
+static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev,
+	const struct firmware *fw)
+{
+	unsigned int i;
+	int status;
+	u32 reg;
+	u16 crc;
+
+	/*
+	 * Wait for stable hardware.
+	 */
+	for (i = 0; i < 100; i++) {
+		rt2x00_register_read(rt2x00dev, MAC_CSR0, &reg);
+		if (reg)
+			break;
+		msleep(1);
+	}
+
+	if (!reg) {
+		ERROR("Unstable hardware.\n");
+		return -EBUSY;
+	}
+
+	/*
+	 * Validate the firmware using 16 bit CRC.
+	 * The last 2 bytes of the firmware are the CRC
+	 * so substract those 2 bytes from the CRC checksum,
+	 * and set those 2 bytes to 0 when calculating CRC.
+	 */
+	reg = 0;
+	crc = crc_itu_t(0, fw->data, fw->size - 2);
+	crc = crc_itu_t(crc, (u8*)&reg, 2);
+
+	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
+		ERROR("Firmware CRC error.\n");
+		return -EINVAL;
+	}
+
+	rt2x00_set_chip_fw(&rt2x00dev->chip,
+		fw->data[fw->size - 4], fw->data[fw->size - 3]);
+
+	/*
+	 * Write firmware to device.
+	 */
+	for (i = 0; i < fw->size; i += sizeof(u32)) {
+		reg = *((u32*)&fw->data[i]);
+		rt2x00_register_multiwrite(rt2x00dev, FIRMWARE_IMAGE_BASE + i,
+			&reg, sizeof(u32));
+	}
+
+	/*
+	 * Send firmware request to device to load firmware,
+	 * we need to specify a long timeout time.
+	 */
+	status = rt2x00_vendor_request(rt2x00dev, USB_DEVICE_MODE,
+		USB_VENDOR_REQUEST_OUT, 0x00, USB_MODE_FIRMWARE,
+		NULL, 0, REGISTER_TIMEOUT_FIRMWARE);
+	if (status  < 0) {
+		ERROR("Failed to write Firmware to device.\n");
+		return status;
+	}
+
+	rt73usb_disable_led(rt2x00dev);
+
+	return 0;
+}
+
 static void rt73usb_init_rxring(struct rt2x00_dev *rt2x00dev,
 	enum ring_index ring_type)
 {
@@ -1776,8 +1825,10 @@ static const struct ieee80211_ops rt73usb_mac80211_ops = {
 };
 
 static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
+	.link_tuner		= rt73usb_link_tuner,
 	.initialize		= rt2x00usb_initialize,
 	.uninitialize		= rt2x00usb_uninitialize,
+	.load_firmware		= rt73usb_load_firmware,
 	.enable_radio		= rt73usb_enable_radio,
 	.disable_radio		= rt73usb_disable_radio,
 	.toggle_rx		= rt73usb_toggle_rx,
@@ -1911,11 +1962,10 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
+static void rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	struct hw_mode_spec spec;
+	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
-	char *mac_addr;
 	unsigned int i;
 	static const struct {
 		unsigned int chip;
@@ -1950,14 +2000,11 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return 0;
-
-	mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+		return;
 
 	/*
 	 * Initialize all hw fields.
 	 */
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_usb(rt2x00dev)->dev);
 	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
 		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
 		IEEE80211_HW_WEP_INCLUDE_IV |
@@ -1989,148 +2036,28 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize hw_mode information.
 	 */
-	spec.num_modes = 2;
-	spec.num_rates = 12;
-	spec.num_channels = 14;
-	spec.tx_power_a = NULL;
-	spec.tx_power_bg = txpower;
-	spec.tx_power_default = DEFAULT_TXPOWER;
-	spec.chan_val_a = NULL;
-	spec.chan_val_bg = vals_bg;
+	spec->mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+	spec->num_modes = 2;
+	spec->num_rates = 12;
+	spec->num_channels = 14;
+	spec->tx_power_a = NULL;
+	spec->tx_power_bg = txpower;
+	spec->tx_power_default = DEFAULT_TXPOWER;
+	spec->chan_val_a = NULL;
+	spec->chan_val_bg = vals_bg;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
-		spec.num_modes = 3;
-		spec.num_channels += 24;
+		spec->num_modes = 3;
+		spec->num_channels += 24;
 
 		txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_A_START);
 		for (i = 0; i < 14; i++)
 			txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
-		spec.tx_power_a = txpower;
-		spec.chan_val_a = vals_a;
+		spec->tx_power_a = txpower;
+		spec->chan_val_a = vals_a;
 	}
-
-	return rt2x00lib_init_hw(rt2x00dev, mac_addr, &spec);
-}
-
-static void rt73usb_load_firmware(const struct firmware *fw, void *context)
-{
-	struct rt2x00_dev *rt2x00dev = context;
-	unsigned int i;
-	int status;
-	u32 reg;
-	u16 crc;
-
-	if (!fw || !fw->size || !fw->data) {
-		ERROR("Failed to load Firmware.\n");
-		goto exit;
-	}
-
-	/*
-	 * Wait for stable hardware.
-	 */
-	for (i = 0; i < 100; i++) {
-		rt2x00_register_read(rt2x00dev, MAC_CSR0, &reg);
-		if (reg)
-			break;
-		msleep(1);
-	}
-
-	if (!reg) {
-		ERROR("Unstable hardware.\n");
-		goto exit;
-	}
-
-	/*
-	 * Validate the firmware using 16 bit CRC.
-	 * The last 2 bytes of the firmware are the CRC
-	 * so substract those 2 bytes from the CRC checksum,
-	 * and set those 2 bytes to 0 when calculating CRC.
-	 */
-	reg = 0;
-	crc = crc_itu_t(0, fw->data, fw->size - 2);
-	crc = crc_itu_t(crc, (u8*)&reg, 2);
-
-	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
-		ERROR("Firmware CRC error.\n");
-		goto exit;
-	}
-
-	rt2x00_set_chip_fw(&rt2x00dev->chip,
-		fw->data[fw->size - 4], fw->data[fw->size - 3]);
-
-	/*
-	 * Write firmware to device.
-	 */
-	for (i = 0; i < fw->size; i += sizeof(u32)) {
-		reg = *((u32*)&fw->data[i]);
-		rt2x00_register_multiwrite(rt2x00dev, FIRMWARE_IMAGE_BASE + i,
-			&reg, sizeof(u32));
-	}
-
-	/*
-	 * Send firmware request to device to load firmware,
-	 * we need to specify a long timeout time.
-	 */
-	status = rt2x00_vendor_request(rt2x00dev, USB_DEVICE_MODE,
-		USB_VENDOR_REQUEST_OUT, 0x00, USB_MODE_FIRMWARE,
-		NULL, 0, REGISTER_TIMEOUT_FIRMWARE);
-	if (status  < 0) {
-		ERROR("Failed to write Firmware to device.\n");
-		goto exit;
-	}
-
-	SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
-
-	/*
-	 * Initialize the remaining bits of the device
-	 * that had to wait until the firmware was loaded.
-	 */
-	if (rt73usb_init_hw(rt2x00dev)) {
-		ERROR("Failed to initialize device.\n");
-		return;
-	}
-
-	rt73usb_disable_led(rt2x00dev);
-	rt73usb_open_debugfs(rt2x00dev);
-
-	return;
-
-exit:
-	SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
-}
-
-static void rt73usb_free_dev(struct rt2x00_dev *rt2x00dev)
-{
-	/*
-	 * Close debugfs entry.
-	 */
-	rt73usb_close_debugfs(rt2x00dev);
-
-	/*
-	 * Free workqueue.
-	 */
-	if (likely(rt2x00dev->workqueue)) {
-		destroy_workqueue(rt2x00dev->workqueue);
-		rt2x00dev->workqueue = NULL;
-	}
-
-	/*
-	 * Free ring structures.
-	 */
-	kfree(rt2x00dev->ring);
-	rt2x00dev->ring = NULL;
-
-	/*
-	 * Free EEPROM memory.
-	 */
-	kfree(rt2x00dev->eeprom);
-
-	/*
-	 * Free ieee80211_hw memory.
-	 */
-	rt2x00lib_deinit_hw(rt2x00dev);
 }
 
 static int rt73usb_alloc_dev(struct usb_interface *usb_intf,
@@ -2139,6 +2066,7 @@ static int rt73usb_alloc_dev(struct usb_interface *usb_intf,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = usb_intf;
+	rt2x00dev->device = &usb_intf->dev;
 	rt2x00dev->lib_ops = &rt73usb_rt2x00_ops;
 	rt2x00dev->hw_ops = &rt73usb_mac80211_ops;
 #ifdef CONFIG_RT2X00_DEBUGFS
@@ -2151,58 +2079,22 @@ static int rt73usb_alloc_dev(struct usb_interface *usb_intf,
 	/*
 	 * Allocate eeprom data.
 	 */
-	if (rt73usb_alloc_eeprom(rt2x00dev))
+	if (rt73usb_alloc_eeprom(rt2x00dev) ||
+	    rt73usb_init_eeprom(rt2x00dev))
 		goto exit;
 
 	/*
-	 * Create workqueue.
+	 * Initialize hw specifications.
 	 */
-	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
-	if (!rt2x00dev->workqueue)
-		return -ENODEV;
+	rt73usb_init_hw(rt2x00dev);
 
 	/*
-	 * Initialize configuration work.
+	 * Allocate device.
 	 */
-	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt73usb_link_tuner);
-
-	/*
-	 * Reset current working type.
-	 */
-	rt2x00dev->interface.type = -EINVAL;
-
-	/*
-	 * Intialize scanning attributes.
-	 */
-	rt2x00dev->scan = NULL;
-
-	/*
-	 * Allocate ring array.
-	 */
-	if (rt2x00lib_alloc_rings(rt2x00dev, RING_NUM))
-		goto exit;
-
-	/*
-	 * Initialize hardware.
-	 */
-	if (rt73usb_init_eeprom(rt2x00dev)) {
-		ERROR("Failed to initialize device.\n");
-		goto exit;
-	}
-
-	/*
-	 * Request firmware and wait with further
-	 * initializing of the card until the firmware
-	 * has been loaded.
-	 */
-	if (rt2x00lib_load_firmware(rt2x00dev, &rt2x00dev_usb(rt2x00dev)->dev,
-		rt73usb_load_firmware))
-		goto exit;
-
-	return 0;
+	return rt2x00lib_alloc_dev(rt2x00dev);
 
 exit:
-	rt73usb_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	return -ENODEV;
 }
@@ -2256,7 +2148,7 @@ static void rt73usb_disconnect(struct usb_interface *usb_intf)
 	 */
 	rt2x00lib_disable_radio(rt2x00dev);
 	rt2x00usb_uninitialize(rt2x00dev);
-	rt73usb_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	/*
 	 * Free the 80211 stack data.
@@ -2295,7 +2187,7 @@ static int rt73usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	 * Uninitialize device and hardware.
 	 */
 	rt2x00usb_uninitialize(rt2x00dev);
-	rt73usb_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	/*
 	 * Decrease usbdev refcount.

@@ -331,7 +331,6 @@ exit:
 
 	return NULL;
 }
-EXPORT_SYMBOL_GPL(rt2x00debug_register);
 
 void rt2x00debug_deregister(struct rt2x00debug_intf *intf)
 {
@@ -351,4 +350,3 @@ void rt2x00debug_deregister(struct rt2x00debug_intf *intf)
 	kfree(intf->driver_blob.data);
 	kfree(intf);
 }
-EXPORT_SYMBOL_GPL(rt2x00debug_deregister);

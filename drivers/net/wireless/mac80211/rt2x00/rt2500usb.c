@@ -38,7 +38,6 @@
 #include <linux/etherdevice.h>
 
 #include "rt2x00.h"
-#include "rt2x00lib.h"
 #include "rt2x00usb.h"
 #include "rt2500usb.h"
 
@@ -290,22 +289,6 @@ static struct rt2x00debug rt2500usb_rt2x00debug = {
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
-
-static void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		rt2x00dev->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
-	if (!rt2x00dev->debugfs_intf)
-		ERROR("Failed to register debug handler.\n");
-}
-
-static void rt2500usb_close_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
-}
-#else /* CONFIG_RT2X00_DEBUGFS */
-static inline void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev){}
-static inline void rt2500usb_close_debugfs(struct rt2x00_dev *rt2x00dev){}
 #endif /* CONFIG_RT2X00_DEBUGFS */
 
 /*
@@ -1608,6 +1591,7 @@ static const struct ieee80211_ops rt2500usb_mac80211_ops = {
 };
 
 static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
+	.link_tuner		= rt2500usb_link_tuner,
 	.initialize		= rt2x00usb_initialize,
 	.uninitialize		= rt2x00usb_uninitialize,
 	.enable_radio		= rt2500usb_enable_radio,
@@ -1710,11 +1694,10 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
+static void rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	struct hw_mode_spec spec;
+	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
-	char *mac_addr;
 	unsigned int i;
 	static const struct {
 		unsigned int chip;
@@ -1774,14 +1757,11 @@ static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return 0;
-
-	mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+		return;
 
 	/*
 	 * Initialize all hw fields.
 	 */
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_usb(rt2x00dev)->dev);
 	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
 		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
 		IEEE80211_HW_WEP_INCLUDE_IV |
@@ -1792,6 +1772,11 @@ static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 	rt2x00dev->hw->queues = RING_NUM_TX;
+
+	/*
+	 * This device supports ATIM
+	 */
+	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
 
 	/*
 	 * Set device specific, but channel independent RF values.
@@ -1814,70 +1799,31 @@ static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize hw_mode information.
 	 */
-	spec.num_modes = 2;
-	spec.num_rates = 12;
-	spec.num_channels = 14;
-	spec.tx_power_a = NULL;
-	spec.tx_power_bg = txpower;
-	spec.tx_power_default = DEFAULT_TXPOWER;
-	spec.chan_val_a = NULL;
+	spec->mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+	spec->num_modes = 2;
+	spec->num_rates = 12;
+	spec->num_channels = 14;
+	spec->tx_power_a = NULL;
+	spec->tx_power_bg = txpower;
+	spec->tx_power_default = DEFAULT_TXPOWER;
+	spec->chan_val_a = NULL;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF2522))
-		spec.chan_val_bg = vals_bg_1;
+		spec->chan_val_bg = vals_bg_1;
 	else if (rt2x00_rf(&rt2x00dev->chip, RF2523) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF2524) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF2525))
-		spec.chan_val_bg = vals_bg_2;
+		spec->chan_val_bg = vals_bg_2;
 	else if (rt2x00_rf(&rt2x00dev->chip, RF2525E))
-		spec.chan_val_bg = vals_bg_3;
+		spec->chan_val_bg = vals_bg_3;
 	else if (rt2x00_rf(&rt2x00dev->chip, RF5222))
-		spec.chan_val_bg = vals_abg;
+		spec->chan_val_bg = vals_abg;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		spec.num_modes = 3;
-		spec.num_channels += 23;
-		spec.chan_val_a = &vals_abg[14];
+		spec->num_modes = 3;
+		spec->num_channels += 23;
+		spec->chan_val_a = &vals_abg[14];
 	}
-
-	/*
-	 * This driver does not need firmware,
-	 * just raise the correct flag and rt2x00lib will be happy.
-	 */
-	SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
-
-	return rt2x00lib_init_hw(rt2x00dev, mac_addr, &spec);
-}
-
-static void rt2500usb_free_dev(struct rt2x00_dev *rt2x00dev)
-{
-	/*
-	 * Close debugfs entry.
-	 */
-	rt2500usb_close_debugfs(rt2x00dev);
-
-	/*
-	 * Free workqueue.
-	 */
-	if (likely(rt2x00dev->workqueue)) {
-		destroy_workqueue(rt2x00dev->workqueue);
-		rt2x00dev->workqueue = NULL;
-	}
-
-	/*
-	 * Free ring structures.
-	 */
-	kfree(rt2x00dev->ring);
-	rt2x00dev->ring = NULL;
-
-	/*
-	 * Free EEPROM memory.
-	 */
-	kfree(rt2x00dev->eeprom);
-
-	/*
-	 * Free ieee80211_hw memory.
-	 */
-	rt2x00lib_deinit_hw(rt2x00dev);
 }
 
 static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
@@ -1886,6 +1832,7 @@ static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	rt2x00dev->dev = usb_intf;
+	rt2x00dev->device = &usb_intf->dev;
 	rt2x00dev->lib_ops = &rt2500usb_rt2x00_ops;
 	rt2x00dev->hw_ops = &rt2500usb_mac80211_ops;
 #ifdef CONFIG_RT2X00_DEBUGFS
@@ -1898,55 +1845,22 @@ static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
 	/*
 	 * Allocate eeprom data.
 	 */
-	if (rt2500usb_alloc_eeprom(rt2x00dev))
+	if (rt2500usb_alloc_eeprom(rt2x00dev) ||
+	    rt2500usb_init_eeprom(rt2x00dev))
 		goto exit;
 
 	/*
-	 * Create workqueue.
+	 * Initialize hw specifications.
 	 */
-	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
-	if (!rt2x00dev->workqueue)
-		return -ENODEV;
+	rt2500usb_init_hw(rt2x00dev);
 
 	/*
-	 * Initialize configuration work.
+	 * Allocate device.
 	 */
-	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2500usb_link_tuner);
-
-	/*
-	 * Reset current working type.
-	 */
-	rt2x00dev->interface.type = -EINVAL;
-
-	/*
-	 * Intialize scanning attributes.
-	 */
-	rt2x00dev->scan = NULL;
-
-	/*
-	 * Allocate ring array.
-	 */
-	if (rt2x00lib_alloc_rings(rt2x00dev, RING_NUM))
-		goto exit;
-
-	/*
-	 * Initialize hardware.
-	 */
-	if (rt2500usb_init_eeprom(rt2x00dev) ||
-	    rt2500usb_init_hw(rt2x00dev)) {
-		ERROR("Failed to initialize device.\n");
-		goto exit;
-	}
-
-	/*
-	 * Open the debugfs entry.
-	 */
-	rt2500usb_open_debugfs(rt2x00dev);
-
-	return 0;
+	return rt2x00lib_alloc_dev(rt2x00dev);
 
 exit:
-	rt2500usb_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	return -ENODEV;
 }
@@ -2000,7 +1914,7 @@ static void rt2500usb_disconnect(struct usb_interface *usb_intf)
 	 */
 	rt2x00lib_disable_radio(rt2x00dev);
 	rt2x00usb_uninitialize(rt2x00dev);
-	rt2500usb_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	/*
 	 * Free the 80211 stack data.
@@ -2040,7 +1954,7 @@ static int rt2500usb_suspend(struct usb_interface *usb_intf,
 	 * Uninitialize device and hardware.
 	 */
 	rt2x00usb_uninitialize(rt2x00dev);
-	rt2500usb_free_dev(rt2x00dev);
+	rt2x00lib_free_dev(rt2x00dev);
 
 	/*
 	 * Decrease usbdev refcount.

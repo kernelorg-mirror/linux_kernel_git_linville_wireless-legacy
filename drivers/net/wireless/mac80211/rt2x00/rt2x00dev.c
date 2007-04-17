@@ -37,6 +37,8 @@
 #include <linux/delay.h>
 #include <linux/etherdevice.h>
 
+#include <asm/io.h>
+
 #include "rt2x00.h"
 #include "rt2x00lib.h"
 
@@ -314,20 +316,38 @@ exit:
 	return -ENOMEM;
 }
 
-int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev, char *mac_addr,
-	struct hw_mode_spec *spec)
+static void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
 {
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+		ieee80211_unregister_hw(rt2x00dev->hw);
+
+	if (likely(rt2x00dev->hwmodes)) {
+		kfree(rt2x00dev->hwmodes->channels);
+		kfree(rt2x00dev->hwmodes->rates);
+		kfree(rt2x00dev->hwmodes);
+		rt2x00dev->hwmodes = NULL;
+	}
+}
+
+static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
+{
+	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	int status;
 
 	/*
-	 * Initialize MAC address first.
+	 * Initialize device.
 	 */
-	if (!is_valid_ether_addr(mac_addr)) {
-		ERROR("Invalid MAC addr: " MAC_FMT ".\n", MAC_ARG(mac_addr));
+	SET_IEEE80211_DEV(rt2x00dev->hw, rt2x00dev->device);
+
+	/*
+	 * Initialize MAC address.
+	 */
+	if (!is_valid_ether_addr(spec->mac_addr)) {
+		ERROR("Invalid MAC addr: " MAC_FMT ".\n", MAC_ARG(spec->mac_addr));
 		return -EINVAL;
 	}
-	rt2x00dev->lib_ops->config_mac_addr(rt2x00dev, mac_addr);
-	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, mac_addr);
+	rt2x00dev->lib_ops->config_mac_addr(rt2x00dev, spec->mac_addr);
+	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, spec->mac_addr);
 
 	/*
 	 * Initialize HW modes.
@@ -349,21 +369,24 @@ int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev, char *mac_addr,
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_init_hw);
 
-void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
+#ifdef CONFIG_RT2X00_DEBUGFS
+static void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		ieee80211_unregister_hw(rt2x00dev->hw);
-
-	if (likely(rt2x00dev->hwmodes)) {
-		kfree(rt2x00dev->hwmodes->channels);
-		kfree(rt2x00dev->hwmodes->rates);
-		kfree(rt2x00dev->hwmodes);
-		rt2x00dev->hwmodes = NULL;
-	}
+	rt2x00dev->debugfs_intf = rt2x00debug_register(
+		rt2x00dev->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
+	if (!rt2x00dev->debugfs_intf)
+		ERROR("Failed to register debug handler.\n");
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_deinit_hw);
+
+static void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev)
+{
+	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
+}
+#else /* CONFIG_RT2X00_DEBUGFS */
+static inline void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev){}
+static inline void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev){}
+#endif /* CONFIG_RT2X00_DEBUGFS */
 
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
 struct fw_entry {
@@ -371,8 +394,40 @@ struct fw_entry {
 	char	*name;
 };
 
-int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev, struct device *dev,
-	void (*cont)(const struct firmware *fw, void *context))
+static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
+	void *context)
+{
+	struct rt2x00_dev *rt2x00dev = context;
+
+	if (!fw || !fw->size || !fw->data) {
+		ERROR("Failed to read Firmware.\n");
+		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
+		return;
+	}
+
+	if (rt2x00dev->lib_ops->load_firmware(rt2x00dev, fw)) {
+		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
+		return;
+	}
+
+	/*
+	 * Initialize ieee80211 structure.
+	 */
+	if (rt2x00lib_init_hw(rt2x00dev)) {
+		ERROR("Failed to initialize hw.\n");
+		rt2x00lib_free_dev(rt2x00dev);
+		return;
+	}
+
+	/*
+	 * Open the debugfs entry.
+	 */
+	rt2x00lib_open_debugfs(rt2x00dev);
+
+	SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
+}
+
+static int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 {
 	unsigned int i;
 	int status = -EINVAL;
@@ -390,8 +445,8 @@ int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev, struct device *dev,
 		if (!rt2x00_rt(&rt2x00dev->chip, fw_list[i].chip))
 			continue;
 		status = request_firmware_nowait(THIS_MODULE,
-			FW_ACTION_HOTPLUG, fw_list[i].name, dev,
-			rt2x00dev, cont);
+			FW_ACTION_HOTPLUG, fw_list[i].name, rt2x00dev->device,
+			rt2x00dev, &rt2x00lib_load_firmware_continued);
 	}
 
 	if (status)
@@ -400,7 +455,6 @@ int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev, struct device *dev,
 	return status;
 
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware);
 
 int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 {
@@ -423,9 +477,17 @@ EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);
 /*
  * driver allocation handlers.
  */
-int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev, unsigned int ring_num)
+static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 {
+	unsigned int ring_num;
 	unsigned int i;
+
+	/*
+	 * We support 1 RX queue, and we could support ATIM
+	 * if the driver has raised that flag.
+	 */
+	ring_num = 1 + rt2x00dev->hw->queues +
+		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
 
 	rt2x00dev->ring = kzalloc(
 		sizeof(struct data_ring) * ring_num, GFP_KERNEL);
@@ -434,7 +496,7 @@ int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev, unsigned int ring_num)
 		return -ENOMEM;
 	}
 
-	for (i = 0; i < RING_NUM; i++) {
+	for (i = 0; i < ring_num; i++) {
 		rt2x00dev->ring[i].rt2x00dev = rt2x00dev;
 
 		/*
@@ -449,7 +511,117 @@ int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev, unsigned int ring_num)
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_alloc_rings);
+
+int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
+{
+	/*
+	 * Create workqueue.
+	 */
+	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
+	if (!rt2x00dev->workqueue)
+		goto exit;
+
+	/*
+	 * Initialize configuration work.
+	 */
+	INIT_DELAYED_WORK(&rt2x00dev->link.work,
+		rt2x00dev->lib_ops->link_tuner);
+
+	/*
+	 * Reset current working type.
+	 */
+	rt2x00dev->interface.type = -EINVAL;
+
+	/*
+	 * Initialize scanning attributes.
+	 */
+	rt2x00dev->scan = NULL;
+
+	/*
+	 * Allocate ring array.
+	 */
+	if (rt2x00lib_alloc_rings(rt2x00dev))
+		goto exit;
+
+	/*
+	 * Check if we need to load the firmware.
+	 */
+	if (rt2x00dev->lib_ops->load_firmware) {
+		/*
+		 * Request firmware and wait with further
+		 * initializing of the card until the firmware
+		 * has been loaded.
+		 */
+		if (rt2x00lib_load_firmware(rt2x00dev))
+			goto exit;
+	} else {
+		/*
+		 * No firmware needed, just set the flag
+		 * as if it has been set correctly.
+		 */
+		SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
+
+		/*
+		 * Initialize ieee80211 structure.
+		 */
+		if (rt2x00lib_init_hw(rt2x00dev)) {
+			ERROR("Failed to initialize hw.\n");
+			goto exit;
+		}
+
+		/*
+		 * Open the debugfs entry.
+		 */
+		rt2x00lib_open_debugfs(rt2x00dev);
+	}
+
+exit:
+	rt2x00lib_free_dev(rt2x00dev);
+
+	return -ENODEV;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_alloc_dev);
+
+void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
+{
+	/*
+	 * Close debugfs entry.
+	 */
+	rt2x00lib_close_debugfs(rt2x00dev);
+
+	/*
+	 * Free workqueue.
+	 */
+	if (likely(rt2x00dev->workqueue)) {
+		destroy_workqueue(rt2x00dev->workqueue);
+		rt2x00dev->workqueue = NULL;
+	}
+
+	/*
+	 * Free ring structures.
+	 */
+	kfree(rt2x00dev->ring);
+	rt2x00dev->ring = NULL;
+
+	/*
+	 * Free EEPROM memory.
+	 */
+	kfree(rt2x00dev->eeprom);
+
+	/*
+	 * Release CSR memory.
+	 */
+	if (rt2x00dev->csr_addr) {
+		iounmap(rt2x00dev->csr_addr);
+		rt2x00dev->csr_addr = NULL;
+	}
+
+	/*
+	 * Free ieee80211_hw memory.
+	 */
+	rt2x00lib_deinit_hw(rt2x00dev);
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_free_dev);
 
 /*
  * Interrupt context handlers.
