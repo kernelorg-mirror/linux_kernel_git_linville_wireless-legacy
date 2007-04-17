@@ -80,6 +80,11 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev);
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
 
 /*
+ * Driver allocation handlers.
+ */
+int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev, unsigned int ring_num);
+
+/*
  * Interrupt context handlers.
  */
 void rt2x00lib_txdone(struct data_entry *entry,

@@ -1647,38 +1647,6 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt2500usb_alloc_rings(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-
-	rt2x00dev->ring = kzalloc(
-		sizeof(struct data_ring) * RING_NUM, GFP_KERNEL);
-	if (!rt2x00dev->ring) {
-		ERROR("Ring allocation failed.\n");
-		return -ENOMEM;
-	}
-
-	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
-
-	for (i = 0; i < RING_NUM; i++) {
-		rt2x00dev->ring[i].rt2x00dev = rt2x00dev;
-
-		/*
-		 * Initialize ring parameters.
-		 * cw_min: 2^5 = 32.
-		 * cw_max: 2^10 = 1024.
-		 */
-		rt2x00dev->ring[i].tx_params.aifs = 2;
-		rt2x00dev->ring[i].tx_params.cw_min = 5;
-		rt2x00dev->ring[i].tx_params.cw_max = 10;
-	}
-
-	rt2x00dev->rxd_size = RXD_DESC_SIZE;
-	rt2x00dev->txd_size = TXD_DESC_SIZE;
-
-	return 0;
-}
-
 static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 {
 	u16 reg;
@@ -1924,6 +1892,8 @@ static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
 	rt2x00dev->debugfs = &rt2500usb_rt2x00debug;
 #endif /* CONFIG_RT2X00_DEBUGFS */
 	rt2x00dev->hw = hw;
+	rt2x00dev->rxd_size = RXD_DESC_SIZE;
+	rt2x00dev->txd_size = TXD_DESC_SIZE;
 
 	/*
 	 * Allocate eeprom data.
@@ -1956,7 +1926,7 @@ static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
 	/*
 	 * Allocate ring array.
 	 */
-	if (rt2500usb_alloc_rings(rt2x00dev))
+	if (rt2x00lib_alloc_rings(rt2x00dev, RING_NUM))
 		goto exit;
 
 	/*

@@ -421,6 +421,37 @@ EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
 
 /*
+ * driver allocation handlers.
+ */
+int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev, unsigned int ring_num)
+{
+	unsigned int i;
+
+	rt2x00dev->ring = kzalloc(
+		sizeof(struct data_ring) * ring_num, GFP_KERNEL);
+	if (!rt2x00dev->ring) {
+		ERROR("Ring allocation failed.\n");
+		return -ENOMEM;
+	}
+
+	for (i = 0; i < RING_NUM; i++) {
+		rt2x00dev->ring[i].rt2x00dev = rt2x00dev;
+
+		/*
+		 * Initialize ring parameters.
+		 * cw_min: 2^5 = 32.
+		 * cw_max: 2^10 = 1024.
+		 */
+		rt2x00dev->ring[i].tx_params.aifs = 2;
+		rt2x00dev->ring[i].tx_params.cw_min = 5;
+		rt2x00dev->ring[i].tx_params.cw_max = 10;
+	}
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_alloc_rings);
+
+/*
  * Interrupt context handlers.
  */
 void rt2x00lib_txdone(struct data_entry *entry,
