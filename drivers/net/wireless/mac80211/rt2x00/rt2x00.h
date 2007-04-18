@@ -831,8 +831,8 @@ struct rt2x00_dev {
 	 * required for registration and deregistration
 	 * of debugfs.
 	 */
-	struct rt2x00debug *debugfs;
-	struct rt2x00debug_intf *debugfs_intf;
+	const struct rt2x00debug *debugfs;
+	const struct rt2x00debug_intf *debugfs_intf;
 
 	/*
 	 * Queue for deferred work.

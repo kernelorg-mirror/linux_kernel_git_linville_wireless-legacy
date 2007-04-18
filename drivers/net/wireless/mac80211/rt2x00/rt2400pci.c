@@ -224,7 +224,7 @@ static void rt2400pci_write_bbp(struct rt2x00_dev *rt2x00dev,
 	rt2x00_bbp_write(rt2x00dev, word, *((u8*)data));
 }
 
-static struct rt2x00debug rt2400pci_rt2x00debug = {
+static const struct rt2x00debug rt2400pci_rt2x00debug = {
 	.owner 		= THIS_MODULE,
 	.mod_name	= DRV_NAME,
 	.mod_version	= DRV_VERSION,

@@ -64,8 +64,9 @@ struct rt2x00debug {
 	struct rt2x00debug_reg reg_bbp;
 };
 
-struct rt2x00debug_intf* rt2x00debug_register(struct rt2x00debug *debug,
-	struct wiphy *wiphy, struct rt2x00_dev *rt2x00dev);
-void rt2x00debug_deregister(struct rt2x00debug_intf *intf);
+const struct rt2x00debug_intf* rt2x00debug_register(
+	const struct rt2x00debug *debug, struct wiphy *wiphy,
+	struct rt2x00_dev *rt2x00dev);
+void rt2x00debug_deregister(const struct rt2x00debug_intf *intf);
 
 #endif /* RT2X00DEBUG_H */

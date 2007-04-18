@@ -49,7 +49,7 @@ struct rt2x00debug_intf {
 	 * which can be used to communicate with
 	 * the registers.
 	 */
-	struct rt2x00debug *debug;
+	const struct rt2x00debug *debug;
 
 	/*
 	 * Debugfs entries for:
@@ -108,7 +108,7 @@ static int rt2x00debug_file_release(struct inode *inode, struct file *file)
 }
 
 static ssize_t rt2x00debug_file_read(void *device, char __user *buf,
-	loff_t *offset, unsigned int word, struct rt2x00debug_reg *reg)
+	loff_t *offset, unsigned int word, const struct rt2x00debug_reg *reg)
 {
 	unsigned long value;
 	unsigned int size;
@@ -146,7 +146,7 @@ exit:
 
 static ssize_t rt2x00debug_file_write(void *device, const char __user *buf,
 	loff_t *offset, unsigned int word, unsigned int length,
-	struct rt2x00debug_reg *reg)
+	const struct rt2x00debug_reg *reg)
 {
 	unsigned long value;
 	int size;
@@ -180,8 +180,8 @@ exit:
 		char __user *buf, size_t length, loff_t *offset)	\
 	{								\
 		struct rt2x00debug_intf *intf =	file->private_data;	\
-		struct rt2x00debug *debug = intf->debug;		\
-		struct rt2x00debug_reg *reg = &debug->reg_##__name;	\
+		const struct rt2x00debug *debug = intf->debug;		\
+		const struct rt2x00debug_reg *reg = &debug->reg_##__name;\
 									\
 		if (intf->offset_##__name > reg->word_count)		\
 			return -EINVAL;					\
@@ -199,8 +199,8 @@ RT2X00DEBUGFS_OPS_READ(bbp);
 		const char __user *buf, size_t length, loff_t *offset)	\
 	{								\
 		struct rt2x00debug_intf *intf =	file->private_data;	\
-		struct rt2x00debug *debug = intf->debug;		\
-		struct rt2x00debug_reg *reg = &debug->reg_##__name;	\
+		const struct rt2x00debug *debug = intf->debug;		\
+		const struct rt2x00debug_reg *reg = &debug->reg_##__name;\
 									\
 		if (intf->offset_##__name > reg->word_count)		\
 			return -EINVAL;					\
@@ -229,7 +229,7 @@ RT2X00DEBUGFS_OPS(bbp);
 static struct dentry *rt2x00debug_create_file_driver(const char *name,
 	struct rt2x00debug_intf *intf, struct debugfs_blob_wrapper *blob)
 {
-	struct rt2x00debug *debug = intf->debug;
+	const struct rt2x00debug *debug = intf->debug;
 	char *data;
 
 	data = kzalloc(3 * PRINT_LINE_LEN_MAX, GFP_KERNEL);
@@ -248,7 +248,7 @@ static struct dentry *rt2x00debug_create_file_driver(const char *name,
 static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 	struct rt2x00debug_intf *intf, struct debugfs_blob_wrapper *blob)
 {
-	struct rt2x00debug *debug = intf->debug;
+	const struct rt2x00debug *debug = intf->debug;
 	char *data;
 
 	data = kzalloc(3 * PRINT_LINE_LEN_MAX, GFP_KERNEL);
@@ -264,8 +264,9 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);
 }
 
-struct rt2x00debug_intf* rt2x00debug_register(struct rt2x00debug *debug,
-	struct wiphy *wiphy, struct rt2x00_dev *rt2x00dev)
+const struct rt2x00debug_intf* rt2x00debug_register(
+	const struct rt2x00debug *debug, struct wiphy *wiphy,
+	struct rt2x00_dev *rt2x00dev)
 {
 	struct rt2x00debug_intf *intf;
 
@@ -332,7 +333,7 @@ exit:
 	return NULL;
 }
 
-void rt2x00debug_deregister(struct rt2x00debug_intf *intf)
+void rt2x00debug_deregister(const struct rt2x00debug_intf *intf)
 {
 	if (unlikely(!intf))
 		return;
