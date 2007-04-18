@@ -519,7 +519,7 @@ int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
 
 	/*
 	 * The passed variables are stored as real value ((2^n)-1).
-	 * RT2500 registers require to know the bit number 'n'.
+	 * Ralink registers require to know the bit number 'n'.
 	 */
 	if (params->cw_min)
 		ring->tx_params.cw_min = fls(params->cw_min);

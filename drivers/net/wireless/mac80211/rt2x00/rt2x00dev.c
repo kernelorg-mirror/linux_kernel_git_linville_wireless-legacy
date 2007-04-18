@@ -40,7 +40,6 @@
 #include <asm/io.h>
 
 #include "rt2x00.h"
-#include "rt2x00lib.h"
 
 static int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev)
 {
