@@ -65,7 +65,7 @@ static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 			frag_skb->data, frag_skb->len, control,
 			(struct ieee80211_rts*)(skb->data));
 
-	if (rt2x00dev->lib_ops->write_tx_data(rt2x00dev, ring, skb, control)) {
+	if (rt2x00dev->ops->lib->write_tx_data(rt2x00dev, ring, skb, control)) {
 		WARNING("Failed to send RTS/CTS frame.\n");
 		return NETDEV_TX_BUSY;
 	}
@@ -109,11 +109,11 @@ int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 			return NETDEV_TX_BUSY;
 	}
 
-	if (rt2x00dev->lib_ops->write_tx_data(rt2x00dev, ring, skb, control))
+	if (rt2x00dev->ops->lib->write_tx_data(rt2x00dev, ring, skb, control))
 		return NETDEV_TX_BUSY;
 
-	if (rt2x00dev->lib_ops->kick_tx_queue)
-		rt2x00dev->lib_ops->kick_tx_queue(rt2x00dev, control->queue);
+	if (rt2x00dev->ops->lib->kick_tx_queue)
+		rt2x00dev->ops->lib->kick_tx_queue(rt2x00dev, control->queue);
 
 	return NETDEV_TX_OK;
 }
@@ -165,12 +165,12 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 		 * Before doing anything else, the MAC address
 		 * of this device should be initialized correctly.
 		 */
-		rt2x00dev->lib_ops->config_mac_addr(rt2x00dev, conf->mac_addr);
+		rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, conf->mac_addr);
 
 		/*
 		 * Initialize the device.
 		 */
-		status = rt2x00dev->lib_ops->initialize(rt2x00dev);
+		status = rt2x00dev->ops->lib->initialize(rt2x00dev);
 		if (status)
 			return status;
 
@@ -253,10 +253,10 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
 	    GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
 		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
-			rt2x00dev->lib_ops->config_type(rt2x00dev,
+			rt2x00dev->ops->lib->config_type(rt2x00dev,
 				rt2x00dev->interface.type);
 		else
-			rt2x00dev->lib_ops->config_type(rt2x00dev,
+			rt2x00dev->ops->lib->config_type(rt2x00dev,
 				IEEE80211_IF_TYPE_MNTR);
 	}
 
@@ -282,25 +282,25 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 		if (!conf->radio_enabled)
 			rt2x00lib_disable_radio(rt2x00dev);
 		else {
-			rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 0);
+			rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 0);
 		}
 	}
 
-	rt2x00dev->lib_ops->config_phymode(rt2x00dev, conf->phymode);
-	rt2x00dev->lib_ops->config_channel(rt2x00dev,
+	rt2x00dev->ops->lib->config_phymode(rt2x00dev, conf->phymode);
+	rt2x00dev->ops->lib->config_channel(rt2x00dev,
 		conf->channel_val, conf->channel, conf->freq,
 		conf->power_level);
-	rt2x00dev->lib_ops->config_txpower(rt2x00dev, conf->power_level);
-	rt2x00dev->lib_ops->config_antenna(rt2x00dev,
+	rt2x00dev->ops->lib->config_txpower(rt2x00dev, conf->power_level);
+	rt2x00dev->ops->lib->config_antenna(rt2x00dev,
 		conf->antenna_sel_tx, conf->antenna_sel_rx);
-	rt2x00dev->lib_ops->config_duration(rt2x00dev,
+	rt2x00dev->ops->lib->config_duration(rt2x00dev,
 		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME));
 
 	/*
 	 * Reenable RX only if the radio should be on.
 	 */
 	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
-		rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 1);
+		rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 1);
 	} else if (conf->radio_enabled)
 		return rt2x00lib_enable_radio(rt2x00dev);
 
@@ -335,8 +335,8 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 	/*
 	 * Enable configuration.
 	 */
-	rt2x00dev->lib_ops->config_type(rt2x00dev, conf->type);
-	rt2x00dev->lib_ops->config_bssid(rt2x00dev, intf->bssid);
+	rt2x00dev->ops->lib->config_type(rt2x00dev, conf->type);
+	rt2x00dev->ops->lib->config_bssid(rt2x00dev, intf->bssid);
 
 	return 0;
 }
@@ -365,8 +365,8 @@ void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	 * so there is nothing to be done here in that case.
 	 */
 	if (update && !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
-		if (rt2x00dev->lib_ops->config_promisc)
-			rt2x00dev->lib_ops->config_promisc(rt2x00dev,
+		if (rt2x00dev->ops->lib->config_promisc)
+			rt2x00dev->ops->lib->config_promisc(rt2x00dev,
 				rt2x00dev->interface.promisc);
 		else
 			NOTICE("For the moment promisc mode is ignored");
@@ -399,22 +399,22 @@ static void rt2x00lib_scan(struct work_struct *work)
 	 * Switch channel and update active info for RX.
 	 */
 	if (scan->state == IEEE80211_SCAN_START) {
-		scan->rt2x00dev->lib_ops->config_phymode(
+		scan->rt2x00dev->ops->lib->config_phymode(
 			scan->rt2x00dev,
 			scan->conf.scan_phymode);
 
-		scan->rt2x00dev->lib_ops->config_channel(
+		scan->rt2x00dev->ops->lib->config_channel(
 			scan->rt2x00dev,
 			scan->conf.scan_channel_val,
 			scan->conf.scan_channel,
 			scan->conf.scan_freq,
 			scan->conf.scan_power_level);
 	} else {
-		scan->rt2x00dev->lib_ops->config_phymode(
+		scan->rt2x00dev->ops->lib->config_phymode(
 			scan->rt2x00dev,
 			scan->conf.running_phymode);
 
-		scan->rt2x00dev->lib_ops->config_channel(
+		scan->rt2x00dev->ops->lib->config_channel(
 			scan->rt2x00dev,
 			scan->conf.running_channel_val,
 			scan->conf.running_channel,
@@ -472,7 +472,7 @@ int rt2x00lib_passive_scan(struct ieee80211_hw *hw,
 	 * channel switch.
 	 */
 	if (conf->skb) {
-		if (rt2x00dev->hw_ops->tx(hw, conf->skb, conf->tx_control))
+		if (rt2x00dev->ops->hw->tx(hw, conf->skb, conf->tx_control))
 			goto exit;
 	}
 

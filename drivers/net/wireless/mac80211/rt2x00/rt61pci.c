@@ -2148,6 +2148,11 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 	.config_duration	= rt61pci_config_duration,
 };
 
+static const struct rt2x00_ops rt61pci_ops = {
+	.lib	= &rt61pci_rt2x00_ops,
+	.hw	= &rt61pci_mac80211_ops,
+};
+
 /*
  * Device initialization functions.
  */
@@ -2432,8 +2437,7 @@ static int rt61pci_alloc_dev(struct pci_dev *pci_dev,
 
 	rt2x00dev->dev = pci_dev;
 	rt2x00dev->device = &pci_dev->dev;
-	rt2x00dev->lib_ops = &rt61pci_rt2x00_ops;
-	rt2x00dev->hw_ops = &rt61pci_mac80211_ops;
+	rt2x00dev->ops = &rt61pci_ops;
 #ifdef CONFIG_RT2X00_DEBUGFS
 	rt2x00dev->debugfs = &rt61pci_rt2x00debug;
 #endif /* CONFIG_RT2X00_DEBUGFS */

@@ -1610,6 +1610,11 @@ static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
 	.config_duration	= rt2500usb_config_duration,
 };
 
+static const struct rt2x00_ops rt2500usb_ops = {
+	.lib	= &rt2500usb_rt2x00_ops,
+	.hw	= &rt2500usb_mac80211_ops,
+};
+
 /*
  * Device initialization functions.
  */
@@ -1833,8 +1838,7 @@ static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
 
 	rt2x00dev->dev = usb_intf;
 	rt2x00dev->device = &usb_intf->dev;
-	rt2x00dev->lib_ops = &rt2500usb_rt2x00_ops;
-	rt2x00dev->hw_ops = &rt2500usb_mac80211_ops;
+	rt2x00dev->ops = &rt2500usb_ops;
 #ifdef CONFIG_RT2X00_DEBUGFS
 	rt2x00dev->debugfs = &rt2500usb_rt2x00debug;
 #endif /* CONFIG_RT2X00_DEBUGFS */

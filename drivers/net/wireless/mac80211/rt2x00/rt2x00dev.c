@@ -67,7 +67,7 @@ static int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev)
 	 */
 	jiffies_start = jiffies;
 	mode = &rt2x00dev->hwmodes[rt2x00dev->curr_hwmode];
-	rt2x00dev->lib_ops->config_channel(rt2x00dev,
+	rt2x00dev->ops->lib->config_channel(rt2x00dev,
 		mode->channels[0].val,
 		mode->channels[0].chan,
 		mode->channels[0].freq,
@@ -97,7 +97,7 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
 		return 0;
 
-	status = rt2x00dev->lib_ops->enable_radio(rt2x00dev);
+	status = rt2x00dev->ops->lib->enable_radio(rt2x00dev);
 	if (status)
 		return status;
 
@@ -105,13 +105,13 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 * Determine channel change time.
 	 */
 	if (rt2x00lib_detect_channel_time(rt2x00dev)) {
-		rt2x00dev->lib_ops->disable_radio(rt2x00dev);
+		rt2x00dev->ops->lib->disable_radio(rt2x00dev);
 		return -EIO;
 	}
 
 	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
-	rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 1);
+	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 1);
 
 	ieee80211_start_queues(rt2x00dev->hw);
 
@@ -126,11 +126,11 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	ieee80211_stop_queues(rt2x00dev->hw);
 
-	rt2x00dev->lib_ops->toggle_rx(rt2x00dev, 0);
+	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 0);
 
 	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
-	rt2x00dev->lib_ops->disable_radio(rt2x00dev);
+	rt2x00dev->ops->lib->disable_radio(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
 
@@ -345,7 +345,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 		ERROR("Invalid MAC addr: " MAC_FMT ".\n", MAC_ARG(spec->mac_addr));
 		return -EINVAL;
 	}
-	rt2x00dev->lib_ops->config_mac_addr(rt2x00dev, spec->mac_addr);
+	rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, spec->mac_addr);
 	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, spec->mac_addr);
 
 	/*
@@ -404,7 +404,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 		return;
 	}
 
-	if (rt2x00dev->lib_ops->load_firmware(rt2x00dev, fw)) {
+	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw)) {
 		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
 		return;
 	}
@@ -524,7 +524,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	 * Initialize configuration work.
 	 */
 	INIT_DELAYED_WORK(&rt2x00dev->link.work,
-		rt2x00dev->lib_ops->link_tuner);
+		rt2x00dev->ops->lib->link_tuner);
 
 	/*
 	 * Reset current working type.
@@ -545,7 +545,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Check if we need to load the firmware.
 	 */
-	if (rt2x00dev->lib_ops->load_firmware) {
+	if (rt2x00dev->ops->lib->load_firmware) {
 		/*
 		 * Request firmware and wait with further
 		 * initializing of the card until the firmware

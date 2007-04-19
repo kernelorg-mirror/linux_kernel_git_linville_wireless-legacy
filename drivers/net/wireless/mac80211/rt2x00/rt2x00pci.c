@@ -60,13 +60,13 @@ int rt2x00pci_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	 * Update the beacon entry.
 	 */
 	memcpy(entry->data_addr, skb->data, skb->len);
-	rt2x00dev->lib_ops->write_tx_desc(rt2x00dev, entry->priv,
+	rt2x00dev->ops->lib->write_tx_desc(rt2x00dev, entry->priv,
 		(struct ieee80211_hdr *)skb->data, skb->len, control);
 
 	/*
 	 * Enable beacon generation.
 	 */
-	rt2x00dev->lib_ops->kick_beacon_gen(rt2x00dev);
+	rt2x00dev->ops->lib->kick_beacon_gen(rt2x00dev);
 
 	return 0;
 }
@@ -83,7 +83,7 @@ void rt2x00pci_beacondone(struct rt2x00_dev *rt2x00dev, const int queue)
 	if (!skb)
 		return;
 
-	rt2x00dev->hw_ops->beacon_update(rt2x00dev->hw, skb,
+	rt2x00dev->ops->hw->beacon_update(rt2x00dev->hw, skb,
 		&entry->tx_status.control);
 
 	dev_kfree_skb(skb);
@@ -259,7 +259,7 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	 * Register interrupt handler.
 	 */
 	irq = rt2x00dev_pci(rt2x00dev)->irq;
-	status = request_irq(irq, rt2x00dev->lib_ops->irq_handler,
+	status = request_irq(irq, rt2x00dev->ops->lib->irq_handler,
 		IRQF_SHARED, DRV_NAME, rt2x00dev);
 	if (status) {
 		ERROR("IRQ %d allocation failed (error %d).\n", irq, status);

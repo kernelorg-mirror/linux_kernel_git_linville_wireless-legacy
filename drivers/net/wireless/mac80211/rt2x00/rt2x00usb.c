@@ -72,7 +72,7 @@ int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	 * First we create the beacon.
 	 */
 	skb_push(skb, ring->desc_size);
-	rt2x00dev->lib_ops->write_tx_desc(rt2x00dev,
+	rt2x00dev->ops->lib->write_tx_desc(rt2x00dev,
 		(struct data_desc*)skb->data,
 		(struct ieee80211_hdr*)(skb->data + ring->desc_size),
 		skb->len - ring->desc_size,
@@ -120,7 +120,7 @@ int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	/*
 	 * Enable beacon generation.
 	 */
-	rt2x00dev->lib_ops->kick_beacon_gen(rt2x00dev);
+	rt2x00dev->ops->lib->kick_beacon_gen(rt2x00dev);
 
 	return 0;
 }

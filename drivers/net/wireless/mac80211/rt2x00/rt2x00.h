@@ -752,6 +752,14 @@ struct rt2x00lib_ops {
 };
 
 /*
+ * rt2x00 driver callback operation structure.
+ */
+struct rt2x00_ops {
+	const struct rt2x00lib_ops *lib;
+	const struct ieee80211_ops *hw;
+};
+
+/*
  * rt2x00 device structure.
  */
 struct rt2x00_dev {
@@ -770,8 +778,7 @@ struct rt2x00_dev {
 	/*
 	 * Callback functions.
 	 */
-	const struct rt2x00lib_ops *lib_ops;
-	const struct ieee80211_ops *hw_ops;
+	const struct rt2x00_ops *ops;
 
 	/*
 	 * IEEE80211 control structure.
