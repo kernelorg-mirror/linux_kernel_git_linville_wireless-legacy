@@ -226,7 +226,7 @@ static void rt2x00pci_free_rings(struct rt2x00_dev *rt2x00dev)
 
 int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 {
-	unsigned int irq;
+	struct pci_dev *pci_dev = rt2x00dev_pci(rt2x00dev);
 	int status;
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
@@ -258,11 +258,11 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Register interrupt handler.
 	 */
-	irq = rt2x00dev_pci(rt2x00dev)->irq;
-	status = request_irq(irq, rt2x00dev->ops->lib->irq_handler,
-		IRQF_SHARED, DRV_NAME, rt2x00dev);
+	status = request_irq(pci_dev->irq, rt2x00dev->ops->lib->irq_handler,
+		IRQF_SHARED, pci_dev->driver->name, rt2x00dev);
 	if (status) {
-		ERROR("IRQ %d allocation failed (error %d).\n", irq, status);
+		ERROR("IRQ %d allocation failed (error %d).\n",
+			pci_dev->irq, status);
 		goto exit_fail;
 	}
 
