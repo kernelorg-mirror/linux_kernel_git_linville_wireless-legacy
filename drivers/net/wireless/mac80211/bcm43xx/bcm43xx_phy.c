@@ -655,7 +655,7 @@ static void bcm43xx_phy_agcsetup(struct bcm43xx_wldev *dev)
 				   & 0xFFF0) | 0x0004);
 	}
 
-	if (phy->rev < 6) {
+	if (phy->rev >= 6) {
 		bcm43xx_phy_write(dev, 0x0422, 0x287A);
 		bcm43xx_phy_write(dev, 0x0420,
 				  (bcm43xx_phy_read(dev, 0x0420)
@@ -3247,7 +3247,7 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_wldev *dev,
 			                  bcm43xx_phy_read(dev, BCM43xx_PHY_G_CRS) | 0x4000);
 			break;
 		}
-		phy_stackrestore(0x0078);
+		radio_stackrestore(0x0078);
 		bcm43xx_calc_nrssi_threshold(dev);
 		phy_stackrestore(0x0406);
 		bcm43xx_phy_write(dev, 0x042B,
