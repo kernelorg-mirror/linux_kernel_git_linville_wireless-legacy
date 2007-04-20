@@ -21,7 +21,7 @@
 /*
 	Module: rt73usb
 	Abstract: rt73usb device specific routines.
-	Supported chipsets: RT2573.
+	Supported chipsets: rt2571W & rt2671.
  */
 
 /*
@@ -2299,7 +2299,7 @@ static struct usb_device_id rt73usb_device_table[] = {
 MODULE_AUTHOR(DRV_PROJECT);
 MODULE_VERSION(DRV_VERSION);
 MODULE_DESCRIPTION("Ralink RT73 USB Wireless LAN driver.");
-MODULE_SUPPORTED_DEVICE("Ralink RT2573 USB chipset based cards");
+MODULE_SUPPORTED_DEVICE("Ralink RT2571W & RT2671 USB chipset based cards");
 MODULE_DEVICE_TABLE(usb, rt73usb_device_table);
 MODULE_LICENSE("GPL");
 

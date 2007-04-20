@@ -21,7 +21,7 @@
 /*
 	Module: rt2x00usb
 	Abstract: Data structures for the rt2x00usb module.
-	Supported chipsets: rt2570 & rt2573.
+	Supported chipsets: rt2570, rt2571W & rt2671.
  */
 
 #ifndef RT2X00USB_H

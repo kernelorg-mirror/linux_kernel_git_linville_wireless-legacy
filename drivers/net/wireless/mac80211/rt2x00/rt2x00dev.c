@@ -22,7 +22,7 @@
 	Module: rt2x00lib
 	Abstract: rt2x00 generic device routines.
 	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661 & rt2573.
+	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 /*
@@ -434,7 +434,7 @@ static int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 		{ RT2561,	"rt2561.bin" },
 		{ RT2561s,	"rt2561s.bin" },
 		{ RT2661,	"rt2661.bin" },
-		{ RT73,		"rt73.bin" },
+		{ RT2571,	"rt73.bin" },
 	};
 
 	/*

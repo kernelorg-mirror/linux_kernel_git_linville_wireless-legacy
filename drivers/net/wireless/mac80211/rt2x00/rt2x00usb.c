@@ -21,7 +21,7 @@
 /*
 	Module: rt2x00usb
 	Abstract: rt2x00 generic usb device routines.
-	Supported chipsets: rt2570 & rt2573.
+	Supported chipsets: rt2570, rt2571W & rt2671.
  */
 
 /*

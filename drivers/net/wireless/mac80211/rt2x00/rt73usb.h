@@ -21,7 +21,7 @@
 /*
 	Module: rt73usb
 	Abstract: Data structures and registers for the rt73usb module.
-	Supported chipsets: RT2573.
+	Supported chipsets: rt2571W & rt2671.
  */
 
 #ifndef RT73USB_H

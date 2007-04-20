@@ -22,7 +22,7 @@
 	Module: rt2x00lib
 	Abstract: rt2x00 debugfs specific routines.
 	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661 & rt2573.
+	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 #include <linux/debugfs.h>
