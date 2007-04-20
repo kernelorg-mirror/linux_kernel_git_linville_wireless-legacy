@@ -1553,69 +1553,6 @@ static void rt2500usb_interrupt_txdone(struct urb *urb)
 }
 
 /*
- * IEEE80211 stack callback functions.
- */
-static int rt2500usb_get_stats(struct ieee80211_hw *hw,
-	struct ieee80211_low_level_stats *stats)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	u16 reg;
-
-	/*
-	 * Update FCS error count from register.
-	 * The dot11ACKFailureCount, dot11RTSFailureCount and
-	 * dot11RTSSuccessCount are updated in interrupt time.
-	 */
-	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
-	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
-		rt2x00_get_field16(reg, STA_CSR0_FCS_ERROR);
-
-	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
-
-	return 0;
-}
-
-static const struct ieee80211_ops rt2500usb_mac80211_ops = {
-	.tx			= rt2x00lib_tx,
-	.reset			= rt2x00lib_reset,
-	.add_interface		= rt2x00lib_add_interface,
-	.remove_interface	= rt2x00lib_remove_interface,
-	.config			= rt2x00lib_config,
-	.config_interface	= rt2x00lib_config_interface,
-	.set_multicast_list	= rt2x00lib_set_multicast_list,
-	.passive_scan		= rt2x00lib_passive_scan,
-	.get_stats		= rt2500usb_get_stats,
-	.conf_tx		= rt2x00lib_conf_tx,
-	.get_tx_stats		= rt2x00lib_get_tx_stats,
-	.beacon_update		= rt2x00usb_beacon_update,
-};
-
-static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
-	.link_tuner		= rt2500usb_link_tuner,
-	.initialize		= rt2x00usb_initialize,
-	.uninitialize		= rt2x00usb_uninitialize,
-	.enable_radio		= rt2500usb_enable_radio,
-	.disable_radio		= rt2500usb_disable_radio,
-	.toggle_rx		= rt2500usb_toggle_rx,
-	.write_tx_desc		= rt2500usb_write_tx_desc,
-	.write_tx_data		= rt2500usb_write_tx_data,
-	.kick_beacon_gen	= rt2500usb_kick_beacon_gen,
-	.config_type		= rt2500usb_config_type,
-	.config_phymode		= rt2500usb_config_phymode,
-	.config_channel		= rt2500usb_config_channel,
-	.config_mac_addr	= rt2500usb_config_mac_addr,
-	.config_bssid		= rt2500usb_config_bssid,
-	.config_txpower		= rt2500usb_config_txpower,
-	.config_antenna		= rt2500usb_config_antenna,
-	.config_duration	= rt2500usb_config_duration,
-};
-
-static const struct rt2x00_ops rt2500usb_ops = {
-	.lib	= &rt2500usb_rt2x00_ops,
-	.hw	= &rt2500usb_mac80211_ops,
-};
-
-/*
  * Device initialization functions.
  */
 static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
@@ -1699,7 +1636,7 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static void rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
+static void rt2500usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
@@ -1831,175 +1768,99 @@ static void rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	}
 }
 
-static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
-	struct ieee80211_hw *hw)
+static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	struct rt2x00_dev *rt2x00dev = hw->priv;
+	int retval;
 
-	rt2x00dev->dev = usb_intf;
-	rt2x00dev->device = &usb_intf->dev;
-	rt2x00dev->ops = &rt2500usb_ops;
-#ifdef CONFIG_RT2X00_DEBUGFS
-	rt2x00dev->debugfs = &rt2500usb_rt2x00debug;
-#endif /* CONFIG_RT2X00_DEBUGFS */
-	rt2x00dev->hw = hw;
 	rt2x00dev->rxd_size = RXD_DESC_SIZE;
 	rt2x00dev->txd_size = TXD_DESC_SIZE;
 
 	/*
 	 * Allocate eeprom data.
 	 */
-	if (rt2500usb_alloc_eeprom(rt2x00dev) ||
-	    rt2500usb_init_eeprom(rt2x00dev))
-		goto exit;
+	retval = rt2500usb_alloc_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
+
+	retval = rt2500usb_init_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
 
 	/*
 	 * Initialize hw specifications.
 	 */
-	rt2500usb_init_hw(rt2x00dev);
+	rt2500usb_init_hw_mode(rt2x00dev);
 
-	/*
-	 * Allocate device.
-	 */
-	return rt2x00lib_alloc_dev(rt2x00dev);
-
-exit:
-	rt2x00lib_free_dev(rt2x00dev);
-
-	return -ENODEV;
+	return 0;
 }
 
 /*
- * USB driver handlers.
+ * IEEE80211 stack callback functions.
  */
-static int rt2500usb_probe(struct usb_interface *usb_intf,
-	const struct usb_device_id *id)
+static int rt2500usb_get_stats(struct ieee80211_hw *hw,
+	struct ieee80211_low_level_stats *stats)
 {
-	struct usb_device *usb_dev = interface_to_usbdev(usb_intf);
-	struct ieee80211_hw *hw;
-	int status;
-
-	usb_dev = usb_get_dev(usb_dev);
-
-	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev),
-		&rt2500usb_mac80211_ops);
-	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
-		status = -ENOMEM;
-		goto exit_put_device;
-	}
-
-	usb_set_intfdata(usb_intf, hw);
-
-	status = rt2500usb_alloc_dev(usb_intf, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		goto exit_free_device;
-	}
-
-	return 0;
-
-exit_free_device:
-	ieee80211_free_hw(hw);
-
-exit_put_device:
-	usb_put_dev(usb_dev);
-
-	return status;
-}
-
-static void rt2500usb_disconnect(struct usb_interface *usb_intf)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
+	u16 reg;
 
 	/*
-	 * Uninitialize and free the rt2500usb driver data.
+	 * Update FCS error count from register.
+	 * The dot11ACKFailureCount, dot11RTSFailureCount and
+	 * dot11RTSSuccessCount are updated in interrupt time.
 	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00lib_free_dev(rt2x00dev);
+	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
+	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
+		rt2x00_get_field16(reg, STA_CSR0_FCS_ERROR);
 
-	/*
-	 * Free the 80211 stack data.
-	 */
-	ieee80211_free_hw(hw);
-
-	/*
-	 * Free the USB device data.
-	 */
-	usb_set_intfdata(usb_intf, NULL);
-	usb_put_dev(interface_to_usbdev(usb_intf));
-}
-
-#ifdef CONFIG_PM
-static int rt2500usb_suspend(struct usb_interface *usb_intf,
-	pm_message_t state)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
-
-	NOTICE("Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	status = rt2500usb_set_state(rt2x00dev, STATE_SLEEP);
-	if (status)
-		return status;
-
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00lib_free_dev(rt2x00dev);
-
-	/*
-	 * Decrease usbdev refcount.
-	 */
-	usb_put_dev(interface_to_usbdev(usb_intf));
+	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
 
 	return 0;
 }
 
-static int rt2500usb_resume(struct usb_interface *usb_intf)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
+static const struct ieee80211_ops rt2500usb_mac80211_ops = {
+	.tx			= rt2x00lib_tx,
+	.reset			= rt2x00lib_reset,
+	.add_interface		= rt2x00lib_add_interface,
+	.remove_interface	= rt2x00lib_remove_interface,
+	.config			= rt2x00lib_config,
+	.config_interface	= rt2x00lib_config_interface,
+	.set_multicast_list	= rt2x00lib_set_multicast_list,
+	.passive_scan		= rt2x00lib_passive_scan,
+	.get_stats		= rt2500usb_get_stats,
+	.conf_tx		= rt2x00lib_conf_tx,
+	.get_tx_stats		= rt2x00lib_get_tx_stats,
+	.beacon_update		= rt2x00usb_beacon_update,
+};
 
-	NOTICE("Waking up.\n");
+static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
+	.link_tuner		= rt2500usb_link_tuner,
+	.init_hw		= rt2500usb_init_hw,
+	.initialize		= rt2x00usb_initialize,
+	.uninitialize		= rt2x00usb_uninitialize,
+	.enable_radio		= rt2500usb_enable_radio,
+	.disable_radio		= rt2500usb_disable_radio,
+	.set_state		= rt2500usb_set_state,
+	.toggle_rx		= rt2500usb_toggle_rx,
+	.write_tx_desc		= rt2500usb_write_tx_desc,
+	.write_tx_data		= rt2500usb_write_tx_data,
+	.kick_beacon_gen	= rt2500usb_kick_beacon_gen,
+	.config_type		= rt2500usb_config_type,
+	.config_phymode		= rt2500usb_config_phymode,
+	.config_channel		= rt2500usb_config_channel,
+	.config_mac_addr	= rt2500usb_config_mac_addr,
+	.config_bssid		= rt2500usb_config_bssid,
+	.config_txpower		= rt2500usb_config_txpower,
+	.config_antenna		= rt2500usb_config_antenna,
+	.config_duration	= rt2500usb_config_duration,
+};
 
-	/*
-	 * Increase usbdev refcount.
-	 */
-	usb_get_dev(interface_to_usbdev(usb_intf));
-
-	/*
-	 * Initialize hardware.
-	 */
-	status = rt2500usb_alloc_dev(usb_intf, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		return status;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	status = rt2500usb_set_state(rt2x00dev, STATE_AWAKE);
-	if (status)
-		return status;
-
-	return 0;
-}
-#endif /* CONFIG_PM */
+static const struct rt2x00_ops rt2500usb_ops = {
+	.lib	= &rt2500usb_rt2x00_ops,
+	.hw	= &rt2500usb_mac80211_ops,
+#ifdef CONFIG_RT2X00_DEBUGFS
+	.debugfs = &rt2500usb_rt2x00debug,
+#endif /* CONFIG_RT2X00_DEBUGFS */
+};
 
 /*
  * rt2500usb module information.
@@ -2009,48 +1870,48 @@ static char version[] =
 
 static struct usb_device_id rt2500usb_device_table[] = {
 	/* ASUS */
-	{ USB_DEVICE(0x0b05, 0x1706) },
-	{ USB_DEVICE(0x0b05, 0x1707) },
+	{ USB_DEVICE(0x0b05, 0x1706), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0b05, 0x1707), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Belkin */
-	{ USB_DEVICE(0x050d, 0x7050) },
-	{ USB_DEVICE(0x050d, 0x7051) },
-	{ USB_DEVICE(0x050d, 0x705a) },
+	{ USB_DEVICE(0x050d, 0x7050), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x050d, 0x7051), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x050d, 0x705a), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Cisco Systems */
-	{ USB_DEVICE(0x13b1, 0x000d) },
-	{ USB_DEVICE(0x13b1, 0x0011) },
-	{ USB_DEVICE(0x13b1, 0x001a) },
+	{ USB_DEVICE(0x13b1, 0x000d), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x13b1, 0x0011), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x13b1, 0x001a), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Conceptronic */
-	{ USB_DEVICE(0x14b2, 0x3c02) },
+	{ USB_DEVICE(0x14b2, 0x3c02), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* D-LINK */
-	{ USB_DEVICE(0x2001, 0x3c00) },
+	{ USB_DEVICE(0x2001, 0x3c00), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Gigabyte */
-	{ USB_DEVICE(0x1044, 0x8001) },
-	{ USB_DEVICE(0x1044, 0x8007) },
+	{ USB_DEVICE(0x1044, 0x8001), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x1044, 0x8007), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Hercules */
-	{ USB_DEVICE(0x06f8, 0xe000) },
+	{ USB_DEVICE(0x06f8, 0xe000), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Melco */
-	{ USB_DEVICE(0x0411, 0x0066) },
-	{ USB_DEVICE(0x0411, 0x0067) },
-	{ USB_DEVICE(0x0411, 0x008b) },
+	{ USB_DEVICE(0x0411, 0x0066), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0411, 0x0067), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0411, 0x008b), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* MSI */
-	{ USB_DEVICE(0x0db0, 0x6861) },
-	{ USB_DEVICE(0x0db0, 0x6865) },
-	{ USB_DEVICE(0x0db0, 0x6869) },
+	{ USB_DEVICE(0x0db0, 0x6861), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0db0, 0x6865), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0db0, 0x6869), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Ralink */
-	{ USB_DEVICE(0x148f, 0x1706) },
-	{ USB_DEVICE(0x148f, 0x2570) },
-	{ USB_DEVICE(0x148f, 0x2573) },
-	{ USB_DEVICE(0x148f, 0x9020) },
+	{ USB_DEVICE(0x148f, 0x1706), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x148f, 0x2570), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x148f, 0x2573), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x148f, 0x9020), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Siemens */
-	{ USB_DEVICE(0x0681, 0x3c06) },
+	{ USB_DEVICE(0x0681, 0x3c06), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* SMC */
-	{ USB_DEVICE(0x0707, 0xee13) },
+	{ USB_DEVICE(0x0707, 0xee13), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Spairon */
-	{ USB_DEVICE(0x114b, 0x0110) },
+	{ USB_DEVICE(0x114b, 0x0110), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Trust */
-	{ USB_DEVICE(0x0eb0, 0x9020) },
+	{ USB_DEVICE(0x0eb0, 0x9020), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Zinwell */
-	{ USB_DEVICE(0x5a57, 0x0260) },
+	{ USB_DEVICE(0x5a57, 0x0260), USB_DEVICE_DATA(&rt2500usb_ops) },
 	{ 0, }
 };
 
@@ -2069,11 +1930,11 @@ MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
 static struct usb_driver rt2500usb_driver = {
 	.name		= DRV_NAME,
 	.id_table	= rt2500usb_device_table,
-	.probe		= rt2500usb_probe,
-	.disconnect	= rt2500usb_disconnect,
+	.probe		= rt2x00usb_probe,
+	.disconnect	= rt2x00usb_disconnect,
 #ifdef CONFIG_PM
-	.suspend	= rt2500usb_suspend,
-	.resume		= rt2500usb_resume,
+	.suspend	= rt2x00usb_suspend,
+	.resume		= rt2x00usb_resume,
 #endif /* CONFIG_PM */
 };
 

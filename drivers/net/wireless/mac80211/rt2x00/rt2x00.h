@@ -708,18 +708,24 @@ struct rt2x00lib_ops {
 	work_func_t link_tuner;
 
 	/*
+	 * Device init handlers.
+	 */
+	int (*init_hw)(struct rt2x00_dev *rt2x00dev);
+	int (*load_firmware)(struct rt2x00_dev *rt2x00dev,
+		const struct firmware *fw);
+
+	/*
 	 * Device initialization/deinitialization handlers.
 	 */
 	int (*initialize)(struct rt2x00_dev *rt2x00dev);
 	void (*uninitialize)(struct rt2x00_dev *rt2x00dev);
-	int (*load_firmware)(struct rt2x00_dev *rt2x00dev,
-		const struct firmware *fw);
 
 	/*
 	 * Radio control handlers.
 	 */
 	int (*enable_radio)(struct rt2x00_dev *rt2x00dev);
 	void (*disable_radio)(struct rt2x00_dev *rt2x00dev);
+	int (*set_state)(struct rt2x00_dev *rt2x00dev, enum dev_state state);
 	void (*toggle_rx)(struct rt2x00_dev *rt2x00dev, int enable);
 
 	/*
@@ -757,6 +763,7 @@ struct rt2x00lib_ops {
 struct rt2x00_ops {
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
+	const struct rt2x00debug *debugfs;
 };
 
 /*
@@ -835,10 +842,8 @@ struct rt2x00_dev {
 
 	/*
 	 * If enabled, the debugfs interface structures
-	 * required for registration and deregistration
-	 * of debugfs.
+	 * required for deregistration of debugfs.
 	 */
-	const struct rt2x00debug *debugfs;
 	const struct rt2x00debug_intf *debugfs_intf;
 
 	/*

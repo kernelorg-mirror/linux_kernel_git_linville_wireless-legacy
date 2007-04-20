@@ -1748,109 +1748,6 @@ static void rt73usb_interrupt_txdone(struct urb *urb)
 }
 
 /*
- * IEEE80211 stack callback functions.
- */
-static int rt73usb_get_stats(struct ieee80211_hw *hw,
-	struct ieee80211_low_level_stats *stats)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	u32 reg;
-
-	/*
-	 * Update FCS error count from register.
-	 * The dot11ACKFailureCount, dot11RTSFailureCount and
-	 * dot11RTSSuccessCount are updated in interrupt time.
-	 */
-	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
-	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
-		rt2x00_get_field32(reg, STA_CSR0_FCS_ERROR);
-
-	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
-
-	return 0;
-}
-
-static int rt73usb_set_retry_limit(struct ieee80211_hw *hw,
-	u32 short_retry, u32 long_retry)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	u32 reg;
-
-	rt2x00_register_read(rt2x00dev, TXRX_CSR4, &reg);
-	rt2x00_set_field32(&reg, TXRX_CSR4_LONG_RETRY_LIMIT, long_retry);
-	rt2x00_set_field32(&reg, TXRX_CSR4_SHORT_RETRY_LIMIT, short_retry);
-	rt2x00_register_write(rt2x00dev, TXRX_CSR4, reg);
-
-	return 0;
-}
-
-static u64 rt73usb_get_tsf(struct ieee80211_hw *hw)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	u64 tsf;
-	u32 reg;
-
-	rt2x00_register_read(rt2x00dev, TXRX_CSR13, &reg);
-	tsf = (u64)rt2x00_get_field32(reg, TXRX_CSR13_HIGH_TSFTIMER) << 32;
-	rt2x00_register_read(rt2x00dev, TXRX_CSR12, &reg);
-	tsf |= rt2x00_get_field32(reg, TXRX_CSR12_LOW_TSFTIMER);
-
-	return tsf;
-}
-
-static void rt73usb_reset_tsf(struct ieee80211_hw *hw)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	rt2x00_register_write(rt2x00dev, TXRX_CSR12, 0);
-	rt2x00_register_write(rt2x00dev, TXRX_CSR13, 0);
-}
-
-static const struct ieee80211_ops rt73usb_mac80211_ops = {
-	.tx			= rt2x00lib_tx,
-	.reset			= rt2x00lib_reset,
-	.add_interface		= rt2x00lib_add_interface,
-	.remove_interface	= rt2x00lib_remove_interface,
-	.config			= rt2x00lib_config,
-	.config_interface	= rt2x00lib_config_interface,
-	.set_multicast_list	= rt2x00lib_set_multicast_list,
-	.passive_scan		= rt2x00lib_passive_scan,
-	.get_stats		= rt73usb_get_stats,
-	.set_retry_limit	= rt73usb_set_retry_limit,
-	.conf_tx		= rt2x00lib_conf_tx,
-	.get_tx_stats		= rt2x00lib_get_tx_stats,
-	.get_tsf		= rt73usb_get_tsf,
-	.reset_tsf		= rt73usb_reset_tsf,
-	.beacon_update		= rt2x00usb_beacon_update,
-};
-
-static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
-	.link_tuner		= rt73usb_link_tuner,
-	.initialize		= rt2x00usb_initialize,
-	.uninitialize		= rt2x00usb_uninitialize,
-	.load_firmware		= rt73usb_load_firmware,
-	.enable_radio		= rt73usb_enable_radio,
-	.disable_radio		= rt73usb_disable_radio,
-	.toggle_rx		= rt73usb_toggle_rx,
-	.write_tx_desc		= rt73usb_write_tx_desc,
-	.write_tx_data		= rt73usb_write_tx_data,
-	.kick_beacon_gen	= rt73usb_kick_beacon_gen,
-	.config_type		= rt73usb_config_type,
-	.config_phymode		= rt73usb_config_phymode,
-	.config_channel		= rt73usb_config_channel,
-	.config_mac_addr	= rt73usb_config_mac_addr,
-	.config_bssid		= rt73usb_config_bssid,
-	.config_txpower		= rt73usb_config_txpower,
-	.config_antenna		= rt73usb_config_antenna,
-	.config_duration	= rt73usb_config_duration,
-};
-
-static const struct rt2x00_ops rt73usb_ops = {
-	.lib	= &rt73usb_rt2x00_ops,
-	.hw	= &rt73usb_mac80211_ops,
-};
-
-/*
  * Device initialization functions.
  */
 static int rt73usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
@@ -1887,7 +1784,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 */
 	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
 	rt2x00_register_read(rt2x00dev, MAC_CSR0, &reg);
-	rt2x00_set_chip(&rt2x00dev->chip, RT73, value, reg);
+	rt2x00_set_chip(&rt2x00dev->chip, RT2571, value, reg);
 
 	if (!rt2x00_rf(&rt2x00dev->chip, RF5226) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2528) &&
@@ -1967,7 +1864,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static void rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
+static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
@@ -2065,174 +1962,139 @@ static void rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	}
 }
 
-static int rt73usb_alloc_dev(struct usb_interface *usb_intf,
-	struct ieee80211_hw *hw)
+static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	struct rt2x00_dev *rt2x00dev = hw->priv;
+	int retval;
 
-	rt2x00dev->dev = usb_intf;
-	rt2x00dev->device = &usb_intf->dev;
-	rt2x00dev->ops = &rt73usb_ops;
-#ifdef CONFIG_RT2X00_DEBUGFS
-	rt2x00dev->debugfs = &rt73usb_rt2x00debug;
-#endif /* CONFIG_RT2X00_DEBUGFS */
-	rt2x00dev->hw = hw;
 	rt2x00dev->rxd_size = RXD_DESC_SIZE;
 	rt2x00dev->txd_size = TXD_DESC_SIZE;
 
 	/*
 	 * Allocate eeprom data.
 	 */
-	if (rt73usb_alloc_eeprom(rt2x00dev) ||
-	    rt73usb_init_eeprom(rt2x00dev))
-		goto exit;
+	retval = rt73usb_alloc_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
+
+	retval = rt73usb_init_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
 
 	/*
 	 * Initialize hw specifications.
 	 */
-	rt73usb_init_hw(rt2x00dev);
+	rt73usb_init_hw_mode(rt2x00dev);
 
-	/*
-	 * Allocate device.
-	 */
-	return rt2x00lib_alloc_dev(rt2x00dev);
-
-exit:
-	rt2x00lib_free_dev(rt2x00dev);
-
-	return -ENODEV;
+	return 0;
 }
 
 /*
- * USB driver handlers.
+ * IEEE80211 stack callback functions.
  */
-static int rt73usb_probe(struct usb_interface *usb_intf,
-	const struct usb_device_id *id)
+static int rt73usb_get_stats(struct ieee80211_hw *hw,
+	struct ieee80211_low_level_stats *stats)
 {
-	struct usb_device *usb_dev = interface_to_usbdev(usb_intf);
-	struct ieee80211_hw *hw;
-	int status;
-
-	usb_dev = usb_get_dev(usb_dev);
-
-	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev),
-		&rt73usb_mac80211_ops);
-	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
-		status = -ENOMEM;
-		goto exit_put_device;
-	}
-
-	usb_set_intfdata(usb_intf, hw);
-
-	status = rt73usb_alloc_dev(usb_intf, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		goto exit_free_device;
-	}
-
-	return 0;
-
-exit_free_device:
-	ieee80211_free_hw(hw);
-
-exit_put_device:
-	usb_put_dev(usb_dev);
-
-	return status;
-}
-
-static void rt73usb_disconnect(struct usb_interface *usb_intf)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
+	u32 reg;
 
 	/*
-	 * Uninitialize and free the rt73usb driver data.
+	 * Update FCS error count from register.
+	 * The dot11ACKFailureCount, dot11RTSFailureCount and
+	 * dot11RTSSuccessCount are updated in interrupt time.
 	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00lib_free_dev(rt2x00dev);
+	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
+	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
+		rt2x00_get_field32(reg, STA_CSR0_FCS_ERROR);
 
-	/*
-	 * Free the 80211 stack data.
-	 */
-	ieee80211_free_hw(hw);
-
-	/*
-	 * Free the USB device data.
-	 */
-	usb_set_intfdata(usb_intf, NULL);
-	usb_put_dev(interface_to_usbdev(usb_intf));
-}
-
-#ifdef CONFIG_PM
-static int rt73usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
-
-	NOTICE("Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	status = rt73usb_set_state(rt2x00dev, STATE_SLEEP);
-	if (status)
-		return status;
-
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00lib_free_dev(rt2x00dev);
-
-	/*
-	 * Decrease usbdev refcount.
-	 */
-	usb_put_dev(interface_to_usbdev(usb_intf));
+	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
 
 	return 0;
 }
 
-static int rt73usb_resume(struct usb_interface *usb_intf)
+static int rt73usb_set_retry_limit(struct ieee80211_hw *hw,
+	u32 short_retry, u32 long_retry)
 {
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
+	u32 reg;
 
-	NOTICE("Waking up.\n");
-
-	/*
-	 * Increase usbdev refcount.
-	 */
-	usb_get_dev(interface_to_usbdev(usb_intf));
-
-	/*
-	 * Initialize hardware.
-	 */
-	status = rt73usb_alloc_dev(usb_intf, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		return status;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	status = rt73usb_set_state(rt2x00dev, STATE_AWAKE);
-	if (status)
-		return status;
+	rt2x00_register_read(rt2x00dev, TXRX_CSR4, &reg);
+	rt2x00_set_field32(&reg, TXRX_CSR4_LONG_RETRY_LIMIT, long_retry);
+	rt2x00_set_field32(&reg, TXRX_CSR4_SHORT_RETRY_LIMIT, short_retry);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR4, reg);
 
 	return 0;
 }
-#endif /* CONFIG_PM */
+
+static u64 rt73usb_get_tsf(struct ieee80211_hw *hw)
+{
+	struct rt2x00_dev *rt2x00dev = hw->priv;
+	u64 tsf;
+	u32 reg;
+
+	rt2x00_register_read(rt2x00dev, TXRX_CSR13, &reg);
+	tsf = (u64)rt2x00_get_field32(reg, TXRX_CSR13_HIGH_TSFTIMER) << 32;
+	rt2x00_register_read(rt2x00dev, TXRX_CSR12, &reg);
+	tsf |= rt2x00_get_field32(reg, TXRX_CSR12_LOW_TSFTIMER);
+
+	return tsf;
+}
+
+static void rt73usb_reset_tsf(struct ieee80211_hw *hw)
+{
+	struct rt2x00_dev *rt2x00dev = hw->priv;
+
+	rt2x00_register_write(rt2x00dev, TXRX_CSR12, 0);
+	rt2x00_register_write(rt2x00dev, TXRX_CSR13, 0);
+}
+
+static const struct ieee80211_ops rt73usb_mac80211_ops = {
+	.tx			= rt2x00lib_tx,
+	.reset			= rt2x00lib_reset,
+	.add_interface		= rt2x00lib_add_interface,
+	.remove_interface	= rt2x00lib_remove_interface,
+	.config			= rt2x00lib_config,
+	.config_interface	= rt2x00lib_config_interface,
+	.set_multicast_list	= rt2x00lib_set_multicast_list,
+	.passive_scan		= rt2x00lib_passive_scan,
+	.get_stats		= rt73usb_get_stats,
+	.set_retry_limit	= rt73usb_set_retry_limit,
+	.conf_tx		= rt2x00lib_conf_tx,
+	.get_tx_stats		= rt2x00lib_get_tx_stats,
+	.get_tsf		= rt73usb_get_tsf,
+	.reset_tsf		= rt73usb_reset_tsf,
+	.beacon_update		= rt2x00usb_beacon_update,
+};
+
+static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
+	.link_tuner		= rt73usb_link_tuner,
+	.init_hw		= rt73usb_init_hw,
+	.load_firmware		= rt73usb_load_firmware,
+	.initialize		= rt2x00usb_initialize,
+	.uninitialize		= rt2x00usb_uninitialize,
+	.enable_radio		= rt73usb_enable_radio,
+	.disable_radio		= rt73usb_disable_radio,
+	.set_state		= rt73usb_set_state,
+	.toggle_rx		= rt73usb_toggle_rx,
+	.write_tx_desc		= rt73usb_write_tx_desc,
+	.write_tx_data		= rt73usb_write_tx_data,
+	.kick_beacon_gen	= rt73usb_kick_beacon_gen,
+	.config_type		= rt73usb_config_type,
+	.config_phymode		= rt73usb_config_phymode,
+	.config_channel		= rt73usb_config_channel,
+	.config_mac_addr	= rt73usb_config_mac_addr,
+	.config_bssid		= rt73usb_config_bssid,
+	.config_txpower		= rt73usb_config_txpower,
+	.config_antenna		= rt73usb_config_antenna,
+	.config_duration	= rt73usb_config_duration,
+};
+
+static const struct rt2x00_ops rt73usb_ops = {
+	.lib	= &rt73usb_rt2x00_ops,
+	.hw	= &rt73usb_mac80211_ops,
+#ifdef CONFIG_RT2X00_DEBUGFS
+	.debugfs = &rt73usb_rt2x00debug,
+#endif /* CONFIG_RT2X00_DEBUGFS */
+};
 
 /*
  * rt73usb module information.
@@ -2242,57 +2104,57 @@ static char version[] =
 
 static struct usb_device_id rt73usb_device_table[] = {
 	/* AboCom */
-	{ USB_DEVICE(0x07b8, 0xb21d) },
+	{ USB_DEVICE(0x07b8, 0xb21d), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Askey */
-	{ USB_DEVICE(0x1690, 0x0722) },
+	{ USB_DEVICE(0x1690, 0x0722), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* ASUS */
-	{ USB_DEVICE(0x0b05, 0x1723) },
-	{ USB_DEVICE(0x0b05, 0x1724) },
+	{ USB_DEVICE(0x0b05, 0x1723), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x0b05, 0x1724), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Belkin */
-	{ USB_DEVICE(0x050d, 0x7050) },
-	{ USB_DEVICE(0x050d, 0x705a) },
-	{ USB_DEVICE(0x050d, 0x905b) },
+	{ USB_DEVICE(0x050d, 0x7050), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x050d, 0x705a), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x050d, 0x905b), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Billionton */
-	{ USB_DEVICE(0x1631, 0xc019) },
+	{ USB_DEVICE(0x1631, 0xc019), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* CNet */
-	{ USB_DEVICE(0x1371, 0x9022) },
-	{ USB_DEVICE(0x1371, 0x9032) },
+	{ USB_DEVICE(0x1371, 0x9022), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x1371, 0x9032), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Conceptronic */
-	{ USB_DEVICE(0x14b2, 0x3c22) },
+	{ USB_DEVICE(0x14b2, 0x3c22), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* D-Link */
-	{ USB_DEVICE(0x07d1, 0x3c03) },
-	{ USB_DEVICE(0x07d1, 0x3c04) },
+	{ USB_DEVICE(0x07d1, 0x3c03), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x07d1, 0x3c04), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Gemtek */
-	{ USB_DEVICE(0x15a9, 0x0004) },
+	{ USB_DEVICE(0x15a9, 0x0004), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Gigabyte */
-	{ USB_DEVICE(0x1044, 0x8008) },
-	{ USB_DEVICE(0x1044, 0x800a) },
+	{ USB_DEVICE(0x1044, 0x8008), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x1044, 0x800a), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Huawei-3Com */
-	{ USB_DEVICE(0x1472, 0x0009) },
+	{ USB_DEVICE(0x1472, 0x0009), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Hercules */
-	{ USB_DEVICE(0x06f8, 0xe010) },
-	{ USB_DEVICE(0x06f8, 0xe020) },
+	{ USB_DEVICE(0x06f8, 0xe010), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x06f8, 0xe020), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Linksys */
-	{ USB_DEVICE(0x13b1, 0x0020) },
-	{ USB_DEVICE(0x13b1, 0x0023) },
+	{ USB_DEVICE(0x13b1, 0x0020), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x13b1, 0x0023), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* MSI */
-	{ USB_DEVICE(0x0db0, 0x6877) },
-	{ USB_DEVICE(0x0db0, 0xa861) },
-	{ USB_DEVICE(0x0db0, 0xa874) },
+	{ USB_DEVICE(0x0db0, 0x6877), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x0db0, 0xa861), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x0db0, 0xa874), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Ralink */
-	{ USB_DEVICE(0x148f, 0x2573) },
-	{ USB_DEVICE(0x148f, 0x2671) },
+	{ USB_DEVICE(0x148f, 0x2573), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x148f, 0x2671), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Qcom */
-	{ USB_DEVICE(0x18e8, 0x6196) },
-	{ USB_DEVICE(0x18e8, 0x6229) },
+	{ USB_DEVICE(0x18e8, 0x6196), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x18e8, 0x6229), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Sitecom */
-	{ USB_DEVICE(0x0df6, 0x9712) },
-	{ USB_DEVICE(0x0df6, 0x90ac) },
+	{ USB_DEVICE(0x0df6, 0x9712), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x0df6, 0x90ac), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Surecom */
-	{ USB_DEVICE(0x0769, 0x31f3) },
+	{ USB_DEVICE(0x0769, 0x31f3), USB_DEVICE_DATA(&rt73usb_ops) },
 	/* Planex */
-	{ USB_DEVICE(0x2019, 0xab01) },
-	{ USB_DEVICE(0x2019, 0xab50) },
+	{ USB_DEVICE(0x2019, 0xab01), USB_DEVICE_DATA(&rt73usb_ops) },
+	{ USB_DEVICE(0x2019, 0xab50), USB_DEVICE_DATA(&rt73usb_ops) },
 	{ 0, }
 };
 
@@ -2311,11 +2173,11 @@ MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
 static struct usb_driver rt73usb_driver = {
 	.name		= DRV_NAME,
 	.id_table	= rt73usb_device_table,
-	.probe		= rt73usb_probe,
-	.disconnect	= rt73usb_disconnect,
+	.probe		= rt2x00usb_probe,
+	.disconnect	= rt2x00usb_disconnect,
 #ifdef CONFIG_PM
-	.suspend	= rt73usb_suspend,
-	.resume		= rt73usb_resume,
+	.suspend	= rt2x00usb_suspend,
+	.resume		= rt2x00usb_resume,
 #endif /* CONFIG_PM */
 };
 

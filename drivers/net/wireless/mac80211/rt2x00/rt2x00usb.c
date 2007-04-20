@@ -342,6 +342,174 @@ void rt2x00usb_uninitialize(struct rt2x00_dev *rt2x00dev)
 EXPORT_SYMBOL_GPL(rt2x00usb_uninitialize);
 
 /*
+ * USB driver handlers.
+ */
+static void rt2x00usb_remove_dev(struct rt2x00_dev *rt2x00dev)
+{
+	rt2x00lib_free_dev(rt2x00dev);
+}
+
+static int rt2x00usb_probe_dev(struct rt2x00_dev *rt2x00dev)
+{
+	int retval;
+
+	/*
+	 * Let the driver probe the device to
+	 * detect the capabilities.
+	 */
+	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
+	if (retval) {
+		ERROR("Failed to allocate device.\n");
+		goto exit;
+	}
+
+	return rt2x00lib_alloc_dev(rt2x00dev);
+
+exit:
+	rt2x00usb_remove_dev(rt2x00dev);
+
+	return retval;
+}
+
+int rt2x00usb_probe(struct usb_interface *usb_intf,
+	const struct usb_device_id *id)
+{
+	struct usb_device *usb_dev = interface_to_usbdev(usb_intf);
+	struct rt2x00_ops *ops = (struct rt2x00_ops*)id->driver_info;
+	struct ieee80211_hw *hw;
+	struct rt2x00_dev *rt2x00dev;
+	int retval;
+
+	usb_dev = usb_get_dev(usb_dev);
+
+	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev), ops->hw);
+	if (!hw) {
+		ERROR("Failed to allocate hardware.\n");
+		retval = -ENOMEM;
+		goto exit_put_device;
+	}
+
+	usb_set_intfdata(usb_intf, hw);
+
+	rt2x00dev = hw->priv;
+	rt2x00dev->dev = usb_intf;
+	rt2x00dev->device = &usb_intf->dev;
+	rt2x00dev->ops = ops;
+
+	retval = rt2x00usb_probe_dev(rt2x00dev);
+	if (retval)
+		goto exit_free_device;
+
+	return 0;
+
+exit_free_device:
+	ieee80211_free_hw(hw);
+
+exit_put_device:
+	usb_put_dev(usb_dev);
+
+	usb_set_intfdata(usb_intf, NULL);
+
+	return retval;
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_probe);
+
+void rt2x00usb_disconnect(struct usb_interface *usb_intf)
+{
+	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
+
+	/*
+	 * Uninitialize and free the rt73usb driver data.
+	 */
+	rt2x00lib_disable_radio(rt2x00dev);
+	rt2x00usb_uninitialize(rt2x00dev);
+	rt2x00usb_remove_dev(rt2x00dev);
+
+	/*
+	 * Free the 80211 stack data.
+	 */
+	ieee80211_free_hw(hw);
+
+	/*
+	 * Free the USB device data.
+	 */
+	usb_set_intfdata(usb_intf, NULL);
+	usb_put_dev(interface_to_usbdev(usb_intf));
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_disconnect);
+
+#ifdef CONFIG_PM
+int rt2x00usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
+{
+	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
+	int retval;
+
+	NOTICE("Going to sleep.\n");
+
+	/*
+	 * Disable the radio.
+	 */
+	rt2x00lib_disable_radio(rt2x00dev);
+
+	/*
+	 * Set device mode to sleep for power management.
+	 */
+	retval = rt2x00dev->ops->lib->set_state(rt2x00dev, STATE_SLEEP);
+	if (retval)
+		return retval;
+
+	/*
+	 * Uninitialize device and hardware.
+	 */
+	rt2x00usb_uninitialize(rt2x00dev);
+	rt2x00usb_remove_dev(rt2x00dev);
+
+	/*
+	 * Decrease usbdev refcount.
+	 */
+	usb_put_dev(interface_to_usbdev(usb_intf));
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_suspend);
+
+int rt2x00usb_resume(struct usb_interface *usb_intf)
+{
+	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
+	struct rt2x00_dev *rt2x00dev = hw->priv;
+	int retval;
+
+	NOTICE("Waking up.\n");
+
+	/*
+	 * Increase usbdev refcount.
+	 */
+	usb_get_dev(interface_to_usbdev(usb_intf));
+
+	/*
+	 * Initialize hardware.
+	 */
+	retval = rt2x00usb_probe_dev(rt2x00dev);
+	if (retval) {
+		ERROR("Failed to allocate device.\n");
+		return retval;
+	}
+
+	/*
+	 * Set device mode to awake for power management.
+	 */
+	retval = rt2x00dev->ops->lib->set_state(rt2x00dev, STATE_AWAKE);
+	if (retval)
+		return retval;
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_resume);
+#endif /* CONFIG_PM */
+
+/*
  * rt2x00usb module information.
  */
 static char version[] =

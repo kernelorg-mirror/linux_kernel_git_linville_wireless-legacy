@@ -185,6 +185,40 @@ rf_write:
 	rt2x00_register_write(rt2x00dev, RFCSR, reg);
 }
 
+static void rt2400pci_eepromregister_read(struct eeprom_93cx6 *eeprom)
+{
+	struct rt2x00_dev *rt2x00dev = eeprom->data;
+	u32 reg;
+
+	rt2x00_register_read(rt2x00dev, CSR21, &reg);
+
+	eeprom->reg_data_in = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_DATA_IN);
+	eeprom->reg_data_out = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_DATA_OUT);
+	eeprom->reg_data_clock = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_DATA_CLOCK);
+	eeprom->reg_chip_select = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_CHIP_SELECT);
+}
+
+static void rt2400pci_eepromregister_write(struct eeprom_93cx6 *eeprom)
+{
+	struct rt2x00_dev *rt2x00dev = eeprom->data;
+	u32 reg = 0;
+
+	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_IN,
+		!!eeprom->reg_data_in);
+	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_OUT,
+		!!eeprom->reg_data_out);
+	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_CLOCK,
+		!!eeprom->reg_data_clock);
+	rt2x00_set_field32(&reg, CSR21_EEPROM_CHIP_SELECT,
+		!!eeprom->reg_chip_select);
+
+	rt2x00_register_write(rt2x00dev, CSR21, reg);
+}
+
 #ifdef CONFIG_RT2X00_DEBUGFS
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
@@ -1483,6 +1517,187 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 }
 
 /*
+ * Device initialization functions.
+ */
+static int rt2400pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
+{
+	struct eeprom_93cx6 eeprom;
+	u32 reg;
+
+	/*
+	 * Allocate the eeprom memory, check the eeprom width
+	 * and copy the entire eeprom into this allocated memory.
+	 */
+	rt2x00dev->eeprom = kzalloc(EEPROM_SIZE, GFP_KERNEL);
+	if (!rt2x00dev->eeprom)
+		return -ENOMEM;
+
+	rt2x00_register_read(rt2x00dev, CSR21, &reg);
+
+	eeprom.data = rt2x00dev;
+	eeprom.register_read = rt2400pci_eepromregister_read;
+	eeprom.register_write = rt2400pci_eepromregister_write;
+	eeprom.width = rt2x00_get_field32(reg, CSR21_TYPE_93C46) ?
+		PCI_EEPROM_WIDTH_93C46 : PCI_EEPROM_WIDTH_93C66;
+	eeprom.reg_data_in = 0;
+	eeprom.reg_data_out = 0;
+	eeprom.reg_data_clock = 0;
+	eeprom.reg_chip_select = 0;
+
+	eeprom_93cx6_multiread(&eeprom, EEPROM_BASE, rt2x00dev->eeprom,
+		EEPROM_SIZE / sizeof(u16));
+
+	return 0;
+}
+
+static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
+{
+	u32 reg;
+	u16 value;
+	u16 eeprom;
+
+	/*
+	 * Read EEPROM word for configuration.
+	 */
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &eeprom);
+
+	/*
+	 * Identify RF chipset.
+	 */
+	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
+	rt2x00_register_read(rt2x00dev, CSR0, &reg);
+	rt2x00_set_chip(&rt2x00dev->chip, RT2460, value, reg);
+
+	if (!rt2x00_rf(&rt2x00dev->chip, RF2420) &&
+	    !rt2x00_rf(&rt2x00dev->chip, RF2421)) {
+		ERROR("Invalid RF chipset detected.");
+		return -ENODEV;
+	}
+
+	/*
+	 * Identify default antenna configuration.
+	 */
+	rt2x00dev->hw->conf.antenna_sel_tx = rt2x00_get_field16(eeprom,
+		EEPROM_ANTENNA_TX_DEFAULT);
+	rt2x00dev->hw->conf.antenna_sel_rx = rt2x00_get_field16(eeprom,
+		EEPROM_ANTENNA_RX_DEFAULT);
+
+	/*
+	 * Store led mode, for correct led behaviour.
+	 */
+	rt2x00dev->led_mode = rt2x00_get_field16(eeprom,
+		EEPROM_ANTENNA_LED_MODE);
+
+	/*
+	 * Detect if this device has an hardware controlled radio.
+	 */
+	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
+		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
+
+	/*
+	 * Check if the BBP tuning should be enabled.
+	 */
+	if (!rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RX_AGCVGC_TUNING))
+		SET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING);
+
+	return 0;
+}
+
+static void rt2400pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
+{
+	struct hw_mode_spec *spec = &rt2x00dev->spec;
+	u8 *txpower;
+	unsigned int i;
+
+	/*
+	 * RF value list for RF2420 & RF2421
+	 * Supports: 2.4 GHz
+	 */
+	static const u32 vals_bg[] = {
+		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
+		0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
+		0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
+	};
+
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+		return;
+
+	/*
+	 * Initialize all hw fields.
+	 */
+	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
+		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
+		IEEE80211_HW_WEP_INCLUDE_IV |
+		IEEE80211_HW_DATA_NULLFUNC_ACK |
+		IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
+		IEEE80211_HW_MONITOR_DURING_OPER;
+	rt2x00dev->hw->extra_tx_headroom = 0;
+	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
+	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
+	rt2x00dev->hw->queues = RING_NUM_TX;
+
+	/*
+	 * This device supports ATIM
+	 */
+	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+
+	/*
+	 * Set device specific, but channel independent RF values.
+	 */
+	rt2x00dev->rf1 = 0x00022058;
+	if (rt2x00_rf(&rt2x00dev->chip, RF2420))
+		rt2x00dev->rf3 = 0x00000111;
+	else
+		rt2x00dev->rf3 = 0x00000101;
+
+	/*
+	 * Convert tx_power array in eeprom.
+	 */
+	txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_START);
+	for (i = 0; i < 14; i++)
+		txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
+
+	/*
+	 * Initialize hw_mode information.
+	 */
+	spec->mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+	spec->num_modes = 1;
+	spec->num_rates = 4;
+	spec->num_channels = 14;
+	spec->tx_power_a = NULL;
+	spec->tx_power_bg = txpower;
+	spec->tx_power_default = DEFAULT_TXPOWER;
+	spec->chan_val_a = NULL;
+	spec->chan_val_bg = vals_bg;
+}
+
+static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
+{
+	int retval;
+
+	rt2x00dev->rxd_size = RXD_DESC_SIZE;
+	rt2x00dev->txd_size = TXD_DESC_SIZE;
+
+	/*
+	 * Allocate eeprom data.
+	 */
+	retval = rt2400pci_alloc_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
+
+	retval = rt2400pci_init_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
+
+	/*
+	 * Initialize hw specifications.
+	 */
+	rt2400pci_init_hw_mode(rt2x00dev);
+
+	return 0;
+}
+
+/*
  * IEEE80211 stack callback functions.
  */
 static int rt2400pci_get_stats(struct ieee80211_hw *hw,
@@ -1597,10 +1812,12 @@ static const struct ieee80211_ops rt2400pci_mac80211_ops = {
 static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
 	.irq_handler		= rt2400pci_interrupt,
 	.link_tuner		= rt2400pci_link_tuner,
+	.init_hw		= rt2400pci_init_hw,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
 	.enable_radio		= rt2400pci_enable_radio,
 	.disable_radio		= rt2400pci_disable_radio,
+	.set_state		= rt2400pci_set_state,
 	.toggle_rx		= rt2400pci_toggle_rx,
 	.write_tx_desc		= rt2400pci_write_tx_desc,
 	.write_tx_data		= rt2400pci_write_tx_data,
@@ -1620,409 +1837,10 @@ static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
 static const struct rt2x00_ops rt2400pci_ops = {
 	.lib	= &rt2400pci_rt2x00_ops,
 	.hw	= &rt2400pci_mac80211_ops,
-};
-
-/*
- * Device initialization functions.
- */
-static void rt2400pci_eepromregister_read(struct eeprom_93cx6 *eeprom)
-{
-	struct rt2x00_dev *rt2x00dev = eeprom->data;
-	u32 reg;
-
-	rt2x00_register_read(rt2x00dev, CSR21, &reg);
-
-	eeprom->reg_data_in = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_DATA_IN);
-	eeprom->reg_data_out = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_DATA_OUT);
-	eeprom->reg_data_clock = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_DATA_CLOCK);
-	eeprom->reg_chip_select = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_CHIP_SELECT);
-}
-
-static void rt2400pci_eepromregister_write(struct eeprom_93cx6 *eeprom)
-{
-	struct rt2x00_dev *rt2x00dev = eeprom->data;
-	u32 reg = 0;
-
-	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_IN,
-		!!eeprom->reg_data_in);
-	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_OUT,
-		!!eeprom->reg_data_out);
-	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_CLOCK,
-		!!eeprom->reg_data_clock);
-	rt2x00_set_field32(&reg, CSR21_EEPROM_CHIP_SELECT,
-		!!eeprom->reg_chip_select);
-
-	rt2x00_register_write(rt2x00dev, CSR21, reg);
-}
-
-static int rt2400pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
-{
-	struct eeprom_93cx6 eeprom;
-	u32 reg;
-
-	/*
-	 * Allocate the eeprom memory, check the eeprom width
-	 * and copy the entire eeprom into this allocated memory.
-	 */
-	rt2x00dev->eeprom = kzalloc(EEPROM_SIZE, GFP_KERNEL);
-	if (!rt2x00dev->eeprom)
-		return -ENOMEM;
-
-	rt2x00_register_read(rt2x00dev, CSR21, &reg);
-
-	eeprom.data = rt2x00dev;
-	eeprom.register_read = rt2400pci_eepromregister_read;
-	eeprom.register_write = rt2400pci_eepromregister_write;
-	eeprom.width = rt2x00_get_field32(reg, CSR21_TYPE_93C46) ?
-		PCI_EEPROM_WIDTH_93C46 : PCI_EEPROM_WIDTH_93C66;
-	eeprom.reg_data_in = 0;
-	eeprom.reg_data_out = 0;
-	eeprom.reg_data_clock = 0;
-	eeprom.reg_chip_select = 0;
-
-	eeprom_93cx6_multiread(&eeprom, EEPROM_BASE, rt2x00dev->eeprom,
-		EEPROM_SIZE / sizeof(u16));
-
-	return 0;
-}
-
-static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
-{
-	u32 reg;
-	u16 value;
-	u16 eeprom;
-
-	/*
-	 * Read EEPROM word for configuration.
-	 */
-	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &eeprom);
-
-	/*
-	 * Identify RF chipset.
-	 */
-	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
-	rt2x00_register_read(rt2x00dev, CSR0, &reg);
-	rt2x00_set_chip(&rt2x00dev->chip, RT2460, value, reg);
-
-	if (!rt2x00_rf(&rt2x00dev->chip, RF2420) &&
-	    !rt2x00_rf(&rt2x00dev->chip, RF2421)) {
-		ERROR("Invalid RF chipset detected.");
-		return -ENODEV;
-	}
-
-	/*
-	 * Identify default antenna configuration.
-	 */
-	rt2x00dev->hw->conf.antenna_sel_tx = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_TX_DEFAULT);
-	rt2x00dev->hw->conf.antenna_sel_rx = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_RX_DEFAULT);
-
-	/*
-	 * Store led mode, for correct led behaviour.
-	 */
-	rt2x00dev->led_mode = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_LED_MODE);
-
-	/*
-	 * Detect if this device has an hardware controlled radio.
-	 */
-	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
-		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
-
-	/*
-	 * Check if the BBP tuning should be enabled.
-	 */
-	if (!rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RX_AGCVGC_TUNING))
-		SET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING);
-
-	return 0;
-}
-
-static void rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
-{
-	struct hw_mode_spec *spec = &rt2x00dev->spec;
-	u8 *txpower;
-	unsigned int i;
-
-	/*
-	 * RF value list for RF2420 & RF2421
-	 * Supports: 2.4 GHz
-	 */
-	static const u32 vals_bg[] = {
-		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
-		0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
-		0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
-	};
-
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return;
-
-	/*
-	 * Initialize all hw fields.
-	 */
-	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
-		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
-		IEEE80211_HW_WEP_INCLUDE_IV |
-		IEEE80211_HW_DATA_NULLFUNC_ACK |
-		IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
-		IEEE80211_HW_MONITOR_DURING_OPER;
-	rt2x00dev->hw->extra_tx_headroom = 0;
-	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
-	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
-	rt2x00dev->hw->queues = RING_NUM_TX;
-
-	/*
-	 * This device supports ATIM
-	 */
-	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
-
-	/*
-	 * Set device specific, but channel independent RF values.
-	 */
-	rt2x00dev->rf1 = 0x00022058;
-	if (rt2x00_rf(&rt2x00dev->chip, RF2420))
-		rt2x00dev->rf3 = 0x00000111;
-	else
-		rt2x00dev->rf3 = 0x00000101;
-
-	/*
-	 * Convert tx_power array in eeprom.
-	 */
-	txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_START);
-	for (i = 0; i < 14; i++)
-		txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
-
-	/*
-	 * Initialize hw_mode information.
-	 */
-	spec->mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
-	spec->num_modes = 1;
-	spec->num_rates = 4;
-	spec->num_channels = 14;
-	spec->tx_power_a = NULL;
-	spec->tx_power_bg = txpower;
-	spec->tx_power_default = DEFAULT_TXPOWER;
-	spec->chan_val_a = NULL;
-	spec->chan_val_bg = vals_bg;
-}
-
-static int rt2400pci_alloc_dev(struct pci_dev *pci_dev,
-	struct ieee80211_hw *hw)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	rt2x00dev->dev = pci_dev;
-	rt2x00dev->device = &pci_dev->dev;
-	rt2x00dev->ops = &rt2400pci_ops;
 #ifdef CONFIG_RT2X00_DEBUGFS
-	rt2x00dev->debugfs = &rt2400pci_rt2x00debug;
+	.debugfs = &rt2400pci_rt2x00debug,
 #endif /* CONFIG_RT2X00_DEBUGFS */
-	rt2x00dev->hw = hw;
-	rt2x00dev->rxd_size = RXD_DESC_SIZE;
-	rt2x00dev->txd_size = TXD_DESC_SIZE;
-
-	/*
-	 * Allocate the CSR memory.
-	 */
-	rt2x00dev->csr_addr = ioremap(
-		pci_resource_start(rt2x00dev_pci(rt2x00dev), 0),
-		pci_resource_len(rt2x00dev_pci(rt2x00dev), 0));
-	if (!rt2x00dev->csr_addr) {
-		ERROR("Ioremap failed.\n");
-		return -ENOMEM;
-	}
-
-	/*
-	 * Allocate eeprom data.
-	 */
-	if (rt2400pci_alloc_eeprom(rt2x00dev) ||
-	    rt2400pci_init_eeprom(rt2x00dev))
-		goto exit;
-
-	/*
-	 * Initialize hw specifications.
-	 */
-	rt2400pci_init_hw(rt2x00dev);
-
-	/*
-	 * Allocate device.
-	 */
-	return rt2x00lib_alloc_dev(rt2x00dev);
-
-exit:
-	rt2x00lib_free_dev(rt2x00dev);
-
-	return -ENODEV;
-}
-
-/*
- * PCI driver handlers.
- */
-static int rt2400pci_probe(struct pci_dev *pci_dev,
-	const struct pci_device_id *id)
-{
-	struct ieee80211_hw *hw;
-	int status;
-
-	status = pci_request_regions(pci_dev, pci_name(pci_dev));
-	if (status) {
-		ERROR("PCI request regions failed.\n");
-		return status;
-	}
-
-	status = pci_enable_device(pci_dev);
-	if (status) {
-		ERROR("Enable device failed.\n");
-		goto exit_release_regions;
-	}
-
-	pci_set_master(pci_dev);
-
-	if (pci_set_mwi(pci_dev))
-		NOTICE("MWI not available.\n");
-
-	if (pci_set_dma_mask(pci_dev, DMA_64BIT_MASK) &&
-	    pci_set_dma_mask(pci_dev, DMA_32BIT_MASK)) {
-		ERROR("PCI DMA not supported.\n");
-		status = -EIO;
-		goto exit_disable_device;
-	}
-
-	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev),
-		&rt2400pci_mac80211_ops);
-	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
-		status = -ENOMEM;
-		goto exit_disable_device;
-	}
-
-	pci_set_drvdata(pci_dev, hw);
-
-	status = rt2400pci_alloc_dev(pci_dev, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		goto exit_free_device;
-	}
-
-	return 0;
-
-exit_free_device:
-	ieee80211_free_hw(hw);
-
-exit_disable_device:
-	if (status != -EBUSY)
-		pci_disable_device(pci_dev);
-
-exit_release_regions:
-	pci_release_regions(pci_dev);
-
-	pci_set_drvdata(pci_dev, NULL);
-
-	return status;
-}
-
-static void rt2400pci_remove(struct pci_dev *pci_dev)
-{
-	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	/*
-	 * Uninitialize and free the rt2400pci driver data.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2x00pci_uninitialize(rt2x00dev);
-	rt2x00lib_free_dev(rt2x00dev);
-
-	/*
-	 * Free the 80211 stack data.
-	 */
-	ieee80211_free_hw(hw);
-
-	/*
-	 * Free the PCI device data.
-	 */
-	pci_set_drvdata(pci_dev, NULL);
-	pci_disable_device(pci_dev);
-	pci_release_regions(pci_dev);
-}
-
-#ifdef CONFIG_PM
-static int rt2400pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
-{
-	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
-
-	NOTICE("Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	status = rt2400pci_set_state(rt2x00dev, STATE_SLEEP);
-	if (status)
-		return status;
-
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2x00pci_uninitialize(rt2x00dev);
-	rt2x00lib_free_dev(rt2x00dev);
-
-	/*
-	 * Disable PCI.
-	 */
-	pci_save_state(pci_dev);
-	pci_disable_device(pci_dev);
-	return pci_set_power_state(pci_dev, pci_choose_state(pci_dev, state));
-}
-
-static int rt2400pci_resume(struct pci_dev *pci_dev)
-{
-	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
-
-	NOTICE("Waking up.\n");
-
-	/*
-	 * Enable PCI.
-	 */
-	if (pci_set_power_state(pci_dev, PCI_D0) ||
-	    pci_enable_device(pci_dev) ||
-	    pci_restore_state(pci_dev)) {
-		ERROR("Failed to resume device.\n");
-		return -EIO;
-	}
-
-	/*
-	 * Initialize hardware.
-	 */
-	status = rt2400pci_alloc_dev(pci_dev, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		return status;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	status = rt2400pci_set_state(rt2x00dev, STATE_AWAKE);
-	if (status)
-		return status;
-
-	return 0;
-}
-#endif /* CONFIG_PM */
+};
 
 /*
  * RT2400pci module information.
@@ -2031,7 +1849,7 @@ static char version[] =
 	DRV_NAME " - " DRV_VERSION " (" DRV_RELDATE ") by " DRV_PROJECT;
 
 static struct pci_device_id rt2400pci_device_table[] = {
-	{ PCI_DEVICE(0x1814, 0x0101) },
+	{ PCI_DEVICE(0x1814, 0x0101), PCI_DEVICE_DATA(&rt2400pci_ops) },
 	{ 0, }
 };
 
@@ -2050,11 +1868,11 @@ MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
 static struct pci_driver rt2400pci_driver = {
 	.name		= DRV_NAME,
 	.id_table	= rt2400pci_device_table,
-	.probe		= rt2400pci_probe,
-	.remove		= __devexit_p(rt2400pci_remove),
+	.probe		= rt2x00pci_probe,
+	.remove		= __devexit_p(rt2x00pci_remove),
 #ifdef CONFIG_PM
-	.suspend	= rt2400pci_suspend,
-	.resume		= rt2400pci_resume,
+	.suspend	= rt2x00pci_suspend,
+	.resume		= rt2x00pci_resume,
 #endif /* CONFIG_PM */
 };
 

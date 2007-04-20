@@ -28,6 +28,12 @@
 #define RT2X00PCI_H
 
 /*
+ * This variable should be used with the
+ * pci_driver structure initialization.
+ */
+#define PCI_DEVICE_DATA(__ops)	.driver_data = (kernel_ulong_t)(__ops)
+
+/*
  * Register defines.
  * When register access attempts should be repeated
  * only REGISTER_BUSY_COUNT attempts with a delay
@@ -48,5 +54,15 @@ void rt2x00pci_beacondone(struct rt2x00_dev *rt2x00dev, const int queue);
  */
 int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev);
 void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev);
+
+/*
+ * PCI driver handlers.
+ */
+int rt2x00pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id);
+void rt2x00pci_remove(struct pci_dev *pci_dev);
+#ifdef CONFIG_PM
+int rt2x00pci_suspend(struct pci_dev *pci_dev, pm_message_t state);
+int rt2x00pci_resume(struct pci_dev *pci_dev);
+#endif /* CONFIG_PM */
 
 #endif /* RT2X00PCI_H */
