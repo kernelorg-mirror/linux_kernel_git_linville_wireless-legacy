@@ -284,7 +284,7 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 	}
 
 	if (spec->num_modes > HWMODE_G &&
-	    ieee80211_register_hwmode(hw, &hwmodes[HWMODE_B]))
+	    ieee80211_register_hwmode(hw, &hwmodes[HWMODE_G]))
 		goto exit_free_rates;
 
 	if (spec->num_modes > HWMODE_B &&
@@ -292,7 +292,7 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 		goto exit_free_rates;
 
 	if (spec->num_modes > HWMODE_A &&
-	    ieee80211_register_hwmode(hw, &hwmodes[HWMODE_B]))
+	    ieee80211_register_hwmode(hw, &hwmodes[HWMODE_A]))
 		goto exit_free_rates;
 
 	rt2x00dev->hwmodes = hwmodes;
