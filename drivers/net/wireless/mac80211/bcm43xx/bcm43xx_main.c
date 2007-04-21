@@ -830,7 +830,6 @@ static void bcm43xx_switch_analog(struct bcm43xx_wldev *dev, int on)
 
 void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
 {
-	struct bcm43xx_phy *phy = &dev->phy;
 	u32 tmslow;
 	u32 macctl;
 
@@ -854,13 +853,11 @@ void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
 	/* Turn Analog ON */
 	bcm43xx_switch_analog(dev, 1);
 
-	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL) & ~BCM43xx_MACCTL_GMODE;
-	macctl |= BCM43xx_MACCTL_IHR_ENABLED;
-	if (flags & BCM43xx_TMSLOW_GMODE) {
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	macctl &= ~BCM43xx_MACCTL_GMODE;
+	if (flags & BCM43xx_TMSLOW_GMODE)
 		macctl |= BCM43xx_MACCTL_GMODE;
-		phy->gmode = 1;
-	} else
-		phy->gmode = 0;
+	macctl |= BCM43xx_MACCTL_IHR_ENABLED;
 	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
 }
 
