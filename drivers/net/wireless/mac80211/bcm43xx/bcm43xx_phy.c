@@ -298,8 +298,12 @@ void bcm43xx_phy_early_init(struct bcm43xx_wldev *dev)
 		generate_bbatt_list(dev, &lo->bbatt_list);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_G && phy->rev == 1) {
+		/* Workaround: Temporarly disable gmode through the early init
+		 * phase, as the gmode stuff is not needed for phy rev 1 */
+		phy->gmode = 0;
 		bcm43xx_wireless_core_reset(dev, 0);
 		bcm43xx_phy_initg(dev);
+		phy->gmode = 1;
 		bcm43xx_wireless_core_reset(dev, BCM43xx_TMSLOW_GMODE);
 	}
 }
