@@ -955,7 +955,8 @@ static void bcm43xx_phy_inita(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_setupa(dev);
 	} else {
 		bcm43xx_phy_setupg(dev);
-		if (phy->gmode && dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_PACTRL)
+		if (phy->gmode &&
+		    (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_PACTRL))
 			bcm43xx_phy_write(dev, 0x046E, 0x03CF);
 		return;
 	}
