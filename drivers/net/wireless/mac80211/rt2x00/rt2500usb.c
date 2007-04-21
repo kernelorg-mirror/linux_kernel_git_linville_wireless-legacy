@@ -1597,7 +1597,7 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525E) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		ERROR("Invalid RF chipset detected.");
+		ERROR("Invalid RF chipset detected.\n");
 		return -ENODEV;
 	}
 

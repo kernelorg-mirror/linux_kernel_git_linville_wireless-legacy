@@ -1790,7 +1790,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	    !rt2x00_rf(&rt2x00dev->chip, RF2528) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF5225) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2527)) {
-		ERROR("Invalid RF chipset detected.");
+		ERROR("Invalid RF chipset detected.\n");
 		return -ENODEV;
 	}
 

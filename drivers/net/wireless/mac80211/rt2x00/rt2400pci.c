@@ -1570,7 +1570,7 @@ static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 
 	if (!rt2x00_rf(&rt2x00dev->chip, RF2420) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2421)) {
-		ERROR("Invalid RF chipset detected.");
+		ERROR("Invalid RF chipset detected.\n");
 		return -ENODEV;
 	}
 
