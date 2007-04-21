@@ -1864,42 +1864,43 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
+static const struct {
+	unsigned int chip;
+	u32 val[3];
+} rf_vals[] = {
+	{ RF5226,	{ 0x00002c0c, 0x00068255 } },
+	{ RF2528,	{ 0x00002c0c, 0x00068255 } },
+	{ RF5225,	{ 0x00002ccc, 0x00000000 } },
+	{ RF2527,	{ 0x00002ccc, 0x00068455 } },
+};
+
+/*
+ * RF value list for RF5226, RF2528, RF5225 & RF2527
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg[] = {
+	0x00000786, 0x00000786, 0x0000078a, 0x0000078a, 0x0000078e,
+	0x0000078e, 0x00000792, 0x00000792, 0x00000796, 0x00000796,
+	0x0000079a, 0x0000079a, 0x0000079e, 0x000007a2
+};
+
+/*
+ * RF value list for RF5226 & RF5225 (supplement to vals_bg)
+ * Supports: 5.2 GHz
+ */
+static const u32 rf_vals_a_5x[] = {
+	0x0000099a, 0x000009a2, 0x000009a6, 0x000009aa, 0x000009ae,
+	0x000009b2, 0x000009ba, 0x000009be, 0x00000a2a, 0x00000a2e,
+	0x00000a32, 0x00000a36, 0x00000a3a, 0x00000a82, 0x00000a86,
+	0x00000a8a, 0x00000a8e, 0x00000a92, 0x00000a9a, 0x00000aa2,
+	0x00000aa6, 0x00000aae, 0x00000ab2, 0x00000ab6
+};
+
 static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
 	unsigned int i;
-	static const struct {
-		unsigned int chip;
-		u32 val[3];
-	} rf[] = {
-		{ RF5226,	{ 0x00002c0c, 0x00068255 } },
-		{ RF2528,	{ 0x00002c0c, 0x00068255 } },
-		{ RF5225,	{ 0x00002ccc, 0x00000000 } },
-		{ RF2527,	{ 0x00002ccc, 0x00068455 } },
-	};
-
-	/*
-	 * RF value list for RF5226, RF2528, RF5225 & RF2527
-	 * Supports: 2.4 GHz
-	 */
-	static const u32 vals_bg[] = {
-		0x00000786, 0x00000786, 0x0000078a, 0x0000078a, 0x0000078e,
-		0x0000078e, 0x00000792, 0x00000792, 0x00000796, 0x00000796,
-		0x0000079a, 0x0000079a, 0x0000079e, 0x000007a2
-	};
-	
-	/*
-	 * RF value list for RF5226 & RF5225 (supplement to vals_bg)
-	 * Supports: 5.2 GHz
-	 */
-	static const u32 vals_a[] = {
-		0x0000099a, 0x000009a2, 0x000009a6, 0x000009aa, 0x000009ae,
-		0x000009b2, 0x000009ba, 0x000009be, 0x00000a2a, 0x00000a2e,
-		0x00000a32, 0x00000a36, 0x00000a3a, 0x00000a82, 0x00000a86,
-		0x00000a8a, 0x00000a8e, 0x00000a92, 0x00000a9a, 0x00000aa2,
-		0x00000aa6, 0x00000aae, 0x00000ab2, 0x00000ab6
-	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return;
@@ -1921,10 +1922,10 @@ static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Set device specific, but channel independent RF values.
 	 */
-	for (i = 0; i < ARRAY_SIZE(rf); i++) {
-		if (rt2x00_rf(&rt2x00dev->chip, rf[i].chip)) {
-			rt2x00dev->rf1 = rf[i].val[0];
-			rt2x00dev->rf3 = rf[i].val[1];
+	for (i = 0; i < ARRAY_SIZE(rf_vals); i++) {
+		if (rt2x00_rf(&rt2x00dev->chip, rf_vals[i].chip)) {
+			rt2x00dev->rf1 = rf_vals[i].val[0];
+			rt2x00dev->rf3 = rf_vals[i].val[1];
 		}
 	}
 
@@ -1946,7 +1947,7 @@ static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	spec->tx_power_bg = txpower;
 	spec->tx_power_default = DEFAULT_TXPOWER;
 	spec->chan_val_a = NULL;
-	spec->chan_val_bg = vals_bg;
+	spec->chan_val_bg = rf_vals_bg;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5226)) {
@@ -1958,7 +1959,7 @@ static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 			txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
 		spec->tx_power_a = txpower;
-		spec->chan_val_a = vals_a;
+		spec->chan_val_a = rf_vals_a_5x;
 	}
 }
 

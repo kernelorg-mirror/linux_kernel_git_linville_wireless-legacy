@@ -1783,64 +1783,65 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
+static const struct {
+	unsigned int chip;
+	u32 val[3];
+} rf_vals[] = {
+	{ RF2522,	{ 0x00002050, 0x00000101, 0x00000000 } },
+	{ RF2523,	{ 0x00022010, 0x000e0111, 0x00000a1b } },
+	{ RF2524,	{ 0x00032020, 0x00000101, 0x00000a1b } },
+	{ RF2525,	{ 0x00022020, 0x00060111, 0x00000a1b } },
+	{ RF2525E,	{ 0x00022020, 0x00060111, 0x00000a0b } },
+	{ RF5222,	{ 0x00000000, 0x00000101, 0x00000000 } },
+};
+
+/*
+ * RF value list for RF2522
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg_2522[] = {
+	0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
+	0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
+	0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
+};
+
+/*
+ * RF value list for RF2523, RF2524 & RF2525
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg_252x[] = {
+	0x00000c9e, 0x00000ca2, 0x00000ca6, 0x00000caa, 0x00000cae,
+	0x00000cb2, 0x00000cb6, 0x00000cba, 0x00000cbe, 0x00000d02,
+	0x00000d06, 0x00000d0a, 0x00000d0e, 0x00000d1a
+};
+
+/*
+ * RF value list for RF2525E & RF5222
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg_5x[] = {
+	0x00001136, 0x0000113a, 0x0000113e, 0x00001182, 0x00001186,
+	0x0000118a, 0x0000118e, 0x00001192, 0x00001196, 0x0000119a,
+	0x0000119e, 0x000011a2, 0x000011a6, 0x000011ae
+};
+
+/*
+ * RF value list for RF5222 (supplement to rf_vals_bg_5x)
+ * Supports: 5.2 GHz
+ */
+static const u32 rf_vals_a_5x[] = {
+	0x00018896, 0x0001889a, 0x0001889e, 0x000188a2, 0x000188a6,
+	0x000188aa, 0x000188ae, 0x000188b2, 0x00008802, 0x00008806,
+	0x0000880a, 0x0000880e, 0x00008812, 0x00008816, 0x0000881a,
+	0x0000881e, 0x00008822, 0x00008826, 0x0000882a, 0x000090a6,
+	0x000090ae, 0x000090b6, 0x000090be
+};
+
 static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
 	unsigned int i;
-	static const struct {
-		unsigned int chip;
-		u32 val[3];
-	} rf[] = {
-		{ RF2522,	{ 0x00002050, 0x00000101, 0x00000000 } },
-		{ RF2523,	{ 0x00022010, 0x000e0111, 0x00000a1b } },
-		{ RF2524,	{ 0x00032020, 0x00000101, 0x00000a1b } },
-		{ RF2525,	{ 0x00022020, 0x00060111, 0x00000a1b } },
-		{ RF2525E,	{ 0x00022020, 0x00060111, 0x00000a0b } },
-		{ RF5222,	{ 0x00000000, 0x00000101, 0x00000000 } },
-	};
-
-	/*
-	 * RF value list for RF2522
-	 * Supports: 2.4 GHz
-	 */
-	static const u32 vals_bg_1[] = {
-		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
-		0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
-		0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
-	};
-	
-	/*
-	 * RF value list for RF2523, RF2524 & RF2525
-	 * Supports: 2.4 GHz
-	 */
-	static const u32 vals_bg_2[] = {
-		0x00000c9e, 0x00000ca2, 0x00000ca6, 0x00000caa, 0x00000cae,
-		0x00000cb2, 0x00000cb6, 0x00000cba, 0x00000cbe, 0x00000d02,
-		0x00000d06, 0x00000d0a, 0x00000d0e, 0x00000d1a
-	};
-	
-	/*
-	 * RF value list for RF2525E & RF5222
-	 * Supports: 2.4 GHz
-	 */
-	static const u32 vals_bg_3[] = {
-		0x00001136, 0x0000113a, 0x0000113e, 0x00001182, 0x00001186,
-		0x0000118a, 0x0000118e, 0x00001192, 0x00001196, 0x0000119a,
-		0x0000119e, 0x000011a2, 0x000011a6, 0x000011ae
-	};
-	
-	/*
-	 * RF value list for RF5222 (supplement to vals_bg_3)
-	 * Supports: 5.2 GHz
-	 */
-	static const u32 vals_a[] = {
-		0x00018896, 0x0001889a, 0x0001889e, 0x000188a2, 0x000188a6,
-		0x000188aa, 0x000188ae, 0x000188b2, 0x00008802, 0x00008806,
-		0x0000880a, 0x0000880e, 0x00008812, 0x00008816, 0x0000881a,
-		0x0000881e, 0x00008822, 0x00008826, 0x0000882a, 0x000090a6,
-		0x000090ae, 0x000090b6, 0x000090be
-	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return;
@@ -1867,11 +1868,11 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Set device specific, but channel independent RF values.
 	 */
-	for (i = 0; i < ARRAY_SIZE(rf); i++) {
-		if (rt2x00_rf(&rt2x00dev->chip, rf[i].chip)) {
-			rt2x00dev->rf1 = rf[i].val[0];
-			rt2x00dev->rf3 = rf[i].val[1];
-			rt2x00dev->rf4 = rf[i].val[2];
+	for (i = 0; i < ARRAY_SIZE(rf_vals); i++) {
+		if (rt2x00_rf(&rt2x00dev->chip, rf_vals[i].chip)) {
+			rt2x00dev->rf1 = rf_vals[i].val[0];
+			rt2x00dev->rf3 = rf_vals[i].val[1];
+			rt2x00dev->rf4 = rf_vals[i].val[2];
 		}
 	}
 
@@ -1895,19 +1896,19 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	spec->chan_val_a = NULL;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF2522))
-		spec->chan_val_bg = vals_bg_1;
+		spec->chan_val_bg = rf_vals_bg_2522;
 	else if (rt2x00_rf(&rt2x00dev->chip, RF2523) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF2524) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF2525))
-		spec->chan_val_bg = vals_bg_2;
+		spec->chan_val_bg = rf_vals_bg_252x;
 	else if (rt2x00_rf(&rt2x00dev->chip, RF2525E) ||
 		 rt2x00_rf(&rt2x00dev->chip, RF5222))
-		spec->chan_val_bg = vals_bg_3;
+		spec->chan_val_bg = rf_vals_bg_5x;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
 		spec->num_modes = 3;
 		spec->num_channels += 23;
-		spec->chan_val_a = vals_a;
+		spec->chan_val_a = rf_vals_a_5x;
 	}
 }
 

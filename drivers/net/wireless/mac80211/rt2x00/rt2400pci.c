@@ -1603,21 +1603,21 @@ static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
+/*
+ * RF value list for RF2420 & RF2421
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg[] = {
+	0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
+	0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
+	0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
+};
+
 static void rt2400pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
 	unsigned int i;
-
-	/*
-	 * RF value list for RF2420 & RF2421
-	 * Supports: 2.4 GHz
-	 */
-	static const u32 vals_bg[] = {
-		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
-		0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
-		0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
-	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return;
@@ -1668,7 +1668,7 @@ static void rt2400pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	spec->tx_power_bg = txpower;
 	spec->tx_power_default = DEFAULT_TXPOWER;
 	spec->chan_val_a = NULL;
-	spec->chan_val_bg = vals_bg;
+	spec->chan_val_bg = rf_vals_bg;
 }
 
 static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)

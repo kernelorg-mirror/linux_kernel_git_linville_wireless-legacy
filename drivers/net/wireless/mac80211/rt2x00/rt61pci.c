@@ -2230,45 +2230,45 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
+/*
+ * RF value list for RF5225, RF5325, RF2527 & RF2529
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg[] = {
+	0x00004786, 0x00004786, 0x0000478a, 0x0000478a, 0x0000478e,
+	0x0000478e, 0x00004792, 0x00004792, 0x00004796, 0x00004796,
+	0x0000479a, 0x0000479a, 0x0000479e, 0x000047a2
+};
+
+/*
+ * RF value list for RF5225 & RF5325 (supplement to vals_bg)
+ * Supports: 5.2 GHz, rf_sequence disabled
+ */
+static const u32 rf_vals_a_5x_noseq[] = {
+	0x0000499a, 0x000049a2, 0x000049a6, 0x000049aa, 0x000049ae,
+	0x000049b2, 0x000049ba, 0x000049be, 0x00004a2a, 0x00004a2e,
+	0x00004a32, 0x00004a36, 0x00004a3a, 0x00004a82, 0x00004a86,
+	0x00004a8a, 0x00004a8e, 0x00004a92, 0x00004a9a, 0x00004aa2,
+	0x00004aa6, 0x00004aae, 0x00004ab2, 0x00004ab6
+};
+
+/*
+ * RF value list for RF5225 & RF5325 (supplement to vals_bg)
+ * Supports: 5.2 GHz, rf_sequence enabled
+ */
+static const u32 rf_vals_a_5x_seq[] = {
+	0x0004481a, 0x00044682, 0x00044686, 0x0004468e, 0x00044692,
+	0x0004469a, 0x000446a2, 0x000446a6, 0x0004489a, 0x000448a2,
+	0x000448aa, 0x000448b2, 0x000448ba, 0x00044702, 0x00044706,
+	0x0004470e, 0x00044712, 0x0004471a, 0x00044722, 0x0004472e,
+	0x00044736, 0x0004490a, 0x00044912, 0x0004491a
+};
+
 static void rt61pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
 	unsigned int i;
-
-	/*
-	 * RF value list for RF5225, RF5325, RF2527 & RF2529
-	 * Supports: 2.4 GHz
-	 */
-	static const u32 vals_bg[] = {
-		0x00004786, 0x00004786, 0x0000478a, 0x0000478a, 0x0000478e,
-		0x0000478e, 0x00004792, 0x00004792, 0x00004796, 0x00004796,
-		0x0000479a, 0x0000479a, 0x0000479e, 0x000047a2
-	};
-	
-	/*
-	 * RF value list for RF5225 & RF5325 (supplement to vals_bg)
-	 * Supports: 5.2 GHz, rf_sequence disabled
-	 */
-	static const u32 vals_a_1[] = {
-		0x0000499a, 0x000049a2, 0x000049a6, 0x000049aa, 0x000049ae,
-		0x000049b2, 0x000049ba, 0x000049be, 0x00004a2a, 0x00004a2e,
-		0x00004a32, 0x00004a36, 0x00004a3a, 0x00004a82, 0x00004a86,
-		0x00004a8a, 0x00004a8e, 0x00004a92, 0x00004a9a, 0x00004aa2,
-		0x00004aa6, 0x00004aae, 0x00004ab2, 0x00004ab6
-	};
-	
-	/*
-	 * RF value list for RF5225 & RF5325 (supplement to vals_bg)
-	 * Supports: 5.2 GHz, rf_sequence enabled
-	 */
-	static const u32 vals_a_2[] = {
-		0x0004481a, 0x00044682, 0x00044686, 0x0004468e, 0x00044692,
-		0x0004469a, 0x000446a2, 0x000446a6, 0x0004489a, 0x000448a2,
-		0x000448aa, 0x000448b2, 0x000448ba, 0x00044702, 0x00044706,
-		0x0004470e, 0x00044712, 0x0004471a, 0x00044722, 0x0004472e,
-		0x00044736, 0x0004490a, 0x00044912, 0x0004491a
-	};
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
 		return;
@@ -2305,7 +2305,7 @@ static void rt61pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	spec->tx_power_bg = txpower;
 	spec->tx_power_default = DEFAULT_TXPOWER;
 	spec->chan_val_a = NULL;
-	spec->chan_val_bg = vals_bg;
+	spec->chan_val_bg = rf_vals_bg;
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
@@ -2318,9 +2318,9 @@ static void rt61pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 
 		spec->tx_power_a = txpower;
 		if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE))
-			spec->chan_val_a = vals_a_1;
+			spec->chan_val_a = rf_vals_a_5x_noseq;
 		else
-			spec->chan_val_a = vals_a_2;
+			spec->chan_val_a = rf_vals_a_5x_seq;
 	}
 }
 
