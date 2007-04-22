@@ -480,10 +480,11 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	unsigned int i;
 
 	/*
-	 * We support 1 RX queue, and we could support ATIM
+	 * We support 1 RX queue, 1 Beacon ring
+	 * and we could support 1 ATIM ring
 	 * if the driver has raised that flag.
 	 */
-	ring_num = 1 + rt2x00dev->hw->queues +
+	ring_num = 2 + rt2x00dev->hw->queues +
 		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
 
 	rt2x00dev->ring = kzalloc(
