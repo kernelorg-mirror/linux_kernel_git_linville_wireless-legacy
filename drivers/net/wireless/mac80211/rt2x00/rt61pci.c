@@ -1808,49 +1808,6 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 /*
  * TX data initialization
  */
-static int rt61pci_write_tx_data(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, struct sk_buff *skb,
-	struct ieee80211_tx_control *control)
-{
-	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
-	struct data_entry *entry = rt2x00_get_data_entry(ring);
-	struct data_desc *txd = entry->priv;
-	u32 word;
-	u16 fc;
-
-	if (rt2x00_ring_full(ring)) {
-		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
-		return -EINVAL;
-	}
-
-	rt2x00_desc_read(txd, 0, &word);
-
-	if (rt2x00_get_field32(word, TXD_W0_OWNER_NIC) ||
-	    rt2x00_get_field32(word, TXD_W0_VALID)) {
-		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
-		      "Please file bug report to %s.\n",
-		      control->queue, DRV_PROJECT);
-		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
-		return -EINVAL;
-	}
-
-	memcpy(entry->data_addr, skb->data, skb->len);
-	rt61pci_write_tx_desc(rt2x00dev, txd, ieee80211hdr, skb->len, control);
-	memcpy(&entry->tx_status.control, control, sizeof(*control));
-	entry->skb = skb;
-
-	fc = le16_to_cpu(ieee80211hdr->frame_control);
-	if (is_cts_frame(fc) || is_rts_frame(fc))
-		SET_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
-	rt2x00_ring_index_inc(ring);
-
-	if (rt2x00_ring_full(ring))
-		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
-
-	return 0;
-}
-
 static void rt61pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 {
 	u32 reg;
@@ -2439,7 +2396,7 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 	.set_state		= rt61pci_set_state,
 	.toggle_rx		= rt61pci_toggle_rx,
 	.write_tx_desc		= rt61pci_write_tx_desc,
-	.write_tx_data		= rt61pci_write_tx_data,
+	.write_tx_data		= rt2x00pci_write_tx_data,
 	.kick_tx_queue		= rt61pci_kick_tx_queue,
 	.kick_beacon_gen	= rt61pci_kick_beacon_gen,
 	.config_type		= rt61pci_config_type,
