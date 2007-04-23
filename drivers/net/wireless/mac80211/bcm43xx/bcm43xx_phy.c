@@ -611,8 +611,8 @@ static void bcm43xx_phy_agcsetup(struct bcm43xx_wldev *dev)
 			   & 0xF0FF) | 0x0100);
 
 	if (phy->rev == 1) {
-		bcm43xx_phy_write(dev, 0x0412,
-				  (bcm43xx_phy_read(dev, 0x0412)
+		bcm43xx_phy_write(dev, 0x04A2,
+				  (bcm43xx_phy_read(dev, 0x04A2)
 				   & 0xFFF0) | 0x0007);
 	}
 
