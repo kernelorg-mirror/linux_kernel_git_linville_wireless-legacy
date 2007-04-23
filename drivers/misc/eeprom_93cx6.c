@@ -127,6 +127,7 @@ static void eeprom_93cx6_read_bits(struct eeprom_93cx6 *eeprom,
 	u16 *data, const u16 count)
 {
 	unsigned int i;
+	u16 buf = 0;
 
 	eeprom->register_read(eeprom);
 
@@ -153,10 +154,12 @@ static void eeprom_93cx6_read_bits(struct eeprom_93cx6 *eeprom,
 		 * Read if the bit has been set.
 		 */
 		if (eeprom->reg_data_out)
-			*data |= (1 << (i - 1));
+			buf |= (1 << (i - 1));
 
 		eeprom_93cx6_pulse_low(eeprom);
 	}
+
+	*data = buf;
 }
 
 static void eeprom_93cx6_ewen(struct eeprom_93cx6 *eeprom)
