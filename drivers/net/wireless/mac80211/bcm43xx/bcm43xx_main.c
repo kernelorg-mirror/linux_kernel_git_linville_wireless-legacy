@@ -115,11 +115,11 @@ MODULE_DEVICE_TABLE(ssb, bcm43xx_ssb_tbl);
  * data in there. This data is the same for all devices, so we don't
  * get concurrency issues */
 #define RATETAB_ENT(_rateid, _flags) \
-	{						\
-		.rate	= (((_rateid) * 10) / 2),	\
-		.val	= (_rateid),			\
-		.val2	= (_rateid),			\
-		.flags	= (_flags),			\
+	{							\
+		.rate	= BCM43xx_RATE_TO_BASE100KBPS(_rateid),	\
+		.val	= (_rateid),				\
+		.val2	= (_rateid),				\
+		.flags	= (_flags),				\
 	}
 static struct ieee80211_rate __bcm43xx_ratetable[] = {
 	RATETAB_ENT(BCM43xx_CCK_RATE_1MB, IEEE80211_RATE_CCK),
@@ -854,9 +854,10 @@ void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags)
 	bcm43xx_switch_analog(dev, 1);
 
 	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
-	macctl |= BCM43xx_MACCTL_IHR_ENABLED;
+	macctl &= ~BCM43xx_MACCTL_GMODE;
 	if (flags & BCM43xx_TMSLOW_GMODE)
 		macctl |= BCM43xx_MACCTL_GMODE;
+	macctl |= BCM43xx_MACCTL_IHR_ENABLED;
 	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
 }
 
@@ -2395,6 +2396,48 @@ static void bcm43xx_security_init(struct bcm43xx_wldev *dev)
 	bcm43xx_clear_keys(dev);
 }
 
+static int bcm43xx_rng_read(struct hwrng *rng, u32 *data)
+{
+	struct bcm43xx_wl *wl = (struct bcm43xx_wl *)rng->priv;
+	unsigned long flags;
+
+	/* Don't take wl->mutex here, as it could deadlock with
+	 * hwrng internal locking. It's not needed to take
+	 * wl->mutex here, anyway. */
+
+	spin_lock_irqsave(&wl->irq_lock, flags);
+	*data = bcm43xx_read16(wl->current_dev, BCM43xx_MMIO_RNG);
+	spin_unlock_irqrestore(&wl->irq_lock, flags);
+
+	return (sizeof(u16));
+}
+
+static void bcm43xx_rng_exit(struct bcm43xx_wl *wl)
+{
+	if (wl->rng_initialized)
+		hwrng_unregister(&wl->rng);
+}
+
+static int bcm43xx_rng_init(struct bcm43xx_wl *wl)
+{
+	int err;
+
+	snprintf(wl->rng_name, ARRAY_SIZE(wl->rng_name),
+		 "%s_%s", KBUILD_MODNAME, wiphy_name(wl->hw->wiphy));
+	wl->rng.name = wl->rng_name;
+	wl->rng.data_read = bcm43xx_rng_read;
+	wl->rng.priv = (unsigned long)wl;
+	wl->rng_initialized = 1;
+	err = hwrng_register(&wl->rng);
+	if (err) {
+		wl->rng_initialized = 0;
+		printk(KERN_ERR PFX "Failed to register the random "
+		       "number generator (%d)\n", err);
+	}
+
+	return err;
+}
+
 static int bcm43xx_tx(struct ieee80211_hw *hw,
 		      struct sk_buff *skb,
 		      struct ieee80211_tx_control *ctl)
@@ -3165,6 +3208,7 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
 		return;
 
+	bcm43xx_rng_exit(dev->wl);
 	bcm43xx_pio_free(dev);
 	bcm43xx_dma_free(dev);
 	bcm43xx_chip_exit(dev);
@@ -3298,6 +3342,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 			      (u8 *)(wl->hw->wiphy->perm_addr));
 	bcm43xx_security_init(dev);
 	bcm43xx_measure_channel_change_time(dev);
+	bcm43xx_rng_init(wl);
 
 	bcm43xx_set_status(dev, BCM43xx_STAT_INITIALIZED);
 
@@ -3757,8 +3802,8 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 		    IEEE80211_HW_MONITOR_DURING_OPER |
 		    IEEE80211_HW_DEVICE_HIDES_WEP |
 		    IEEE80211_HW_WEP_INCLUDE_IV;
-	hw->max_rssi = -110;
-	hw->max_signal = BCM43xx_RX_MAX_SSI;
+	hw->max_signal = -110;
+	hw->max_rssi = BCM43xx_RX_MAX_SSI;
 	hw->max_noise = -110;
 	hw->queues = 1;
 	SET_IEEE80211_DEV(hw, dev->dev);

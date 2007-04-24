@@ -176,28 +176,6 @@ static u8 bcm43xx_calc_fallback_rate(u8 bitrate)
 	return 0;
 }
 
-static
-__le16 bcm43xx_calc_duration(const struct ieee80211_hdr *wireless_header,
-				u8 bitrate)
-{
-	const u16 frame_ctl = le16_to_cpu(wireless_header->frame_control);
-	__le16 duration_id = wireless_header->duration_id;
-
-	switch (frame_ctl & IEEE80211_FCTL_FTYPE) {
-	case IEEE80211_FTYPE_DATA:
-	case IEEE80211_FTYPE_MGMT:
-		//TODO: Steal the code from ieee80211, once it is completed there.
-		break;
-	case IEEE80211_FTYPE_CTL:
-		/* Use the original duration/id. */
-		break;
-	default:
-		assert(0);
-	}
-
-	return duration_id;
-}
-
 static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 			       struct bcm43xx_txhdr_fw4 *txhdr,
 			       const unsigned char *fragment_data,
@@ -221,7 +199,7 @@ static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 
 	rate = txctl->tx_rate;
 	rate_ofdm = bcm43xx_is_ofdm_rate(rate);
-	rate_fb = bcm43xx_calc_fallback_rate(rate);
+	rate_fb = (txctl->alt_retry_rate == -1) ? rate : txctl->alt_retry_rate;
 	rate_fb_ofdm = bcm43xx_is_ofdm_rate(rate_fb);
 
 	if (rate_ofdm)
@@ -230,7 +208,21 @@ static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 		txhdr->phy_rate = bcm43xx_plcp_get_ratecode_cck(rate);
 	txhdr->mac_frame_ctl = wlhdr->frame_control;
 	memcpy(txhdr->tx_receiver, wlhdr->addr1, 6);
-	txhdr->dur_fb = bcm43xx_calc_duration(wlhdr, rate_fb);
+
+	/* Calculate duration for fallback rate */
+	if ((rate_fb == rate) ||
+	    (wlhdr->duration_id & cpu_to_le16(0x8000)) ||
+	    (wlhdr->duration_id == cpu_to_le16(0))) { 
+		/* If the fallback rate equals the normal rate or the
+		 * dur_id field contains an AID, CFP magic or 0,
+		 * use the original dur_id field. */
+		txhdr->dur_fb = wlhdr->duration_id;
+	} else {
+		int fbrate_base100kbps = BCM43xx_RATE_TO_BASE100KBPS(rate_fb);
+		txhdr->dur_fb = ieee80211_generic_frame_duration(dev->wl->hw,
+								 fragment_len,
+								 fbrate_base100kbps);
+	}
 
 	plcp_fragment_len = fragment_len + FCS_LEN;
 	if (use_encryption) {

@@ -1,7 +1,7 @@
 #ifndef BCM43xx_H_
 #define BCM43xx_H_
 
-#include <linux/version.h>
+#include <linux/hw_random.h>
 #include <linux/kernel.h>
 #include <linux/spinlock.h>
 #include <linux/interrupt.h>
@@ -102,6 +102,7 @@
 #define BCM43xx_MMIO_TSF_1		0x634 /* core rev < 3 only */
 #define BCM43xx_MMIO_TSF_2		0x636 /* core rev < 3 only */
 #define BCM43xx_MMIO_TSF_3		0x638 /* core rev < 3 only */
+#define BCM43xx_MMIO_RNG		0x65A
 #define BCM43xx_MMIO_POWERUP_DELAY	0x6A8
 
 /* SPROM boardflags_lo values */
@@ -399,7 +400,9 @@ enum {
 					 BCM43xx_IRQ_RFKILL |		\
 					 BCM43xx_IRQ_TX_OK)
 
-/* Rate values. */
+/* Device specific rate values.
+ * The actual values defined here are (rate_in_mbps * 2).
+ * Some code depends on this. Don't change it. */
 #define BCM43xx_CCK_RATE_1MB		0x02
 #define BCM43xx_CCK_RATE_2MB		0x04
 #define BCM43xx_CCK_RATE_5MB		0x0B
@@ -412,6 +415,9 @@ enum {
 #define BCM43xx_OFDM_RATE_36MB		0x48
 #define BCM43xx_OFDM_RATE_48MB		0x60
 #define BCM43xx_OFDM_RATE_54MB		0x6C
+/* Convert a bcm43xx rate value to a rate in 100kbps */
+#define BCM43xx_RATE_TO_BASE100KBPS(rate)	(((rate) * 10) / 2)
+
 
 #define BCM43xx_DEFAULT_SHORT_RETRY_LIMIT	7
 #define BCM43xx_DEFAULT_LONG_RETRY_LIMIT	4
@@ -667,6 +673,10 @@ struct bcm43xx_wl {
 	unsigned int promisc:1;
 	/* Stats about the wireless interface */
 	struct ieee80211_low_level_stats ieee_stats;
+
+	struct hwrng rng;
+	u8 rng_initialized;
+	char rng_name[30 + 1];
 
 	/* List of all wireless devices on this chip */
 	struct list_head devlist;
