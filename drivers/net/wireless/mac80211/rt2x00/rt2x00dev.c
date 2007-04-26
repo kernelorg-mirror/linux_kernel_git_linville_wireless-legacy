@@ -626,7 +626,7 @@ EXPORT_SYMBOL_GPL(rt2x00lib_free_dev);
  * Interrupt context handlers.
  */
 void rt2x00lib_txdone(struct data_entry *entry,
-	const int status, const int is_ack, const int retry)
+	const int status, const int retry)
 {
 	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
 	struct ieee80211_tx_status *tx_status = &entry->tx_status;
@@ -639,14 +639,16 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	tx_status->ack_signal = 0;
 	tx_status->excessive_retries = (status == TX_FAIL_RETRY);
 	tx_status->retry_count = retry;
-	if (is_ack)
-		tx_status->flags |= IEEE80211_TX_STATUS_ACK;
+
+	if (!(tx_status->control.flags & IEEE80211_TXCTL_NO_ACK)) {
+		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
+			tx_status->flags |= IEEE80211_TX_STATUS_ACK;
+		else
+			stats->dot11ACKFailureCount++;
+	}
 
 	tx_status->queue_length = entry->ring->stats.limit;
 	tx_status->queue_number = tx_status->control.queue;
-
-	if (!is_ack && status == TX_FAIL_RETRY)
-		stats->dot11ACKFailureCount++;
 
 	if (tx_status->control.flags & IEEE80211_TXCTL_USE_RTS_CTS) {
 		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
@@ -799,6 +801,12 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	if (control->queue == IEEE80211_TX_QUEUE_BEACON ||
 	    is_probe_resp(frame_control))
 		entry->reg |= ENTRY_TXD_REQ_TIMESTAMP;
+
+	/*
+	 * Check if ACK is required
+	 */
+	if (!(control->flags & IEEE80211_TXCTL_NO_ACK))
+		entry->reg |= ENTRY_TXD_REQ_ACK;
 
 	/*
 	 * Determine with what IFS priority this frame should be send.

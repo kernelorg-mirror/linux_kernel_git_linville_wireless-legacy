@@ -1335,7 +1335,6 @@ static void rt2500usb_interrupt_txdone(struct urb *urb)
 	struct data_desc *txd = (struct data_desc *)entry->skb->data;
 	u32 word;
 	int tx_status;
-	int ack;
 
 	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
 	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
@@ -1353,10 +1352,9 @@ static void rt2500usb_interrupt_txdone(struct urb *urb)
 	/*
 	 * Obtain the status about this packet.
 	 */
-	ack = rt2x00_get_field32(word, TXD_W0_ACK);
 	tx_status = !urb->status ? TX_SUCCESS : TX_FAIL_RETRY;
 
-	rt2x00lib_txdone(entry, tx_status, ack, 0);
+	rt2x00lib_txdone(entry, tx_status, 0);
 
 	/*
 	 * Make this entry available for reuse.

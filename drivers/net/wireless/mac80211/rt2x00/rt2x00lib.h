@@ -93,7 +93,7 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev);
  * Interrupt context handlers.
  */
 void rt2x00lib_txdone(struct data_entry *entry,
-	const int status, const int is_ack, const int retry);
+	const int status, const int retry);
 void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 	const int size, const int signal, const int rssi, const int ofdm);
 

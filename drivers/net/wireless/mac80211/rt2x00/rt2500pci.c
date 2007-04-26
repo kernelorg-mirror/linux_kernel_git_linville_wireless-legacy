@@ -1426,7 +1426,6 @@ static void rt2500pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 	u32 word;
 	int tx_status;
 	int retry;
-	int ack;
 
 	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
@@ -1440,11 +1439,10 @@ static void rt2500pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 		/*
 		 * Obtain the status about this packet.
 		 */
-		ack = rt2x00_get_field32(word, TXD_W0_ACK);
 		tx_status = rt2x00_get_field32(word, TXD_W0_RESULT);
 		retry = rt2x00_get_field32(word, TXD_W0_RETRY_COUNT);
 
-		rt2x00lib_txdone(entry, tx_status, ack, retry);
+		rt2x00lib_txdone(entry, tx_status, retry);
 
 		/*
 		 * Make this entry available for reuse.

@@ -1791,7 +1791,6 @@ static void rt61pci_txdone(struct rt2x00_dev *rt2x00dev)
 	int index;
 	int tx_status;
 	int retry;
-	int ack;
 
 	while (1) {
 		rt2x00_register_read(rt2x00dev, STA_CSR4, &reg);
@@ -1826,11 +1825,10 @@ static void rt61pci_txdone(struct rt2x00_dev *rt2x00dev)
 		/*
 		 * Obtain the status about this packet.
 		 */
-		ack = rt2x00_get_field32(word, TXD_W0_ACK);
 		tx_status = rt2x00_get_field32(entry->reg, STA_CSR4_TX_RESULT);
 		retry = rt2x00_get_field32(entry->reg, STA_CSR4_RETRY_COUNT);
 
-		rt2x00lib_txdone(entry, tx_status, ack, retry);
+		rt2x00lib_txdone(entry, tx_status, retry);
 
 		/*
 		 * Make this entry available for reuse.
