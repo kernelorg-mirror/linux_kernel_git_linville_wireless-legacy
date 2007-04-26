@@ -656,18 +656,12 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	}
 
 	/*
-	 * If this is not an RTS/CTS frame send the tx_status to mac80211,
-	 * that method also cleans up the skb structure. When this
-	 * is a RTS/CTS frame, that it is our job to clean this structure up.
+	 * Send the tx_status to mac80211,
+	 * that method also cleans up the skb structure.
 	 */
-	if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
-		ieee80211_tx_status_irqsafe(rt2x00dev->hw,
-			entry->skb, tx_status);
-	else
-		dev_kfree_skb(entry->skb);
+	ieee80211_tx_status_irqsafe(rt2x00dev->hw, entry->skb, tx_status);
 
 	entry->skb = NULL;
-	CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_txdone);
 

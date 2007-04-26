@@ -169,7 +169,6 @@ int rt2x00usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 	struct data_entry *entry = rt2x00_get_data_entry(ring);
 	struct data_desc *txd;
 	u32 length = skb->len;
-	u16 fc;
 
 	if (rt2x00_ring_full(ring)) {
 		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
@@ -190,10 +189,6 @@ int rt2x00usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 		length, control);
 	memcpy(&entry->tx_status.control, control, sizeof(*control));
 	entry->skb = skb;
-
-	fc = le16_to_cpu(ieee80211hdr->frame_control);
-	if (is_cts_frame(fc) || is_rts_frame(fc))
-		SET_FLAG(entry, ENTRY_RTS_CTS_FRAME);
 
 	/*
 	 * Length passed to usb_fill_urb cannot be an odd number,
