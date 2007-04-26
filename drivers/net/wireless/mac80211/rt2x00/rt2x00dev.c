@@ -469,6 +469,12 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 	return -ETIMEDOUT;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);
+#else /* CONFIG_RT2X00_LIB_FIRMWARE */
+int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev) 
+{
+	ERROR("Firmware loading requested by non-firmware driver.\n");
+	return -EINVAL;
+}
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
 
 /*
