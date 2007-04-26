@@ -29,6 +29,8 @@
 #define RT2X00LIB_H
 
 struct rt2x00_dev;
+struct data_desc;
+struct data_entry_desc;
 struct data_entry;
 
 /*
@@ -94,6 +96,14 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	const int status, const int is_ack, const int retry);
 void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 	const int size, const int signal, const int rssi, const int ofdm);
+
+/*
+ * TX descriptor initializer
+ */
+void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
+	struct data_entry *entry, struct data_desc *txd,
+	struct ieee80211_hdr *ieee80211hdr, unsigned int length,
+	struct ieee80211_tx_control *control);
 
 /*
  * mac80211 handlers.

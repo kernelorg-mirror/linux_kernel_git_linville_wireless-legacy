@@ -1380,143 +1380,29 @@ static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev)
  * TX descriptor initialization
  */
 static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct data_desc *txd, struct ieee80211_hdr *ieee80211hdr,
+	struct data_entry *entry, struct data_desc *txd,
+	struct data_entry_desc *desc, struct ieee80211_hdr *ieee80211hdr,
 	unsigned int length, struct ieee80211_tx_control *control)
 {
-	struct data_ring *ring;
-	int tx_rate;
 	u32 word;
-	u32 duration;
-	u32 residual;
-	u16 length_high;
-	u16 length_low;
-	u16 frame_control;
-	u16 seq_ctrl;
-	char rts_frame;
-	char ofdm_rate;
-	char req_timestamp;
-	char more_frag;
-	char ifs;
-	char queue;
-	u8 signal;
-	u8 service;
-	u8 bitrate;
-
-	/*
-	 * We require the ring structure this packet is being send to.
-	 */
-	ring = rt2x00_get_ring(rt2x00dev, control->queue);
-	if (unlikely(!ring))
-		return;
-
-	/*
-	 * Read required fields from ieee80211 header.
-	 */
-	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
-	seq_ctrl = le16_to_cpu(ieee80211hdr->seq_ctrl);
-
-	/*
-	 * Check if this frame is a RTS frame.
-	 */
-	rts_frame = is_rts_frame(frame_control);
-
-	/*
-	 * Check which rate should be used for this frame.
-	 */
-	if (rts_frame && control->rts_cts_rate)
-		tx_rate = control->rts_cts_rate;
-	else
-		tx_rate = control->tx_rate;
-
-	/*
-	 * Are we working with OFDM rates.
-	 */
-	ofdm_rate = !!(DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) &
-		       DEV_OFDM_RATE);
-
-	/*
-	 * Check if more fragments will follow this frame.
-	 */
-	more_frag = !!(ieee80211_get_morefrag(ieee80211hdr));
-
-	/*
-	 * Beacons and probe responses require the tsf timestamp
-	 * to be inserted into the frame.
-	 */
-	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
-			   is_probe_resp(frame_control));
-
-	/*
-	 * Determine with what IFS priority this frame should be send.
-	 * Set ifs to IFS_SIFS when the this is not the first fragment,
-	 * or this fragment came after RTS/CTS.
-	 */
-	if (((seq_ctrl & IEEE80211_SCTL_FRAG) > 0) || rts_frame)
-		ifs = IFS_SIFS;
-	else
-		ifs = IFS_BACKOFF;
-
-	/*
-	 * Determine queue identification number.
-	 */
-	if (control->queue < rt2x00dev->hw->queues)
-		queue = control->queue;
-	else
-		queue = 15;
-
-	/*
-	 * How the length should be processed depends
-	 * on if we are working with OFDM rates or not.
-	 */
-	if (ofdm_rate) {
-		residual = 0;
-		length_high = ((length + FCS_LEN) >> 6) & 0x3f;
-		length_low = ((length + FCS_LEN) & 0x3f);
-
-	} else {
-		bitrate = DEVICE_GET_RATE_FIELD(tx_rate, RATE);
-
-		/*
-		 * Convert length to microseconds.
-		 */
-		residual = get_duration_res(length + FCS_LEN, bitrate);
-		duration = get_duration(length + FCS_LEN, bitrate);
-
-		if (residual != 0)
-			duration++;
-
-		length_high = duration >> 8;
-		length_low = duration & 0xff;
-	}
-
-	/*
-	 * Create the signal and service values.
-	 */
-	signal = DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
-	if (DEVICE_GET_RATE_FIELD(tx_rate, PREAMBLE))
-		signal |= 0x08;
-
-	service = 0x04;
-	if (residual <= (8 % 11))
-		service |= 0x80;
 
 	/*
 	 * Start writing the descriptor words.
 	 */
 	rt2x00_desc_read(txd, 1, &word);
-	rt2x00_set_field32(&word, TXD_W1_HOST_Q_ID, queue);
-	rt2x00_set_field32(&word, TXD_W1_AIFSN, ring->tx_params.aifs);
-	rt2x00_set_field32(&word, TXD_W1_CWMIN, ring->tx_params.cw_min);
-	rt2x00_set_field32(&word, TXD_W1_CWMAX, ring->tx_params.cw_max);
+	rt2x00_set_field32(&word, TXD_W1_HOST_Q_ID, desc->queue);
+	rt2x00_set_field32(&word, TXD_W1_AIFSN, entry->ring->tx_params.aifs);
+	rt2x00_set_field32(&word, TXD_W1_CWMIN, entry->ring->tx_params.cw_min);
+	rt2x00_set_field32(&word, TXD_W1_CWMAX, entry->ring->tx_params.cw_max);
 	rt2x00_set_field32(&word, TXD_W1_IV_OFFSET, IEEE80211_HEADER);
 	rt2x00_set_field32(&word, TXD_W1_HW_SEQUENCE, 1);
 	rt2x00_desc_write(txd, 1, word);
 
 	rt2x00_desc_read(txd, 2, &word);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_SIGNAL, signal);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_SERVICE, service);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_LOW, length_low);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_HIGH, length_high);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SIGNAL, desc->signal);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SERVICE, desc->service);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_LOW, desc->length_low);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_HIGH, desc->length_high);
 	rt2x00_desc_write(txd, 2, word);
 
 	rt2x00_desc_read(txd, 5, &word);
@@ -1527,12 +1413,15 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
-	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG, more_frag);
+	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
+		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!(control->flags & IEEE80211_TXCTL_NO_ACK));
-	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP, req_timestamp);
-	rt2x00_set_field32(&word, TXD_W0_OFDM, ofdm_rate);
-	rt2x00_set_field32(&word, TXD_W0_IFS, ifs);
+		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
+		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+	rt2x00_set_field32(&word, TXD_W0_OFDM,
+		!!(entry->reg & ENTRY_TXD_OFDM_RATE));
+	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
 	rt2x00_set_field32(&word, TXD_W0_TKIP_MIC, 0);
 	rt2x00_set_field32(&word, TXD_W0_DATABYTE_COUNT, length);
@@ -1661,6 +1550,7 @@ static void rt73usb_interrupt_txdone(struct urb *urb)
 	/*
 	 * Make this entry available for reuse.
 	 */
+	entry->reg = 0;
 	rt2x00_ring_index_done_inc(entry->ring);
 
 	/*

@@ -1152,91 +1152,21 @@ static void rt2400pci_disable_radio(struct rt2x00_dev *rt2x00dev)
  * TX descriptor initialization
  */
 static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct data_desc *txd, struct ieee80211_hdr *ieee80211hdr,
+	struct data_entry *entry, struct data_desc *txd,
+	struct data_entry_desc *desc, struct ieee80211_hdr *ieee80211hdr,
 	unsigned int length, struct ieee80211_tx_control *control)
 {
-	int tx_rate;
 	u32 word;
-	u32 duration;
-	u32 residual;
-	u16 length_high;
-	u16 length_low;
-	u16 signal;
-	u16 service;
-	u16 frame_control;
-	u16 seq_ctrl;
-	char rts_frame;
-	char req_timestamp;
-	char more_frag;
-	char ifs;
-	u8 bitrate;
 
 	/*
-	 * Read required fields from ieee80211 header.
-	 */
-	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
-	seq_ctrl = le16_to_cpu(ieee80211hdr->seq_ctrl);
-
-	/*
-	 * Check if this frame is a RTS frame.
-	 */
-	rts_frame = is_rts_frame(frame_control);
-
-	/*
-	 * Check which rate should be used for this frame.
-	 */
-	if (rts_frame && control->rts_cts_rate)
-		tx_rate = control->rts_cts_rate;
-	else
-		tx_rate = control->tx_rate;
-
-	/*
-	 * Check if more fragments will follow this frame.
-	 */
-	more_frag = !!(ieee80211_get_morefrag(ieee80211hdr));
-
-	/*
-	 * Beacons and probe responses require the tsf timestamp
-	 * to be inserted into the frame.
-	 */
-	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
-			   is_probe_resp(frame_control));
-
-	/*
-	 * Determine with what IFS priority this frame should be send.
-	 * Set ifs to IFS_SIFS when the this is not the first fragment,
-	 * or this fragment came after RTS/CTS.
-	 */
-	if (((seq_ctrl & IEEE80211_SCTL_FRAG) > 0) || rts_frame)
-		ifs = IFS_SIFS;
-	else
-		ifs = IFS_BACKOFF;
-
-	/*
-	 * Convert length to microseconds.
-	 */
-	bitrate = DEVICE_GET_RATE_FIELD(tx_rate, RATE);
-	residual = get_duration_res(length + FCS_LEN, bitrate);
-	duration = get_duration(length + FCS_LEN, bitrate);
-
-	if (residual)
-		duration++;
-
-	/*
-	 * Create the signal and service values, the values are stored
-	 * as if it was a BBP register including the busy bit
+	 * Create the signal and service values, the values should
+	 * be stored as if it was a BBP register with the busy bit
 	 * and register number.
 	 */
-	length_high = 0x8000 | 0x0700 | (duration >> 8);
-	length_low = 0x8000 | 0x0800 | (duration & 0xff);
-
-	signal = 0x8000 | 0x0500 | DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
-	if (DEVICE_GET_RATE_FIELD(tx_rate, PREAMBLE))
-		signal |= 0x0008;
-
-	service = 0x8000 | 0x0600 | 0x0004;
-	if (residual <= (8 % 11))
-		service |= 0x0080;
+	desc->signal |= 0x8500;
+	desc->service |= 0x8600;
+	desc->length_high |= 0x8700;
+	desc->length_low |= 0x8800;
 
 	/*
 	 * Start writing the descriptor words.
@@ -1246,24 +1176,27 @@ static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	rt2x00_desc_write(txd, 2, word);
 
 	rt2x00_desc_read(txd, 3, &word);
-	rt2x00_set_field32(&word, TXD_W3_PLCP_SIGNAL, signal);
-	rt2x00_set_field32(&word, TXD_W3_PLCP_SERVICE, service);
+	rt2x00_set_field32(&word, TXD_W3_PLCP_SIGNAL, desc->signal);
+	rt2x00_set_field32(&word, TXD_W3_PLCP_SERVICE, desc->service);
 	rt2x00_desc_write(txd, 3, word);
 
 	rt2x00_desc_read(txd, 4, &word);
-	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_LOW, length_low);
-	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_HIGH, length_high);
+	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_LOW, desc->length_low);
+	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_HIGH, desc->length_high);
 	rt2x00_desc_write(txd, 4, word);
 
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_OWNER_NIC, 1);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
-	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG, more_frag);
+	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
+		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!(control->flags & IEEE80211_TXCTL_NO_ACK));
-	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP, req_timestamp);
-	rt2x00_set_field32(&word, TXD_W0_RTS, rts_frame);
-	rt2x00_set_field32(&word, TXD_W0_IFS, ifs);
+		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
+		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+	rt2x00_set_field32(&word, TXD_W0_RTS,
+		!!(entry->reg & ENTRY_TXD_RTS_FRAME));
+	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
 	rt2x00_desc_write(txd, 0, word);
 }
@@ -1386,6 +1319,7 @@ static void rt2400pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 		/*
 		 * Make this entry available for reuse.
 		 */
+		entry->reg = 0;
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
 		rt2x00_ring_index_done_inc(ring);

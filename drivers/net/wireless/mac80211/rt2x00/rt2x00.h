@@ -361,6 +361,24 @@ struct data_desc {
 };
 
 /*
+ * data_entry_desc
+ * Summary of information that should be written into the
+ * descriptor for sending a TX frame.
+ */
+struct data_entry_desc {
+	/*
+	 * PLCP values.
+	 */
+	u16 length_high;
+	u16 length_low;
+	u16 signal;
+	u16 service;
+
+	int queue;
+	int ifs;
+};
+
+/*
  * data_entry
  * The data ring is a list of data entries.
  * Each entry holds a reference to the descriptor
@@ -377,9 +395,15 @@ struct data_entry {
 #define ENTRY_RTS_CTS_FRAME	0x00000004
 
 	/*
-	 * extra register field
+	 * extra register field (Used for txdesc information)
 	 */
 	unsigned int reg;
+#define ENTRY_TXD_RTS_FRAME	0x00000001
+#define ENTRY_TXD_OFDM_RATE	0x00000002
+#define ENTRY_TXD_MORE_FRAG	0x00000004
+#define ENTRY_TXD_REQ_TIMESTAMP	0x00000008
+#define ENTRY_TXD_REQ_ACK	0x00000010
+#define ENTRY_TXD_NEW_SEQ	0x00000020
 
 	/*
 	 * Ring we belong to.
@@ -734,8 +758,10 @@ struct rt2x00lib_ops {
 	 * TX control handlers
 	 */
 	void (*write_tx_desc)(struct rt2x00_dev *rt2x00dev,
-		struct data_desc *txd, struct ieee80211_hdr *ieee80211hdr,
-		unsigned int length, struct ieee80211_tx_control *control);
+		struct data_entry *entry, struct data_desc *txd,
+		struct data_entry_desc *desc,
+		struct ieee80211_hdr *ieee80211hdr, unsigned int length,
+		struct ieee80211_tx_control *control);
 	int (*write_tx_data)(struct rt2x00_dev *rt2x00dev,
 		struct data_ring *ring, struct sk_buff *skb,
 		struct ieee80211_tx_control *control);
