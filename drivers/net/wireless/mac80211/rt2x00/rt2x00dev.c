@@ -579,6 +579,8 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		rt2x00lib_open_debugfs(rt2x00dev);
 	}
 
+	return 0;
+
 exit:
 	rt2x00lib_free_dev(rt2x00dev);
 
