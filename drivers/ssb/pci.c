@@ -642,6 +642,7 @@ void ssb_pci_exit(struct ssb_bus *bus)
 
 	if (bus->bustype != SSB_BUSTYPE_PCI)
 		return;
+
 	pdev = bus->host_pci;
 	device_remove_file(&pdev->dev, &dev_attr_ssb_sprom);
 }
@@ -653,6 +654,7 @@ int ssb_pci_init(struct ssb_bus *bus)
 
 	if (bus->bustype != SSB_BUSTYPE_PCI)
 		return 0;
+
 	pdev = bus->host_pci;
 	mutex_init(&bus->pci_sprom_mutex);
 	err = device_create_file(&pdev->dev, &dev_attr_ssb_sprom);
@@ -660,8 +662,11 @@ int ssb_pci_init(struct ssb_bus *bus)
 		goto out;
 	err = ssb_pci_sprom_get(bus);
 	if (err)
-		goto out;
+		goto err_remove_sprom_file;
 
 out:
+	return err;
+err_remove_sprom_file:
+	device_remove_file(&pdev->dev, &dev_attr_ssb_sprom);
 	return err;
 }

@@ -298,8 +298,12 @@ void bcm43xx_phy_early_init(struct bcm43xx_wldev *dev)
 		generate_bbatt_list(dev, &lo->bbatt_list);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_G && phy->rev == 1) {
+		/* Workaround: Temporarly disable gmode through the early init
+		 * phase, as the gmode stuff is not needed for phy rev 1 */
+		phy->gmode = 0;
 		bcm43xx_wireless_core_reset(dev, 0);
 		bcm43xx_phy_initg(dev);
+		phy->gmode = 1;
 		bcm43xx_wireless_core_reset(dev, BCM43xx_TMSLOW_GMODE);
 	}
 }
@@ -599,11 +603,11 @@ static void bcm43xx_phy_agcsetup(struct bcm43xx_wldev *dev)
 	bcm43xx_phy_write(dev, 0x04A1,
 			  (bcm43xx_phy_read(dev, 0x04A1)
 			   & 0xF0FF) | 0x0600);
-	bcm43xx_phy_write(dev, 0x04A2,
-			  (bcm43xx_phy_read(dev, 0x04A2)
+	bcm43xx_phy_write(dev, 0x0412,
+			  (bcm43xx_phy_read(dev, 0x0412)
 			   & 0xF0FF) | 0x0700);
-	bcm43xx_phy_write(dev, 0x04A0,
-			  (bcm43xx_phy_read(dev, 0x04A0)
+	bcm43xx_phy_write(dev, 0x0410,
+			  (bcm43xx_phy_read(dev, 0x0410)
 			   & 0xF0FF) | 0x0100);
 
 	if (phy->rev == 1) {
@@ -655,7 +659,7 @@ static void bcm43xx_phy_agcsetup(struct bcm43xx_wldev *dev)
 				   & 0xFFF0) | 0x0004);
 	}
 
-	if (phy->rev < 6) {
+	if (phy->rev >= 6) {
 		bcm43xx_phy_write(dev, 0x0422, 0x287A);
 		bcm43xx_phy_write(dev, 0x0420,
 				  (bcm43xx_phy_read(dev, 0x0420)
@@ -955,7 +959,8 @@ static void bcm43xx_phy_inita(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_setupa(dev);
 	} else {
 		bcm43xx_phy_setupg(dev);
-		if (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_PACTRL)
+		if (phy->gmode &&
+		    (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_PACTRL))
 			bcm43xx_phy_write(dev, 0x046E, 0x03CF);
 		return;
 	}
@@ -1139,7 +1144,7 @@ static void bcm43xx_phy_initb5(struct bcm43xx_wldev *dev)
 	if (phy->radio_ver == 0x2050)
 		bcm43xx_phy_write(dev, 0x0038, 0x0667);
 
-	if (phy->type == BCM43xx_PHYTYPE_G) {
+	if (phy->gmode || phy->rev >= 2) {
 		if (phy->radio_ver == 0x2050) {
 			bcm43xx_radio_write16(dev, 0x007A,
 					      bcm43xx_radio_read16(dev, 0x007A)
@@ -1361,7 +1366,7 @@ static void bcm43xx_phy_initb6(struct bcm43xx_wldev *dev)
 static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	u16 backup_phy[16];
+	u16 backup_phy[16] = {0};
 	u16 backup_radio[3];
 	u16 backup_bband;
 	u16 i, j, loop_i_max;
@@ -1372,8 +1377,10 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 	backup_phy[1] = bcm43xx_phy_read(dev, BCM43xx_PHY_CCKBBANDCFG);
 	backup_phy[2] = bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER);
 	backup_phy[3] = bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL);
-	backup_phy[4] = bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER);
-	backup_phy[5] = bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL);
+	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		backup_phy[4] = bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER);
+		backup_phy[5] = bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL);
+	}
 	backup_phy[6] = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x5A));
 	backup_phy[7] = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x59));
 	backup_phy[8] = bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x58));
@@ -1401,14 +1408,16 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER) | 0x0001);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL) & 0xFFFE);
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER,
-			  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER) | 0x0001);
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL,
-			  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL) & 0xFFFE);
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER,
-			  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER) | 0x0002);
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL,
-			  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL) & 0xFFFD);
+	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER) | 0x0001);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL) & 0xFFFE);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER) | 0x0002);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL) & 0xFFFD);
+	}
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER,
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER) | 0x000C);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER,
@@ -1425,10 +1434,12 @@ static void bcm43xx_calc_loopback_gain(struct bcm43xx_wldev *dev)
 
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x0A),
 			  bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x0A)) | 0x2000);
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER,
-			  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER) | 0x0004);
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL,
-			  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL) & 0xFFFB);
+	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER) | 0x0004);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL,
+				  bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVERVAL) & 0xFFFB);
+	}
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x03),
 			  (bcm43xx_phy_read(dev, BCM43xx_PHY_BASE(0x03))
 			   & 0xFF9F) | 0x40);
@@ -1521,8 +1532,10 @@ exit_loop1:
 		trsw_rx = 0x18;
 exit_loop2:
 
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER, backup_phy[4]);
-	bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL, backup_phy[5]);
+	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVER, backup_phy[4]);
+		bcm43xx_phy_write(dev, BCM43xx_PHY_ANALOGOVERVAL, backup_phy[5]);
+	}
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x5A), backup_phy[6]);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x59), backup_phy[7]);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x58), backup_phy[8]);
@@ -1560,7 +1573,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 	else
 		bcm43xx_phy_initb6(dev);
 
-	if (has_loopback_gain(phy))
+	if (phy->rev >= 2 || phy->gmode)
 		bcm43xx_phy_inita(dev);
 
 	if (phy->rev >= 2) {
@@ -1575,7 +1588,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVER, 0x400);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xC0);
 	}
-	if (phy->gmode) {
+	if (phy->gmode || phy->rev >= 2) {
 		tmp = bcm43xx_phy_read(dev, BCM43xx_PHY_VERSION_OFDM);
 		tmp &= BCM43xx_PHYVER_VERSION;
 		if (tmp == 3 || tmp == 5) {
@@ -1588,7 +1601,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 					   & 0x00FF) | 0x1F00);
 		}
 	}
-	if (phy->rev <= 2 && phy->gmode)
+	if ((phy->rev <= 2 && phy->gmode) || phy->rev >= 2)
 		bcm43xx_phy_write(dev, BCM43xx_PHY_OFDM(0x7E), 0x78);
 	if (phy->radio_rev == 8) {
 		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x01),
@@ -1634,7 +1647,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		else
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0x202);
 	}
-	if (phy->gmode) {
+	if (phy->gmode || phy->rev >= 2) {
 		bcm43xx_lo_adjust(dev);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_LO_MASK, 0x8078);
 	}
@@ -1648,8 +1661,8 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 		 */
 		bcm43xx_nrssi_hw_update(dev, 0xFFFF);//FIXME?
 		bcm43xx_calc_nrssi_threshold(dev);
-	} else {
-		if (phy->gmode && phy->nrssi[0] == -1000) {
+	} else if (phy->gmode || phy->rev >= 2) {
+		if (phy->nrssi[0] == -1000) {
 			assert(phy->nrssi[1] == -1000);
 			bcm43xx_calc_nrssi_slope(dev);
 		} else
@@ -1658,7 +1671,10 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 	if (phy->radio_rev == 8)
 		bcm43xx_phy_write(dev, BCM43xx_PHY_EXTG(0x05), 0x3230);
 	bcm43xx_phy_init_pctl(dev);
-	if (0 /*FIXME: OFDM may not be used in the current locale*/) {
+	/* FIXME: The spec says in the following if, the 0 should be replaced
+                  'if OFDM may not be used in the current locale'
+		  but OFDM is legal everywhere */
+	if ((dev->dev->bus->chip_id == 0x4306 && dev->dev->bus->chip_package == 2) || 0) {
 		bcm43xx_phy_write(dev, BCM43xx_PHY_CRS0,
 				  bcm43xx_phy_read(dev, BCM43xx_PHY_CRS0)
 				  & 0xBFFF);
@@ -2428,8 +2444,10 @@ static void bcm43xx_calc_nrssi_offset(struct bcm43xx_wldev *dev)
 	backup[0] = bcm43xx_phy_read(dev, 0x0001);
 	backup[1] = bcm43xx_phy_read(dev, 0x0811);
 	backup[2] = bcm43xx_phy_read(dev, 0x0812);
-	backup[3] = bcm43xx_phy_read(dev, 0x0814);
-	backup[4] = bcm43xx_phy_read(dev, 0x0815);
+	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		backup[3] = bcm43xx_phy_read(dev, 0x0814);
+		backup[4] = bcm43xx_phy_read(dev, 0x0815);
+	}
 	backup[5] = bcm43xx_phy_read(dev, 0x005A);
 	backup[6] = bcm43xx_phy_read(dev, 0x0059);
 	backup[7] = bcm43xx_phy_read(dev, 0x0058);
@@ -2495,10 +2513,12 @@ static void bcm43xx_calc_nrssi_offset(struct bcm43xx_wldev *dev)
 	} else {
 		bcm43xx_radio_write16(dev, 0x007A,
 				      bcm43xx_radio_read16(dev, 0x007A) & 0x007F);
-		bcm43xx_phy_write(dev, 0x0814,
-				  bcm43xx_phy_read(dev, 0x0814) | 0x0001);
-		bcm43xx_phy_write(dev, 0x0815,
-				  bcm43xx_phy_read(dev, 0x0815) & 0xFFFE);
+		if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+			bcm43xx_phy_write(dev, 0x0814,
+					  bcm43xx_phy_read(dev, 0x0814) | 0x0001);
+			bcm43xx_phy_write(dev, 0x0815,
+					  bcm43xx_phy_read(dev, 0x0815) & 0xFFFE);
+		}
 		bcm43xx_phy_write(dev, 0x0811,
 				  bcm43xx_phy_read(dev, 0x0811) | 0x000C);
 		bcm43xx_phy_write(dev, 0x0812,
@@ -2517,10 +2537,12 @@ static void bcm43xx_calc_nrssi_offset(struct bcm43xx_wldev *dev)
 					  bcm43xx_phy_read(dev, 0x000A)
 					  | 0x2000);
 		}
-		bcm43xx_phy_write(dev, 0x0814,
-				  bcm43xx_phy_read(dev, 0x0814) | 0x0004);
-		bcm43xx_phy_write(dev, 0x0815,
-				  bcm43xx_phy_read(dev, 0x0815) & 0xFFFB);
+		if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+			bcm43xx_phy_write(dev, 0x0814,
+					  bcm43xx_phy_read(dev, 0x0814) | 0x0004);
+			bcm43xx_phy_write(dev, 0x0815,
+					  bcm43xx_phy_read(dev, 0x0815) & 0xFFFB);
+		}
 		bcm43xx_phy_write(dev, 0x0003,
 				  (bcm43xx_phy_read(dev, 0x0003) & 0xFF9F)
 				  | 0x0040);
@@ -2557,8 +2579,10 @@ static void bcm43xx_calc_nrssi_offset(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_write(dev, 0x080F, backup[14]);
 		bcm43xx_phy_write(dev, 0x0810, backup[15]);
 	}
-	bcm43xx_phy_write(dev, 0x0814, backup[3]);
-	bcm43xx_phy_write(dev, 0x0815, backup[4]);
+	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		bcm43xx_phy_write(dev, 0x0814, backup[3]);
+		bcm43xx_phy_write(dev, 0x0815, backup[4]);
+	}
 	bcm43xx_phy_write(dev, 0x005A, backup[5]);
 	bcm43xx_phy_write(dev, 0x0059, backup[6]);
 	bcm43xx_phy_write(dev, 0x0058, backup[7]);
@@ -3239,7 +3263,7 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_wldev *dev,
 			                  bcm43xx_phy_read(dev, BCM43xx_PHY_G_CRS) | 0x4000);
 			break;
 		}
-		phy_stackrestore(0x0078);
+		radio_stackrestore(0x0078);
 		bcm43xx_calc_nrssi_threshold(dev);
 		phy_stackrestore(0x0406);
 		bcm43xx_phy_write(dev, 0x042B,
@@ -3299,7 +3323,7 @@ bcm43xx_radio_interference_mitigation_disable(struct bcm43xx_wldev *dev,
 			ofdmtab_stackrestore(0x1A00, 0x3);
 		}
 		phy_stackrestore(0x04A2);
-		phy_stackrestore(0x04A8);
+		phy_stackrestore(0x048A);
 		phy_stackrestore(0x042B);
 		phy_stackrestore(0x048C);
 		bcm43xx_hf_write(dev, bcm43xx_hf_read(dev) & ~BCM43xx_HF_ACIW);
@@ -3553,7 +3577,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x30), 0xFF);
 		bcm43xx_write16(dev, 0x3EC, 0x3F3F);
-	} else if (phy->gmode) {
+	} else if (phy->gmode || phy->rev >= 2) {
 		sav.phy_rfover = bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVER);
 		sav.phy_rfoverval = bcm43xx_phy_read(dev, BCM43xx_PHY_RFOVERVAL);
 		sav.phy_analogover = bcm43xx_phy_read(dev, BCM43xx_PHY_ANALOGOVER);
@@ -3615,14 +3639,14 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 
 	if (phy->type == BCM43xx_PHYTYPE_B)
 		bcm43xx_radio_write16(dev, 0x78, 0x26);
-	if (phy->gmode) {
+	if (phy->gmode || phy->rev >= 2) {
 		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 				  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 						       LPD(0, 1, 1)));
 	}
 	bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xBFAF);
 	bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2B), 0x1403);
-	if (phy->gmode) {
+	if (phy->gmode || phy->rev >= 2) {
 		bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 				  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 						       LPD(0, 0, 1)));
@@ -3645,21 +3669,21 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x5A), 0x0480);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x59), 0xC810);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x58), 0x000D);
-		if (phy->gmode) {
+		if (phy->gmode || phy->rev >= 2) {
 			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 					  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 							       LPD(1, 0, 1)));
 		}
 		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xAFB0);
 		udelay(10);
-		if (phy->gmode) {
+		if (phy->gmode || phy->rev >= 2) {
 			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 					  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 							       LPD(1, 0, 1)));
 		}
 		bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xEFB0);
 		udelay(10);
-		if (phy->gmode) {
+		if (phy->gmode || phy->rev >= 2) {
 			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 					  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 							       LPD(1, 0, 0)));
@@ -3668,7 +3692,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 		udelay(20);
 		tmp1 += bcm43xx_phy_read(dev, BCM43xx_PHY_LO_LEAKAGE);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x58), 0);
-		if (phy->gmode) {
+		if (phy->gmode || phy->rev >= 2) {
 			bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 					  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 							       LPD(1, 0, 1)));
@@ -3689,21 +3713,21 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x5A), 0x0D80);
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x59), 0xC810);
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x58), 0x000D);
-			if (phy->gmode) {
+			if (phy->gmode || phy->rev >= 2) {
 				bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 						  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 								       LPD(1, 0, 1)));
 			}
 			bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xAFB0);
 			udelay(10);
-			if (phy->gmode) {
+			if (phy->gmode || phy->rev >= 2) {
 				bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 						  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 								       LPD(1, 0, 1)));
 			}
 			bcm43xx_phy_write(dev, BCM43xx_PHY_PGACTL, 0xEFB0);
 			udelay(10);
-			if (phy->gmode) {
+			if (phy->gmode || phy->rev >= 2) {
 				bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 						  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 								       LPD(1, 0, 0)));
@@ -3712,7 +3736,7 @@ u16 bcm43xx_radio_init2050(struct bcm43xx_wldev *dev)
 			udelay(10);
 			tmp2 += bcm43xx_phy_read(dev, BCM43xx_PHY_LO_LEAKAGE);
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x58), 0);
-			if (phy->gmode) {
+			if (phy->gmode || phy->rev >= 2) {
 				bcm43xx_phy_write(dev, BCM43xx_PHY_RFOVERVAL,
 						  radio2050_rfover_val(dev, BCM43xx_PHY_RFOVERVAL,
 								       LPD(1, 0, 1)));
