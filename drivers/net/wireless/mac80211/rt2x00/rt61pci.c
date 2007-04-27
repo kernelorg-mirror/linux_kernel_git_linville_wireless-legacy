@@ -1837,33 +1837,16 @@ static void rt61pci_txdone(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
 		rt2x00_ring_index_done_inc(entry->ring);
-	}
 
-	/*
-	 * If the data ring was full before the txdone handler
-	 * we must make sure the packet queue in the mac80211 stack
-	 * is reenabled when the txdone handler has finished.
-	 */
-	ring = &rt2x00dev->ring[RING_AC_VO];
-	if (!rt2x00_ring_full(ring))
-		ieee80211_wake_queue(rt2x00dev->hw,
-			ring->entry->tx_status.control.queue);
-	ring = &rt2x00dev->ring[RING_AC_VI];
-	if (!rt2x00_ring_full(ring))
-		ieee80211_wake_queue(rt2x00dev->hw,
-			ring->entry->tx_status.control.queue);
-	ring = &rt2x00dev->ring[RING_AC_BE];
-	if (!rt2x00_ring_full(ring))
-		ieee80211_wake_queue(rt2x00dev->hw,
-			ring->entry->tx_status.control.queue);
-	ring = &rt2x00dev->ring[RING_AC_BK];
-	if (!rt2x00_ring_full(ring))
-		ieee80211_wake_queue(rt2x00dev->hw,
-			ring->entry->tx_status.control.queue);
-	ring = &rt2x00dev->ring[RING_PRIO];
-	if (!rt2x00_ring_full(ring))
-		ieee80211_wake_queue(rt2x00dev->hw,
-			ring->entry->tx_status.control.queue);
+		/*
+		 * If the data ring was full before the txdone handler
+		 * we must make sure the packet queue in the mac80211 stack
+		 * is reenabled when the txdone handler has finished.
+		 */
+		if (!rt2x00_ring_full(ring))
+			ieee80211_wake_queue(rt2x00dev->hw,
+				entry->tx_status.control.queue);
+	}
 }
 
 static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
