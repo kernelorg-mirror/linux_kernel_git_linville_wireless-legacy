@@ -1516,51 +1516,6 @@ skip_entry:
 	rt2x00_ring_index_inc(ring);
 }
 
-static void rt73usb_interrupt_txdone(struct urb *urb)
-{
-	struct data_entry *entry = (struct data_entry*)urb->context;
-	struct data_ring *ring = entry->ring;
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
-	struct data_desc *txd = (struct data_desc *)entry->skb->data;
-	u32 word;
-	int tx_status;
-
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
-	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
-		return;
-
-	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
-
-	rt2x00_desc_read(txd, 0, &word);
-
-	/*
-	 * Remove the descriptor data from the buffer.
-	 */
-	skb_pull(entry->skb, ring->desc_size);
-
-	/*
-	 * Obtain the status about this packet.
-	 */
-	tx_status = !urb->status ? TX_SUCCESS : TX_FAIL_RETRY;
-
-	rt2x00lib_txdone(entry, tx_status, 0);
-
-	/*
-	 * Make this entry available for reuse.
-	 */
-	entry->reg = 0;
-	rt2x00_ring_index_done_inc(entry->ring);
-
-	/*
-	 * If the data ring was full before the txdone handler
-	 * we must make sure the packet queue in the mac80211 stack
-	 * is reenabled when the txdone handler has finished.
-	 */
-	if (!rt2x00_ring_full(ring))
-		ieee80211_wake_queue(rt2x00dev->hw,
-			entry->tx_status.control.queue);
-}
-
 /*
  * Device initialization functions.
  */
@@ -1880,7 +1835,6 @@ static const struct ieee80211_ops rt73usb_mac80211_ops = {
 };
 
 static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
-	.tx_irq_handler		= rt73usb_interrupt_txdone,
 	.link_tuner		= rt73usb_link_tuner,
 	.init_hw		= rt73usb_init_hw,
 	.load_firmware		= rt73usb_load_firmware,

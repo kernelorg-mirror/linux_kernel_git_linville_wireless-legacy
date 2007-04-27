@@ -30,7 +30,6 @@
 
 #include <linux/firmware.h>
 #include <linux/skbuff.h>
-#include <linux/usb.h>
 #include <linux/workqueue.h>
 
 #include <net/mac80211.h>
@@ -677,7 +676,6 @@ struct rt2x00lib_ops {
 	 * Interrupt handlers.
 	 */
 	irq_handler_t irq_handler;
-	usb_complete_t tx_irq_handler;
 	work_func_t link_tuner;
 
 	/*
