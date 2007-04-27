@@ -18,7 +18,6 @@
 #include <net/wireless.h>
 #include "nl80211.h"
 #include "core.h"
-#include "wext.h"
 #include "sysfs.h"
 
 /* name for sysfs, %d is appended */
@@ -340,10 +339,6 @@ static int cfg80211_init(void)
 	if (err)
 		goto out_fail_notifier;
 
-	err = cfg80211_wext_init();
-	if (err)
-		goto out_fail_wext;
-
 	err = nl80211_init();
 	if (err)
 		goto out_fail_nl80211;
@@ -353,8 +348,6 @@ static int cfg80211_init(void)
 	return 0;
 
  out_fail_nl80211:
-	cfg80211_wext_exit();
- out_fail_wext:
 	unregister_netdevice_notifier(&cfg80211_netdev_notifier);
  out_fail_notifier:
 	wiphy_sysfs_exit();
@@ -367,7 +360,6 @@ static void cfg80211_exit(void)
 {
 	debugfs_remove(ieee80211_debugfs_dir);
 	nl80211_exit();
-	cfg80211_wext_exit();
 	unregister_netdevice_notifier(&cfg80211_netdev_notifier);
 	wiphy_sysfs_exit();
 }
