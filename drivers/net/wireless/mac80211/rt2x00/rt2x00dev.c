@@ -39,48 +39,6 @@
 
 #include "rt2x00.h"
 
-static int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev)
-{
-	struct ieee80211_hw_mode *mode;
-	unsigned long jiffies_start;
-	unsigned long jiffies_end;
-
-	/*
-	 * Only initialize the channel_change_time
-	 * if it has not been set previously.
-	 */
-	if (rt2x00dev->hw->channel_change_time)
-		return 0;
-
-	/*
-	 * Invalidate the rx_status.channel value to make sure
-	 * the config channel will be correctly executed.
-	 */
-	rt2x00dev->rx_status.channel = 0;
-
-	/*
-	 * Determine channel_change_time
-	 * by measuring the time it takes
-	 * to switch the channel.
-	 */
-	jiffies_start = jiffies;
-	mode = &rt2x00dev->hwmodes[rt2x00dev->curr_hwmode];
-	rt2x00dev->ops->lib->config_channel(rt2x00dev,
-		mode->channels[0].val,
-		mode->channels[0].chan,
-		mode->channels[0].freq,
-		mode->channels[0].power_level);
-	jiffies_end = jiffies;
-
-	rt2x00dev->hw->channel_change_time =
-		jiffies_to_usecs((long)jiffies_end - (long)jiffies_start);
-
-	NOTICE("Channel change time has been set to %d.\n",
-		rt2x00dev->hw->channel_change_time);
-
-	return 0;
-}
-
 /*
  * Radio control handlers.
  */
@@ -98,14 +56,6 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	status = rt2x00dev->ops->lib->enable_radio(rt2x00dev);
 	if (status)
 		return status;
-
-	/*
-	 * Determine channel change time.
-	 */
-	if (rt2x00lib_detect_channel_time(rt2x00dev)) {
-		rt2x00dev->ops->lib->disable_radio(rt2x00dev);
-		return -EIO;
-	}
 
 	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
