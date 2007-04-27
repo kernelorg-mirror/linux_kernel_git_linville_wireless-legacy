@@ -1454,16 +1454,6 @@ static void rt2500pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 	}
 
 	/*
-	 * Check if we are waiting on an empty queue
-	 * to start scanning.
-	 */
-	if (rt2x00dev->scan &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_TX]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_ATIM]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_PRIO]))
-		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_READY);
-
-	/*
 	 * If the data ring was full before the txdone handler
 	 * we must make sure the packet queue in the mac80211 stack
 	 * is reenabled when the txdone handler has finished.
@@ -1868,7 +1858,6 @@ static const struct ieee80211_ops rt2500pci_mac80211_ops = {
 	.config			= rt2x00lib_config,
 	.config_interface	= rt2x00lib_config_interface,
 	.set_multicast_list	= rt2x00lib_set_multicast_list,
-	.passive_scan		= rt2x00lib_passive_scan,
 	.get_stats		= rt2500pci_get_stats,
 	.set_retry_limit	= rt2500pci_set_retry_limit,
 	.conf_tx		= rt2x00lib_conf_tx,

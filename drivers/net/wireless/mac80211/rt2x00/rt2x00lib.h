@@ -120,8 +120,6 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 	struct ieee80211_if_conf *conf);
 void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	unsigned short flags, int mc_count);
-int rt2x00lib_passive_scan(struct ieee80211_hw *hw,
-	int state, struct ieee80211_scan_conf *conf);
 int rt2x00lib_get_tx_stats(struct ieee80211_hw *hw,
 	struct ieee80211_tx_queue_stats *stats);
 int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,

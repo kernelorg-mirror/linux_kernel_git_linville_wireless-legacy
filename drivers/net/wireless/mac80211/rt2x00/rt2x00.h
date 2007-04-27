@@ -670,58 +670,6 @@ struct interface {
 };
 
 /*
- * Scanning structure.
- * Swithing channel during scanning will be put
- * in a workqueue so we will be able to sleep
- * during the switch.
- * We also make use of the completion structure
- * in case a frame must be send before a
- * channel switch.
- */
-struct scanning {
-	/*
-	 * Pointer to main rt2x00dev structure where this
-	 * scanning structure belongs to.
-	 */
-	struct rt2x00_dev *rt2x00dev;
-
-	/*
-	 * Completion structure if an packet needs to be send.
-	 */
-	struct completion completion;
-
-	/*
-	 * Scanning parameters.
-	 */
-	struct ieee80211_scan_conf conf;
-
-	/*
-	 * Scanning state: IEEE80211_SCAN_START or IEEE80211_SCAN_END.
-	 */
-	short state;
-
-	/*
-	 * Flag to see if this scan has been cancelled.
-	 */
-	short status;
-#define SCANNING_READY		0x0000
-#define SCANNING_WAITING	0x0001
-#define SCANNING_CANCELLED	0x0002
-
-	/*
-	 * Work structure for scheduling the scanning work.
-	 */
-	struct work_struct work;
-};
-
-static inline void rt2x00_signal_scan(struct scanning *scan, short status)
-{
-	scan->status = status;
-
-	complete_all(&scan->completion);
-}
-
-/*
  * rt2x00lib callback functions.
  */
 struct rt2x00lib_ops {
@@ -943,11 +891,6 @@ struct rt2x00_dev {
 	 * RX configuration information.
 	 */
 	struct ieee80211_rx_status rx_status;
-
-	/*
-	 * Scanning structure.
-	 */
-	struct scanning *scan;
 
 	/*
 	 * Data rings for both RX and TX.

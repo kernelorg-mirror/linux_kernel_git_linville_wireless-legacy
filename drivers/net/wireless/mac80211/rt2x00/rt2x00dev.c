@@ -537,11 +537,6 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->interface.type = -EINVAL;
 
 	/*
-	 * Initialize scanning attributes.
-	 */
-	rt2x00dev->scan = NULL;
-
-	/*
 	 * Allocate ring array.
 	 */
 	if (rt2x00lib_alloc_rings(rt2x00dev))

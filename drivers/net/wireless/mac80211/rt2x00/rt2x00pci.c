@@ -325,12 +325,6 @@ void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 		return;
 
 	/*
-	 * Cancel scanning.
-	 */
-	if (rt2x00dev->scan)
-		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_CANCELLED);
-
-	/*
 	 * Flush out all pending work.
 	 */
 	flush_workqueue(rt2x00dev->workqueue);
