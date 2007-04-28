@@ -1887,6 +1887,7 @@ static void ieee80211_rx_mgmt_action(struct net_device *dev,
 void ieee80211_sta_rx_mgmt(struct net_device *dev, struct sk_buff *skb,
 			   struct ieee80211_rx_status *rx_status)
 {
+	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
 	struct ieee80211_sub_if_data *sdata;
 	struct ieee80211_if_sta *ifsta;
 	struct ieee80211_mgmt *mgmt;
@@ -1913,7 +1914,7 @@ void ieee80211_sta_rx_mgmt(struct net_device *dev, struct sk_buff *skb,
 	case IEEE80211_STYPE_DISASSOC:
 	case IEEE80211_STYPE_ACTION:
 		skb_queue_tail(&ifsta->skb_queue, skb);
-		schedule_work(&ifsta->work);
+		queue_work(local->hw.workqueue, &ifsta->work);
 		return;
 	default:
 		printk(KERN_DEBUG "%s: received unknown management frame - "
@@ -2061,9 +2062,13 @@ static void ieee80211_sta_merge_ibss(struct net_device *dev,
 
 void ieee80211_sta_timer(unsigned long data)
 {
-	struct ieee80211_if_sta *ifsta = (struct ieee80211_if_sta *) data;
+	struct ieee80211_sub_if_data *sdata =
+		(struct ieee80211_sub_if_data *) data;
+	struct ieee80211_if_sta *ifsta = &sdata->u.sta;
+	struct ieee80211_local *local = wdev_priv(&sdata->wdev);
+
 	set_bit(IEEE80211_STA_REQ_RUN, &ifsta->request);
-	schedule_work(&ifsta->work);
+	queue_work(local->hw.workqueue, &ifsta->work);
 }
 
 
@@ -2174,6 +2179,7 @@ static void ieee80211_sta_reset_auth(struct net_device *dev,
 void ieee80211_sta_req_auth(struct net_device *dev,
 			    struct ieee80211_if_sta *ifsta)
 {
+	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
 	struct ieee80211_sub_if_data *sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	if (sdata->type != IEEE80211_IF_TYPE_STA)
@@ -2182,7 +2188,7 @@ void ieee80211_sta_req_auth(struct net_device *dev,
 	if ((ifsta->bssid_set || ifsta->auto_bssid_sel) &&
 	    (ifsta->ssid_set || ifsta->auto_ssid_sel)) {
 		set_bit(IEEE80211_STA_REQ_AUTH, &ifsta->request);
-		schedule_work(&ifsta->work);
+		queue_work(local->hw.workqueue, &ifsta->work);
 	}
 }
 
@@ -2735,7 +2741,7 @@ void ieee80211_scan_completed(struct ieee80211_hw *hw)
 		if (sdata->type == IEEE80211_IF_TYPE_STA) {
 			if (sdata->u.sta.associated)
 				ieee80211_send_nullfunc(local, sdata, 0);
-			ieee80211_sta_timer((unsigned long)&sdata->u.sta);
+			ieee80211_sta_timer((unsigned long)sdata);
 		}
 		netif_wake_queue(sdata->dev);
 	}
@@ -2827,7 +2833,8 @@ void ieee80211_sta_scan_work(struct work_struct *work)
 	}
 
 	if (local->sta_scanning)
-		schedule_delayed_work(&local->scan_work, next_delay);
+		queue_delayed_work(local->hw.workqueue, &local->scan_work,
+				   next_delay);
 }
 
 
@@ -2896,7 +2903,8 @@ static int ieee80211_sta_start_scan(struct net_device *dev,
 	local->scan_channel_idx = 0;
 	local->scan_dev = dev;
 	/* TODO: start scan as soon as all nullfunc frames are ACKed */
-	schedule_delayed_work(&local->scan_work, IEEE80211_CHANNEL_TIME);
+	queue_delayed_work(local->hw.workqueue, &local->scan_work,
+			   IEEE80211_CHANNEL_TIME);
 
 	return 0;
 }
@@ -2918,7 +2926,7 @@ int ieee80211_sta_req_scan(struct net_device *dev, u8 *ssid, size_t ssid_len)
 	}
 
 	set_bit(IEEE80211_STA_REQ_SCAN, &ifsta->request);
-	schedule_work(&ifsta->work);
+	queue_work(local->hw.workqueue, &ifsta->work);
 	return 0;
 }
 

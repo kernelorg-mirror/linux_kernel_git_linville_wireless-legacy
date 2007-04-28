@@ -2235,18 +2235,13 @@ static void ieee80211_if_shutdown(struct net_device *dev)
 	case IEEE80211_IF_TYPE_IBSS:
 		sdata->u.sta.state = IEEE80211_DISABLED;
 		del_timer_sync(&sdata->u.sta.timer);
-		flush_scheduled_work();
 		skb_queue_purge(&sdata->u.sta.skb_queue);
 		if (!local->ops->hw_scan &&
 		    local->scan_dev == sdata->dev) {
 			local->sta_scanning = 0;
 			cancel_delayed_work(&local->scan_work);
-			flush_scheduled_work();
-			/* see comment in ieee80211_unregister_hw to
-			 * understand why this works */
-			local->scan_dev = NULL;
-		} else
-			flush_scheduled_work();
+		}
+		flush_workqueue(local->hw.workqueue);
 		break;
 	}
 }
@@ -2461,6 +2456,7 @@ static int ieee80211_stop(struct net_device *dev)
 	}
 
 	netif_stop_queue(dev);
+	ieee80211_if_shutdown(dev);
 
 	if (sdata->type == IEEE80211_IF_TYPE_MNTR) {
 		local->monitors--;
@@ -2487,7 +2483,6 @@ static int ieee80211_stop(struct net_device *dev)
 		conf.mac_addr = dev->dev_addr;
 		local->ops->remove_interface(local_to_hw(local), &conf);
 	}
-	ieee80211_if_shutdown(dev);
 
 	ieee80211_start_hard_monitor(local);
 
@@ -4864,11 +4859,19 @@ EXPORT_SYMBOL(ieee80211_alloc_hw);
 int ieee80211_register_hw(struct ieee80211_hw *hw)
 {
 	struct ieee80211_local *local = hw_to_local(hw);
+	const char *name;
 	int result;
 
 	result = wiphy_register(local->hw.wiphy);
 	if (result < 0)
 		return result;
+
+	name = wiphy_dev(local->hw.wiphy)->driver->name;
+	local->hw.workqueue = create_singlethread_workqueue(name);
+	if (!local->hw.workqueue) {
+		result = -ENOMEM;
+		goto fail_workqueue;
+	}
 
 	debugfs_hw_add(local);
 
@@ -4942,6 +4945,7 @@ fail_dev:
 	sta_info_stop(local);
 fail_sta_info:
 	debugfs_hw_del(local);
+fail_workqueue:
 	wiphy_unregister(local->hw.wiphy);
 	return result;
 }
@@ -5008,15 +5012,6 @@ void ieee80211_unregister_hw(struct ieee80211_hw *hw)
 
 	if (local->stat_time)
 		del_timer_sync(&local->stat_timer);
-	if (!local->ops->hw_scan && local->scan_dev) {
-		local->sta_scanning = 0;
-		cancel_delayed_work(&local->scan_work);
-		flush_scheduled_work();
-		/* The scan_work is guaranteed not to be called at this
-		 * point. It is not scheduled and not running now. It can be
-		 * scheduled again only by sta_work (stopped by now) or under
-		 * rtnl lock. */
-	}
 
 	ieee80211_rx_bss_list_deinit(local->mdev);
 	ieee80211_clear_tx_pending(local);
@@ -5036,6 +5031,7 @@ void ieee80211_unregister_hw(struct ieee80211_hw *hw)
 	skb_queue_purge(&local->skb_queue);
 	skb_queue_purge(&local->skb_queue_unreliable);
 
+	destroy_workqueue(local->hw.workqueue);
 	wiphy_unregister(local->hw.wiphy);
 	ieee80211_wep_free(local);
 	ieee80211_led_exit(local);

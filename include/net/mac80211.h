@@ -465,6 +465,10 @@ struct ieee80211_hw {
 	/* assigned by mac80211, don't write */
 	struct ieee80211_conf conf;
 
+	/* Single thread workqueue available for driver use
+	 * Allocated by mac80211 on registration */
+	struct workqueue_struct *workqueue;
+
 	/* Pointer to the private area that was
 	 * allocated with this struct for you. */
 	void *priv;
