@@ -1003,23 +1003,30 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 		if (left < sizeof(struct hostapd_if_wds))
 			return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
+		res = ieee80211_if_add(dev, param->u.if_info.name, &new_dev,
+				       IEEE80211_IF_TYPE_WDS);
 		if (res)
 			return res;
-		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_WDS);
 		res = ieee80211_if_update_wds(new_dev, wds->remote_addr);
-		if (res)
-			__ieee80211_if_del(wdev_priv(dev->ieee80211_ptr),
-					   IEEE80211_DEV_TO_SUB_IF(new_dev));
+		if (unlikely(res)) {
+			struct ieee80211_local *local =
+				wdev_priv(dev->ieee80211_ptr);
+			struct ieee80211_sub_if_data *sdata =
+				IEEE80211_DEV_TO_SUB_IF(new_dev);
+			write_lock_bh(&local->sub_if_lock);
+			list_del(&sdata->list);
+			write_unlock_bh(&local->sub_if_lock);
+			__ieee80211_if_del(local, sdata);
+		}
 		return res;
 	case HOSTAP_IF_VLAN:
 		if (left < sizeof(struct hostapd_if_vlan))
 			return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
+		res = ieee80211_if_add(dev, param->u.if_info.name, NULL,
+				       IEEE80211_IF_TYPE_VLAN);
 		if (res)
 			return res;
-		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_VLAN);
 #if 0
 		res = ieee80211_if_update_vlan(new_dev, vlan->id);
 		if (res)
@@ -1033,21 +1040,19 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 		if (left < sizeof(struct hostapd_if_bss))
 			return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
+		res = ieee80211_if_add(dev, param->u.if_info.name, &new_dev,
+				       IEEE80211_IF_TYPE_AP);
 		if (res)
 			return res;
-		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_AP);
 		memcpy(new_dev->dev_addr, bss->bssid, ETH_ALEN);
 		return 0;
 	case HOSTAP_IF_STA:
 		if (left < sizeof(struct hostapd_if_sta))
 			return -EPROTO;
 
-		res = ieee80211_if_add(dev, param->u.if_info.name, 0, &new_dev);
-		if (res)
-			return res;
-		ieee80211_if_set_type(new_dev, IEEE80211_IF_TYPE_STA);
-		return 0;
+		res = ieee80211_if_add(dev, param->u.if_info.name, NULL,
+				       IEEE80211_IF_TYPE_STA);
+		return res;
 	default:
 		return -EINVAL;
 	}
@@ -1097,6 +1102,7 @@ static int ieee80211_ioctl_update_if(struct net_device *dev,
 		if (left < sizeof(struct ieee80211_if_wds))
 			return -EPROTO;
 
+		read_lock(&local->sub_if_lock);
 		list_for_each_entry(sdata, &local->sub_if_list, list) {
 			if (strcmp(param->u.if_info.name,
 				   sdata->dev->name) == 0) {
@@ -1104,6 +1110,7 @@ static int ieee80211_ioctl_update_if(struct net_device *dev,
 				break;
 			}
 		}
+		read_unlock(&local->sub_if_lock);
 
 		if (!wds_dev || sdata->type != IEEE80211_IF_TYPE_WDS)
 			return -ENODEV;
@@ -1112,14 +1119,6 @@ static int ieee80211_ioctl_update_if(struct net_device *dev,
 	} else {
 		return -EOPNOTSUPP;
 	}
-}
-
-
-static int ieee80211_ioctl_flush_ifs(struct net_device *dev,
-				     struct prism2_hostapd_param *param)
-{
-	ieee80211_if_flush(dev);
-	return 0;
 }
 
 
@@ -1511,9 +1510,6 @@ static int ieee80211_ioctl_priv_hostapd(struct net_device *dev,
 		break;
 	case PRISM2_HOSTAPD_MLME:
 		ret = ieee80211_ioctl_mlme(dev, param);
-		break;
-	case PRISM2_HOSTAPD_FLUSH_IFS:
-		ret = ieee80211_ioctl_flush_ifs(dev, param);
 		break;
 	case PRISM2_HOSTAPD_SET_RADAR_PARAMS:
 		ret = ieee80211_ioctl_set_radar_params(dev, param);
@@ -2239,6 +2235,7 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 	struct sta_info *sta;
 
 	memset(addr, 0xff, ETH_ALEN);
+	read_lock(&local->sub_if_lock);
 	list_for_each_entry(sdata, &local->sub_if_list, list) {
 		for (i = 0; i < NUM_DEFAULT_KEYS; i++) {
 			keyconf = NULL;
@@ -2256,6 +2253,7 @@ static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 		}
 		sdata->default_key = NULL;
 	}
+	read_unlock(&local->sub_if_lock);
 
 	spin_lock_bh(&local->sta_lock);
 	list_for_each_entry(sta, &local->sta_list, list) {
@@ -2388,6 +2386,7 @@ static int ieee80211_ioctl_default_wep_only(struct ieee80211_local *local,
 	struct ieee80211_sub_if_data *sdata;
 
 	local->default_wep_only = value;
+	read_lock(&local->sub_if_lock);
 	list_for_each_entry(sdata, &local->sub_if_list, list)
 		for (i = 0; i < NUM_DEFAULT_KEYS; i++)
 			if (value)
@@ -2396,6 +2395,7 @@ static int ieee80211_ioctl_default_wep_only(struct ieee80211_local *local,
 			else
 				ieee80211_key_disable_hwaccel(local,
 							      sdata->keys[i]);
+	read_unlock(&local->sub_if_lock);
 
 	return 0;
 }
@@ -2406,7 +2406,7 @@ void ieee80211_update_default_wep_only(struct ieee80211_local *local)
 	int i = 0;
 	struct ieee80211_sub_if_data *sdata;
 
-	spin_lock_bh(&local->sub_if_lock);
+	read_lock(&local->sub_if_lock);
 	list_for_each_entry(sdata, &local->sub_if_list, list) {
 
 		if (sdata->dev == local->mdev)
@@ -2415,19 +2415,19 @@ void ieee80211_update_default_wep_only(struct ieee80211_local *local)
 		/* If there is an AP interface then depend on userspace to
 		   set default_wep_only correctly. */
 		if (sdata->type == IEEE80211_IF_TYPE_AP) {
-			spin_unlock_bh(&local->sub_if_lock);
+			read_unlock(&local->sub_if_lock);
 			return;
 		}
 
 		i++;
 	}
 
+	read_unlock(&local->sub_if_lock);
+
 	if (i <= 1)
 		ieee80211_ioctl_default_wep_only(local, 1);
 	else
 		ieee80211_ioctl_default_wep_only(local, 0);
-
-	spin_unlock_bh(&local->sub_if_lock);
 }
 
 
