@@ -239,7 +239,7 @@ int wiphy_register(struct wiphy *wiphy)
 				   ieee80211_debugfs_dir);
 
 	res = 0;
- out_unlock:
+out_unlock:
 	mutex_unlock(&cfg80211_drv_mutex);
 	return res;
 }
@@ -307,7 +307,8 @@ static int cfg80211_netdev_notifier_call(struct notifier_block * nb,
 		list_add(&dev->ieee80211_ptr->list, &rdev->netdev_list);
 		if (sysfs_create_link(&dev->dev.kobj, &rdev->wiphy.dev.kobj,
 				      "phy80211")) {
-			printk(KERN_ERR "wireless: failed to add phy80211 symlink to netdev!\n");
+			printk(KERN_ERR "wireless: failed to add phy80211 "
+				"symlink to netdev!\n");
 		}
 		dev->ieee80211_ptr->netdev = dev;
 		mutex_unlock(&rdev->devlist_mtx);
@@ -347,11 +348,11 @@ static int cfg80211_init(void)
 
 	return 0;
 
- out_fail_nl80211:
+out_fail_nl80211:
 	unregister_netdevice_notifier(&cfg80211_netdev_notifier);
- out_fail_notifier:
+out_fail_notifier:
 	wiphy_sysfs_exit();
- out_fail_sysfs:
+out_fail_sysfs:
 	return err;
 }
 module_init(cfg80211_init);

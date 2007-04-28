@@ -21,7 +21,7 @@ config WIRELESS_EXT
 	  This option enables the legacy wireless extensions
 	  (wireless network interface configuration via ioctls.)
 
-	  Wireless extensions are being replaced by cfg80211 and
+	  Wireless extensions will be replaced by cfg80211 and
 	  will be required only by legacy drivers that implement
 	  wireless extension handlers. This option does not
 	  affect the wireless-extension backward compatibility

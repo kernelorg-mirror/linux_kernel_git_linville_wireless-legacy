@@ -1480,8 +1480,8 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 		goto fail;
 	}
 
-	nh_pos = skb->nh.raw - skb->data;
-	h_pos = skb->h.raw - skb->data;
+	nh_pos = skb_network_header(skb) - skb->data;
+	h_pos = skb_transport_header(skb) - skb->data;
 
 	/* convert Ethernet header to proper 802.11 header (based on
 	 * operation mode) */
@@ -1618,9 +1618,9 @@ static int ieee80211_subif_start_xmit(struct sk_buff *skb,
 	/* Update skb pointers to various headers since this modified frame
 	 * is going to go through Linux networking code that may potentially
 	 * need things like pointer to IP header. */
-	skb->mac.raw = skb->data;
-	skb->nh.raw = skb->data + nh_pos;
-	skb->h.raw = skb->data + h_pos;
+	skb_set_mac_header(skb, 0);
+	skb_set_network_header(skb, nh_pos);
+	skb_set_transport_header(skb, h_pos);
 
 	dev->trans_start = jiffies;
 	dev_queue_xmit(skb);
@@ -2465,7 +2465,7 @@ static int ieee80211_stop(struct net_device *dev)
 
 static int header_parse_80211(struct sk_buff *skb, unsigned char *haddr)
 {
-	memcpy(haddr, skb->mac.raw + 10, ETH_ALEN); /* addr2 */
+	memcpy(haddr, skb_mac_header(skb) + 10, ETH_ALEN); /* addr2 */
 	return ETH_ALEN;
 }
 
@@ -2545,7 +2545,7 @@ ieee80211_rx_h_data_agg(struct ieee80211_txrx_data *rx)
 			return TXRX_DROP;
 
 		memcpy(skb_put(frame, subframe_len), (u8*)eth, subframe_len);
-		frame->mac.raw = frame->data;
+		skb_set_mac_header(frame, 0);
 		skb2 = NULL;
 
 		sdata->stats.rx_packets++;
@@ -2594,7 +2594,8 @@ ieee80211_rx_h_data_agg(struct ieee80211_txrx_data *rx)
 		if (skb2) {
 			/* send to wireless media */
 			skb2->protocol = __constant_htons(ETH_P_802_3);
-			skb2->mac.raw = skb2->nh.raw = skb2->data;
+			skb_set_network_header(skb2, 0);
+			skb_set_mac_header(skb2, 0);
 			skb2->priority = skb->priority;
 			skb2->dev = dev;
 			dev_queue_xmit(skb2);
@@ -2774,7 +2775,8 @@ ieee80211_rx_h_data(struct ieee80211_txrx_data *rx)
 	if (skb2) {
 		/* send to wireless media */
 		skb2->protocol = __constant_htons(ETH_P_802_3);
-		skb2->mac.raw = skb2->nh.raw = skb2->data;
+		skb_set_network_header(skb2, 0);
+		skb_set_mac_header(skb2, 0);
 		dev_queue_xmit(skb2);
 	}
 
@@ -2902,7 +2904,7 @@ ieee80211_rx_mgmt(struct ieee80211_local *local, struct sk_buff *skb,
 	sdata->stats.rx_packets++;
 	sdata->stats.rx_bytes += skb->len;
 
-	skb->mac.raw = skb->data;
+	skb_set_mac_header(skb, 0);
 	skb->ip_summed = CHECKSUM_UNNECESSARY;
 	skb->pkt_type = PACKET_OTHERHOST;
 	skb->protocol = htons(ETH_P_802_2);
@@ -2938,7 +2940,7 @@ ieee80211_rx_monitor(struct net_device *dev, struct sk_buff *skb,
 	sdata->stats.rx_packets++;
 	sdata->stats.rx_bytes += skb->len;
 
-	skb->mac.raw = skb->data;
+	skb_set_mac_header(skb, 0);
 	skb->ip_summed = CHECKSUM_UNNECESSARY;
 	skb->pkt_type = PACKET_OTHERHOST;
 	skb->protocol = htons(ETH_P_802_2);
