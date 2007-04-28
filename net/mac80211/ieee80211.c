@@ -2273,6 +2273,12 @@ static int ieee80211_master_open(struct net_device *dev)
 	struct ieee80211_sub_if_data *sdata;
 	int res = -EOPNOTSUPP;
 
+	if (!ieee80211_qdisc_installed(dev)) {
+		printk(KERN_ERR "%s: ieee80211 qdisc not installed\n",
+		       dev->name);
+		return res;
+	}
+
 	read_lock(&local->sub_if_lock);
 	list_for_each_entry(sdata, &local->sub_if_list, list) {
 		if (sdata->dev != dev && netif_running(sdata->dev)) {
