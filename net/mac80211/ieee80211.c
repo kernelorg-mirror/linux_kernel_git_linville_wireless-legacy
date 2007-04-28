@@ -2296,13 +2296,11 @@ static int ieee80211_master_stop(struct net_device *dev)
 	struct ieee80211_sub_if_data *sdata;
 
 	read_lock(&local->sub_if_lock);
-	list_for_each_entry(sdata, &local->sub_if_list, list) {
-		if (sdata->dev != dev && netif_running(sdata->dev)) {
-			read_unlock(&local->sub_if_lock);
-			return -EOPNOTSUPP;
-		}
-	}
+	list_for_each_entry(sdata, &local->sub_if_list, list)
+		if (sdata->dev != dev && netif_running(sdata->dev))
+			dev_close(sdata->dev);
 	read_unlock(&local->sub_if_lock);
+
 	return 0;
 }
 
@@ -2478,7 +2476,8 @@ static int ieee80211_stop(struct net_device *dev)
 	local->open_count--;
 	if (local->open_count == 0) {
 		ieee80211_stop_scan(local);
-		dev_close(local->mdev);
+		if (netif_running(local->mdev))
+			dev_close(local->mdev);
 		if (local->apdev)
 			dev_close(local->apdev);
 		if (local->ops->stop)
