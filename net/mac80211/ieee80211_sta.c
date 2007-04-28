@@ -2260,7 +2260,7 @@ static int ieee80211_sta_config_auth(struct net_device *dev,
 		    !ieee80211_sta_match_ssid(ifsta, bss->ssid, bss->ssid_len))
 			continue;
 
-		if (top_rssi < bss->rssi) {
+		if (!selected || top_rssi < bss->rssi) {
 			selected = bss;
 			top_rssi = bss->rssi;
 		}
