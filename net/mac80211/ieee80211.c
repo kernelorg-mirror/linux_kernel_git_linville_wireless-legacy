@@ -4973,7 +4973,8 @@ int ieee80211_register_hwmode(struct ieee80211_hw *hw,
 		local->hw.conf.chan = local->oper_channel;
 	}
 
-	ieee80211_init_client(local->mdev);
+	if (!(hw->flags & IEEE80211_HW_DEFAULT_REG_DOMAIN_CONFIGURED))
+		ieee80211_init_client(local->mdev);
 
 	return 0;
 }
