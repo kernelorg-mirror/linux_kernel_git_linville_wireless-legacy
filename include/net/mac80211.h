@@ -687,12 +687,6 @@ struct ieee80211_ops {
 	int (*get_stats)(struct ieee80211_hw *hw,
 			 struct ieee80211_low_level_stats *stats);
 
-	/* Enable/disable test modes; mode = IEEE80211_TEST_* */
-	int (*test_mode)(struct ieee80211_hw *hw, int mode);
-
-	/* Configuration of test parameters */
-	int (*test_param)(struct ieee80211_hw *hw, int param, int value);
-
 	/* For devices that generate their own beacons and probe response
 	 * or association responses this updates the state of privacy_invoked
 	 * returns 0 for success or an error number */
@@ -1055,28 +1049,6 @@ void ieee80211_scan_completed(struct ieee80211_hw *hw);
  * Additionally the radar type also could be sent */
 int  ieee80211_radar_status(struct ieee80211_hw *hw, int channel,
 			    int radar, int radar_type);
-
-/* Test modes */
-enum {
-	IEEE80211_TEST_DISABLE = 0 /* terminate testing */,
-	IEEE80211_TEST_UNMASK_CHANNELS = 1 /* allow all channels to be used */,
-	IEEE80211_TEST_CONTINUOUS_TX = 2,
-};
-
-/* Test parameters */
-enum {
-	/* TX power in hardware specific raw value */
-	IEEE80211_TEST_PARAM_TX_POWER_RAW = 0,
-	/* TX rate in hardware specific raw value */
-	IEEE80211_TEST_PARAM_TX_RATE_RAW = 1,
-	/* Continuous TX pattern (32-bit) */
-	IEEE80211_TEST_PARAM_TX_PATTERN = 2,
-	/* TX power in 0.1 dBm, 100 = 10 dBm */
-	IEEE80211_TEST_PARAM_TX_POWER = 3,
-	/* TX rate in 100 kbps, 540 = 54 Mbps */
-	IEEE80211_TEST_PARAM_TX_RATE = 4,
-	IEEE80211_TEST_PARAM_TX_ANT_SEL_RAW = 5,
-};
 
 /* return a pointer to the source address (SA) */
 static inline u8 *ieee80211_get_SA(struct ieee80211_hdr *hdr)

@@ -2189,38 +2189,6 @@ static int ieee80211_ioctl_giwretry(struct net_device *dev,
 	return 0;
 }
 
-
-static void ieee80211_ioctl_unmask_channels(struct ieee80211_local *local)
-{
-	struct ieee80211_hw_mode *mode;
-	int c;
-
-	list_for_each_entry(mode, &local->modes_list, list) {
-		for (c = 0; c < mode->num_channels; c++) {
-			struct ieee80211_channel *chan = &mode->channels[c];
-			chan->flag |= IEEE80211_CHAN_W_SCAN;
-		}
-	}
-}
-
-
-static int ieee80211_ioctl_test_mode(struct net_device *dev, int mode)
-{
-	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
-	int ret = -EOPNOTSUPP;
-
-	if (mode == IEEE80211_TEST_UNMASK_CHANNELS) {
-		ieee80211_ioctl_unmask_channels(local);
-		ret = 0;
-	}
-
-	if (local->ops->test_mode)
-		ret = local->ops->test_mode(local_to_hw(local), mode);
-
-	return ret;
-}
-
-
 static int ieee80211_ioctl_clear_keys(struct net_device *dev)
 {
 	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
@@ -2535,10 +2503,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		if (local->ops->set_privacy_invoked)
 			ret = local->ops->set_privacy_invoked(
 					local_to_hw(local), value);
-		break;
-
-	case PRISM2_PARAM_TEST_MODE:
-		ret = ieee80211_ioctl_test_mode(dev, value);
 		break;
 
 	case PRISM2_PARAM_NEXT_MODE:
@@ -2871,27 +2835,6 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 	return ret;
 }
 
-
-static int ieee80211_ioctl_test_param(struct net_device *dev,
-				      struct iw_request_info *info,
-				      void *wrqu, char *extra)
-{
-	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
-	int *i = (int *) extra;
-	int param = *i;
-	int value = *(i + 1);
-
-	if (!capable(CAP_NET_ADMIN))
-		return -EPERM;
-
-	if (local->ops->test_param)
-		return local->ops->test_param(local_to_hw(local),
-					     param, value);
-
-	return -EOPNOTSUPP;
-}
-
-
 static int ieee80211_ioctl_siwmlme(struct net_device *dev,
 				   struct iw_request_info *info,
 				   struct iw_point *data, char *extra)
@@ -3177,8 +3120,6 @@ static const struct iw_priv_args ieee80211_ioctl_priv[] = {
 	{ PRISM2_IOCTL_GET_PRISM2_PARAM,
 	  IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1,
 	  IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1, "get_param" },
-	{ PRISM2_IOCTL_TEST_PARAM,
-	  IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 2, 0, "test_param" },
 };
 
 
@@ -3190,10 +3131,6 @@ int ieee80211_ioctl(struct net_device *dev, struct ifreq *rq, int cmd)
 	switch (cmd) {
 		/* Private ioctls (iwpriv) that have not yet been converted
 		 * into new wireless extensions API */
-	case PRISM2_IOCTL_TEST_PARAM:
-		ret = ieee80211_ioctl_test_param(dev, NULL, &wrq->u,
-						 (char *) &wrq->u);
-		break;
 	case PRISM2_IOCTL_HOSTAPD:
 		if (!capable(CAP_NET_ADMIN)) ret = -EPERM;
 		else ret = ieee80211_ioctl_priv_hostapd(dev, &wrq->u.data);
