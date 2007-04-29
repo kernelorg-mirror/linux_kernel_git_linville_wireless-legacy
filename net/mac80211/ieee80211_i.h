@@ -178,33 +178,6 @@ struct ieee80211_tx_stored_packet {
 	unsigned int last_frag_rate_ctrl_probe:1;
 };
 
-struct ieee80211_passive_scan {
-	unsigned int in_scan:1; /* this must be cleared before calling
-				 * netif_oper(WAKEUP) */
-	unsigned int our_mode_only:1; /* only scan our physical mode a/b/g/etc
-				       */
-	int interval; /* time in seconds between scans */
-	int time; /* time in microseconds to scan for */
-	int channel; /* channel to be scanned */
-	int tries;
-
-	struct ieee80211_hw_mode *mode;
-	int chan_idx;
-
-	int freq;
-	int rx_packets;
-	int rx_beacon;
-	int txrx_count;
-
-	struct timer_list timer;
-
-	struct sk_buff *skb; /* skb to transmit before changing channels,
-			      * maybe null for none */
-	struct ieee80211_tx_control tx_control;
-
-	unsigned int num_scans;
-};
-
 typedef ieee80211_txrx_result (*ieee80211_tx_handler)
 (struct ieee80211_txrx_data *tx);
 
@@ -488,9 +461,6 @@ struct ieee80211_local {
 	int bridge_packets; /* bridge packets between associated stations and
 			     * deliver multicast frames both back to wireless
 			     * media and to the local net stack */
-
-	struct ieee80211_passive_scan scan;
-
 
 	ieee80211_rx_handler *rx_pre_handlers;
 	ieee80211_rx_handler *rx_handlers;
@@ -779,11 +749,6 @@ int ieee80211_set_hw_encryption(struct net_device *dev,
 				struct sta_info *sta, u8 addr[ETH_ALEN],
 				struct ieee80211_key *key);
 void ieee80211_update_default_wep_only(struct ieee80211_local *local);
-
-/* ieee80211_scan.c */
-void ieee80211_init_scan(struct ieee80211_local *local);
-void ieee80211_stop_scan(struct ieee80211_local *local);
-
 
 
 /* Least common multiple of the used rates (in 100 kbps). This is used to

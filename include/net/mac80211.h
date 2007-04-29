@@ -420,37 +420,6 @@ struct ieee80211_key_conf {
 	u8 key[0];
 };
 
-#define IEEE80211_SCAN_START 1
-#define IEEE80211_SCAN_END   2
-
-struct ieee80211_scan_conf {
-	int scan_channel;     /* IEEE 802.11 channel number to do passive scan
-			       * on */
-	int scan_freq;	/* new freq in MHz to switch to for passive scan
-			       */
-	int scan_channel_val; /* hw specific value for the channel */
-	int scan_phymode;     /* MODE_IEEE80211A, .. */
-	unsigned char scan_power_level;
-	unsigned char scan_antenna_max;
-
-
-	int running_channel; /* IEEE 802.11 channel number we operate on
-			      * normally */
-	int running_freq;    /* freq in MHz we're operating on normally */
-	int running_channel_val; /* hw specific value for the channel */
-	int running_phymode;
-	unsigned char running_power_level;
-	unsigned char running_antenna_max;
-
-	int scan_time;       /* time a scan will take in us */
-	int tries;
-
-	struct sk_buff *skb; /* skb to transmit before changing channels, maybe
-			      * NULL for none */
-	struct ieee80211_tx_control *tx_control;
-
-};
-
 #define IEEE80211_SEQ_COUNTER_RX	0
 #define IEEE80211_SEQ_COUNTER_TX	1
 
@@ -677,13 +646,6 @@ struct ieee80211_ops {
 	 * not require event notification about port state changes. */
 	int (*set_port_auth)(struct ieee80211_hw *hw, u8 *addr,
 			     int authorized);
-
-	/* Ask the hardware to do a passive scan on a new channel. The hardware
-	 * will do what ever is required to nicely leave the current channel
-	 * including transmit any CTS packets, etc.
-	 * Must be atomic. */
-	int (*passive_scan)(struct ieee80211_hw *hw, int state,
-			    struct ieee80211_scan_conf *conf);
 
 	/* Ask the hardware to service the scan request, no need to start
 	 * the scan state machine in stack. */

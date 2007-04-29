@@ -899,7 +899,6 @@ ieee80211_tx_h_misc(struct ieee80211_txrx_data *tx)
 			}
 		}
 	}
-	tx->local->scan.txrx_count++;
 
 	return TXRX_CONTINUE;
 }
@@ -2449,7 +2448,6 @@ static int ieee80211_open(struct net_device *dev)
 							    &conf);
 			return res;
 		}
-		ieee80211_init_scan(local);
 	}
 	local->open_count++;
 
@@ -2497,7 +2495,6 @@ static int ieee80211_stop(struct net_device *dev)
 
 	local->open_count--;
 	if (local->open_count == 0) {
-		ieee80211_stop_scan(local);
 		if (netif_running(local->mdev))
 			dev_close(local->mdev);
 		if (local->apdev)
@@ -3773,40 +3770,6 @@ ieee80211_rx_h_passive_scan(struct ieee80211_txrx_data *rx)
 		return TXRX_QUEUED;
 	}
 
-	if ((rx->fc & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_DATA)
-		local->scan.txrx_count++;
-	if (unlikely(local->scan.in_scan != 0 &&
-		     rx->u.rx.status->freq == local->scan.freq)) {
-		struct ieee80211_hdr *hdr;
-		u16 fc;
-
-		local->scan.rx_packets++;
-
-		hdr = (struct ieee80211_hdr *) skb->data;
-		fc = le16_to_cpu(hdr->frame_control);
-
-		if ((fc & IEEE80211_FCTL_FTYPE) == IEEE80211_FTYPE_MGMT &&
-		    (fc & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_BEACON &&
-		    rx->dev == local->mdev) {
-			local->scan.rx_beacon++;
-			/* Need to trim FCS here because it is normally
-			 * removed only after this passive scan handler. */
-			if ((rx->local->hw.flags & IEEE80211_HW_RX_INCLUDES_FCS) &&
-			    rx->skb->len > FCS_LEN)
-				skb_trim(rx->skb, rx->skb->len - FCS_LEN);
-
-			if (!rx->local->apdev)
-				return TXRX_DROP;
-			ieee80211_rx_mgmt(rx->local, rx->skb,
-					  rx->u.rx.status,
-					  ieee80211_msg_passive_scan);
-			return TXRX_QUEUED;
-		} else {
-			I802_DEBUG_INC(local->rx_handlers_drop_passive_scan);
-			return TXRX_DROP;
-		}
-	}
-
 	if (unlikely(rx->u.rx.in_scan)) {
 		/* scanning finished during invoking of handlers */
 		I802_DEBUG_INC(local->rx_handlers_drop_passive_scan);
@@ -3996,7 +3959,7 @@ void __ieee80211_rx(struct ieee80211_hw *hw, struct sk_buff *skb,
 		goto end;
 	}
 
-	if (unlikely(local->sta_scanning || local->scan.in_scan))
+	if (unlikely(local->sta_scanning))
 		rx.u.rx.in_scan = 1;
 
 	if (__ieee80211_invoke_rx_handlers(local, local->rx_pre_handlers, &rx,
@@ -4805,10 +4768,7 @@ struct ieee80211_hw *ieee80211_alloc_hw(size_t priv_data_len,
 	local->rate_ctrl_num_up = RATE_CONTROL_NUM_UP;
 	local->rate_ctrl_num_down = RATE_CONTROL_NUM_DOWN;
 
-	local->scan.in_scan = 0;
 	local->enabled_modes = (unsigned int) -1;
-
-	init_timer(&local->scan.timer); /* clear it out */
 
 	INIT_LIST_HEAD(&local->modes_list);
 
@@ -5064,13 +5024,9 @@ int ieee80211_netif_oper(struct ieee80211_hw *hw, Netif_Oper op)
 	case NETIF_STOP:
 		break;
 	case NETIF_WAKE:
-		if (local->scan.in_scan == 0) {
-			netif_wake_queue(dev);
-#if 1
-			if (/* FIX: 802.11 qdisc in use */ 1)
-				__netif_schedule(dev);
-#endif
-		}
+		netif_wake_queue(dev);
+		if (/* FIX: 802.11 qdisc in use */ 1)
+			__netif_schedule(dev);
 		break;
 	case NETIF_IS_STOPPED:
 		if (netif_queue_stopped(dev))

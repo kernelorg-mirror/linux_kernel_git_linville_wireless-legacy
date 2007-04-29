@@ -165,47 +165,6 @@ static int ieee80211_ioctl_get_hw_features(struct net_device *dev,
 	return 0;
 }
 
-
-static int ieee80211_ioctl_scan(struct net_device *dev,
-				struct prism2_hostapd_param *param)
-{
-	struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
-
-	if (!local->ops->passive_scan)
-		return -EOPNOTSUPP;
-
-	if ((param->u.scan.now == 1) && (local->scan.in_scan == 1))
-		return -EBUSY;
-
-	if (param->u.scan.our_mode_only >= 0)
-		local->scan.our_mode_only = param->u.scan.our_mode_only;
-	if (param->u.scan.interval >= 0)
-		local->scan.interval = param->u.scan.interval;
-	if (param->u.scan.listen >= 0)
-		local->scan.time = param->u.scan.listen;
-		if (param->u.scan.channel > 0)
-			local->scan.channel = param->u.scan.channel;
-	if (param->u.scan.now == 1) {
-		local->scan.in_scan = 0;
-		mod_timer(&local->scan.timer, jiffies);
-	}
-
-	param->u.scan.our_mode_only = local->scan.our_mode_only;
-	param->u.scan.interval = local->scan.interval;
-	param->u.scan.listen = local->scan.time;
-	if (local->scan.in_scan == 1)
-		param->u.scan.last_rx = -1;
-	else {
-		param->u.scan.last_rx = local->scan.rx_packets;
-		local->scan.rx_packets = -1;
-	}
-	param->u.scan.channel =
-		local->scan.mode->channels[local->scan.chan_idx].chan;
-
-	return 0;
-}
-
-
 static int ieee80211_ioctl_flush(struct net_device *dev,
 				 struct prism2_hostapd_param *param)
 {
@@ -1448,9 +1407,6 @@ static int ieee80211_ioctl_priv_hostapd(struct net_device *dev,
 		break;
 	case PRISM2_HOSTAPD_GET_HW_FEATURES:
 		ret = ieee80211_ioctl_get_hw_features(dev, param, p->length);
-		break;
-	case PRISM2_HOSTAPD_SCAN:
-		ret = ieee80211_ioctl_scan(dev, param);
 		break;
 #ifdef CONFIG_HOSTAPD_WPA_TESTING
 	case PRISM2_HOSTAPD_WPA_TRIGGER:
