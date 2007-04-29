@@ -1200,14 +1200,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	switch (param) {
-	case PRISM2_PARAM_AP_AUTH_ALGS:
-		if (sdata->type == IEEE80211_IF_TYPE_STA ||
-		    sdata->type == IEEE80211_IF_TYPE_IBSS) {
-			sdata->u.sta.auth_algs = value;
-		} else
-			ret = -EOPNOTSUPP;
-		break;
-
 	case PRISM2_PARAM_IEEE_802_1X:
 		if (local->ops->set_ieee8021x)
 			ret = local->ops->set_ieee8021x(local_to_hw(local),
@@ -1261,12 +1253,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 			ret = -EINVAL;
 		break;
 
-	case PRISM2_PARAM_PRIVACY_INVOKED:
-		if (local->ops->set_privacy_invoked)
-			ret = local->ops->set_privacy_invoked(
-					local_to_hw(local), value);
-		break;
-
 	case PRISM2_PARAM_NEXT_MODE:
 		local->next_mode = value;
 		break;
@@ -1316,15 +1302,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		local->key_tx_rx_threshold = value;
 		break;
 
-	case PRISM2_PARAM_KEY_INDEX:
-		if (value < 0 || value >= NUM_DEFAULT_KEYS)
-			ret = -EINVAL;
-		else if (!sdata->keys[value])
-			ret = -ENOENT;
-		else
-			sdata->default_key = sdata->keys[value];
-		break;
-
 	case PRISM2_PARAM_DEFAULT_WEP_ONLY:
 		ret = ieee80211_ioctl_default_wep_only(local, value);
 		break;
@@ -1343,13 +1320,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 			ret = -EINVAL;
 		else
 			sdata->u.sta.mixed_cell = !!value;
-		break;
-
-	case PRISM2_PARAM_KEY_MGMT:
-		if (sdata->type != IEEE80211_IF_TYPE_STA)
-			ret = -EINVAL;
-		else
-			sdata->u.sta.key_mgmt = value;
 		break;
 
 	case PRISM2_PARAM_HW_MODES:
@@ -1396,14 +1366,6 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	switch (*param) {
-	case PRISM2_PARAM_AP_AUTH_ALGS:
-		if (sdata->type == IEEE80211_IF_TYPE_STA ||
-		    sdata->type == IEEE80211_IF_TYPE_IBSS) {
-			*param = sdata->u.sta.auth_algs;
-		} else
-			ret = -EOPNOTSUPP;
-		break;
-
 	case PRISM2_PARAM_IEEE_802_1X:
 		*param = sdata->ieee802_1x;
 		break;
@@ -1463,21 +1425,6 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 		*param = local->key_tx_rx_threshold;
 		break;
 
-	case PRISM2_PARAM_KEY_INDEX:
-		if (!sdata->default_key)
-			ret = -ENOENT;
-		else if (sdata->default_key == sdata->keys[0])
-			*param = 0;
-		else if (sdata->default_key == sdata->keys[1])
-			*param = 1;
-		else if (sdata->default_key == sdata->keys[2])
-			*param = 2;
-		else if (sdata->default_key == sdata->keys[3])
-			*param = 3;
-		else
-			ret = -ENOENT;
-		break;
-
 	case PRISM2_PARAM_DEFAULT_WEP_ONLY:
 		*param = local->default_wep_only;
 		break;
@@ -1507,13 +1454,6 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 			ret = -EINVAL;
 		else
 			*param = !!sdata->u.sta.mixed_cell;
-		break;
-
-	case PRISM2_PARAM_KEY_MGMT:
-		if (sdata->type != IEEE80211_IF_TYPE_STA)
-			ret = -EINVAL;
-		else
-			*param = sdata->u.sta.key_mgmt;
 		break;
 	case PRISM2_PARAM_WMM_ENABLED:
 		if (sdata->type != IEEE80211_IF_TYPE_STA &&
