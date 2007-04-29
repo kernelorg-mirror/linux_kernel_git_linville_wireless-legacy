@@ -1,6 +1,7 @@
 /*
  * Low-level hardware driver -- IEEE 802.11 driver (80211.o) interface
  * Copyright 2002-2005, Devicescape Software, Inc.
+ * Copyright 2006-2007	Jiri Benc <jbenc@suse.cz>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
