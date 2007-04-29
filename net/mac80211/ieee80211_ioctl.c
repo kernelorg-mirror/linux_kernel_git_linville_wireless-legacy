@@ -1025,14 +1025,6 @@ static int ieee80211_ioctl_add_if(struct net_device *dev,
 
 		res = ieee80211_if_add(dev, param->u.if_info.name, NULL,
 				       IEEE80211_IF_TYPE_VLAN);
-		if (res)
-			return res;
-#if 0
-		res = ieee80211_if_update_vlan(new_dev, vlan->id);
-		if (res)
-			__ieee80211_if_del(wdev_priv(dev->ieee80211_ptr),
-					   IEEE80211_DEV_TO_SUB_IF(new_dev));
-#endif
 		return res;
 	case HOSTAP_IF_BSS:
 		bss = (struct hostapd_if_bss *) param->u.if_info.data;
