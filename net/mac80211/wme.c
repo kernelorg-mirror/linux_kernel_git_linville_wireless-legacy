@@ -228,6 +228,7 @@ static int wme_qdiscop_enqueue(struct sk_buff *skb, struct Qdisc* qd)
 
 	if (pkt_data->requeue) {
 		skb_queue_tail(&q->requeued[pkt_data->queue], skb);
+		qd->q.qlen++;
 		return 0;
 	}
 
@@ -321,8 +322,10 @@ static struct sk_buff *wme_qdiscop_dequeue(struct Qdisc* qd)
 
 		/* there is space - try and get a frame */
 		skb = skb_dequeue(&q->requeued[queue]);
-		if (skb)
+		if (skb) {
+			qd->q.qlen--;
 			return skb;
+		}
 
 		qdisc = q->queues[queue];
 		skb = qdisc->dequeue(qdisc);
@@ -359,13 +362,10 @@ static void wme_qdiscop_destroy(struct Qdisc* qd)
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct ieee80211_local *local = wdev_priv(qd->dev->ieee80211_ptr);
 	struct ieee80211_hw *hw = &local->hw;
-	struct tcf_proto *tp;
 	int queue;
 
-	while ((tp = q->filter_list) != NULL) {
-		q->filter_list = tp->next;
-		tp->ops->destroy(tp);
-	}
+	tcf_destroy_chain(q->filter_list);
+	q->filter_list = NULL;
 
 	for (queue=0; queue < hw->queues; queue++) {
 		skb_queue_purge(&q->requeued[queue]);
@@ -511,7 +511,6 @@ static unsigned long wme_classop_bind(struct Qdisc *qd, unsigned long parent,
 
 static void wme_classop_put(struct Qdisc *q, unsigned long cl)
 {
-	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 }
 
 
@@ -521,7 +520,6 @@ static int wme_classop_change(struct Qdisc *qd, u32 handle, u32 parent,
 	unsigned long cl = *arg;
 	struct ieee80211_local *local = wdev_priv(qd->dev->ieee80211_ptr);
 	struct ieee80211_hw *hw = &local->hw;
-	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 
 	if (cl - 1 > hw->queues)
 		return -ENOENT;
@@ -539,7 +537,6 @@ static int wme_classop_delete(struct Qdisc *qd, unsigned long cl)
 {
 	struct ieee80211_local *local = wdev_priv(qd->dev->ieee80211_ptr);
 	struct ieee80211_hw *hw = &local->hw;
-	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 
 	if (cl - 1 > hw->queues)
 		return -ENOENT;
@@ -553,7 +550,6 @@ static int wme_classop_dump_class(struct Qdisc *qd, unsigned long cl,
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
 	struct ieee80211_local *local = wdev_priv(qd->dev->ieee80211_ptr);
 	struct ieee80211_hw *hw = &local->hw;
-	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 
 	if (cl - 1 > hw->queues)
 		return -ENOENT;
@@ -569,7 +565,6 @@ static void wme_classop_walk(struct Qdisc *qd, struct qdisc_walker *arg)
 	struct ieee80211_local *local = wdev_priv(qd->dev->ieee80211_ptr);
 	struct ieee80211_hw *hw = &local->hw;
 	int queue;
-	/* printk(KERN_DEBUG "entering %s\n", __func__); */
 
 	if (arg->stop)
 		return;
@@ -594,7 +589,6 @@ static struct tcf_proto ** wme_classop_find_tcf(struct Qdisc *qd,
 						unsigned long cl)
 {
 	struct ieee80211_sched_data *q = qdisc_priv(qd);
-	/* printk("entering %s\n", __func__); */
 
 	if (cl)
 		return NULL;
@@ -663,6 +657,12 @@ void ieee80211_install_qdisc(struct net_device *dev)
 	list_add_tail(&qdisc->list, &dev->qdisc_list);
 	dev->qdisc_sleeping = qdisc;
 	qdisc_unlock_tree(dev);
+}
+
+
+int ieee80211_qdisc_installed(struct net_device *dev)
+{
+	return dev->qdisc_sleeping->ops == &wme_qdisc_ops;
 }
 
 
