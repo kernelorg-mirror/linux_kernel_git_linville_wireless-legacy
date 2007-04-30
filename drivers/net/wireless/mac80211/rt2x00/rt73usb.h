@@ -21,7 +21,7 @@
 /*
 	Module: rt73usb
 	Abstract: Data structures and registers for the rt73usb module.
-	Supported chipsets: RT2573.
+	Supported chipsets: rt2571W & rt2671.
  */
 
 #ifndef RT73USB_H
@@ -932,8 +932,6 @@ static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
 /*
  * Interrupt functions.
  */
-static void rt73usb_interrupt_beacondone(struct urb *urb);
 static void rt73usb_interrupt_rxdone(struct urb *urb);
-static void rt73usb_interrupt_txdone(struct urb *urb);
 
 #endif /* RT73USB_H */

@@ -38,7 +38,6 @@
 #include <linux/etherdevice.h>
 
 #include "rt2x00.h"
-#include "rt2x00lib.h"
 #include "rt2x00usb.h"
 #include "rt2500usb.h"
 
@@ -229,8 +228,6 @@ rf_write:
 }
 
 #ifdef CONFIG_RT2X00_DEBUGFS
-#include "rt2x00debug.h"
-
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u16)) )
 
 static void rt2500usb_read_csr(struct rt2x00_dev *rt2x00dev,
@@ -269,7 +266,7 @@ static void rt2500usb_write_bbp(struct rt2x00_dev *rt2x00dev,
 	rt2x00_bbp_write(rt2x00dev, word, *((u8*)data));
 }
 
-static struct rt2x00debug rt2500usb_rt2x00debug = {
+static const struct rt2x00debug rt2500usb_rt2x00debug = {
 	.owner 		= THIS_MODULE,
 	.mod_name	= DRV_NAME,
 	.mod_version	= DRV_VERSION,
@@ -292,22 +289,6 @@ static struct rt2x00debug rt2500usb_rt2x00debug = {
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
-
-static void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		&rt2500usb_rt2x00debug, rt2x00dev->hw->wiphy, rt2x00dev);
-	if (!rt2x00dev->debugfs_intf)
-		ERROR("Failed to register debug handler.\n");
-}
-
-static void rt2500usb_close_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
-}
-#else /* CONFIG_RT2X00_DEBUGFS */
-static inline void rt2500usb_open_debugfs(struct rt2x00_dev *rt2x00dev){}
-static inline void rt2500usb_close_debugfs(struct rt2x00_dev *rt2x00dev){}
 #endif /* CONFIG_RT2X00_DEBUGFS */
 
 /*
@@ -443,9 +424,10 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 }
 
 static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
-	int rf2, int channel, int freq, int txpower)
+	int value, int channel, int freq, int txpower)
 {
 	u32 rf1 = rt2x00dev->rf1;
+	u32 rf2 = value;
 	u32 rf3 = rt2x00dev->rf3;
 	u32 rf4 = rt2x00dev->rf4;
 
@@ -459,6 +441,9 @@ static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
 		txpower = rt2x00dev->tx_power;
 	else
 		txpower = TXPOWER_TO_DEV(txpower);
+
+	if (rt2x00_rf(&rt2x00dev->chip, RF2525))
+		rf2 |= 0x00080000;
 
 	if ((rt2x00_rf(&rt2x00dev->chip, RF2523) ||
 	     rt2x00_rf(&rt2x00dev->chip, RF2524) ||
@@ -914,98 +899,6 @@ static int rt2500usb_set_state(struct rt2x00_dev *rt2x00dev,
 /*
  * Initialization functions.
  */
-static int rt2500usb_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, const u16 max_entries,
-	const u16 data_size, const u16 desc_size)
-{
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-	unsigned int i;
-
-	ring->stats.limit = max_entries;
-	ring->data_size = data_size;
-	ring->desc_size = desc_size;
-
-	/*
-	 * Allocate all ring entries.
-	 */
-	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
-		GFP_KERNEL);
-	if (!ring->entry)
-		return -ENOMEM;
-
-	/*
-	 * Initialize all ring entries to contain valid
-	 * addresses.
-	 */
-	for (i = 0; i < ring->stats.limit; i++) {
-		ring->entry[i].flags = 0;
-		ring->entry[i].ring = ring;
-		ring->entry[i].priv = usb_alloc_urb(0, GFP_KERNEL);
-		if (!ring->entry[i].priv)
-			return -ENOMEM;
-
-		if (ring_type == RING_RX) {
-			ring->entry[i].skb = dev_alloc_skb(NET_IP_ALIGN +
-				ring->data_size + ring->desc_size);
-			if (!ring->entry[i].skb)
-				return -ENOMEM;
-
-			skb_reserve(ring->entry[i].skb, NET_IP_ALIGN);
-			skb_put(ring->entry[i].skb,
-				ring->data_size + ring->desc_size);
-		}
-	}
-
-	return 0;
-}
-
-static void rt2500usb_free_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
-{
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-	unsigned int i;
-
-	if (!ring->entry)
-		return;
-
-	for (i = 0; i < ring->stats.limit; i++) {
-		usb_kill_urb(ring->entry[i].priv);
-		usb_free_urb(ring->entry[i].priv);
-		if (ring_type == RING_RX)
-			kfree_skb(ring->entry[i].skb);
-	}
-
-	kfree(ring->entry);
-	ring->entry = NULL;
-}
-
-static int rt2500usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
-{
-	if (rt2500usb_alloc_dma_ring(rt2x00dev, RING_RX,
-		RX_ENTRIES, DATA_FRAME_SIZE, RXD_DESC_SIZE) ||
-	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_TX,
-		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
-	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_ATIM,
-		ATIM_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
-	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_PRIO,
-		TX_ENTRIES, DATA_FRAME_SIZE, TXD_DESC_SIZE) ||
-	    rt2500usb_alloc_dma_ring(rt2x00dev, RING_BEACON,
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE)) {
-		return -ENOMEM;
-	}
-
-	return 0;
-}
-
-static void rt2500usb_free_rings(struct rt2x00_dev *rt2x00dev)
-{
-	rt2500usb_free_ring(rt2x00dev, RING_RX);
-	rt2500usb_free_ring(rt2x00dev, RING_TX);
-	rt2500usb_free_ring(rt2x00dev, RING_ATIM);
-	rt2500usb_free_ring(rt2x00dev, RING_PRIO);
-	rt2500usb_free_ring(rt2x00dev, RING_BEACON);
-}
-
 static void rt2500usb_init_rxring(struct rt2x00_dev *rt2x00dev,
 	enum ring_index ring_type)
 {
@@ -1208,63 +1101,6 @@ continue_csr_init:
 }
 
 /*
- * Device initialization functions.
- */
-static int rt2500usb_initialize(struct rt2x00_dev *rt2x00dev)
-{
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		return 0;
-
-	/*
-	 * Allocate all data rings.
-	 */
-	if (rt2500usb_allocate_dma_rings(rt2x00dev)) {
-		ERROR("DMA allocation failed.\n");
-		goto exit_fail;
-	}
-
-	/*
-	 * Reset the channel_change_time value
-	 * to make sure it will be correctly initialized
-	 * after the radio has been enabled.
-	 */
-	rt2x00dev->hw->channel_change_time = 0;
-
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
-
-	return 0;
-
-exit_fail:
-	rt2500usb_free_rings(rt2x00dev);
-
-	return -EIO;
-}
-
-static void rt2500usb_uninitialize(struct rt2x00_dev *rt2x00dev)
-{
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		return;
-
-	/*
-	 * Cancel scanning.
-	 */
-	if (rt2x00dev->scan)
-		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_CANCELLED);
-
-	/*
-	 * Flush out all pending work.
-	 */
-	flush_workqueue(rt2x00dev->workqueue);
-
-	/*
-	 * Free DMA rings.
-	 */
-	rt2500usb_free_rings(rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_INITIALIZED);
-}
-
-/*
  * Radio control functions.
  */
 static void rt2500usb_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
@@ -1354,149 +1190,42 @@ static void rt2500usb_disable_radio(struct rt2x00_dev *rt2x00dev)
  * TX descriptor initialization
  */
 static void rt2500usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct data_desc *txd, struct ieee80211_hdr *ieee80211hdr,
+	struct data_entry *entry, struct data_desc *txd,
+	struct data_entry_desc *desc, struct ieee80211_hdr *ieee80211hdr,
 	unsigned int length, struct ieee80211_tx_control *control)
 {
-	struct data_ring *ring;
-	int tx_rate;
 	u32 word;
-	u32 duration;
-	u32 residual;
-	u16 length_high;
-	u16 length_low;
-	u16 frame_control;
-	u16 seq_ctrl;
-	char rts_frame;
-	char ofdm_rate;
-	char req_timestamp;
-	char more_frag;
-	char new_seq;
-	char ifs;
-	u8 signal;
-	u8 service;
-	u8 bitrate;
-
-	/*
-	 * We require the ring structure this packet is being send to.
-	 */
-	ring = rt2x00_get_ring(rt2x00dev, control->queue);
-	if (unlikely(!ring))
-		return;
-
-	/*
-	 * Read required fields from ieee80211 header.
-	 */
-	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
-	seq_ctrl = le16_to_cpu(ieee80211hdr->seq_ctrl);
-
-	/*
-	 * Check if this frame is a RTS frame.
-	 */
-	rts_frame = is_rts_frame(frame_control);
-
-	/*
-	 * Check which rate should be used for this frame.
-	 */
-	if (rts_frame && control->rts_cts_rate)
-		tx_rate = control->rts_cts_rate;
-	else
-		tx_rate = control->tx_rate;
-
-	/*
-	 * Are we working with OFDM rates.
-	 */
-	ofdm_rate = !!(DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) &
-		       DEV_OFDM_RATE);
-
-	/*
-	 * Check if more fragments will follow this frame.
-	 */
-	more_frag = !!(ieee80211_get_morefrag(ieee80211hdr));
-
-	/*
-	 * Check if this is the first frame in a new sequence.
-	 */
-	new_seq = !!((seq_ctrl & IEEE80211_SCTL_FRAG) == 0);
-
-	/*
-	 * Beacons and probe responses require the tsf timestamp
-	 * to be inserted into the frame.
-	 */
-	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
-			   is_probe_resp(frame_control));
-
-	/*
-	 * Determine with what IFS priority this frame should be send.
-	 * Set ifs to IFS_SIFS when the this is not the first fragment,
-	 * or this fragment came after RTS/CTS.
-	 */
-	if (((seq_ctrl & IEEE80211_SCTL_FRAG) > 0) || rts_frame)
-		ifs = IFS_SIFS;
-	else
-		ifs = IFS_BACKOFF;
-
-	/*
-	 * How the length should be processed depends
-	 * on if we are working with OFDM rates or not.
-	 */
-	if (ofdm_rate) {
-		residual = 0;
-		length_high = ((length + FCS_LEN) >> 6) & 0x3f;
-		length_low = ((length + FCS_LEN) & 0x3f);
-
-	} else {
-		bitrate = DEVICE_GET_RATE_FIELD(tx_rate, RATE);
-
-		/*
-		 * Convert length to microseconds.
-		 */
-		residual = get_duration_res(length + FCS_LEN, bitrate);
-		duration = get_duration(length + FCS_LEN, bitrate);
-
-		if (residual != 0)
-			duration++;
-
-		length_high = duration >> 8;
-		length_low = duration & 0xff;
-	}
-
-	/*
-	 * Create the signal and service values.
-	 */
-	signal = DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
-	if (DEVICE_GET_RATE_FIELD(tx_rate, PREAMBLE))
-		signal |= 0x08;
-
-	service = 0x04;
-	if (residual <= (8 % 11))
-		service |= 0x80;
 
 	/*
 	 * Start writing the descriptor words.
 	 */
 	rt2x00_desc_read(txd, 1, &word);
 	rt2x00_set_field32(&word, TXD_W1_IV_OFFSET, IEEE80211_HEADER);
-	rt2x00_set_field32(&word, TXD_W1_AIFS, ring->tx_params.aifs);
-	rt2x00_set_field32(&word, TXD_W1_CWMIN, ring->tx_params.cw_min);
-	rt2x00_set_field32(&word, TXD_W1_CWMAX, ring->tx_params.cw_max);
+	rt2x00_set_field32(&word, TXD_W1_AIFS, entry->ring->tx_params.aifs);
+	rt2x00_set_field32(&word, TXD_W1_CWMIN, entry->ring->tx_params.cw_min);
+	rt2x00_set_field32(&word, TXD_W1_CWMAX, entry->ring->tx_params.cw_max);
 	rt2x00_desc_write(txd, 1, word);
 
 	rt2x00_desc_read(txd, 2, &word);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_SIGNAL, signal);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_SERVICE, service);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_LOW, length_low);
-	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_HIGH, length_high);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SIGNAL, desc->signal);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_SERVICE, desc->service);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_LOW, desc->length_low);
+	rt2x00_set_field32(&word, TXD_W2_PLCP_LENGTH_HIGH, desc->length_high);
 	rt2x00_desc_write(txd, 2, word);
 
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_LIMIT, control->retry_limit);
-	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG, more_frag);
+	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
+		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!(control->flags & IEEE80211_TXCTL_NO_ACK));
-	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP, req_timestamp);
-	rt2x00_set_field32(&word, TXD_W0_OFDM, ofdm_rate);
-	rt2x00_set_field32(&word, TXD_W0_NEW_SEQ, new_seq);
-	rt2x00_set_field32(&word, TXD_W0_IFS, ifs);
+		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
+		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+	rt2x00_set_field32(&word, TXD_W0_OFDM,
+		!!(entry->reg & ENTRY_TXD_OFDM_RATE));
+	rt2x00_set_field32(&word, TXD_W0_NEW_SEQ,
+		!!(entry->reg & ENTRY_TXD_NEW_SEQ));
+	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_DATABYTE_COUNT, length);
 	rt2x00_set_field32(&word, TXD_W0_CIPHER, CIPHER_NONE);
 	rt2x00_desc_write(txd, 0, word);
@@ -1505,100 +1234,29 @@ static void rt2500usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 /*
  * TX data initialization
  */
-static int rt2500usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, struct sk_buff *skb,
-	struct ieee80211_tx_control *control)
+static void rt2500usb_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
 {
-	struct usb_device *usb_dev =
-		interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
-	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
-	struct data_entry *entry = rt2x00_get_data_entry(ring);
-	struct data_desc *txd;
-	u32 length = skb->len;
-	u16 fc;
+	u16 reg;
 
-	if (rt2x00_ring_full(ring)) {
-		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
-		return -EINVAL;
+	rt2x00_register_read(rt2x00dev, TXRX_CSR19, &reg);
+	if (!rt2x00_get_field16(reg, TXRX_CSR19_BEACON_GEN)) {
+		rt2x00_set_field16(&reg, TXRX_CSR19_BEACON_GEN, 1);
+		/*
+		 * Beacon generation will fail initially.
+		 * To prevent this we need to register the TXRX_CSR19
+		 * register several times.
+		 */
+		rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
+		rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
+		rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
+		rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
+		rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
 	}
-
-	if (GET_FLAG(entry, ENTRY_OWNER_NIC)) {
-		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
-			"Please file bug report to %s.\n",
-			control->queue, DRV_PROJECT);
-		ieee80211_stop_queue( rt2x00dev->hw, control->queue);
-		return -EINVAL;
-	}
-
-	skb_push(skb, rt2x00dev->hw->extra_tx_headroom);
-	txd = (struct data_desc*)skb->data;
-	rt2500usb_write_tx_desc(rt2x00dev, txd, ieee80211hdr, length, control);
-	memcpy(&entry->tx_status.control, control, sizeof(*control));
-	entry->skb = skb;
-
-	fc = le16_to_cpu(ieee80211hdr->frame_control);
-	if (is_cts_frame(fc) || is_rts_frame(fc))
-		SET_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
-	/*
-	 * Length passed to usb_fill_urb cannot be an odd number,
-	 * so add 1 byte to make it even.
-	 */
-	length += rt2x00dev->hw->extra_tx_headroom;
-	if (length % 2)
-		length++;
-
-	SET_FLAG(entry, ENTRY_OWNER_NIC);
-	usb_fill_bulk_urb(
-		entry->priv,
-		usb_dev,
-		usb_sndbulkpipe(usb_dev, 1),
-		skb->data,
-		length,
-		rt2500usb_interrupt_txdone,
-		entry);
-	usb_submit_urb(entry->priv, GFP_ATOMIC);
-
-	rt2x00_ring_index_inc(ring);
-
-	if (rt2x00_ring_full(ring))
-		ieee80211_stop_queue( rt2x00dev->hw, control->queue);
-
-	return 0;
 }
 
 /*
  * Interrupt functions.
  */
-static void rt2500usb_interrupt_beacondone(struct urb *urb)
-{
-	struct data_entry *entry = (struct data_entry*)urb->context;
-	struct data_ring *ring = entry->ring;
-
-	if (!GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO))
-		return;
-
-	/*
-	 * Check if this was the guardian beacon,
-	 * if that was the case we need to send the real beacon now.
-	 * Otherwise we should free the sk_buffer, the device
-	 * should be doing the rest of the work now.
-	 */
-	if (ring->index == 1) {
-		rt2x00_ring_index_done_inc(ring);
-		entry = rt2x00_get_data_entry(ring);
-		usb_submit_urb(entry->priv, GFP_ATOMIC);
-		rt2x00_ring_index_inc(ring);
-	} else if (ring->index_done == 1) {
-		entry = rt2x00_get_data_entry_done(ring);
-		if (entry->skb) {
-			dev_kfree_skb(entry->skb);
-			entry->skb = NULL;
-		}
-		rt2x00_ring_index_done_inc(ring);
-	}
-}
-
 static void rt2500usb_interrupt_rxdone(struct urb *urb)
 {
 	struct data_entry *entry = (struct data_entry*)urb->context;
@@ -1606,7 +1264,6 @@ static void rt2500usb_interrupt_rxdone(struct urb *urb)
 	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
 	struct data_desc *rxd = (struct data_desc*)
 		(entry->skb->data + urb->actual_length - ring->desc_size);
-	struct sk_buff *skb;
 	u32 word0;
 	u32 word1;
 	int signal;
@@ -1640,267 +1297,35 @@ static void rt2500usb_interrupt_rxdone(struct urb *urb)
 		goto skip_entry;
 
 	/*
-	 * Allocate a new sk_buffer to replace the sk_buffer
-	 * that has been filled in by the device.
+	 * Obtain the status about this packet.
 	 */
-	skb = dev_alloc_skb(NET_IP_ALIGN + ring->data_size + ring->desc_size);
-	if (!skb)
-		return;
-
-	skb_reserve(skb, NET_IP_ALIGN);
-	skb_put(skb, ring->data_size + ring->desc_size);
-
-	urb->transfer_buffer = skb->data;
-	urb->transfer_buffer_length = skb->len;
-
+	size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT) - FCS_LEN;
 	signal = rt2x00_get_field32(word1, RXD_W1_SIGNAL);
 	rssi = rt2x00_get_field32(word1, RXD_W1_RSSI);
 	ofdm = rt2x00_get_field32(word0, RXD_W0_OFDM);
-	rt2x00lib_update_rx_stats(rt2x00dev, signal, rssi, ofdm);
 
 	/*
-	 * Received USB packets have 4 bytes of extra data,
 	 * Trim the skb_buffer to only contain the valid
 	 * frame data (so ignore the device's descriptor).
 	 */
-	size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
-	size -= FCS_LEN;
 	skb_trim(entry->skb, size);
 
 	/*
-	 * Send frame to stack, and set the new sk_buffer
-	 * in its place to be able to receive new frames
-	 * in the new buffer.
+	 * Send the packet to upper layer, and update urb.
 	 */
-	ieee80211_rx_irqsafe(rt2x00dev->hw, entry->skb, &rt2x00dev->rx_status);
-	entry->skb = skb;
-
-	/*
-	 * Update link statistics
-	 */
-	rt2x00_update_link_rssi(&rt2x00dev->link, rt2x00dev->rx_status.ssi);
+	rt2x00lib_rxdone(entry, NULL, ring->data_size + ring->desc_size,
+		signal, rssi, ofdm);
+	urb->transfer_buffer = entry->skb->data;
+	urb->transfer_buffer_length = entry->skb->len;
 
 skip_entry:
-	if (!GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO))
-		return;
-
-	SET_FLAG(entry, ENTRY_OWNER_NIC);
-	usb_submit_urb(urb, GFP_ATOMIC);
-	rt2x00_ring_index_inc(ring);
-}
-
-static void rt2500usb_interrupt_txdone(struct urb *urb)
-{
-	struct data_entry *entry = (struct data_entry*)urb->context;
-	struct data_ring *ring = entry->ring;
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
-	struct data_desc *txd = (struct data_desc *)entry->skb->data;
-	u32 word;
-	int tx_status;
-	int ack;
-
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
-	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
-		return;
-
-	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
-
-	rt2x00_desc_read(txd, 0, &word);
-
-	ack = rt2x00_get_field32(word, TXD_W0_ACK);
-	tx_status = !urb->status ? TX_SUCCESS : TX_FAIL_RETRY;
-	rt2x00lib_update_tx_stats(entry, tx_status, ack, 0);
-
-	skb_pull(entry->skb, ring->desc_size);
-
-	/*
-	 * If this is not an RTS frame send the tx_status to mac80211,
-	 * that method also cleans up the skb structure. When this
-	 * is a RTS frame, that it is our job to clean this structure up.
-	 */
-	if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
-		ieee80211_tx_status_irqsafe(rt2x00dev->hw,
-			entry->skb, &entry->tx_status);
-	else
-		dev_kfree_skb(entry->skb);
-
-	entry->skb = NULL;
-
-	CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
-	rt2x00_ring_index_done_inc(entry->ring);
-
-	/*
-	 * Check if we are waiting on an empty queue
-	 * to start scanning.
-	 */
-	if (rt2x00dev->scan &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_TX]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_ATIM]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_PRIO]))
-		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_READY);
-
-	/*
-	 * If the data ring was full before the txdone handler
-	 * we must make sure the packet queue in the mac80211 stack
-	 * is reenabled when the txdone handler has finished.
-	 */
-	if (!rt2x00_ring_full(ring))
-		ieee80211_wake_queue(rt2x00dev->hw,
-			entry->tx_status.control.queue);
-}
-
-/*
- * IEEE80211 stack callback functions.
- */
-static int rt2500usb_get_stats(struct ieee80211_hw *hw,
-	struct ieee80211_low_level_stats *stats)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	u16 reg;
-
-	/*
-	 * Update FCS error count from register.
-	 * The dot11ACKFailureCount, dot11RTSFailureCount and
-	 * dot11RTSSuccessCount are updated in interrupt time.
-	 */
-	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
-	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
-		rt2x00_get_field16(reg, STA_CSR0_FCS_ERROR);
-
-	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
-
-	return 0;
-}
-
-static int rt2500usb_beacon_update(struct ieee80211_hw *hw,
-	struct sk_buff *skb, struct ieee80211_tx_control *control)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	struct usb_device *usb_dev =
-		interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
-	struct data_ring *ring = &rt2x00dev->ring[RING_BEACON];
-	struct data_entry *beacon;
-	struct data_entry *guardian;
-	int length;
-	u16 reg;
-
-	/*
-	 * Just in case the ieee80211 doesn't set this,
-	 * but we need this queue set for the descriptor
-	 * initialization.
-	 */
-	control->queue = IEEE80211_TX_QUEUE_BEACON;
-
-	/*
-	 * Obtain 2 entries, one for the guardian byte,
-	 * the second for the actual beacon.
-	 */
-	guardian = rt2x00_get_data_entry(ring);
-	rt2x00_ring_index_inc(ring);
-	beacon = rt2x00_get_data_entry(ring);
-
-	/*
-	 * First we create the beacon.
-	 */
-	skb_push(skb, ring->desc_size);
-	rt2500usb_write_tx_desc(rt2x00dev,
-		(struct data_desc*)skb->data,
-		(struct ieee80211_hdr*)(skb->data + ring->desc_size),
-		skb->len - ring->desc_size,
-		control);
-
-	/*
-	 * Length passed to usb_fill_urb cannot be an odd number,
-	 * so add 1 byte to make it even.
-	 */
-	length = skb->len;
-	if (length % 2)
-		length++;
-
-	usb_fill_bulk_urb(
-		beacon->priv,
-		usb_dev,
-		usb_sndbulkpipe(usb_dev, 1),
-		skb->data,
-		length,
-		rt2500usb_interrupt_beacondone,
-		beacon);
-
-	beacon->skb = skb;
-
-	/*
-	 * Second we need to create the guardian byte.
-	 * We only need a single byte, so lets recycle
-	 * the 'flags' field we are not using for beacons.
-	 */
-	guardian->reg = 0;
-	usb_fill_bulk_urb(
-		guardian->priv,
-		usb_dev,
-		usb_sndbulkpipe(usb_dev, 1),
-		&guardian->reg,
-		1,
-		rt2500usb_interrupt_beacondone,
-		guardian);
-
-	/*
-	 * Send out the guardian byte.
-	 */
-	usb_submit_urb(guardian->priv, GFP_ATOMIC);
-
-	/*
-	 * Enable beacon generation.
-	 */
-	rt2x00_register_read(rt2x00dev, TXRX_CSR19, &reg);
-	if (!rt2x00_get_field16(reg, TXRX_CSR19_BEACON_GEN)) {
-		rt2x00_set_field16(&reg, TXRX_CSR19_BEACON_GEN, 1);
-		/*
-		 * Beacon generation will fail initially.
-		 * To prevent this we need to register the TXRX_CSR19
-		 * register several times.
-		 */
-		rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
-		rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
-		rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
-		rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
-		rt2x00_register_write(rt2x00dev, TXRX_CSR19, reg);
+	if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+		SET_FLAG(entry, ENTRY_OWNER_NIC);
+		usb_submit_urb(urb, GFP_ATOMIC);
 	}
 
-	return 0;
+	rt2x00_ring_index_inc(ring);
 }
-
-static const struct ieee80211_ops rt2500usb_mac80211_ops = {
-	.tx			= rt2x00lib_tx,
-	.reset			= rt2x00lib_reset,
-	.add_interface		= rt2x00lib_add_interface,
-	.remove_interface	= rt2x00lib_remove_interface,
-	.config			= rt2x00lib_config,
-	.config_interface	= rt2x00lib_config_interface,
-	.set_multicast_list	= rt2x00lib_set_multicast_list,
-	.passive_scan		= rt2x00lib_passive_scan,
-	.get_stats		= rt2500usb_get_stats,
-	.conf_tx		= rt2x00lib_conf_tx,
-	.get_tx_stats		= rt2x00lib_get_tx_stats,
-	.beacon_update		= rt2500usb_beacon_update,
-};
-
-static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
-	.initialize		= rt2500usb_initialize,
-	.uninitialize		= rt2500usb_uninitialize,
-	.enable_radio		= rt2500usb_enable_radio,
-	.disable_radio		= rt2500usb_disable_radio,
-	.toggle_rx		= rt2500usb_toggle_rx,
-	.write_tx_data		= rt2500usb_write_tx_data,
-	.config_type		= rt2500usb_config_type,
-	.config_phymode		= rt2500usb_config_phymode,
-	.config_channel		= rt2500usb_config_channel,
-	.config_mac_addr	= rt2500usb_config_mac_addr,
-	.config_bssid		= rt2500usb_config_bssid,
-	.config_txpower		= rt2500usb_config_txpower,
-	.config_antenna		= rt2500usb_config_antenna,
-	.config_duration	= rt2500usb_config_duration,
-};
 
 /*
  * Device initialization functions.
@@ -1919,35 +1344,6 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00dev, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
 		EEPROM_BASE, 0x00, rt2x00dev->eeprom, EEPROM_SIZE,
 		REGISTER_TIMEOUT * (EEPROM_SIZE / sizeof(u16)));
-
-	return 0;
-}
-
-static int rt2500usb_alloc_rings(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-
-	rt2x00dev->ring = kzalloc(
-		sizeof(struct data_ring) * RING_NUM, GFP_KERNEL);
-	if (!rt2x00dev->ring) {
-		ERROR("Ring allocation failed.\n");
-		return -ENOMEM;
-	}
-
-	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
-
-	for (i = 0; i < RING_NUM; i++) {
-		rt2x00dev->ring[i].rt2x00dev = rt2x00dev;
-
-		/*
-		 * Initialize ring parameters.
-		 * cw_min: 2^5 = 32.
-		 * cw_max: 2^10 = 1024.
-		 */
-		rt2x00dev->ring[i].tx_params.aifs = 2;
-		rt2x00dev->ring[i].tx_params.cw_min = 5;
-		rt2x00dev->ring[i].tx_params.cw_max = 10;
-	}
 
 	return 0;
 }
@@ -1976,7 +1372,7 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525E) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		ERROR("Invalid RF chipset detected.");
+		ERROR("Invalid RF chipset detected.\n");
 		return -ENODEV;
 	}
 
@@ -2015,324 +1411,71 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static int rt2500usb_init_hw_mac(struct rt2x00_dev *rt2x00dev)
+static const struct {
+	unsigned int chip;
+	u32 val[3];
+} rf_vals[] = {
+	{ RF2522,	{ 0x00002050, 0x00000101, 0x00000000 } },
+	{ RF2523,	{ 0x00022010, 0x000e0111, 0x00000a1b } },
+	{ RF2524,	{ 0x00032020, 0x00000101, 0x00000a1b } },
+	{ RF2525,	{ 0x00022020, 0x00060111, 0x00000a1b } },
+	{ RF2525E,	{ 0x00022010, 0x00060111, 0x00000000 } },
+	{ RF5222,	{ 0x00000000, 0x00000101, 0x00000000 } }
+};
+
+/*
+ * RF value list for RF2522
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg_2522[] = {
+	0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
+	0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
+	0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
+};
+
+/*
+ * RF value list for RF2523, RF2524 & RF2525
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg_252x[] = {
+	0x00000c9e, 0x00000ca2, 0x00000ca6, 0x00000caa, 0x00000cae,
+	0x00000cb2, 0x00000cb6, 0x00000cba, 0x00000cbe, 0x00000d02,
+	0x00000d06, 0x00000d0a, 0x00000d0e, 0x00000d1a
+};
+
+/*
+ * RF value list for RF2525E
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg_2525e[] = {
+	0x0000089a, 0x0000089e, 0x0000089e, 0x000008a2, 0x000008a2,
+	0x000008a6, 0x000008a6, 0x000008aa, 0x000008aa, 0x000008ae,
+	0x000008ae, 0x000008b2, 0x000008b2, 0x000008b6
+};
+
+/*
+ * RF value list for RF5222
+ * Supports: 2.4 GHz & 5.2 GHz
+ */
+static const u32 rf_vals_abg_5222[] = {
+	0x00001136, 0x0000113a, 0x0000113e, 0x00001182, 0x00001186,
+	0x0000118a, 0x0000118e, 0x00001192, 0x00001196, 0x0000119a,
+	0x0000119e, 0x000011a2, 0x000011a6, 0x000011ae, 0x0001889a,
+	0x0001889a, 0x0001889e, 0x000188a2, 0x000188a6, 0x000188aa,
+	0x000188ae, 0x000188b2, 0x00008802, 0x00008806, 0x0000880a,
+	0x0000880e, 0x00008812, 0x00008816, 0x0000881a, 0x0000881e,
+	0x00008822, 0x00008826, 0x0000882a, 0x000090a6, 0x000090ae,
+	0x000090b6, 0x000090be
+};
+
+static void rt2500usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
-	u8 *addr;
-
-	/*
-	 * Get the pointer to the MAC address in the EEPROM.
-	 */
-	addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
-
-	/*
-	 * Check if a valid MAC address is present.
-	 */
-	if (!is_valid_ether_addr(addr)) {
-		ERROR("Invalid MAC address: " MAC_FMT ".\n", MAC_ARG(addr));
-		return -EINVAL;
-	}
-
-	/*
-	 * Write MAC address to register.
-	 */
-	rt2500usb_config_mac_addr(rt2x00dev, addr);
-
-	/*
-	 * Copy MAC address to the hw structure.
-	 */
-	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, addr);
-
-	return 0;
-}
-
-static void rt2500usb_init_hw_channels(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_channel *channels)
-{
+	struct hw_mode_spec *spec = &rt2x00dev->spec;
+	u8 *txpower;
 	unsigned int i;
-	u32 rf2_base;
-	u16 eeprom;
-	static const struct {
-		unsigned int chip;
-		u32 val[3];
-	} rf[] = {
-		{ RF2522,	{ 0x00002050, 0x00000101, 0x00000000 } },
-		{ RF2523,	{ 0x00022010, 0x000e0111, 0x00000a1b } },
-		{ RF2524,	{ 0x00032020, 0x00000101, 0x00000a1b } },
-		{ RF2525,	{ 0x00022020, 0x00060111, 0x00000a1b } },
-		{ RF2525E,	{ 0x00022010, 0x00060111, 0x00000000 } },
-		{ RF5222,	{ 0x00000000, 0x00000101, 0x00000000 } }
-	};
-
-	/*
-	 * Channel initialization.
-	 * First we set the basic variables.
-	 */
-	for (i = 0; i < 13; i++) {
-		channels[i].chan = i + 1;
-		channels[i].freq = 2407 + ((i + 1) * 5);
-		channels[i].flag = IEEE80211_CHAN_W_IBSS |
-			IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-		channels[i].antenna_max = 0xff;
-	}
-
-	channels[13].chan = 14;
-	channels[13].freq = 2484;
-	channels[13].flag = IEEE80211_CHAN_W_IBSS |
-		IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-	channels[13].antenna_max = 0xff;
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		for (i = 14; i < 37; i++) {
-			if (i < 22)
-				channels[i].chan = 36;
-			else if (i < 33)
-				channels[i].chan = 100;
-			else
-				channels[i].chan = 149;
-			channels[i].chan += ((i - 14) * 4);
-			channels[i].freq = ((i - 13) + 1000) * 5;
-			channels[i].flag = IEEE80211_CHAN_W_IBSS |
-				IEEE80211_CHAN_W_ACTIVE_SCAN |
-				IEEE80211_CHAN_W_SCAN;
-			channels[i].power_level = DEFAULT_TXPOWER;
-			channels[i].antenna_max = 0xff;
-		}
-	}
-
-	/*
-	 * Set device specific value.
-	 */
-	rf2_base = 0;
-	if (rt2x00_rf(&rt2x00dev->chip, RF2525))
-		rf2_base = 0x00080000;
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF2522)) {
-		static const u32 vals[] = {
-			0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016,
-			0x000c202a, 0x000c203e, 0x000c2052, 0x000c2066,
-			0x000c207a, 0x000c208e, 0x000c20a2, 0x000c20b6,
-			0x000c20ca, 0x000c20fa
-		};
-
-		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = vals[i];
-	} else if (rt2x00_rf(&rt2x00dev->chip, RF2523) ||
-		   rt2x00_rf(&rt2x00dev->chip, RF2524) ||
-		   rt2x00_rf(&rt2x00dev->chip, RF2525)) {
-		static const u32 vals[] = {
-			0x00000c9e, 0x00000ca2, 0x00000ca6, 0x00000caa,
-			0x00000cae, 0x00000cb2, 0x00000cb6, 0x00000cba,
-			0x00000cbe, 0x00000d02, 0x00000d06, 0x00000d0a,
-			0x00000d0e, 0x00000d1a
-		};
-
-		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = vals[i] | rf2_base;
-	} else if (rt2x00_rf(&rt2x00dev->chip, RF2525E)) {
-		static const u32 vals[] = {
-			0x0000089a, 0x0000089e, 0x0000089e, 0x000008a2,
-			0x000008a2, 0x000008a6, 0x000008a6, 0x000008aa,
-			0x000008aa, 0x000008ae, 0x000008ae, 0x000008b2,
-			0x000008b2, 0x000008b6
-		};
-
-		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = vals[i];
-	} else if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		static const u32 vals[] = {
-			0x00001136, 0x0000113a, 0x0000113e, 0x00001182,
-			0x00001186, 0x0000118a, 0x0000118e, 0x00001192,
-			0x00001196, 0x0000119a, 0x0000119e, 0x000011a2,
-			0x000011a6, 0x000011ae, 0x0001889a, 0x0001889a,
-			0x0001889e, 0x000188a2, 0x000188a6, 0x000188aa,
-			0x000188ae, 0x000188b2, 0x00008802, 0x00008806,
-			0x0000880a, 0x0000880e, 0x00008812, 0x00008816,
-			0x0000881a, 0x0000881e, 0x00008822, 0x00008826,
-			0x0000882a, 0x000090a6, 0x000090ae, 0x000090b6,
-			0x000090be
-		};
-
-		for (i = 0; i < ARRAY_SIZE(vals); i++)
-			channels[i].val = vals[i];
-	}
-
-	/*
-	 * Set TX power, each EEPROM TXpower entry
-	 * contains the TXpower value for 2 channels.
-	 */
-	for (i = 0; i < EEPROM_TXPOWER_SIZE; i++) {
-		rt2x00_eeprom_read(rt2x00dev,
-			EEPROM_TXPOWER_START + i, &eeprom);
-
-		channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_1));
-
-		channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_2));
-	}
-
-	/*
-	 * Set device specific, but channel independent RF values.
-	 */
-	for (i = 0; i < ARRAY_SIZE(rf); i++) {
-		if (rt2x00_rf(&rt2x00dev->chip, rf[i].chip)) {
-			rt2x00dev->rf1 = rf[i].val[0];
-			rt2x00dev->rf3 = rf[i].val[1];
-			rt2x00dev->rf4 = rf[i].val[2];
-		}
-	}
-}
-
-static void rt2500usb_init_hw_rates(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_rate *rates)
-{
-	/*
-	 * Rates initialization.
-	 */
-	device_rate_entry(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
-	device_rate_entry(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
-	device_rate_entry(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
-}
-
-static int rt2500usb_init_hw_modes(struct rt2x00_dev *rt2x00dev)
-{
-	struct ieee80211_channel *channels;
-	struct ieee80211_rate *rates;
-	int status = -ENOMEM;
-	int num_modes;
-	int num_channels;
-
-	/*
-	 * RT2500 only supports 802.11b & 802.11g,
-	 * so we should allocate 14 OFDM channels, 4 CCK rates
-	 * and 8 OFDM rates.
-	 * RF5222 also supports 802.11a, so allocate an
-	 * additional 23 5.2GHz channels.
-	 */
-	num_modes = 2;
-	num_channels = 14;
-	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		num_modes = 3;
-		num_channels = 37;
-	}
-
-	rt2x00dev->hwmodes =
-		kzalloc(sizeof(struct ieee80211_hw_mode) * num_modes,
-			GFP_KERNEL);
-	if (!rt2x00dev->hwmodes)
-		goto exit;
-
-	channels = kzalloc(sizeof(struct ieee80211_channel) * num_channels,
-		GFP_KERNEL);
-	if (!channels)
-		goto exit_free_modes;
-
-	rates = kzalloc(sizeof(struct ieee80211_rate) * 12, GFP_KERNEL);
-	if (!rates)
-		goto exit_free_channels;
-
-	/*
-	 * Initialize channels and rate arrays.
-	 */
-	rt2500usb_init_hw_channels(rt2x00dev, channels);
-	rt2500usb_init_hw_rates(rt2x00dev, rates);
-
-	/*
-	 * Intitialize 802.11b
-	 * Rates: CCK.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_B].mode = MODE_IEEE80211B;
-	rt2x00dev->hwmodes[HWMODE_B].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_B].num_rates = 4;
-	rt2x00dev->hwmodes[HWMODE_B].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_B].rates = rates;
-
-	/*
-	 * Intitialize 802.11g
-	 * Rates: CCK, OFDM.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_G].mode = MODE_IEEE80211G;
-	rt2x00dev->hwmodes[HWMODE_G].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_G].num_rates = 12;
-	rt2x00dev->hwmodes[HWMODE_G].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_G].rates = rates;
-
-	/*
-	 * Intitialize 802.11a
-	 * Rates: OFDM.
-	 * Channels: OFDM, UNII, HiperLAN2.
-	 */
-	if (num_channels == 3) {
-		rt2x00dev->hwmodes[HWMODE_A].mode = MODE_IEEE80211A;
-		rt2x00dev->hwmodes[HWMODE_A].num_channels = 23;
-		rt2x00dev->hwmodes[HWMODE_A].num_rates = 8;
-		rt2x00dev->hwmodes[HWMODE_A].channels = &channels[14];
-		rt2x00dev->hwmodes[HWMODE_A].rates = &rates[4];
-	}
-
-	/*
-	 * Register the working modes.
-	 */
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_G]);
-	if (status)
-		goto exit_free_rates;
-
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_B]);
-	if (status)
-		goto exit_free_rates;
-
-	if (num_modes == 3) {
-		status = ieee80211_register_hwmode(rt2x00dev->hw,
-			&rt2x00dev->hwmodes[HWMODE_A]);
-		if (status)
-			goto exit_free_rates;
-	}
-
-	return 0;
-
-exit_free_rates:
-	kfree(rates);
-
-exit_free_channels:
-	kfree(channels);
-
-exit_free_modes:
-	kfree(rt2x00dev->hwmodes);
-	rt2x00dev->hwmodes = NULL;
-
-exit:
-	ERROR("Allocation ieee80211 modes failed.\n");
-	return status;
-}
-
-static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
-{
-	int status;
 
 	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return 0;
-
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_usb(rt2x00dev)->dev);
-
-	/*
-	 * Read MAC address from EEPROM.
-	 */
-	status = rt2500usb_init_hw_mac(rt2x00dev);
-	if (status)
-		return status;
+		return;
 
 	/*
 	 * Initialize all hw fields.
@@ -2348,260 +1491,151 @@ static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
 	rt2x00dev->hw->queues = RING_NUM_TX;
 
-	if (ieee80211_register_hw(rt2x00dev->hw))
-		return -EIO;
+	/*
+	 * This device supports ATIM
+	 */
+	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
 
-	status = rt2500usb_init_hw_modes(rt2x00dev);
-	if (status) {
-		ieee80211_unregister_hw(rt2x00dev->hw);
-		return status;
+	/*
+	 * Set device specific, but channel independent RF values.
+	 */
+	for (i = 0; i < ARRAY_SIZE(rf_vals); i++) {
+		if (rt2x00_rf(&rt2x00dev->chip, rf_vals[i].chip)) {
+			rt2x00dev->rf1 = rf_vals[i].val[0];
+			rt2x00dev->rf3 = rf_vals[i].val[1];
+			rt2x00dev->rf4 = rf_vals[i].val[2];
+		}
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+	/*
+	 * Convert tx_power array in eeprom.
+	 */
+	txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_START);
+	for (i = 0; i < 14; i++)
+		txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
-	return 0;
+	/*
+	 * Initialize hw_mode information.
+	 */
+	spec->mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+	spec->num_modes = 2;
+	spec->num_rates = 12;
+	spec->num_channels = 14;
+	spec->tx_power_a = NULL;
+	spec->tx_power_bg = txpower;
+	spec->tx_power_default = DEFAULT_TXPOWER;
+	spec->chan_val_a = NULL;
+
+	if (rt2x00_rf(&rt2x00dev->chip, RF2522))
+		spec->chan_val_bg = rf_vals_bg_2522;
+	else if (rt2x00_rf(&rt2x00dev->chip, RF2523) ||
+		 rt2x00_rf(&rt2x00dev->chip, RF2524) ||
+		 rt2x00_rf(&rt2x00dev->chip, RF2525))
+		spec->chan_val_bg = rf_vals_bg_252x;
+	else if (rt2x00_rf(&rt2x00dev->chip, RF2525E))
+		spec->chan_val_bg = rf_vals_bg_2525e;
+	else if (rt2x00_rf(&rt2x00dev->chip, RF5222))
+		spec->chan_val_bg = rf_vals_abg_5222;
+
+	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
+		spec->num_modes = 3;
+		spec->num_channels += 23;
+		spec->chan_val_a = &rf_vals_abg_5222[14];
+	}
 }
 
-static void rt2500usb_free_dev(struct rt2x00_dev *rt2x00dev)
+static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
-	/*
-	 * Close debugfs entry.
-	 */
-	rt2500usb_close_debugfs(rt2x00dev);
+	int retval;
 
-	/*
-	 * Free workqueue.
-	 */
-	if (likely(rt2x00dev->workqueue)) {
-		destroy_workqueue(rt2x00dev->workqueue);
-		rt2x00dev->workqueue = NULL;
-	}
-
-	/*
-	 * Free ring structures.
-	 */
-	kfree(rt2x00dev->ring);
-	rt2x00dev->ring = NULL;
-
-	/*
-	 * Free EEPROM memory.
-	 */
-	kfree(rt2x00dev->eeprom);
-
-	/*
-	 * Free ieee80211_hw memory.
-	 */
-	if (likely(rt2x00dev->hwmodes)) {
-		kfree(rt2x00dev->hwmodes->channels);
-		kfree(rt2x00dev->hwmodes->rates);
-		kfree(rt2x00dev->hwmodes);
-		rt2x00dev->hwmodes = NULL;
-	}
-}
-
-static int rt2500usb_alloc_dev(struct usb_interface *usb_intf,
-	struct ieee80211_hw *hw)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	rt2x00dev->dev = usb_intf;
-	rt2x00dev->lib_ops = &rt2500usb_rt2x00_ops;
-	rt2x00dev->hw_ops = &rt2500usb_mac80211_ops;
-	rt2x00dev->hw = hw;
+	rt2x00dev->rxd_size = RXD_DESC_SIZE;
+	rt2x00dev->txd_size = TXD_DESC_SIZE;
 
 	/*
 	 * Allocate eeprom data.
 	 */
-	if (rt2500usb_alloc_eeprom(rt2x00dev))
-		goto exit;
+	retval = rt2500usb_alloc_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
+
+	retval = rt2500usb_init_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
 
 	/*
-	 * Create workqueue.
+	 * Initialize hw specifications.
 	 */
-	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
-	if (!rt2x00dev->workqueue)
-		return -ENODEV;
-
-	/*
-	 * Initialize configuration work.
-	 */
-	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2500usb_link_tuner);
-
-	/*
-	 * Reset current working type.
-	 */
-	rt2x00dev->interface.type = -EINVAL;
-
-	/*
-	 * Intialize scanning attributes.
-	 */
-	rt2x00dev->scan = NULL;
-
-	/*
-	 * Allocate ring array.
-	 */
-	if (rt2500usb_alloc_rings(rt2x00dev))
-		goto exit;
-
-	/*
-	 * Initialize hardware.
-	 */
-	if (rt2500usb_init_eeprom(rt2x00dev) ||
-	    rt2500usb_init_hw(rt2x00dev)) {
-		ERROR("Failed to initialize device.\n");
-		goto exit;
-	}
-
-	/*
-	 * Open the debugfs entry.
-	 */
-	rt2500usb_open_debugfs(rt2x00dev);
+	rt2500usb_init_hw_mode(rt2x00dev);
 
 	return 0;
-
-exit:
-	rt2500usb_free_dev(rt2x00dev);
-
-	return -ENODEV;
 }
 
 /*
- * USB driver handlers.
+ * IEEE80211 stack callback functions.
  */
-static int rt2500usb_probe(struct usb_interface *usb_intf,
-	const struct usb_device_id *id)
+static int rt2500usb_get_stats(struct ieee80211_hw *hw,
+	struct ieee80211_low_level_stats *stats)
 {
-	struct usb_device *usb_dev = interface_to_usbdev(usb_intf);
-	struct ieee80211_hw *hw;
-	int status;
-
-	usb_dev = usb_get_dev(usb_dev);
-
-	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev),
-		&rt2500usb_mac80211_ops);
-	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
-		status = -ENOMEM;
-		goto exit_put_device;
-	}
-
-	usb_set_intfdata(usb_intf, hw);
-
-	status = rt2500usb_alloc_dev(usb_intf, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		goto exit_free_device;
-	}
-
-	return 0;
-
-exit_free_device:
-	ieee80211_free_hw(hw);
-
-exit_put_device:
-	usb_put_dev(usb_dev);
-
-	return status;
-}
-
-static void rt2500usb_disconnect(struct usb_interface *usb_intf)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
+	u16 reg;
 
 	/*
-	 * Uninitialize the 80211 stack data.
+	 * Update FCS error count from register.
+	 * The dot11ACKFailureCount, dot11RTSFailureCount and
+	 * dot11RTSSuccessCount are updated in interrupt time.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		ieee80211_unregister_hw(hw);
+	rt2x00_register_read(rt2x00dev, STA_CSR0, &reg);
+	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
+		rt2x00_get_field16(reg, STA_CSR0_FCS_ERROR);
 
-	/*
-	 * Uninitialize and free the rt2500usb driver data.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2500usb_uninitialize(rt2x00dev);
-	rt2500usb_free_dev(rt2x00dev);
-
-	/*
-	 * Free the 80211 stack data.
-	 */
-	ieee80211_free_hw(hw);
-
-	/*
-	 * Free the USB device data.
-	 */
-	usb_set_intfdata(usb_intf, NULL);
-	usb_put_dev(interface_to_usbdev(usb_intf));
-}
-
-#ifdef CONFIG_PM
-static int rt2500usb_suspend(struct usb_interface *usb_intf,
-	pm_message_t state)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
-
-	NOTICE("Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	status = rt2500usb_set_state(rt2x00dev, STATE_SLEEP);
-	if (status)
-		return status;
-
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2500usb_uninitialize(rt2x00dev);
-	rt2500usb_free_dev(rt2x00dev);
-
-	/*
-	 * Decrease usbdev refcount.
-	 */
-	usb_put_dev(interface_to_usbdev(usb_intf));
+	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
 
 	return 0;
 }
 
-static int rt2500usb_resume(struct usb_interface *usb_intf)
-{
-	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
+static const struct ieee80211_ops rt2500usb_mac80211_ops = {
+	.tx			= rt2x00lib_tx,
+	.reset			= rt2x00lib_reset,
+	.add_interface		= rt2x00lib_add_interface,
+	.remove_interface	= rt2x00lib_remove_interface,
+	.config			= rt2x00lib_config,
+	.config_interface	= rt2x00lib_config_interface,
+	.set_multicast_list	= rt2x00lib_set_multicast_list,
+	.get_stats		= rt2500usb_get_stats,
+	.conf_tx		= rt2x00lib_conf_tx,
+	.get_tx_stats		= rt2x00lib_get_tx_stats,
+	.beacon_update		= rt2x00usb_beacon_update,
+};
 
-	NOTICE("Waking up.\n");
+static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
+	.link_tuner		= rt2500usb_link_tuner,
+	.init_hw		= rt2500usb_init_hw,
+	.initialize		= rt2x00usb_initialize,
+	.uninitialize		= rt2x00usb_uninitialize,
+	.enable_radio		= rt2500usb_enable_radio,
+	.disable_radio		= rt2500usb_disable_radio,
+	.set_state		= rt2500usb_set_state,
+	.toggle_rx		= rt2500usb_toggle_rx,
+	.write_tx_desc		= rt2500usb_write_tx_desc,
+	.write_tx_data		= rt2x00usb_write_tx_data,
+	.kick_beacon_gen	= rt2500usb_kick_beacon_gen,
+	.config_type		= rt2500usb_config_type,
+	.config_phymode		= rt2500usb_config_phymode,
+	.config_channel		= rt2500usb_config_channel,
+	.config_mac_addr	= rt2500usb_config_mac_addr,
+	.config_bssid		= rt2500usb_config_bssid,
+	.config_txpower		= rt2500usb_config_txpower,
+	.config_antenna		= rt2500usb_config_antenna,
+	.config_duration	= rt2500usb_config_duration,
+};
 
-	/*
-	 * Increase usbdev refcount.
-	 */
-	usb_get_dev(interface_to_usbdev(usb_intf));
-
-	/*
-	 * Initialize hardware.
-	 */
-	status = rt2500usb_alloc_dev(usb_intf, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		return status;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	status = rt2500usb_set_state(rt2x00dev, STATE_AWAKE);
-	if (status)
-		return status;
-
-	return 0;
-}
-#endif /* CONFIG_PM */
+static const struct rt2x00_ops rt2500usb_ops = {
+	.lib	= &rt2500usb_rt2x00_ops,
+	.hw	= &rt2500usb_mac80211_ops,
+#ifdef CONFIG_RT2X00_DEBUGFS
+	.debugfs = &rt2500usb_rt2x00debug,
+#endif /* CONFIG_RT2X00_DEBUGFS */
+};
 
 /*
  * rt2500usb module information.
@@ -2611,48 +1645,48 @@ static char version[] =
 
 static struct usb_device_id rt2500usb_device_table[] = {
 	/* ASUS */
-	{ USB_DEVICE(0x0b05, 0x1706) },
-	{ USB_DEVICE(0x0b05, 0x1707) },
+	{ USB_DEVICE(0x0b05, 0x1706), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0b05, 0x1707), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Belkin */
-	{ USB_DEVICE(0x050d, 0x7050) },
-	{ USB_DEVICE(0x050d, 0x7051) },
-	{ USB_DEVICE(0x050d, 0x705a) },
+	{ USB_DEVICE(0x050d, 0x7050), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x050d, 0x7051), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x050d, 0x705a), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Cisco Systems */
-	{ USB_DEVICE(0x13b1, 0x000d) },
-	{ USB_DEVICE(0x13b1, 0x0011) },
-	{ USB_DEVICE(0x13b1, 0x001a) },
+	{ USB_DEVICE(0x13b1, 0x000d), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x13b1, 0x0011), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x13b1, 0x001a), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Conceptronic */
-	{ USB_DEVICE(0x14b2, 0x3c02) },
+	{ USB_DEVICE(0x14b2, 0x3c02), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* D-LINK */
-	{ USB_DEVICE(0x2001, 0x3c00) },
+	{ USB_DEVICE(0x2001, 0x3c00), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Gigabyte */
-	{ USB_DEVICE(0x1044, 0x8001) },
-	{ USB_DEVICE(0x1044, 0x8007) },
+	{ USB_DEVICE(0x1044, 0x8001), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x1044, 0x8007), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Hercules */
-	{ USB_DEVICE(0x06f8, 0xe000) },
+	{ USB_DEVICE(0x06f8, 0xe000), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Melco */
-	{ USB_DEVICE(0x0411, 0x0066) },
-	{ USB_DEVICE(0x0411, 0x0067) },
-	{ USB_DEVICE(0x0411, 0x008b) },
+	{ USB_DEVICE(0x0411, 0x0066), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0411, 0x0067), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0411, 0x008b), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* MSI */
-	{ USB_DEVICE(0x0db0, 0x6861) },
-	{ USB_DEVICE(0x0db0, 0x6865) },
-	{ USB_DEVICE(0x0db0, 0x6869) },
+	{ USB_DEVICE(0x0db0, 0x6861), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0db0, 0x6865), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x0db0, 0x6869), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Ralink */
-	{ USB_DEVICE(0x148f, 0x1706) },
-	{ USB_DEVICE(0x148f, 0x2570) },
-	{ USB_DEVICE(0x148f, 0x2573) },
-	{ USB_DEVICE(0x148f, 0x9020) },
+	{ USB_DEVICE(0x148f, 0x1706), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x148f, 0x2570), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x148f, 0x2573), USB_DEVICE_DATA(&rt2500usb_ops) },
+	{ USB_DEVICE(0x148f, 0x9020), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Siemens */
-	{ USB_DEVICE(0x0681, 0x3c06) },
+	{ USB_DEVICE(0x0681, 0x3c06), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* SMC */
-	{ USB_DEVICE(0x0707, 0xee13) },
+	{ USB_DEVICE(0x0707, 0xee13), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Spairon */
-	{ USB_DEVICE(0x114b, 0x0110) },
+	{ USB_DEVICE(0x114b, 0x0110), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Trust */
-	{ USB_DEVICE(0x0eb0, 0x9020) },
+	{ USB_DEVICE(0x0eb0, 0x9020), USB_DEVICE_DATA(&rt2500usb_ops) },
 	/* Zinwell */
-	{ USB_DEVICE(0x5a57, 0x0260) },
+	{ USB_DEVICE(0x5a57, 0x0260), USB_DEVICE_DATA(&rt2500usb_ops) },
 	{ 0, }
 };
 
@@ -2671,11 +1705,11 @@ MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
 static struct usb_driver rt2500usb_driver = {
 	.name		= DRV_NAME,
 	.id_table	= rt2500usb_device_table,
-	.probe		= rt2500usb_probe,
-	.disconnect	= rt2500usb_disconnect,
+	.probe		= rt2x00usb_probe,
+	.disconnect	= rt2x00usb_disconnect,
 #ifdef CONFIG_PM
-	.suspend	= rt2500usb_suspend,
-	.resume		= rt2500usb_resume,
+	.suspend	= rt2x00usb_suspend,
+	.resume		= rt2x00usb_resume,
 #endif /* CONFIG_PM */
 };
 

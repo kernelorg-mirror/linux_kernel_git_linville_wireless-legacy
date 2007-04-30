@@ -42,7 +42,6 @@
 #include <asm/io.h>
 
 #include "rt2x00.h"
-#include "rt2x00lib.h"
 #include "rt2x00pci.h"
 #include "rt2400pci.h"
 
@@ -186,9 +185,41 @@ rf_write:
 	rt2x00_register_write(rt2x00dev, RFCSR, reg);
 }
 
-#ifdef CONFIG_RT2X00_DEBUGFS
-#include "rt2x00debug.h"
+static void rt2400pci_eepromregister_read(struct eeprom_93cx6 *eeprom)
+{
+	struct rt2x00_dev *rt2x00dev = eeprom->data;
+	u32 reg;
 
+	rt2x00_register_read(rt2x00dev, CSR21, &reg);
+
+	eeprom->reg_data_in = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_DATA_IN);
+	eeprom->reg_data_out = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_DATA_OUT);
+	eeprom->reg_data_clock = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_DATA_CLOCK);
+	eeprom->reg_chip_select = !!rt2x00_get_field32(reg,
+		CSR21_EEPROM_CHIP_SELECT);
+}
+
+static void rt2400pci_eepromregister_write(struct eeprom_93cx6 *eeprom)
+{
+	struct rt2x00_dev *rt2x00dev = eeprom->data;
+	u32 reg = 0;
+
+	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_IN,
+		!!eeprom->reg_data_in);
+	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_OUT,
+		!!eeprom->reg_data_out);
+	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_CLOCK,
+		!!eeprom->reg_data_clock);
+	rt2x00_set_field32(&reg, CSR21_EEPROM_CHIP_SELECT,
+		!!eeprom->reg_chip_select);
+
+	rt2x00_register_write(rt2x00dev, CSR21, reg);
+}
+
+#ifdef CONFIG_RT2X00_DEBUGFS
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
 static void rt2400pci_read_csr(struct rt2x00_dev *rt2x00dev,
@@ -227,7 +258,7 @@ static void rt2400pci_write_bbp(struct rt2x00_dev *rt2x00dev,
 	rt2x00_bbp_write(rt2x00dev, word, *((u8*)data));
 }
 
-static struct rt2x00debug rt2400pci_rt2x00debug = {
+static const struct rt2x00debug rt2400pci_rt2x00debug = {
 	.owner 		= THIS_MODULE,
 	.mod_name	= DRV_NAME,
 	.mod_version	= DRV_VERSION,
@@ -250,22 +281,6 @@ static struct rt2x00debug rt2400pci_rt2x00debug = {
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
-
-static void rt2400pci_open_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		&rt2400pci_rt2x00debug, rt2x00dev->hw->wiphy, rt2x00dev);
-	if (!rt2x00dev->debugfs_intf)
-		ERROR("Failed to register debug handler.\n");
-}
-
-static void rt2400pci_close_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
-}
-#else /* CONFIG_RT2X00_DEBUGFS */
-static inline void rt2400pci_open_debugfs(struct rt2x00_dev *rt2x00dev){}
-static inline void rt2400pci_close_debugfs(struct rt2x00_dev *rt2x00dev){}
 #endif /* CONFIG_RT2X00_DEBUGFS */
 
 /*
@@ -397,9 +412,10 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 }
 
 static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
-	int rf2, int channel, int freq, int txpower)
+	int value, int channel, int freq, int txpower)
 {
 	u32 rf1 = rt2x00dev->rf1;
+	u32 rf2 = value;
 	u32 rf3 = rt2x00dev->rf3;
 
 	/*
@@ -785,107 +801,6 @@ static int rt2400pci_set_state(struct rt2x00_dev *rt2x00dev,
 /*
  * Initialization functions.
  */
-static int rt2400pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type, work_func_t handler,
-	const u16 max_entries, const u16 data_size, const u16 desc_size)
-{
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-	unsigned int i;
-
-	/*
-	 * Initialize work structure for deferred work.
-	 */
-	INIT_WORK(&ring->irq_work, handler);
-
-	ring->stats.limit = max_entries;
-	ring->data_size = data_size;
-	ring->desc_size = desc_size;
-
-	/*
-	 * Allocate all ring entries.
-	 */
-	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
-		GFP_KERNEL);
-	if (!ring->entry)
-		return -ENOMEM;
-
-	/*
-	 * Allocate DMA memory for descriptor and buffer.
-	 */
-	ring->data_addr = pci_alloc_consistent(rt2x00dev_pci(rt2x00dev),
-		rt2x00_get_ring_size(ring), &ring->data_dma);
-	if (!ring->data_addr) {
-		kfree(ring->entry);
-		return -ENOMEM;
-	}
-
-	/*
-	 * Initialize all ring entries to contain valid
-	 * addresses.
-	 */
-	for (i = 0; i < ring->stats.limit; i++) {
-		ring->entry[i].flags = 0;
-		ring->entry[i].ring = ring;
-		ring->entry[i].skb = NULL;
-		ring->entry[i].priv = ring->data_addr
-			+ (i * ring->desc_size);
-		ring->entry[i].data_addr = ring->data_addr
-			+ (ring->stats.limit * ring->desc_size)
-			+ (i * ring->data_size);
-		ring->entry[i].data_dma = ring->data_dma
-			+ (ring->stats.limit * ring->desc_size)
-			+ (i * ring->data_size);
-	}
-
-	return 0;
-}
-
-static void rt2400pci_free_ring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
-{
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
-
-	if (ring->data_addr)
-		pci_free_consistent(rt2x00dev_pci(rt2x00dev),
-			rt2x00_get_ring_size(ring),
-			ring->data_addr, ring->data_dma);
-	ring->data_addr = NULL;
-
-	kfree(ring->entry);
-	ring->entry = NULL;
-}
-
-static int rt2400pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
-{
-	if (rt2400pci_alloc_dma_ring(rt2x00dev, RING_RX,
-		rt2400pci_rxdone, RX_ENTRIES, DATA_FRAME_SIZE,
-		RXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_TX,
-		rt2400pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_ATIM,
-		rt2400pci_txdone, ATIM_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_PRIO,
-		rt2400pci_txdone, TX_ENTRIES, DATA_FRAME_SIZE,
-		TXD_DESC_SIZE) ||
-	    rt2400pci_alloc_dma_ring(rt2x00dev, RING_BEACON,
-		NULL, BEACON_ENTRIES, MGMT_FRAME_SIZE, TXD_DESC_SIZE)) {
-		return -ENOMEM;
-	}
-
-	return 0;
-}
-
-static void rt2400pci_free_rings(struct rt2x00_dev *rt2x00dev)
-{
-	rt2400pci_free_ring(rt2x00dev, RING_RX);
-	rt2400pci_free_ring(rt2x00dev, RING_TX);
-	rt2400pci_free_ring(rt2x00dev, RING_ATIM);
-	rt2400pci_free_ring(rt2x00dev, RING_PRIO);
-	rt2400pci_free_ring(rt2x00dev, RING_BEACON);
-}
-
 static void rt2400pci_init_rxring(struct rt2x00_dev *rt2x00dev,
 	enum ring_index ring_type)
 {
@@ -1148,78 +1063,6 @@ continue_csr_init:
 }
 
 /*
- * Device initialization functions.
- */
-static int rt2400pci_initialize(struct rt2x00_dev *rt2x00dev)
-{
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		return 0;
-
-	/*
-	 * Allocate all data rings.
-	 */
-	if (rt2400pci_allocate_dma_rings(rt2x00dev)) {
-		ERROR("DMA allocation failed.\n");
-		goto exit_fail;
-	}
-
-	/*
-	 * Reset the channel_change_time value
-	 * to make sure it will be correctly initialized
-	 * after the radio has been enabled.
-	 */
-	rt2x00dev->hw->channel_change_time = 0;
-
-	/*
-	 * Register interrupt handler.
-	 */
-	if (request_irq(rt2x00dev_pci(rt2x00dev)->irq, rt2400pci_interrupt,
-		IRQF_SHARED, DRV_NAME, rt2x00dev)) {
-		ERROR("IRQ %d allocation failed.\n",
-			rt2x00dev_pci(rt2x00dev)->irq);
-		goto exit_fail;
-	}
-
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
-
-	return 0;
-
-exit_fail:
-	rt2400pci_free_rings(rt2x00dev);
-
-	return -EIO;
-}
-
-static void rt2400pci_uninitialize(struct rt2x00_dev *rt2x00dev)
-{
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
-		return;
-
-	/*
-	 * Cancel scanning.
-	 */
-	if (rt2x00dev->scan)
-		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_CANCELLED);
-
-	/*
-	 * Flush out all pending work.
-	 */
-	flush_workqueue(rt2x00dev->workqueue);
-
-	/*
-	 * Free DMA rings.
-	 */
-	rt2400pci_free_rings(rt2x00dev);
-
-	/*
-	 * Free irq line.
-	 */
-	free_irq(rt2x00dev_pci(rt2x00dev)->irq, rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_INITIALIZED);
-}
-
-/*
  * Radio control functions.
  */
 static void rt2400pci_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
@@ -1309,91 +1152,21 @@ static void rt2400pci_disable_radio(struct rt2x00_dev *rt2x00dev)
  * TX descriptor initialization
  */
 static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct data_desc *txd, struct ieee80211_hdr *ieee80211hdr,
+	struct data_entry *entry, struct data_desc *txd,
+	struct data_entry_desc *desc, struct ieee80211_hdr *ieee80211hdr,
 	unsigned int length, struct ieee80211_tx_control *control)
 {
-	int tx_rate;
 	u32 word;
-	u32 duration;
-	u32 residual;
-	u16 length_high;
-	u16 length_low;
-	u16 signal;
-	u16 service;
-	u16 frame_control;
-	u16 seq_ctrl;
-	char rts_frame;
-	char req_timestamp;
-	char more_frag;
-	char ifs;
-	u8 bitrate;
 
 	/*
-	 * Read required fields from ieee80211 header.
-	 */
-	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
-	seq_ctrl = le16_to_cpu(ieee80211hdr->seq_ctrl);
-
-	/*
-	 * Check if this frame is a RTS frame.
-	 */
-	rts_frame = is_rts_frame(frame_control);
-
-	/*
-	 * Check which rate should be used for this frame.
-	 */
-	if (rts_frame && control->rts_cts_rate)
-		tx_rate = control->rts_cts_rate;
-	else
-		tx_rate = control->tx_rate;
-
-	/*
-	 * Check if more fragments will follow this frame.
-	 */
-	more_frag = !!(ieee80211_get_morefrag(ieee80211hdr));
-
-	/*
-	 * Beacons and probe responses require the tsf timestamp
-	 * to be inserted into the frame.
-	 */
-	req_timestamp = !!(control->queue == IEEE80211_TX_QUEUE_BEACON ||
-			   is_probe_resp(frame_control));
-
-	/*
-	 * Determine with what IFS priority this frame should be send.
-	 * Set ifs to IFS_SIFS when the this is not the first fragment,
-	 * or this fragment came after RTS/CTS.
-	 */
-	if (((seq_ctrl & IEEE80211_SCTL_FRAG) > 0) || rts_frame)
-		ifs = IFS_SIFS;
-	else
-		ifs = IFS_BACKOFF;
-
-	/*
-	 * Convert length to microseconds.
-	 */
-	bitrate = DEVICE_GET_RATE_FIELD(tx_rate, RATE);
-	residual = get_duration_res(length + FCS_LEN, bitrate);
-	duration = get_duration(length + FCS_LEN, bitrate);
-
-	if (residual)
-		duration++;
-
-	/*
-	 * Create the signal and service values, the values are stored
-	 * as if it was a BBP register including the busy bit
+	 * Create the signal and service values, the values should
+	 * be stored as if it was a BBP register with the busy bit
 	 * and register number.
 	 */
-	length_high = 0x8000 | 0x0700 | (duration >> 8);
-	length_low = 0x8000 | 0x0800 | (duration & 0xff);
-
-	signal = 0x8000 | 0x0500 | DEVICE_GET_RATE_FIELD(tx_rate, PLCP);
-	if (DEVICE_GET_RATE_FIELD(tx_rate, PREAMBLE))
-		signal |= 0x0008;
-
-	service = 0x8000 | 0x0600 | 0x0004;
-	if (residual <= (8 % 11))
-		service |= 0x0080;
+	desc->signal |= 0x8500;
+	desc->service |= 0x8600;
+	desc->length_high |= 0x8700;
+	desc->length_low |= 0x8800;
 
 	/*
 	 * Start writing the descriptor words.
@@ -1403,24 +1176,27 @@ static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	rt2x00_desc_write(txd, 2, word);
 
 	rt2x00_desc_read(txd, 3, &word);
-	rt2x00_set_field32(&word, TXD_W3_PLCP_SIGNAL, signal);
-	rt2x00_set_field32(&word, TXD_W3_PLCP_SERVICE, service);
+	rt2x00_set_field32(&word, TXD_W3_PLCP_SIGNAL, desc->signal);
+	rt2x00_set_field32(&word, TXD_W3_PLCP_SERVICE, desc->service);
 	rt2x00_desc_write(txd, 3, word);
 
 	rt2x00_desc_read(txd, 4, &word);
-	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_LOW, length_low);
-	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_HIGH, length_high);
+	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_LOW, desc->length_low);
+	rt2x00_set_field32(&word, TXD_W4_PLCP_LENGTH_HIGH, desc->length_high);
 	rt2x00_desc_write(txd, 4, word);
 
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_OWNER_NIC, 1);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
-	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG, more_frag);
+	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
+		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!(control->flags & IEEE80211_TXCTL_NO_ACK));
-	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP, req_timestamp);
-	rt2x00_set_field32(&word, TXD_W0_RTS, rts_frame);
-	rt2x00_set_field32(&word, TXD_W0_IFS, ifs);
+		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
+		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+	rt2x00_set_field32(&word, TXD_W0_RTS,
+		!!(entry->reg & ENTRY_TXD_RTS_FRAME));
+	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
 	rt2x00_desc_write(txd, 0, word);
 }
@@ -1428,50 +1204,6 @@ static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 /*
  * TX data initialization
  */
-static int rt2400pci_write_tx_data(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, struct sk_buff *skb,
-	struct ieee80211_tx_control *control)
-{
-	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
-	struct data_entry *entry = rt2x00_get_data_entry(ring);
-	struct data_desc *txd = entry->priv;
-	u32 word;
-	u16 fc;
-
-	if (rt2x00_ring_full(ring)) {
-		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
-		return -EINVAL;
-	}
-
-	rt2x00_desc_read(txd, 0, &word);
-
-	if (rt2x00_get_field32(word, TXD_W0_OWNER_NIC) ||
-	    rt2x00_get_field32(word, TXD_W0_VALID)) {
-		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
-		      "Please file bug report to %s.\n",
-		      control->queue, DRV_PROJECT);
-		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
-		return -EINVAL;
-	}
-
-	memcpy(entry->data_addr, skb->data, skb->len);
-	rt2400pci_write_tx_desc(rt2x00dev, txd, ieee80211hdr,
-		skb->len, control);
-	memcpy(&entry->tx_status.control, control, sizeof(*control));
-	entry->skb = skb;
-
-	fc = le16_to_cpu(ieee80211hdr->frame_control);
-	if (is_cts_frame(fc) || is_rts_frame(fc))
-		SET_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
-	rt2x00_ring_index_inc(ring);
-
-	if (rt2x00_ring_full(ring))
-		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
-
-	return 0;
-}
-
 static void rt2400pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 {
 	u32 reg;
@@ -1486,33 +1218,24 @@ static void rt2400pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 	rt2x00_register_write(rt2x00dev, TXCSR0, reg);
 }
 
+static void rt2400pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
+{
+	u32 reg;
+
+	rt2x00_register_read(rt2x00dev, CSR14, &reg);
+	if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
+		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
+		rt2x00_register_write(rt2x00dev, CSR14, reg);
+	}
+}
+
 /*
  * Interrupt functions.
  */
-static void rt2400pci_beacondone(struct rt2x00_dev *rt2x00dev)
+static void rt2400pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
 {
-	struct data_ring *ring = &rt2x00dev->ring[RING_BEACON];
-	struct data_entry *entry = rt2x00_get_data_entry(ring);
-	struct sk_buff *skb;
-
-	skb = ieee80211_beacon_get(rt2x00dev->hw,
-		rt2x00dev->interface.id, &entry->tx_status.control);
-	if (!skb)
-		return;
-
-	rt2x00dev->hw_ops->beacon_update(rt2x00dev->hw, skb,
-		&entry->tx_status.control);
-
-	dev_kfree_skb_any(skb);
-}
-
-static void rt2400pci_rxdone(struct work_struct *work)
-{
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
+	struct data_ring *ring = &rt2x00dev->ring[queue];
 	struct data_entry *entry;
-	struct sk_buff *skb;
 	struct data_desc *rxd;
 	u32 word0;
 	u32 word2;
@@ -1529,8 +1252,6 @@ static void rt2400pci_rxdone(struct work_struct *work)
 		if (rt2x00_get_field32(word0, RXD_W0_OWNER_NIC))
 			break;
 
-		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
-
 		/*
 		 * TODO: Don't we need to keep statistics
 		 * updated about events like CRC and physical errors?
@@ -1539,23 +1260,25 @@ static void rt2400pci_rxdone(struct work_struct *work)
 		    rt2x00_get_field32(word0, RXD_W0_PHYSICAL_ERROR))
 			goto skip_entry;
 
-		skb = dev_alloc_skb(size + NET_IP_ALIGN);
-		if (!skb)
-			break;
-
-		skb_reserve(skb, NET_IP_ALIGN);
-
-		memcpy(skb_put(skb, size), entry->data_addr, size);
-
+		/*
+		 * Obtain the status about this packet.
+		 */
+		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
 		signal = rt2x00_get_field32(word2, RXD_W2_SIGNAL);
 		rssi = rt2x00_get_field32(word2, RXD_W2_RSSI);
-		rt2x00lib_update_rx_stats(rt2x00dev, signal, rssi, 0);
 
-		__ieee80211_rx(rt2x00dev->hw, skb, &rt2x00dev->rx_status);
+		/*
+		 * Send the packet to upper layer.
+		 */
+		rt2x00lib_rxdone(entry, entry->data_addr, size,
+			signal, rssi, 0);
 
 skip_entry:
-		rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
-		rt2x00_desc_write(rxd, 0, word0);
+		if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+			rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
+			rt2x00_desc_write(rxd, 0, word0);
+		}
+
 		rt2x00_ring_index_inc(ring);
 	}
 
@@ -1565,17 +1288,14 @@ skip_entry:
 	rt2400pci_activity_led(rt2x00dev, 0);
 }
 
-static void rt2400pci_txdone(struct work_struct *work)
+static void rt2400pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 {
-	struct data_ring *ring =
-		container_of(work, struct data_ring, irq_work);
-	struct rt2x00_dev *rt2x00dev = ring->rt2x00dev;
+	struct data_ring *ring = &rt2x00dev->ring[queue];
 	struct data_entry *entry;
 	struct data_desc *txd;
 	u32 word;
 	int tx_status;
 	int retry;
-	int ack;
 
 	while (!rt2x00_ring_empty(ring)) {
 		entry = rt2x00_get_data_entry_done(ring);
@@ -1586,40 +1306,22 @@ static void rt2400pci_txdone(struct work_struct *work)
 		    !rt2x00_get_field32(word, TXD_W0_VALID))
 			break;
 
-		ack = rt2x00_get_field32(word, TXD_W0_ACK);
+		/*
+		 * Obtain the status about this packet.
+		 */
 		tx_status = rt2x00_get_field32(word, TXD_W0_RESULT);
 		retry = rt2x00_get_field32(word, TXD_W0_RETRY_COUNT);
-		rt2x00lib_update_tx_stats(entry, tx_status, ack, retry);
+
+		rt2x00lib_txdone(entry, tx_status, retry);
 
 		/*
-		 * If this is not an RTS frame send the tx_status to mac80211,
-		 * that method also cleans up the skb structure. When this
-		 * is a RTS frame, that it is our job to clean this structure up.
+		 * Make this entry available for reuse.
 		 */
-		if (!GET_FLAG(entry, ENTRY_RTS_CTS_FRAME))
-			ieee80211_tx_status(rt2x00dev->hw,
-				entry->skb, &entry->tx_status);
-		else
-			dev_kfree_skb(entry->skb);
-
+		entry->reg = 0;
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
-		entry->skb = NULL;
-
-		CLEAR_FLAG(entry, ENTRY_RTS_CTS_FRAME);
-
 		rt2x00_ring_index_done_inc(ring);
 	}
-
-	/*
-	 * Check if we are waiting on an empty queue
-	 * to start scanning.
-	 */
-	if (rt2x00dev->scan &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_TX]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_ATIM]) &&
-	    rt2x00_ring_empty(&rt2x00dev->ring[RING_PRIO]))
-		rt2x00_signal_scan(rt2x00dev->scan, SCANNING_READY);
 
 	/*
 	 * If the data ring was full before the txdone handler
@@ -1660,15 +1362,14 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 	 * 1 - Beacon timer expired interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TBCN_EXPIRE))
-		rt2400pci_beacondone(rt2x00dev);
+		rt2x00pci_beacondone(rt2x00dev, RING_BEACON);
 
 	/*
 	 * 2 - Rx ring done interrupt.
 	 * Enable the TXRX activity led.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_RXDONE)) {
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_RX].irq_work);
+		rt2400pci_rxdone(rt2x00dev, RING_RX);
 		rt2400pci_activity_led(rt2x00dev, 1);
 	}
 
@@ -1676,24 +1377,202 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 	 * 3 - Atim ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_ATIMRING))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_ATIM].irq_work);
+		rt2400pci_txdone(rt2x00dev, RING_ATIM);
 
 	/*
 	 * 4 - Priority ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_PRIORING))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_PRIO].irq_work);
+		rt2400pci_txdone(rt2x00dev, RING_PRIO);
 
 	/*
 	 * 5 - Tx ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_TXRING))
-		queue_work(rt2x00dev->workqueue,
-			&rt2x00dev->ring[RING_TX].irq_work);
+		rt2400pci_txdone(rt2x00dev, RING_TX);
 
 	return IRQ_HANDLED;
+}
+
+/*
+ * Device initialization functions.
+ */
+static int rt2400pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
+{
+	struct eeprom_93cx6 eeprom;
+	u32 reg;
+
+	/*
+	 * Allocate the eeprom memory, check the eeprom width
+	 * and copy the entire eeprom into this allocated memory.
+	 */
+	rt2x00dev->eeprom = kzalloc(EEPROM_SIZE, GFP_KERNEL);
+	if (!rt2x00dev->eeprom)
+		return -ENOMEM;
+
+	rt2x00_register_read(rt2x00dev, CSR21, &reg);
+
+	eeprom.data = rt2x00dev;
+	eeprom.register_read = rt2400pci_eepromregister_read;
+	eeprom.register_write = rt2400pci_eepromregister_write;
+	eeprom.width = rt2x00_get_field32(reg, CSR21_TYPE_93C46) ?
+		PCI_EEPROM_WIDTH_93C46 : PCI_EEPROM_WIDTH_93C66;
+	eeprom.reg_data_in = 0;
+	eeprom.reg_data_out = 0;
+	eeprom.reg_data_clock = 0;
+	eeprom.reg_chip_select = 0;
+
+	eeprom_93cx6_multiread(&eeprom, EEPROM_BASE, rt2x00dev->eeprom,
+		EEPROM_SIZE / sizeof(u16));
+
+	return 0;
+}
+
+static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
+{
+	u32 reg;
+	u16 value;
+	u16 eeprom;
+
+	/*
+	 * Read EEPROM word for configuration.
+	 */
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &eeprom);
+
+	/*
+	 * Identify RF chipset.
+	 */
+	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
+	rt2x00_register_read(rt2x00dev, CSR0, &reg);
+	rt2x00_set_chip(&rt2x00dev->chip, RT2460, value, reg);
+
+	if (!rt2x00_rf(&rt2x00dev->chip, RF2420) &&
+	    !rt2x00_rf(&rt2x00dev->chip, RF2421)) {
+		ERROR("Invalid RF chipset detected.\n");
+		return -ENODEV;
+	}
+
+	/*
+	 * Identify default antenna configuration.
+	 */
+	rt2x00dev->hw->conf.antenna_sel_tx = rt2x00_get_field16(eeprom,
+		EEPROM_ANTENNA_TX_DEFAULT);
+	rt2x00dev->hw->conf.antenna_sel_rx = rt2x00_get_field16(eeprom,
+		EEPROM_ANTENNA_RX_DEFAULT);
+
+	/*
+	 * Store led mode, for correct led behaviour.
+	 */
+	rt2x00dev->led_mode = rt2x00_get_field16(eeprom,
+		EEPROM_ANTENNA_LED_MODE);
+
+	/*
+	 * Detect if this device has an hardware controlled radio.
+	 */
+	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
+		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
+
+	/*
+	 * Check if the BBP tuning should be enabled.
+	 */
+	if (!rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RX_AGCVGC_TUNING))
+		SET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING);
+
+	return 0;
+}
+
+/*
+ * RF value list for RF2420 & RF2421
+ * Supports: 2.4 GHz
+ */
+static const u32 rf_vals_bg[] = {
+	0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016, 0x000c202a,
+	0x000c203e, 0x000c2052, 0x000c2066, 0x000c207a, 0x000c208e,
+	0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
+};
+
+static void rt2400pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
+{
+	struct hw_mode_spec *spec = &rt2x00dev->spec;
+	u8 *txpower;
+	unsigned int i;
+
+	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+		return;
+
+	/*
+	 * Initialize all hw fields.
+	 */
+	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
+		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
+		IEEE80211_HW_WEP_INCLUDE_IV |
+		IEEE80211_HW_DATA_NULLFUNC_ACK |
+		IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
+		IEEE80211_HW_MONITOR_DURING_OPER;
+	rt2x00dev->hw->extra_tx_headroom = 0;
+	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
+	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
+	rt2x00dev->hw->queues = RING_NUM_TX;
+
+	/*
+	 * This device supports ATIM
+	 */
+	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+
+	/*
+	 * Set device specific, but channel independent RF values.
+	 */
+	rt2x00dev->rf1 = 0x00022058;
+	if (rt2x00_rf(&rt2x00dev->chip, RF2420))
+		rt2x00dev->rf3 = 0x00000111;
+	else
+		rt2x00dev->rf3 = 0x00000101;
+
+	/*
+	 * Convert tx_power array in eeprom.
+	 */
+	txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_START);
+	for (i = 0; i < 14; i++)
+		txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
+
+	/*
+	 * Initialize hw_mode information.
+	 */
+	spec->mac_addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
+	spec->num_modes = 1;
+	spec->num_rates = 4;
+	spec->num_channels = 14;
+	spec->tx_power_a = NULL;
+	spec->tx_power_bg = txpower;
+	spec->tx_power_default = DEFAULT_TXPOWER;
+	spec->chan_val_a = NULL;
+	spec->chan_val_bg = rf_vals_bg;
+}
+
+static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
+{
+	int retval;
+
+	rt2x00dev->rxd_size = RXD_DESC_SIZE;
+	rt2x00dev->txd_size = TXD_DESC_SIZE;
+
+	/*
+	 * Allocate eeprom data.
+	 */
+	retval = rt2400pci_alloc_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
+
+	retval = rt2400pci_init_eeprom(rt2x00dev);
+	if (retval)
+		return retval;
+
+	/*
+	 * Initialize hw specifications.
+	 */
+	rt2400pci_init_hw_mode(rt2x00dev);
+
+	return 0;
 }
 
 /*
@@ -1780,41 +1659,6 @@ static void rt2400pci_reset_tsf(struct ieee80211_hw *hw)
 	rt2x00_register_write(rt2x00dev, CSR17, 0);
 }
 
-static int rt2400pci_beacon_update(struct ieee80211_hw *hw,
-	struct sk_buff *skb, struct ieee80211_tx_control *control)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	struct data_entry *entry;
-	u32 reg;
-
-	entry = rt2x00_get_data_entry(&rt2x00dev->ring[RING_BEACON]);
-
-	/*
-	 * Just in case the ieee80211 doesn't set this,
-	 * but we need this queue set for the descriptor
-	 * initialization.
-	 */
-	control->queue = IEEE80211_TX_QUEUE_BEACON;
-
-	/*
-	 * Update the beacon entry.
-	 */
-	memcpy(entry->data_addr, skb->data, skb->len);
-	rt2400pci_write_tx_desc(rt2x00dev, entry->priv,
-		(struct ieee80211_hdr *)skb->data, skb->len, control);
-
-	/*
-	 * Enable beacon generation.
-	 */
-	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
-		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
-		rt2x00_register_write(rt2x00dev, CSR14, reg);
-	}
-
-	return 0;
-}
-
 static int rt2400pci_tx_last_beacon(struct ieee80211_hw *hw)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
@@ -1832,25 +1676,30 @@ static const struct ieee80211_ops rt2400pci_mac80211_ops = {
 	.config			= rt2x00lib_config,
 	.config_interface	= rt2x00lib_config_interface,
 	.set_multicast_list	= rt2x00lib_set_multicast_list,
-	.passive_scan		= rt2x00lib_passive_scan,
 	.get_stats		= rt2400pci_get_stats,
 	.set_retry_limit	= rt2400pci_set_retry_limit,
 	.conf_tx		= rt2400pci_conf_tx,
 	.get_tx_stats		= rt2x00lib_get_tx_stats,
 	.get_tsf		= rt2400pci_get_tsf,
 	.reset_tsf		= rt2400pci_reset_tsf,
-	.beacon_update		= rt2400pci_beacon_update,
+	.beacon_update		= rt2x00pci_beacon_update,
 	.tx_last_beacon		= rt2400pci_tx_last_beacon,
 };
 
 static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
-	.initialize		= rt2400pci_initialize,
-	.uninitialize		= rt2400pci_uninitialize,
+	.irq_handler		= rt2400pci_interrupt,
+	.link_tuner		= rt2400pci_link_tuner,
+	.init_hw		= rt2400pci_init_hw,
+	.initialize		= rt2x00pci_initialize,
+	.uninitialize		= rt2x00pci_uninitialize,
 	.enable_radio		= rt2400pci_enable_radio,
 	.disable_radio		= rt2400pci_disable_radio,
+	.set_state		= rt2400pci_set_state,
 	.toggle_rx		= rt2400pci_toggle_rx,
-	.write_tx_data		= rt2400pci_write_tx_data,
+	.write_tx_desc		= rt2400pci_write_tx_desc,
+	.write_tx_data		= rt2x00pci_write_tx_data,
 	.kick_tx_queue		= rt2400pci_kick_tx_queue,
+	.kick_beacon_gen	= rt2400pci_kick_beacon_gen,
 	.config_type		= rt2400pci_config_type,
 	.config_phymode		= rt2400pci_config_phymode,
 	.config_channel		= rt2400pci_config_channel,
@@ -1862,655 +1711,13 @@ static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
 	.config_duration	= rt2400pci_config_duration,
 };
 
-/*
- * Device initialization functions.
- */
-static void rt2400pci_eepromregister_read(struct eeprom_93cx6 *eeprom)
-{
-	struct rt2x00_dev *rt2x00dev = eeprom->data;
-	u32 reg;
-
-	rt2x00_register_read(rt2x00dev, CSR21, &reg);
-
-	eeprom->reg_data_in = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_DATA_IN);
-	eeprom->reg_data_out = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_DATA_OUT);
-	eeprom->reg_data_clock = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_DATA_CLOCK);
-	eeprom->reg_chip_select = !!rt2x00_get_field32(reg,
-		CSR21_EEPROM_CHIP_SELECT);
-}
-
-static void rt2400pci_eepromregister_write(struct eeprom_93cx6 *eeprom)
-{
-	struct rt2x00_dev *rt2x00dev = eeprom->data;
-	u32 reg = 0;
-
-	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_IN,
-		!!eeprom->reg_data_in);
-	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_OUT,
-		!!eeprom->reg_data_out);
-	rt2x00_set_field32(&reg, CSR21_EEPROM_DATA_CLOCK,
-		!!eeprom->reg_data_clock);
-	rt2x00_set_field32(&reg, CSR21_EEPROM_CHIP_SELECT,
-		!!eeprom->reg_chip_select);
-
-	rt2x00_register_write(rt2x00dev, CSR21, reg);
-}
-
-static int rt2400pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
-{
-	struct eeprom_93cx6 eeprom;
-	u32 reg;
-
-	/*
-	 * Allocate the eeprom memory, check the eeprom width
-	 * and copy the entire eeprom into this allocated memory.
-	 */
-	rt2x00dev->eeprom = kzalloc(EEPROM_SIZE, GFP_KERNEL);
-	if (!rt2x00dev->eeprom)
-		return -ENOMEM;
-
-	rt2x00_register_read(rt2x00dev, CSR21, &reg);
-
-	eeprom.data = rt2x00dev;
-	eeprom.register_read = rt2400pci_eepromregister_read;
-	eeprom.register_write = rt2400pci_eepromregister_write;
-	eeprom.width = rt2x00_get_field32(reg, CSR21_TYPE_93C46) ?
-		PCI_EEPROM_WIDTH_93C46 : PCI_EEPROM_WIDTH_93C66;
-	eeprom.reg_data_in = 0;
-	eeprom.reg_data_out = 0;
-	eeprom.reg_data_clock = 0;
-	eeprom.reg_chip_select = 0;
-
-	eeprom_93cx6_multiread(&eeprom, EEPROM_BASE, rt2x00dev->eeprom,
-		EEPROM_SIZE / sizeof(u16));
-
-	return 0;
-}
-
-static int rt2400pci_alloc_rings(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-
-	rt2x00dev->ring = kzalloc(
-		sizeof(struct data_ring) * RING_NUM, GFP_KERNEL);
-	if (!rt2x00dev->ring) {
-		ERROR("Ring allocation failed.\n");
-		return -ENOMEM;
-	}
-
-	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
-
-	for (i = 0; i < RING_NUM; i++) {
-		rt2x00dev->ring[i].rt2x00dev = rt2x00dev;
-
-		/*
-		 * Initialize ring parameters.
-		 * cw_min: 2^5 = 32.
-		 * cw_max: 2^10 = 1024.
-		 */
-		rt2x00dev->ring[i].tx_params.cw_min = 5;
-		rt2x00dev->ring[i].tx_params.cw_max = 10;
-	}
-
-	return 0;
-}
-
-static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
-{
-	u32 reg;
-	u16 value;
-	u16 eeprom;
-
-	/*
-	 * Read EEPROM word for configuration.
-	 */
-	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &eeprom);
-
-	/*
-	 * Identify RF chipset.
-	 */
-	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
-	rt2x00_register_read(rt2x00dev, CSR0, &reg);
-	rt2x00_set_chip(&rt2x00dev->chip, RT2460, value, reg);
-
-	if (!rt2x00_rf(&rt2x00dev->chip, RF2420) &&
-	    !rt2x00_rf(&rt2x00dev->chip, RF2421)) {
-		ERROR("Invalid RF chipset detected.");
-		return -ENODEV;
-	}
-
-	/*
-	 * Identify default antenna configuration.
-	 */
-	rt2x00dev->hw->conf.antenna_sel_tx = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_TX_DEFAULT);
-	rt2x00dev->hw->conf.antenna_sel_rx = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_RX_DEFAULT);
-
-	/*
-	 * Store led mode, for correct led behaviour.
-	 */
-	rt2x00dev->led_mode = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_LED_MODE);
-
-	/*
-	 * Detect if this device has an hardware controlled radio.
-	 */
-	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
-		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
-
-	/*
-	 * Check if the BBP tuning should be enabled.
-	 */
-	if (!rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RX_AGCVGC_TUNING))
-		SET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING);
-
-	return 0;
-}
-
-static int rt2400pci_init_hw_mac(struct rt2x00_dev *rt2x00dev)
-{
-	u8 *addr;
-
-	/*
-	 * Get the pointer to the MAC address in the EEPROM.
-	 */
-	addr = rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0);
-
-	/*
-	 * Check if a valid MAC address is present.
-	 */
-	if (!is_valid_ether_addr(addr)) {
-		ERROR("Invalid MAC address: " MAC_FMT ".\n", MAC_ARG(addr));
-		return -EINVAL;
-	}
-
-	/*
-	 * Write MAC address to register.
-	 */
-	rt2400pci_config_mac_addr(rt2x00dev, addr);
-
-	/*
-	 * Copy MAC address to the hw structure.
-	 */
-	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, addr);
-
-	return 0;
-}
-
-static void rt2400pci_init_hw_channels(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_channel *channels)
-{
-	unsigned int i;
-	u16 eeprom;
-	static const u32 vals[] = {
-		0x000c1fda, 0x000c1fee, 0x000c2002, 0x000c2016,
-		0x000c202a, 0x000c203e, 0x000c2052, 0x000c2066,
-		0x000c207a, 0x000c208e, 0x000c20a2, 0x000c20b6,
-		0x000c20ca, 0x000c20fa
-	};
-
-	/*
-	 * Channel initialization.
-	 * First we set the basic variables.
-	 */
-	for (i = 0; i < 13; i++) {
-		channels[i].chan = i + 1;
-		channels[i].freq = 2407 + ((i + 1) * 5);
-		channels[i].flag = IEEE80211_CHAN_W_IBSS |
-			IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-		channels[i].val = vals[i];
-		channels[i].antenna_max = 0xff;
-	}
-
-	channels[13].chan = 14;
-	channels[13].freq = 2484;
-	channels[13].flag = IEEE80211_CHAN_W_IBSS |
-		IEEE80211_CHAN_W_ACTIVE_SCAN | IEEE80211_CHAN_W_SCAN;
-	channels[13].val = vals[13];
-	channels[13].antenna_max = 0xff;
-
-	/*
-	 * Set TX power, each EEPROM TXpower entry
-	 * contains the TXpower value for 2 channels.
-	 */
-	for (i = 0; i < EEPROM_TXPOWER_SIZE; i++) {
-		rt2x00_eeprom_read(rt2x00dev,
-			EEPROM_TXPOWER_START + i, &eeprom);
-
-		channels[(i * 2)].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_1));
-
-		channels[(i * 2) + 1].power_level = TXPOWER_FROM_DEV(
-			rt2x00_get_field16(eeprom, EEPROM_TXPOWER_2));
-	}
-
-	/*
-	 * Set device specific, but channel independent RF values.
-	 */
-	rt2x00dev->rf1 = 0x00022058;
-	if (rt2x00_rf(&rt2x00dev->chip, RF2420))
-		rt2x00dev->rf3 = 0x00000111;
-	else
-		rt2x00dev->rf3 = 0x00000101;
-}
-
-static void rt2400pci_init_hw_rates(struct rt2x00_dev *rt2x00dev,
-	struct ieee80211_rate *rates)
-{
-	/*
-	 * Rates initialization.
-	 */
-	device_rate_entry(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
-	device_rate_entry(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
-	device_rate_entry(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
-}
-
-static int rt2400pci_init_hw_modes(struct rt2x00_dev *rt2x00dev)
-{
-	struct ieee80211_channel *channels;
-	struct ieee80211_rate *rates;
-	int status = -ENOMEM;
-
-	/*
-	 * RT2400 only supports 802.11b.
-	 * Allocate memory for 14 OFDM channels and 4 CCK rates.
-	 */
-	rt2x00dev->hwmodes =
-		kzalloc(sizeof(struct ieee80211_hw_mode), GFP_KERNEL);
-	if (!rt2x00dev->hwmodes)
-		goto exit;
-
-	channels = kzalloc(sizeof(struct ieee80211_channel) * 14,
-		GFP_KERNEL);
-	if (!channels)
-		goto exit_free_modes;
-
-	rates = kzalloc(sizeof(struct ieee80211_rate) * 4, GFP_KERNEL);
-	if (!rates)
-		goto exit_free_channels;
-
-	/*
-	 * Initialize channels and rate arrays.
-	 */
-	rt2400pci_init_hw_channels(rt2x00dev, channels);
-	rt2400pci_init_hw_rates(rt2x00dev, rates);
-
-	/*
-	 * Intitialize 802.11b
-	 * Rates: CCK.
-	 * Channels: OFDM.
-	 */
-	rt2x00dev->hwmodes[HWMODE_B].mode = MODE_IEEE80211B;
-	rt2x00dev->hwmodes[HWMODE_B].num_channels = 14;
-	rt2x00dev->hwmodes[HWMODE_B].num_rates = 4;
-	rt2x00dev->hwmodes[HWMODE_B].channels = channels;
-	rt2x00dev->hwmodes[HWMODE_B].rates = rates;
-
-	/*
-	 * Register the working modes.
-	 */
-	status = ieee80211_register_hwmode(rt2x00dev->hw,
-		&rt2x00dev->hwmodes[HWMODE_B]);
-	if (status)
-		goto exit_free_rates;
-
-	return 0;
-
-exit_free_rates:
-	kfree(rates);
-
-exit_free_channels:
-	kfree(channels);
-
-exit_free_modes:
-	kfree(rt2x00dev->hwmodes);
-	rt2x00dev->hwmodes = NULL;
-
-exit:
-	ERROR("Allocation ieee80211 modes failed.\n");
-	return status;
-}
-
-static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
-{
-	int status;
-
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return 0;
-
-	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
-
-	/*
-	 * Read MAC address from EEPROM.
-	 */
-	status = rt2400pci_init_hw_mac(rt2x00dev);
-	if (status)
-		return status;
-
-	/*
-	 * Initialize all hw fields.
-	 */
-	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON |
-		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
-		IEEE80211_HW_WEP_INCLUDE_IV |
-		IEEE80211_HW_DATA_NULLFUNC_ACK |
-		IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
-		IEEE80211_HW_MONITOR_DURING_OPER;
-	rt2x00dev->hw->extra_tx_headroom = 0;
-	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
-	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
-	rt2x00dev->hw->queues = RING_NUM_TX;
-
-	if (ieee80211_register_hw(rt2x00dev->hw))
-		return -EIO;
-
-	status = rt2400pci_init_hw_modes(rt2x00dev);
-	if (status) {
-		ieee80211_unregister_hw(rt2x00dev->hw);
-		return status;
-	}
-
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
-
-	return 0;
-}
-
-static void rt2400pci_free_dev(struct rt2x00_dev *rt2x00dev)
-{
-	/*
-	 * Close debugfs entry.
-	 */
-	rt2400pci_close_debugfs(rt2x00dev);
-
-	/*
-	 * Free workqueue.
-	 */
-	if (likely(rt2x00dev->workqueue)) {
-		destroy_workqueue(rt2x00dev->workqueue);
-		rt2x00dev->workqueue = NULL;
-	}
-
-	/*
-	 * Free ring structures.
-	 */
-	kfree(rt2x00dev->ring);
-	rt2x00dev->ring = NULL;
-
-	/*
-	 * Free EEPROM memory.
-	 */
-	kfree(rt2x00dev->eeprom);
-
-	/*
-	 * Release CSR memory.
-	 */
-	if (likely(rt2x00dev->csr_addr)) {
-		iounmap(rt2x00dev->csr_addr);
-		rt2x00dev->csr_addr = NULL;
-	}
-
-	/*
-	 * Free ieee80211_hw memory.
-	 */
-	if (likely(rt2x00dev->hwmodes)) {
-		kfree(rt2x00dev->hwmodes->channels);
-		kfree(rt2x00dev->hwmodes->rates);
-		kfree(rt2x00dev->hwmodes);
-		rt2x00dev->hwmodes = NULL;
-	}
-}
-
-static int rt2400pci_alloc_dev(struct pci_dev *pci_dev,
-	struct ieee80211_hw *hw)
-{
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	rt2x00dev->dev = pci_dev;
-	rt2x00dev->lib_ops = &rt2400pci_rt2x00_ops;
-	rt2x00dev->hw_ops = &rt2400pci_mac80211_ops;
-	rt2x00dev->hw = hw;
-
-	/*
-	 * Allocate the CSR memory.
-	 */
-	rt2x00dev->csr_addr = ioremap(
-		pci_resource_start(rt2x00dev_pci(rt2x00dev), 0),
-		pci_resource_len(rt2x00dev_pci(rt2x00dev), 0));
-	if (!rt2x00dev->csr_addr) {
-		ERROR("Ioremap failed.\n");
-		return -ENOMEM;
-	}
-
-	/*
-	 * Allocate eeprom data.
-	 */
-	if (rt2400pci_alloc_eeprom(rt2x00dev))
-		goto exit;
-
-	/*
-	 * Create workqueue.
-	 */
-	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
-	if (!rt2x00dev->workqueue)
-		goto exit;
-
-	/*
-	 * Initialize configuration work.
-	 */
-	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2400pci_link_tuner);
-
-	/*
-	 * Reset current working type.
-	 */
-	rt2x00dev->interface.type = -EINVAL;
-
-	/*
-	 * Intialize scanning attributes.
-	 */
-	rt2x00dev->scan = NULL;
-
-	/*
-	 * Allocate ring array.
-	 */
-	if (rt2400pci_alloc_rings(rt2x00dev))
-		goto exit;
-
-	/*
-	 * Initialize hardware.
-	 */
-	if (rt2400pci_init_eeprom(rt2x00dev) ||
-	    rt2400pci_init_hw(rt2x00dev)) {
-		ERROR("Failed to initialize device.\n");
-		goto exit;
-	}
-
-	/*
-	 * Open the debugfs entry.
-	 */
-	rt2400pci_open_debugfs(rt2x00dev);
-
-	return 0;
-
-exit:
-	rt2400pci_free_dev(rt2x00dev);
-
-	return -ENODEV;
-}
-
-/*
- * PCI driver handlers.
- */
-static int rt2400pci_probe(struct pci_dev *pci_dev,
-	const struct pci_device_id *id)
-{
-	struct ieee80211_hw *hw;
-	int status;
-
-	status = pci_request_regions(pci_dev, pci_name(pci_dev));
-	if (status) {
-		ERROR("PCI request regions failed.\n");
-		return status;
-	}
-
-	status = pci_enable_device(pci_dev);
-	if (status) {
-		ERROR("Enable device failed.\n");
-		goto exit_release_regions;
-	}
-
-	pci_set_master(pci_dev);
-
-	if (pci_set_mwi(pci_dev))
-		NOTICE("MWI not available.\n");
-
-	if (pci_set_dma_mask(pci_dev, DMA_64BIT_MASK) &&
-	    pci_set_dma_mask(pci_dev, DMA_32BIT_MASK)) {
-		ERROR("PCI DMA not supported.\n");
-		status = -EIO;
-		goto exit_disable_device;
-	}
-
-	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev),
-		&rt2400pci_mac80211_ops);
-	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
-		status = -ENOMEM;
-		goto exit_disable_device;
-	}
-
-	pci_set_drvdata(pci_dev, hw);
-
-	status = rt2400pci_alloc_dev(pci_dev, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		goto exit_free_device;
-	}
-
-	return 0;
-
-exit_free_device:
-	ieee80211_free_hw(hw);
-
-exit_disable_device:
-	if (status != -EBUSY)
-		pci_disable_device(pci_dev);
-
-exit_release_regions:
-	pci_release_regions(pci_dev);
-
-	pci_set_drvdata(pci_dev, NULL);
-
-	return status;
-}
-
-static void rt2400pci_remove(struct pci_dev *pci_dev)
-{
-	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-
-	/*
-	 * Uninitialize the 80211 stack data.
-	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		ieee80211_unregister_hw(hw);
-
-	/*
-	 * Uninitialize and free the rt2400pci driver data.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2400pci_uninitialize(rt2x00dev);
-	rt2400pci_free_dev(rt2x00dev);
-
-	/*
-	 * Free the 80211 stack data.
-	 */
-	ieee80211_free_hw(hw);
-
-	/*
-	 * Free the PCI device data.
-	 */
-	pci_set_drvdata(pci_dev, NULL);
-	pci_disable_device(pci_dev);
-	pci_release_regions(pci_dev);
-}
-
-#ifdef CONFIG_PM
-static int rt2400pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
-{
-	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
-
-	NOTICE("Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	status = rt2400pci_set_state(rt2x00dev, STATE_SLEEP);
-	if (status)
-		return status;
-
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2400pci_uninitialize(rt2x00dev);
-	rt2400pci_free_dev(rt2x00dev);
-
-	/*
-	 * Disable PCI.
-	 */
-	pci_save_state(pci_dev);
-	pci_disable_device(pci_dev);
-	return pci_set_power_state(pci_dev, pci_choose_state(pci_dev, state));
-}
-
-static int rt2400pci_resume(struct pci_dev *pci_dev)
-{
-	struct ieee80211_hw *hw = pci_get_drvdata(pci_dev);
-	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int status;
-
-	NOTICE("Waking up.\n");
-
-	/*
-	 * Enable PCI.
-	 */
-	if (pci_set_power_state(pci_dev, PCI_D0) ||
-	    pci_enable_device(pci_dev) ||
-	    pci_restore_state(pci_dev)) {
-		ERROR("Failed to resume device.\n");
-		return -EIO;
-	}
-
-	/*
-	 * Initialize hardware.
-	 */
-	status = rt2400pci_alloc_dev(pci_dev, hw);
-	if (status) {
-		ERROR("Failed to allocate device.\n");
-		return status;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	status = rt2400pci_set_state(rt2x00dev, STATE_AWAKE);
-	if (status)
-		return status;
-
-	return 0;
-}
-#endif /* CONFIG_PM */
+static const struct rt2x00_ops rt2400pci_ops = {
+	.lib	= &rt2400pci_rt2x00_ops,
+	.hw	= &rt2400pci_mac80211_ops,
+#ifdef CONFIG_RT2X00_DEBUGFS
+	.debugfs = &rt2400pci_rt2x00debug,
+#endif /* CONFIG_RT2X00_DEBUGFS */
+};
 
 /*
  * RT2400pci module information.
@@ -2519,7 +1726,7 @@ static char version[] =
 	DRV_NAME " - " DRV_VERSION " (" DRV_RELDATE ") by " DRV_PROJECT;
 
 static struct pci_device_id rt2400pci_device_table[] = {
-	{ PCI_DEVICE(0x1814, 0x0101) },
+	{ PCI_DEVICE(0x1814, 0x0101), PCI_DEVICE_DATA(&rt2400pci_ops) },
 	{ 0, }
 };
 
@@ -2538,11 +1745,11 @@ MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
 static struct pci_driver rt2400pci_driver = {
 	.name		= DRV_NAME,
 	.id_table	= rt2400pci_device_table,
-	.probe		= rt2400pci_probe,
-	.remove		= __devexit_p(rt2400pci_remove),
+	.probe		= rt2x00pci_probe,
+	.remove		= __devexit_p(rt2x00pci_remove),
 #ifdef CONFIG_PM
-	.suspend	= rt2400pci_suspend,
-	.resume		= rt2400pci_resume,
+	.suspend	= rt2x00pci_suspend,
+	.resume		= rt2x00pci_resume,
 #endif /* CONFIG_PM */
 };
 

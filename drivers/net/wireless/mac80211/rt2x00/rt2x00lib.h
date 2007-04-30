@@ -22,13 +22,48 @@
 	Module: rt2x00lib
 	Abstract: Data structures for the rt2x00lib module.
 	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661 & rt2573.
+	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 #ifndef RT2X00LIB_H
 #define RT2X00LIB_H
 
-#include <linux/firmware.h>
+struct rt2x00_dev;
+struct data_desc;
+struct data_entry_desc;
+struct data_entry;
+
+/*
+ * Details about the supported modes, rates and channels
+ * of a particular chipset. This is used by rt2x00lib
+ * to build the ieee80211_hw_mode array for mac80211.
+ */
+struct hw_mode_spec {
+	/*
+	 * Default mac address.
+	 */
+	char *mac_addr;
+
+	/*
+	 * Number of modes, rates and channels.
+	 */
+	int num_modes;
+	int num_rates;
+	int num_channels;
+
+	/*
+	 * txpower values.
+	 */
+	const u8 *tx_power_a;
+	const u8 *tx_power_bg;
+	u8 tx_power_default;
+
+	/*
+	 * Device/chipset specific value.
+	 */
+	const u32 *chan_val_a;
+	const u32 *chan_val_bg;
+};
 
 /*
  * Radio control handlers.
@@ -40,20 +75,35 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev);
  * Firmware handlers.
  */
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
-int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev, struct device *dev,
-	void (*cont)(const struct firmware *fw, void *context));
 int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev);
+#else /* CONFIG_RT2X00_LIB_FIRMWARE */
+static inline int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
+{
+	return 0;
+}
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
+
+/*
+ * Driver allocation handlers.
+ */
+int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev);
+void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev);
 
 /*
  * Interrupt context handlers.
  */
-void rt2x00lib_update_tx_stats(struct data_entry *entry,
-	const int status, const int is_ack, const int retry);
-void rt2x00lib_update_rx_stats(struct rt2x00_dev *rt2x00dev,
-	const int signal, const int rssi, const int ofdm);
+void rt2x00lib_txdone(struct data_entry *entry,
+	const int status, const int retry);
+void rt2x00lib_rxdone(struct data_entry *entry, char *data,
+	const int size, const int signal, const int rssi, const int ofdm);
 
-int rt2x00lib_detect_channel_time(struct rt2x00_dev *rt2x00dev);
+/*
+ * TX descriptor initializer
+ */
+void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
+	struct data_entry *entry, struct data_desc *txd,
+	struct ieee80211_hdr *ieee80211hdr, unsigned int length,
+	struct ieee80211_tx_control *control);
 
 /*
  * mac80211 handlers.
@@ -70,8 +120,6 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 	struct ieee80211_if_conf *conf);
 void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	unsigned short flags, int mc_count);
-int rt2x00lib_passive_scan(struct ieee80211_hw *hw,
-	int state, struct ieee80211_scan_conf *conf);
 int rt2x00lib_get_tx_stats(struct ieee80211_hw *hw,
 	struct ieee80211_tx_queue_stats *stats);
 int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
