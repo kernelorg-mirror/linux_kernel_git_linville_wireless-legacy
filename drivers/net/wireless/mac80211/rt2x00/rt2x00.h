@@ -22,15 +22,20 @@
 	Module: rt2x00
 	Abstract: rt2x00 global information.
 	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661 & rt2573.
+	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 #ifndef RT2X00_H
 #define RT2X00_H
 
+#include <linux/firmware.h>
 #include <linux/skbuff.h>
 #include <linux/workqueue.h>
+
 #include <net/mac80211.h>
+
+#include "rt2x00lib.h"
+#include "rt2x00debug.h"
 
 /*
  * Module information.
@@ -234,7 +239,7 @@ struct rt2x00_field32 {
 ({						\
 	BUILD_BUG_ON(!(__mask) ||		\
 		     !is_valid_mask(__mask) ||	\
-		     (__ffs((__mask) >= 16)));	\
+		     (__mask) != (u16)(__mask));\
 	(struct rt2x00_field16) {		\
 		__ffs(__mask), (__mask)		\
 	};					\
@@ -244,7 +249,7 @@ struct rt2x00_field32 {
 ({						\
 	BUILD_BUG_ON(!(__mask) ||		\
 		     !is_valid_mask(__mask) ||	\
-		     (__ffs((__mask) >= 32)));	\
+		     (__mask) != (u32)(__mask));\
 	(struct rt2x00_field32) {		\
 		__ffs(__mask), (__mask)		\
 	};					\
@@ -289,7 +294,7 @@ struct rt2x00_chip {
 #define RT2561		0x0301
 #define RT2561s		0x0302
 #define RT2661		0x0401
-#define RT73		0x1300
+#define RT2571		0x1300
 
 	u16 rf;
 	u32 rev;
@@ -355,6 +360,24 @@ struct data_desc {
 };
 
 /*
+ * data_entry_desc
+ * Summary of information that should be written into the
+ * descriptor for sending a TX frame.
+ */
+struct data_entry_desc {
+	/*
+	 * PLCP values.
+	 */
+	u16 length_high;
+	u16 length_low;
+	u16 signal;
+	u16 service;
+
+	int queue;
+	int ifs;
+};
+
+/*
  * data_entry
  * The data ring is a list of data entries.
  * Each entry holds a reference to the descriptor
@@ -368,12 +391,17 @@ struct data_entry {
 	unsigned int flags;
 #define ENTRY_OWNER_NIC		0x00000001
 #define ENTRY_TXDONE		0x00000002
-#define ENTRY_RTS_CTS_FRAME	0x00000004
 
 	/*
-	 * extra register field
+	 * extra register field (Used for txdesc information)
 	 */
 	unsigned int reg;
+#define ENTRY_TXD_RTS_FRAME	0x00000001
+#define ENTRY_TXD_OFDM_RATE	0x00000002
+#define ENTRY_TXD_MORE_FRAG	0x00000004
+#define ENTRY_TXD_REQ_TIMESTAMP	0x00000008
+#define ENTRY_TXD_REQ_ACK	0x00000010
+#define ENTRY_TXD_NEW_SEQ	0x00000020
 
 	/*
 	 * Ring we belong to.
@@ -418,11 +446,6 @@ struct data_ring {
 	 * ring belongs to.
 	 */
 	struct rt2x00_dev *rt2x00dev;
-
-	/*
-	 * Work structure for bottom half interrupt handling.
-	 */
-	struct work_struct irq_work;
 
 	/*
 	 * Base address for the device specific data entries.
@@ -646,61 +669,22 @@ struct interface {
 };
 
 /*
- * Scanning structure.
- * Swithing channel during scanning will be put
- * in a workqueue so we will be able to sleep
- * during the switch.
- * We also make use of the completion structure
- * in case a frame must be send before a
- * channel switch.
- */
-struct scanning {
-	/*
-	 * Pointer to main rt2x00dev structure where this
-	 * scanning structure belongs to.
-	 */
-	struct rt2x00_dev *rt2x00dev;
-
-	/*
-	 * Completion structure if an packet needs to be send.
-	 */
-	struct completion completion;
-
-	/*
-	 * Scanning parameters.
-	 */
-	struct ieee80211_scan_conf conf;
-
-	/*
-	 * Scanning state: IEEE80211_SCAN_START or IEEE80211_SCAN_END.
-	 */
-	short state;
-
-	/*
-	 * Flag to see if this scan has been cancelled.
-	 */
-	short status;
-#define SCANNING_READY		0x0000
-#define SCANNING_WAITING	0x0001
-#define SCANNING_CANCELLED	0x0002
-
-	/*
-	 * Work structure for scheduling the scanning work.
-	 */
-	struct work_struct work;
-};
-
-static inline void rt2x00_signal_scan(struct scanning *scan, short status)
-{
-	scan->status = status;
-
-	complete_all(&scan->completion);
-}
-
-/*
  * rt2x00lib callback functions.
  */
 struct rt2x00lib_ops {
+	/*
+	 * Interrupt handlers.
+	 */
+	irq_handler_t irq_handler;
+	work_func_t link_tuner;
+
+	/*
+	 * Device init handlers.
+	 */
+	int (*init_hw)(struct rt2x00_dev *rt2x00dev);
+	int (*load_firmware)(struct rt2x00_dev *rt2x00dev,
+		const struct firmware *fw);
+
 	/*
 	 * Device initialization/deinitialization handlers.
 	 */
@@ -712,22 +696,29 @@ struct rt2x00lib_ops {
 	 */
 	int (*enable_radio)(struct rt2x00_dev *rt2x00dev);
 	void (*disable_radio)(struct rt2x00_dev *rt2x00dev);
+	int (*set_state)(struct rt2x00_dev *rt2x00dev, enum dev_state state);
 	void (*toggle_rx)(struct rt2x00_dev *rt2x00dev, int enable);
 
 	/*
 	 * TX control handlers
 	 */
+	void (*write_tx_desc)(struct rt2x00_dev *rt2x00dev,
+		struct data_entry *entry, struct data_desc *txd,
+		struct data_entry_desc *desc,
+		struct ieee80211_hdr *ieee80211hdr, unsigned int length,
+		struct ieee80211_tx_control *control);
 	int (*write_tx_data)(struct rt2x00_dev *rt2x00dev,
 		struct data_ring *ring, struct sk_buff *skb,
 		struct ieee80211_tx_control *control);
 	void (*kick_tx_queue)(struct rt2x00_dev *rt2x00dev, int queue);
+	void (*kick_beacon_gen)(struct rt2x00_dev *rt2x00dev);
 
 	/*
 	 * Configuration handlers.
 	 */
 	void (*config_type)(struct rt2x00_dev *rt2x00dev, int type);
 	void (*config_phymode)(struct rt2x00_dev *rt2x00dev, const int phy);
-	void (*config_channel)(struct rt2x00_dev *rt2x00dev, const int rf2,
+	void (*config_channel)(struct rt2x00_dev *rt2x00dev, const int value,
 		const int channel, const int freq, const int txpower);
 	void (*config_mac_addr)(struct rt2x00_dev *rt2x00dev, u8 *mac);
 	void (*config_bssid)(struct rt2x00_dev *rt2x00dev, u8 *bssid);
@@ -737,6 +728,15 @@ struct rt2x00lib_ops {
 		int antenna_tx, int antenna_rx);
 	void (*config_duration)(struct rt2x00_dev *rt2x00dev,
 		int short_slot_time);
+};
+
+/*
+ * rt2x00 driver callback operation structure.
+ */
+struct rt2x00_ops {
+	const struct rt2x00lib_ops *lib;
+	const struct ieee80211_ops *hw;
+	const struct rt2x00debug *debugfs;
 };
 
 /*
@@ -751,14 +751,14 @@ struct rt2x00_dev {
 	 * macro's should be used for correct typecasting.
 	 */
 	void *dev;
+	struct device *device;
 #define rt2x00dev_pci(__dev)	( (struct pci_dev*)(__dev)->dev )
 #define rt2x00dev_usb(__dev)	( (struct usb_interface*)(__dev)->dev )
 
 	/*
 	 * Callback functions.
 	 */
-	const struct rt2x00lib_ops *lib_ops;
-	const struct ieee80211_ops *hw_ops;
+	const struct rt2x00_ops *ops;
 
 	/*
 	 * IEEE80211 control structure.
@@ -804,15 +804,20 @@ struct rt2x00_dev {
 	struct rt2x00_chip chip;
 
 	/*
+	 * hw capability specifications.
+	 */
+	struct hw_mode_spec spec;
+
+	/*
 	 * Base address of device registers (PCI devices only).
 	 */
 	void __iomem *csr_addr;
 
 	/*
-	 * If enabled, the debugfs interface that should be
-	 * used for deregistration of debugfs.
+	 * If enabled, the debugfs interface structures
+	 * required for deregistration of debugfs.
 	 */
-	struct rt2x00debug_intf *debugfs_intf;
+	const struct rt2x00debug_intf *debugfs_intf;
 
 	/*
 	 * Queue for deferred work.
@@ -886,11 +891,6 @@ struct rt2x00_dev {
 	struct ieee80211_rx_status rx_status;
 
 	/*
-	 * Scanning structure.
-	 */
-	struct scanning *scan;
-
-	/*
 	 * Data rings for both RX and TX.
 	 * The first entries must be the normal TX
 	 * rings, followed by a possible ATIM ring
@@ -898,6 +898,12 @@ struct rt2x00_dev {
 	 * after that the beacon and RX ring follow.
 	 */
 	struct data_ring *ring;
+
+	/*
+	 * Descriptor size for each ring type.
+	 */
+	unsigned int rxd_size;
+	unsigned int txd_size;
 };
 
 static inline struct data_ring* rt2x00_get_ring(
@@ -1014,25 +1020,6 @@ static inline void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
 
 #define DEVICE_GET_RATE_FIELD(__value, __mask) \
 	(int)( ((__value) & DEV_##__mask.bit_mask) >> DEV_##__mask.bit_offset )
-
-/*
- * Initialize a ieee80211_entry by filling in all fields and correctly
- * construct the device specific val and val2 fields.
- */
-static inline void device_rate_entry(struct ieee80211_rate *entry,
-	int rate, int mask, int plcp, int flags)
-{
-	entry->rate = rate;
-	entry->val = DEVICE_SET_RATE_FIELD(rate, RATE) |
-		DEVICE_SET_RATE_FIELD(mask, RATEMASK) |
-		DEVICE_SET_RATE_FIELD(plcp, PLCP);
-	entry->flags = flags;
-	entry->val2 = entry->val |
-		DEVICE_SET_RATE_FIELD(entry->flags & IEEE80211_RATE_PREAMBLE2,
-				      PREAMBLE);
-	entry->min_rssi_ack = 0;
-	entry->min_rssi_ack_delta = 0;
-}
 
 /*
  * Duration calculations

@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2005, Instant802 Networks, Inc.
+ * Copyright 2006-2007	Jiri Benc <jbenc@suse.cz>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -184,7 +185,7 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 		/* procfs entry adding might sleep, so schedule process context
 		 * task for adding proc entry for STAs that do not yet have
 		 * one. */
-		schedule_work(&local->sta_proc_add);
+		queue_work(local->hw.workqueue, &local->sta_proc_add);
 	}
 
 	return sta;
@@ -275,7 +276,7 @@ void sta_info_free(struct sta_info *sta, int locked)
 
 	if (in_atomic()) {
 		list_add(&sta->list, &local->deleted_sta_list);
-		schedule_work(&local->sta_proc_add);
+		queue_work(local->hw.workqueue, &local->sta_proc_add);
 	} else
 		finish_sta_info_free(local, sta);
 }

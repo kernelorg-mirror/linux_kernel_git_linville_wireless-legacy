@@ -18,7 +18,6 @@
 #include <net/wireless.h>
 #include "nl80211.h"
 #include "core.h"
-#include "wext.h"
 #include "sysfs.h"
 
 /* name for sysfs, %d is appended */
@@ -190,20 +189,24 @@ struct wiphy *wiphy_new(struct cfg80211_ops *ops, int sizeof_priv)
 
 	mutex_lock(&cfg80211_drv_mutex);
 
-	if (unlikely(wiphy_counter<0)) {
+	drv->idx = wiphy_counter;
+
+	/* now increase counter for the next device unless
+	 * it has wrapped previously */
+	if (wiphy_counter >= 0)
+		wiphy_counter++;
+
+	mutex_unlock(&cfg80211_drv_mutex);
+
+	if (unlikely(drv->idx < 0)) {
 		/* ugh, wrapped! */
 		kfree(drv);
 		return NULL;
 	}
-	drv->idx = wiphy_counter;
 
 	/* give it a proper name */
 	snprintf(drv->wiphy.dev.bus_id, BUS_ID_SIZE,
 		 PHY_NAME "%d", drv->idx);
-
-	/* now increase counter for the next time */
-	wiphy_counter++;
-	mutex_unlock(&cfg80211_drv_mutex);
 
 	mutex_init(&drv->mtx);
 	mutex_init(&drv->devlist_mtx);
@@ -224,7 +227,6 @@ int wiphy_register(struct wiphy *wiphy)
 
 	mutex_lock(&cfg80211_drv_mutex);
 
-
 	res = device_add(&drv->wiphy.dev);
 	if (res)
 		goto out_unlock;
@@ -237,7 +239,7 @@ int wiphy_register(struct wiphy *wiphy)
 				   ieee80211_debugfs_dir);
 
 	res = 0;
- out_unlock:
+out_unlock:
 	mutex_unlock(&cfg80211_drv_mutex);
 	return res;
 }
@@ -247,14 +249,26 @@ void wiphy_unregister(struct wiphy *wiphy)
 {
 	struct cfg80211_registered_device *drv = wiphy_to_dev(wiphy);
 
+	/* protect the device list */
 	mutex_lock(&cfg80211_drv_mutex);
 
-	/* hold registered driver mutex during list removal as well
-	 * to make sure no commands are in progress at the moment */
+	BUG_ON(!list_empty(&drv->netdev_list));
+
+	/*
+	 * Try to grab drv->mtx. If a command is still in progress,
+	 * hopefully the driver will refuse it since it's tearing
+	 * down the device already. We wait for this command to complete
+	 * before unlinking the item from the list.
+	 * Note: as codified by the BUG_ON above we cannot get here if
+	 * a virtual interface is still associated. Hence, we can only
+	 * get to lock contention here if userspace issues a command
+	 * that identified the hardware by wiphy index.
+	 */
 	mutex_lock(&drv->mtx);
-	list_del(&drv->list);
+	/* unlock again before freeing */
 	mutex_unlock(&drv->mtx);
 
+	list_del(&drv->list);
 	device_del(&drv->wiphy.dev);
 	debugfs_remove(drv->wiphy.debugfsdir);
 
@@ -293,7 +307,8 @@ static int cfg80211_netdev_notifier_call(struct notifier_block * nb,
 		list_add(&dev->ieee80211_ptr->list, &rdev->netdev_list);
 		if (sysfs_create_link(&dev->dev.kobj, &rdev->wiphy.dev.kobj,
 				      "phy80211")) {
-			printk(KERN_ERR "wireless: failed to add phy80211 symlink to netdev!\n");
+			printk(KERN_ERR "wireless: failed to add phy80211 "
+				"symlink to netdev!\n");
 		}
 		dev->ieee80211_ptr->netdev = dev;
 		mutex_unlock(&rdev->devlist_mtx);
@@ -325,10 +340,6 @@ static int cfg80211_init(void)
 	if (err)
 		goto out_fail_notifier;
 
-	err = cfg80211_wext_init();
-	if (err)
-		goto out_fail_wext;
-
 	err = nl80211_init();
 	if (err)
 		goto out_fail_nl80211;
@@ -337,13 +348,11 @@ static int cfg80211_init(void)
 
 	return 0;
 
- out_fail_nl80211:
-	cfg80211_wext_exit();
- out_fail_wext:
+out_fail_nl80211:
 	unregister_netdevice_notifier(&cfg80211_netdev_notifier);
- out_fail_notifier:
+out_fail_notifier:
 	wiphy_sysfs_exit();
- out_fail_sysfs:
+out_fail_sysfs:
 	return err;
 }
 module_init(cfg80211_init);
@@ -352,7 +361,6 @@ static void cfg80211_exit(void)
 {
 	debugfs_remove(ieee80211_debugfs_dir);
 	nl80211_exit();
-	cfg80211_wext_exit();
 	unregister_netdevice_notifier(&cfg80211_netdev_notifier);
 	wiphy_sysfs_exit();
 }

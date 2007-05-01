@@ -205,8 +205,6 @@ DEBUGFS_STATS_FILE(transmitted_frame_count, 20, "%u",
 		   local->dot11TransmittedFrameCount);
 DEBUGFS_STATS_FILE(wep_undecryptable_count, 20, "%u",
 		   local->dot11WEPUndecryptableCount);
-DEBUGFS_STATS_FILE(num_scans, 20, "%u",
-		   local->scan.num_scans);
 #ifdef CONFIG_MAC80211_DEBUG_COUNTERS
 DEBUGFS_STATS_FILE(tx_handlers_drop, 20, "%u",
 		   local->tx_handlers_drop);
@@ -339,7 +337,6 @@ void debugfs_hw_add(struct ieee80211_local *local)
 	DEBUGFS_STATS_ADD(multicast_received_frame_count);
 	DEBUGFS_STATS_ADD(transmitted_frame_count);
 	DEBUGFS_STATS_ADD(wep_undecryptable_count);
-	DEBUGFS_STATS_ADD(num_scans);
 #ifdef CONFIG_MAC80211_DEBUG_COUNTERS
 	DEBUGFS_STATS_ADD(tx_handlers_drop);
 	DEBUGFS_STATS_ADD(tx_handlers_queued);

@@ -12,24 +12,14 @@
 #include "ieee80211_i.h"
 #include "ieee80211_cfg.h"
 
-/* copied from ieee80211_sysfs.c for now ... */
-static inline int rtnl_lock_local(struct ieee80211_local *local)
-{
-	rtnl_lock();
-	if (unlikely(local->reg_state != IEEE80211_DEV_REGISTERED)) {
-		rtnl_unlock();
-		return -ENODEV;
-	}
-	return 0;
-}
-
-
 static int ieee80211_add_iface(struct wiphy *wiphy, char *name,
 			       unsigned int type)
 {
 	struct ieee80211_local *local = wiphy_priv(wiphy);
-	struct net_device *new_dev;
-	int res, itype;
+	int itype;
+
+	if (unlikely(local->reg_state != IEEE80211_DEV_REGISTERED))
+		return -ENODEV;
 
 	switch (type) {
 	case NL80211_IFTYPE_UNSPECIFIED:
@@ -54,34 +44,26 @@ static int ieee80211_add_iface(struct wiphy *wiphy, char *name,
 		return -EINVAL;
 	}
 
-	res = rtnl_lock_local(local);
-	if (res)
-		return res;
-
-	res = ieee80211_if_add(local->mdev, name, 0, &new_dev);
-	if (res == 0)
-		ieee80211_if_set_type(new_dev, itype);
-	rtnl_unlock();
-	return res;
+	return ieee80211_if_add(local->mdev, name, NULL, itype);
 }
 
 static int ieee80211_del_iface(struct wiphy *wiphy, int ifindex)
 {
 	struct ieee80211_local *local = wiphy_priv(wiphy);
-	int res;
 	struct net_device *dev;
 	char *name;
 
-	res = rtnl_lock_local(local);
-	if (res)
-		return res;
+	if (unlikely(local->reg_state != IEEE80211_DEV_REGISTERED))
+		return -ENODEV;
+
 	dev = dev_get_by_index(ifindex);
+	if (!dev)
+		return 0;
+
 	name = dev->name;
 	dev_put(dev);
 
-	res = ieee80211_if_remove(local->mdev, name, -1);
-	rtnl_unlock();
-	return res;
+	return ieee80211_if_remove(local->mdev, name, -1);
 }
 
 struct cfg80211_ops mac80211_config_ops = {

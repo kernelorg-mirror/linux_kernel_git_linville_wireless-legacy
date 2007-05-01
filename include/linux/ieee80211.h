@@ -98,11 +98,11 @@
 struct ieee80211_hdr {
 	__le16 frame_control;
 	__le16 duration_id;
-	__u8 addr1[6];
-	__u8 addr2[6];
-	__u8 addr3[6];
+	u8 addr1[6];
+	u8 addr2[6];
+	u8 addr3[6];
 	__le16 seq_ctrl;
-	__u8 addr4[6];
+	u8 addr4[6];
 } __attribute__ ((packed));
 
 
@@ -126,9 +126,9 @@ struct ieee80211_ht_additional_info {
 struct ieee80211_mgmt {
 	__le16 frame_control;
 	__le16 duration;
-	__u8 da[6];
-	__u8 sa[6];
-	__u8 bssid[6];
+	u8 da[6];
+	u8 sa[6];
+	u8 bssid[6];
 	__le16 seq_ctrl;
 	union {
 		struct {
@@ -136,7 +136,7 @@ struct ieee80211_mgmt {
 			__le16 auth_transaction;
 			__le16 status_code;
 			/* possibly followed by Challenge text */
-			__u8 variable[0];
+			u8 variable[0];
 		} __attribute__ ((packed)) auth;
 		struct {
 			__le16 reason_code;
@@ -152,14 +152,14 @@ struct ieee80211_mgmt {
 			__le16 status_code;
 			__le16 aid;
 			/* followed by Supported rates */
-			__u8 variable[0];
+			u8 variable[0];
 		} __attribute__ ((packed)) assoc_resp, reassoc_resp;
 		struct {
 			__le16 capab_info;
 			__le16 listen_interval;
-			__u8 current_ap[6];
+			u8 current_ap[6];
 			/* followed by SSID and Supported rates */
-			__u8 variable[0];
+			u8 variable[0];
 		} __attribute__ ((packed)) reassoc_req;
 		struct {
 			__le16 reason_code;
@@ -170,11 +170,11 @@ struct ieee80211_mgmt {
 			__le16 capab_info;
 			/* followed by some of SSID, Supported rates,
 			 * FH Params, DS Params, CF Params, IBSS Params, TIM */
-			__u8 variable[0];
+			u8 variable[0];
 		} __attribute__ ((packed)) beacon;
 		struct {
 			/* only variable items: SSID, Supported rates */
-			__u8 variable[0];
+			u8 variable[0];
 		} __attribute__ ((packed)) probe_req;
 		struct {
 			__le64 timestamp;
@@ -182,24 +182,24 @@ struct ieee80211_mgmt {
 			__le16 capab_info;
 			/* followed by some of SSID, Supported rates,
 			 * FH Params, DS Params, CF Params, IBSS Params */
-			__u8 variable[0];
+			u8 variable[0];
 		} __attribute__ ((packed)) probe_resp;
 		struct {
-			__u8 category;
+			u8 category;
 			union {
 				struct {
-					__u8 action_code;
-					__u8 dialog_token;
-					__u8 status_code;
-					__u8 variable[0];
+					u8 action_code;
+					u8 dialog_token;
+					u8 status_code;
+					u8 variable[0];
 				} __attribute__ ((packed)) wme_action;
 				struct{
-					__u8 action_code;
-					__u8 element_id;
-					__u8 length;
-					__u8 switch_mode;
-					__u8 new_chan;
-					__u8 switch_count;
+					u8 action_code;
+					u8 element_id;
+					u8 length;
+					u8 switch_mode;
+					u8 new_chan;
+					u8 switch_count;
 				} __attribute__((packed)) chan_switch;
 				struct{
 					u8 action_code;
@@ -230,14 +230,14 @@ struct ieee80211_mgmt {
 struct ieee80211_rts {
 	__le16 frame_control;
 	__le16 duration;
-	__u8 ra[6];
-	__u8 ta[6];
+	u8 ra[6];
+	u8 ta[6];
 } __attribute__ ((packed));
 
 struct ieee80211_cts {
 	__le16 frame_control;
 	__le16 duration;
-	__u8 ra[6];
+	u8 ra[6];
 } __attribute__ ((packed));
 
 

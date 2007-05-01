@@ -453,7 +453,7 @@
  */
 
 /*
- * PCISR: PCI control register.
+ * PCICSR: PCI control register.
  * BIG_ENDIAN: 1: big endian, 0: little endian.
  * RX_TRESHOLD: Rx threshold in dw to start pci access
  * 0: 16dw (default), 1: 8dw, 2: 4dw, 3: 32dw.
@@ -914,12 +914,5 @@ static void rt2400pci_enable_led(struct rt2x00_dev *rt2x00dev);
 static void rt2400pci_disable_led(struct rt2x00_dev *rt2x00dev);
 static void rt2400pci_activity_led(struct rt2x00_dev *rt2x00dev,
 	char activity);
-
-/*
- * Interrupt functions.
- */
-static void rt2400pci_rxdone(struct work_struct *work);
-static void rt2400pci_txdone(struct work_struct *work);
-static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance);
 
 #endif /* RT2400PCI_H */

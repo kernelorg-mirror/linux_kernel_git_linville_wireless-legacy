@@ -22,7 +22,7 @@
 	Module: rt2x00debug
 	Abstract: Data structures for the rt2x00debug module.
 	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661 & rt2573.
+	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 #ifndef RT2X00DEBUG_H
@@ -64,8 +64,9 @@ struct rt2x00debug {
 	struct rt2x00debug_reg reg_bbp;
 };
 
-void *rt2x00debug_register(struct rt2x00debug *debug, struct wiphy *wiphy,
+const struct rt2x00debug_intf* rt2x00debug_register(
+	const struct rt2x00debug *debug, struct wiphy *wiphy,
 	struct rt2x00_dev *rt2x00dev);
-void rt2x00debug_deregister(struct rt2x00debug_intf *intf);
+void rt2x00debug_deregister(const struct rt2x00debug_intf *intf);
 
 #endif /* RT2X00DEBUG_H */

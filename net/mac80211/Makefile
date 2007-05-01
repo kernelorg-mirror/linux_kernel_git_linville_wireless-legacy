@@ -9,7 +9,6 @@ mac80211-objs := \
 	sta_info.o \
 	wep.o \
 	wpa.o \
-	ieee80211_scan.o \
 	ieee80211_sta.o \
 	ieee80211_iface.o \
 	ieee80211_rate.o \

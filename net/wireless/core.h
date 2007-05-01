@@ -1,7 +1,7 @@
 /*
  * Wireless configuration interface internals.
  *
- * Copyright 2006 Johannes Berg <johannes@sipsolutions.net>
+ * Copyright 2006, 2007 Johannes Berg <johannes@sipsolutions.net>
  */
 #ifndef __NET_WIRELESS_CORE_H
 #define __NET_WIRELESS_CORE_H
@@ -33,7 +33,8 @@ struct cfg80211_registered_device {
 	struct wiphy wiphy __attribute__((__aligned__(NETDEV_ALIGN)));
 };
 
-static inline struct cfg80211_registered_device *wiphy_to_dev(struct wiphy *wiphy)
+static inline
+struct cfg80211_registered_device *wiphy_to_dev(struct wiphy *wiphy)
 {
 	BUG_ON(!wiphy);
 	return container_of(wiphy, struct cfg80211_registered_device, wiphy);
