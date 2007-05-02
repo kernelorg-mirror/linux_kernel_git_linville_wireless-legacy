@@ -177,16 +177,18 @@ struct sta_info * sta_info_add(struct ieee80211_local *local,
 	       local->mdev->name, MAC_ARG(addr));
 #endif /* CONFIG_MAC80211_VERBOSE_DEBUG */
 
+#ifdef CONFIG_MAC80211_DEBUGFS
 	if (!in_interrupt()) {
-		sta->sysfs_registered = 1;
+		sta->debugfs_registered = 1;
 		ieee80211_sta_debugfs_add(sta);
 		rate_control_add_sta_debugfs(sta);
 	} else {
-		/* procfs entry adding might sleep, so schedule process context
-		 * task for adding proc entry for STAs that do not yet have
-		 * one. */
-		queue_work(local->hw.workqueue, &local->sta_proc_add);
+		/* debugfs entry adding might sleep, so schedule process
+		 * context task for adding entry for STAs that do not yet
+		 * have one. */
+		queue_work(local->hw.workqueue, &local->sta_debugfs_add);
 	}
+#endif
 
 	return sta;
 }
@@ -274,10 +276,12 @@ void sta_info_free(struct sta_info *sta, int locked)
 		sta->key_idx_compression = HW_KEY_IDX_INVALID;
 	}
 
+#ifdef CONFIG_MAC80211_DEBUGFS
 	if (in_atomic()) {
 		list_add(&sta->list, &local->deleted_sta_list);
-		queue_work(local->hw.workqueue, &local->sta_proc_add);
+		queue_work(local->hw.workqueue, &local->sta_debugfs_add);
 	} else
+#endif
 		finish_sta_info_free(local, sta);
 }
 
@@ -351,11 +355,11 @@ static void sta_info_cleanup(unsigned long data)
 	add_timer(&local->sta_cleanup);
 }
 
-
-static void sta_info_proc_add_task(struct work_struct *work)
+#ifdef CONFIG_MAC80211_DEBUGFS
+static void sta_info_debugfs_add_task(struct work_struct *work)
 {
 	struct ieee80211_local *local =
-		container_of(work, struct ieee80211_local, sta_proc_add);
+		container_of(work, struct ieee80211_local, sta_debugfs_add);
 	struct sta_info *sta, *tmp;
 
 	while (1) {
@@ -376,7 +380,7 @@ static void sta_info_proc_add_task(struct work_struct *work)
 		sta = NULL;
 		spin_lock_bh(&local->sta_lock);
 		list_for_each_entry(tmp, &local->sta_list, list) {
-			if (!tmp->sysfs_registered) {
+			if (!tmp->debugfs_registered) {
 				sta = tmp;
 				__sta_info_get(sta);
 				break;
@@ -387,13 +391,13 @@ static void sta_info_proc_add_task(struct work_struct *work)
 		if (!sta)
 			break;
 
-		sta->sysfs_registered = 1;
+		sta->debugfs_registered = 1;
 		ieee80211_sta_debugfs_add(sta);
 		rate_control_add_sta_debugfs(sta);
 		sta_info_put(sta);
 	}
 }
-
+#endif
 
 void sta_info_init(struct ieee80211_local *local)
 {
@@ -406,7 +410,9 @@ void sta_info_init(struct ieee80211_local *local)
 	local->sta_cleanup.data = (unsigned long) local;
 	local->sta_cleanup.function = sta_info_cleanup;
 
-	INIT_WORK(&local->sta_proc_add, sta_info_proc_add_task);
+#ifdef CONFIG_MAC80211_DEBUGFS
+	INIT_WORK(&local->sta_debugfs_add, sta_info_debugfs_add_task);
+#endif
 }
 
 int sta_info_start(struct ieee80211_local *local)
@@ -423,7 +429,7 @@ void sta_info_stop(struct ieee80211_local *local)
 
 	list_for_each_entry_safe(sta, tmp, &local->sta_list, list) {
 		/* sta_info_free must be called with 0 as the last
-		 * parameter to ensure all sysfs sta entries are
+		 * parameter to ensure all debugfs sta entries are
 		 * unregistered. We don't need locking at this
 		 * point. */
 		sta_info_free(sta, 0);

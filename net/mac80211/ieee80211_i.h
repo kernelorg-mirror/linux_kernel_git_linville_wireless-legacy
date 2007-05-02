@@ -514,7 +514,9 @@ struct ieee80211_local {
 	u32 stat_time;
 	struct timer_list stat_timer;
 
-	struct work_struct sta_proc_add;
+#ifdef CONFIG_MAC80211_DEBUGFS
+	struct work_struct sta_debugfs_add;
+#endif
 
 	enum {
 		STA_ANTENNA_SEL_AUTO = 0,
