@@ -2170,7 +2170,7 @@ static int ieee80211_change_mtu_apdev(struct net_device *dev, int new_mtu)
 enum netif_tx_lock_class {
 	TX_LOCK_NORMAL,
 	TX_LOCK_MASTER,
-}
+};
 
 static inline void netif_tx_lock_nested(struct net_device *dev, int subclass)
 {
