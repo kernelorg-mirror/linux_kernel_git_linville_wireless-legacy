@@ -9,7 +9,6 @@
  */
 
 #include <linux/kobject.h>
-#include <linux/sysfs.h>
 #include "ieee80211_i.h"
 #include "ieee80211_key.h"
 #include "debugfs.h"
