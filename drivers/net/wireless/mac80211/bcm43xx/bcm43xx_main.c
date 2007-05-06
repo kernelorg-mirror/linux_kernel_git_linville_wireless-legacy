@@ -2189,7 +2189,7 @@ static void bcm43xx_periodic_every120sec(struct bcm43xx_wldev *dev)
 
 static void bcm43xx_periodic_every60sec(struct bcm43xx_wldev *dev)
 {
-	bcm43xx_loctl_mark_all_unused(dev);
+	bcm43xx_lo_g_ctl_mark_all_unused(dev);
 	if (dev->dev->bus->sprom.r1.boardflags_lo & BCM43xx_BFL_RSSI) {
 		bcm43xx_mac_suspend(dev);
 		bcm43xx_calc_nrssi_slope(dev);

@@ -375,13 +375,13 @@ void bcm43xx_gphy_dc_lt_init(struct bcm43xx_wldev *dev)
 		rf_offset = i / lo->rfatt_list.len;
 		bb_offset = i % lo->rfatt_list.len;
 
-		loctl0 = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rf_offset],
+		loctl0 = bcm43xx_get_lo_g_ctl(dev, &lo->rfatt_list.list[rf_offset],
 					   &lo->bbatt_list.list[bb_offset]);
 		if (i + 1 < lo->rfatt_list.len * lo->bbatt_list.len) {
 			rf_offset = (i + 1) / lo->rfatt_list.len;
 			bb_offset = (i + 1) % lo->rfatt_list.len;
 
-			loctl1 = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rf_offset],
+			loctl1 = bcm43xx_get_lo_g_ctl(dev, &lo->rfatt_list.list[rf_offset],
 						   &lo->bbatt_list.list[bb_offset]);
 		} else
 			loctl1 = loctl0;
@@ -1648,7 +1648,7 @@ static void bcm43xx_phy_initg(struct bcm43xx_wldev *dev)
 			bcm43xx_phy_write(dev, BCM43xx_PHY_BASE(0x2F), 0x202);
 	}
 	if (phy->gmode || phy->rev >= 2) {
-		bcm43xx_lo_adjust(dev);
+		bcm43xx_lo_g_adjust(dev);
 		bcm43xx_phy_write(dev, BCM43xx_PHY_LO_MASK, 0x8078);
 	}
 
@@ -1876,7 +1876,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 		radio_att_delta = -((pwr_adjust + 7) >> 3);
 		baseband_att_delta = (-(pwr_adjust >> 1)) - (4 * radio_att_delta);
 		if ((radio_att_delta == 0) && (baseband_att_delta == 0)) {
-			bcm43xx_loctl_mark_cur_used(dev);
+			bcm43xx_lo_g_ctl_mark_cur_used(dev);
 			return;
 		}
 
@@ -1918,7 +1918,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 		bcm43xx_radio_lock(dev);
 		bcm43xx_radio_set_txpower_bg(dev, baseband_attenuation,
 					     radio_attenuation, txpower);
-		bcm43xx_loctl_mark_cur_used(dev);
+		bcm43xx_lo_g_ctl_mark_cur_used(dev);
 		bcm43xx_radio_unlock(dev);
 		bcm43xx_phy_unlock(dev, phylock_flags);
 		break;
@@ -4154,7 +4154,7 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_wldev *dev,
 				       & 0xFFF0) | tx_bias);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_G)
-		bcm43xx_lo_adjust(dev);
+		bcm43xx_lo_g_adjust(dev);
 }
 
 u16 bcm43xx_default_baseband_attenuation(struct bcm43xx_wldev *dev)

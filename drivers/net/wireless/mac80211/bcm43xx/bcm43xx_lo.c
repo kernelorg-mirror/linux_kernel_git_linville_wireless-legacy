@@ -2,7 +2,7 @@
 
   Broadcom BCM43xx wireless driver
 
-  LO (LocalOscillator) Measuring and Control routines
+  G PHY LO (LocalOscillator) Measuring and Control routines
 
   Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>,
   Copyright (c) 2005, 2006 Stefano Brivio <st3@riseup.net>
@@ -84,7 +84,7 @@ void assert_rfatt_and_bbatt(const struct bcm43xx_rfatt *rfatt,
 }
 
 static
-struct bcm43xx_loctl * bcm43xx_get_loctl_nopadmix(struct bcm43xx_wldev *dev,
+struct bcm43xx_loctl * bcm43xx_get_lo_g_ctl_nopadmix(struct bcm43xx_wldev *dev,
 						  const struct bcm43xx_rfatt *rfatt,
 						  const struct bcm43xx_bbatt *bbatt)
 {
@@ -95,7 +95,7 @@ struct bcm43xx_loctl * bcm43xx_get_loctl_nopadmix(struct bcm43xx_wldev *dev,
 	return &(lo->no_padmix[bbatt->att][rfatt->att]);
 }
 
-struct bcm43xx_loctl * bcm43xx_get_loctl(struct bcm43xx_wldev *dev,
+struct bcm43xx_loctl * bcm43xx_get_lo_g_ctl(struct bcm43xx_wldev *dev,
 					 const struct bcm43xx_rfatt *rfatt,
 					 const struct bcm43xx_bbatt *bbatt)
 {
@@ -475,7 +475,7 @@ static void lo_read_power_vector(struct bcm43xx_wldev *dev)
 			 */
 			rf_offset = i / lo->rfatt_list.len;
 			bb_offset = i % lo->rfatt_list.len;//FIXME?
-			loctl = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rf_offset],
+			loctl = bcm43xx_get_lo_g_ctl(dev, &lo->rfatt_list.list[rf_offset],
 						  &lo->bbatt_list.list[bb_offset]);
 			/* And mark it as "used", as the device told us
 			 * through the bitmap it is using it.
@@ -733,9 +733,9 @@ static void lo_measure_restore(struct bcm43xx_wldev *dev,
 		bcm43xx_gphy_dc_lt_init(dev);
 	} else {
 		if (lo->rebuild)
-			bcm43xx_lo_adjust_to(dev, 3, 2, 0);
+			bcm43xx_lo_g_adjust_to(dev, 3, 2, 0);
 		else
-			bcm43xx_lo_adjust(dev);
+			bcm43xx_lo_g_adjust(dev);
 	}
 	if (phy->type == BCM43xx_PHYTYPE_G) {
 		if (phy->rev >= 3)
@@ -787,7 +787,7 @@ static void lo_measure_restore(struct bcm43xx_wldev *dev,
 	bcm43xx_radio_selectchannel(dev, sav->old_channel, 1);
 }
 
-struct bcm43xx_lo_statemachine {
+struct bcm43xx_lo_g_statemachine {
 	int current_state;
 	int nr_measured;
 	int state_val_multiplier;
@@ -798,7 +798,7 @@ struct bcm43xx_lo_statemachine {
 /* Loop over each possible value in this state. */
 static int lo_probe_possible_loctls(struct bcm43xx_wldev *dev,
 				    struct bcm43xx_loctl *probe_loctl,
-				    struct bcm43xx_lo_statemachine *d)
+				    struct bcm43xx_lo_g_statemachine *d)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
@@ -883,7 +883,7 @@ static void lo_probe_loctls_statemachine(struct bcm43xx_wldev *dev,
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
-	struct bcm43xx_lo_statemachine d;
+	struct bcm43xx_lo_g_statemachine d;
 	u16 feedth;
 	int found_lower;
 	struct bcm43xx_loctl probe_loctl;
@@ -977,11 +977,11 @@ static void lo_measure(struct bcm43xx_wldev *dev)
 
 		for (bbidx = 0; bbidx < lo->bbatt_list.len; bbidx++) {
 			if (lo->rebuild) {
-				ploctl = bcm43xx_get_loctl_nopadmix(dev,
+				ploctl = bcm43xx_get_lo_g_ctl_nopadmix(dev,
 							&lo->rfatt_list.list[rfidx],
 							&lo->bbatt_list.list[bbidx]);
 			} else {
-				ploctl = bcm43xx_get_loctl(dev, &lo->rfatt_list.list[rfidx],
+				ploctl = bcm43xx_get_lo_g_ctl(dev, &lo->rfatt_list.list[rfidx],
 							   &lo->bbatt_list.list[bbidx]);
 				if (!ploctl->used)
 					continue;
@@ -1049,9 +1049,9 @@ void bcm43xx_lo_g_measure(struct bcm43xx_wldev *dev)
 	phy->lo_control->rebuild = 0;
 }
 
-void bcm43xx_lo_adjust(struct bcm43xx_wldev *dev)
+void bcm43xx_lo_g_adjust(struct bcm43xx_wldev *dev)
 {
-	bcm43xx_lo_write(dev, bcm43xx_loctl_current(dev));
+	bcm43xx_lo_write(dev, bcm43xx_lo_g_ctl_current(dev));
 }
 
 static inline void fixup_rfatt_for_txctl1(struct bcm43xx_rfatt *rf,
@@ -1061,7 +1061,7 @@ static inline void fixup_rfatt_for_txctl1(struct bcm43xx_rfatt *rf,
 		rf->att = 4;
 }
 
-void bcm43xx_lo_adjust_to(struct bcm43xx_wldev *dev,
+void bcm43xx_lo_g_adjust_to(struct bcm43xx_wldev *dev,
 			  u16 rfatt, u16 bbatt, u16 txctl1)
 {
 	struct bcm43xx_rfatt rf;
@@ -1073,11 +1073,11 @@ void bcm43xx_lo_adjust_to(struct bcm43xx_wldev *dev,
 	rf.att = rfatt;
 	bb.att = bbatt;
 	fixup_rfatt_for_txctl1(&rf, txctl1);
-	loctl = bcm43xx_get_loctl(dev, &rf, &bb);
+	loctl = bcm43xx_get_lo_g_ctl(dev, &rf, &bb);
 	bcm43xx_lo_write(dev, loctl);
 }
 
-struct bcm43xx_loctl * bcm43xx_loctl_current(struct bcm43xx_wldev *dev)
+struct bcm43xx_loctl * bcm43xx_lo_g_ctl_current(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
@@ -1086,7 +1086,7 @@ struct bcm43xx_loctl * bcm43xx_loctl_current(struct bcm43xx_wldev *dev)
 	memcpy(&rf, &lo->rfatt, sizeof(rf));
 	fixup_rfatt_for_txctl1(&rf, phy->txctl1);
 
-	return bcm43xx_get_loctl(dev, &rf, &lo->bbatt);
+	return bcm43xx_get_lo_g_ctl(dev, &rf, &lo->bbatt);
 }
 
 static int do_mark_unused(struct bcm43xx_wldev *dev,
@@ -1096,7 +1096,7 @@ static int do_mark_unused(struct bcm43xx_wldev *dev,
 	return 0;
 }
 
-void bcm43xx_loctl_mark_all_unused(struct bcm43xx_wldev *dev)
+void bcm43xx_lo_g_ctl_mark_all_unused(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
@@ -1105,7 +1105,7 @@ void bcm43xx_loctl_mark_all_unused(struct bcm43xx_wldev *dev)
 	lo->rebuild = 1;
 }
 
-void bcm43xx_loctl_mark_cur_used(struct bcm43xx_wldev *dev)
+void bcm43xx_lo_g_ctl_mark_cur_used(struct bcm43xx_wldev *dev)
 {
-	bcm43xx_loctl_current(dev)->used = 1;
+	bcm43xx_lo_g_ctl_current(dev)->used = 1;
 }
