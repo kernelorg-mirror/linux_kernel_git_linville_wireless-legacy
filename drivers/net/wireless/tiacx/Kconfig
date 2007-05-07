@@ -1,6 +1,6 @@
 config ACX_PCI
 	tristate "TI acx100/acx111 802.11b/g PCI"
-	depends on NET_RADIO && EXPERIMENTAL && PCI
+	depends on WLAN_80211 && EXPERIMENTAL && PCI
 	select FW_LOADER
 	select IEEE80211
 	select IEEE80211_SOFTMAC
@@ -36,9 +36,31 @@ config ACX_PCI
 	Texas Instruments did not take part in development of this driver
 	in any way, shape or form.
 
+choice
+	prompt "ACX debug level"
+	depends on ACX_PCI
+	default ACX_PCI_DEBUG_FULL
+
+config ACX_PCI_DEBUG_MIN
+	prompt "No debugging output"
+	bool
+	depends on ACX_PCI
+
+config ACX_PCI_DEBUG_REG
+	prompt "Intermediate debugging output"
+	bool
+	depends on ACX_PCI
+
+config ACX_PCI_DEBUG_MAX
+	prompt "Maximum debugging output"
+	bool
+	depends on ACX_PCI
+
+endchoice
+
 config ACX_USB
 	tristate "TI acx100/acx111 802.11b/g USB"
-	depends on NET_RADIO && EXPERIMENTAL && USB
+	depends on WLAN_80211 && EXPERIMENTAL && USB
 	select FW_LOADER
 	select IEEE80211
 	select IEEE80211_SOFTMAC
@@ -62,3 +84,27 @@ config ACX_USB
 
 	Texas Instruments did not take part in development of this driver
 	in any way, shape or form.
+
+choice
+	prompt "ACX debug level"
+	depends on ACX_USB
+	default ACX_USB_DEBUG_FULL
+
+config ACX_USB_DEBUG_MIN
+	prompt "No debugging output"
+	bool
+	depends on ACX_USB
+
+config ACX_USB_DEBUG_REG
+	prompt "Intermediate debugging output"
+	bool
+	depends on ACX_USB
+
+config ACX_USB_DEBUG_MAX
+	prompt "Maximum debugging output"
+	bool
+	depends on ACX_USB
+
+endchoice
+
+
