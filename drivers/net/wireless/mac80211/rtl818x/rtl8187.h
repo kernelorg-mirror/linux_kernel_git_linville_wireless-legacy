@@ -47,7 +47,6 @@ struct rtl8187_priv {
 	struct rtl818x_csr __iomem *map;
 	void (*rf_init)(struct ieee80211_hw *);
 	int mode;
-	u16 seq_counter;	/* FIXME: remove when mac80211 gets support */
 
 	/* rtl8187 specific */
 	struct ieee80211_channel channels[14];

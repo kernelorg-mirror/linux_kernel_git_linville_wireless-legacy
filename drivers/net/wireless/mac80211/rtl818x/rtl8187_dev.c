@@ -77,7 +77,6 @@ static int rtl8187_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	struct rtl8187_priv *priv = dev->priv;
 	struct rtl8187_tx_hdr *hdr;
 	struct rtl8187_tx_info *info;
-	struct ieee80211_hdr *ieeehdr;
 	struct urb *urb;
 	u32 tmp;
 
@@ -85,13 +84,6 @@ static int rtl8187_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	if (!urb) {
 		kfree_skb(skb);
 		return 0;
-	}
-
-	if (ieee80211_get_hdrlen_from_skb(skb) >= 24) {
-		ieeehdr = (struct ieee80211_hdr *)skb->data;
-		ieeehdr->seq_ctrl = cpu_to_le16(priv->seq_counter);
-		priv->seq_counter += 0x10;
-		priv->seq_counter &= IEEE80211_SCTL_SEQ;
 	}
 
 	hdr = (struct rtl8187_tx_hdr *)skb_push(skb, sizeof(*hdr));
