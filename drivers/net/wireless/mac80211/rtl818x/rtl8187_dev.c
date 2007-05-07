@@ -281,7 +281,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	reg |= 0x80;
 	rtl818x_iowrite8(priv, &priv->map->CONFIG1, reg);
 
-	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, 0);
+	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
 	rtl818x_iowrite32(priv, &priv->map->INT_TIMEOUT, 0);
 	rtl818x_iowrite8(priv, &priv->map->WPA_CONF, 0);
@@ -547,7 +547,7 @@ static void rtl8187_register_write(struct eeprom_93cx6 *eeprom)
 {
 	struct ieee80211_hw *dev = eeprom->data;
 	struct rtl8187_priv *priv = dev->priv;
-	u8 reg = 2 << 6;
+	u8 reg = RTL818X_EEPROM_CMD_PROGRAM;
 
 	if (eeprom->reg_data_in)
 		reg |= RTL818X_EEPROM_CMD_WRITE;
