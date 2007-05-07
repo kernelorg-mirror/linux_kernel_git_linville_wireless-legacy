@@ -231,7 +231,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->CONFIG3, reg & ~RTL818X_CONFIG3_ANAPARAM_WRITE);
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
-	rtl818x_iowrite16(priv, &priv->map->INTA_MASK, 0);
+	rtl818x_iowrite16(priv, &priv->map->INT_MASK, 0);
 
 	mdelay(200);
 	rtl818x_iowrite8(priv, (u8 *)0xFE18, 0x10);
@@ -363,7 +363,7 @@ static int rtl8187_open(struct ieee80211_hw *dev)
 	if (ret)
 		return ret;
 
-	rtl818x_iowrite16(priv, &priv->map->INTA_MASK, 0xFFFF);
+	rtl818x_iowrite16(priv, &priv->map->INT_MASK, 0xFFFF);
 
 	rtl8187_init_urbs(dev);
 
@@ -414,7 +414,7 @@ static int rtl8187_stop(struct ieee80211_hw *dev)
 	struct sk_buff *skb;
 	u32 reg;
 
-	rtl818x_iowrite16(priv, &priv->map->INTA_MASK, 0);
+	rtl818x_iowrite16(priv, &priv->map->INT_MASK, 0);
 
 	reg = rtl818x_ioread8(priv, &priv->map->CMD);
 	reg &= ~RTL818X_CMD_TX_ENABLE;
