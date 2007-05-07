@@ -101,12 +101,14 @@ static int rtl8187_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	tmp |= control->tx_rate << 24;
 	if (ieee80211_get_morefrag((struct ieee80211_hdr *)skb))
 		tmp |= RTL8187_TX_FLAG_MORE_FRAG;
-	if (control->flags & IEEE80211_TXCTL_USE_RTS_CTS)
+	if (control->flags & IEEE80211_TXCTL_USE_RTS_CTS) {
 		tmp |= RTL8187_TX_FLAG_RTS;
+		hdr->rts_duration =
+			ieee80211_rts_duration(dev, skb->len, control);
+	}
 	if (control->flags & IEEE80211_TXCTL_USE_CTS_PROTECT)
 		tmp |= RTL8187_TX_FLAG_CTS;
 	hdr->flags = cpu_to_le32(tmp);
-	hdr->rts_duration = 0;	/* TODO: follow RTL sample */
 	hdr->len = 0;
 	tmp = control->retry_limit << 8;
 	hdr->retry = cpu_to_le32(tmp);
