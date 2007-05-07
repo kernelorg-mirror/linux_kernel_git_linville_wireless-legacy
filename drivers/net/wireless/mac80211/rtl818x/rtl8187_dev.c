@@ -156,7 +156,7 @@ static void rtl8187_rx_cb(struct urb *urb)
 	rx_status.antenna = (hdr->signal >> 7) & 1;
 	rx_status.signal = 64 - min(hdr->noise, (u8)64);
 	rx_status.ssi = signal;
-	rx_status.rate = priv->rates[rate].rate;
+	rx_status.rate = rate;
 	rx_status.freq = dev->conf.freq;
 	rx_status.channel = dev->conf.channel;
 	rx_status.phymode = dev->conf.phymode;
