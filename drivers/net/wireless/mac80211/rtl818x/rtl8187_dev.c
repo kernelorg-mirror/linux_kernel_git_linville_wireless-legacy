@@ -134,7 +134,7 @@ static void rtl8187_rx_cb(struct urb *urb)
 
 	skb_unlink(skb, &priv->rx_queue);
 	skb_put(skb, urb->actual_length);
-	hdr = (struct rtl8187_rx_hdr *)(skb->tail - sizeof(*hdr));
+	hdr = (struct rtl8187_rx_hdr *)(skb_tail_pointer(skb) - sizeof(*hdr));
 	skb_trim(skb, le16_to_cpu(hdr->len) & 0x0FFF);
 
 	signal = hdr->agc >> 1;
@@ -173,7 +173,7 @@ static void rtl8187_rx_cb(struct urb *urb)
 	info = (struct rtl8187_rx_info *)skb->cb;
 	info->urb = urb;
 	info->dev = dev;
-	urb->transfer_buffer = skb->tail;
+	urb->transfer_buffer = skb_tail_pointer(skb);
 	urb->context = skb;
 	skb_queue_tail(&priv->rx_queue, skb);
 
@@ -197,7 +197,8 @@ static int rtl8187_init_urbs(struct ieee80211_hw *dev)
 			break;
 		}
 		usb_fill_bulk_urb(entry, priv->udev,
-				  usb_rcvbulkpipe(priv->udev, 1), skb->tail,
+				  usb_rcvbulkpipe(priv->udev, 1),
+				  skb_tail_pointer(skb),
 				  RTL8187_MAX_RX, rtl8187_rx_cb, skb);
 		info = (struct rtl8187_rx_info *)skb->cb;
 		info->urb = entry;
