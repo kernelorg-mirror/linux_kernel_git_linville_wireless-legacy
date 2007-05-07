@@ -22,7 +22,7 @@
 #include "rtl8187.h"
 #include "rtl8187_rtl8225.h"
 
-void rtl8225_write_bitbang(struct ieee80211_hw *dev, u8 addr, u16 data)
+static void rtl8225_write_bitbang(struct ieee80211_hw *dev, u8 addr, u16 data)
 {
 	struct rtl8187_priv *priv = dev->priv;
 	u16 reg80, reg84, reg82;
@@ -66,7 +66,7 @@ void rtl8225_write_bitbang(struct ieee80211_hw *dev, u8 addr, u16 data)
 	mdelay(2);
 }
 
-void rtl8225_write_8051(struct ieee80211_hw *dev, u8 addr, u16 data)
+static void rtl8225_write_8051(struct ieee80211_hw *dev, u8 addr, u16 data)
 {
 	struct rtl8187_priv *priv = dev->priv;
 	u16 reg80, reg82, reg84;

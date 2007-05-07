@@ -237,16 +237,35 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	reg |= RTL818X_CMD_RESET;
 	rtl818x_iowrite8(priv, &priv->map->CMD, reg);
 
-	mdelay(200);
+	i = 10;
+	do {
+		mdelay(2);
+		if (!(rtl818x_ioread8(priv, &priv->map->CMD) &
+		      RTL818X_CMD_RESET))
+			break;
+	} while (--i);
 
-	/* check success of reset */
-	if (rtl818x_ioread8(priv, &priv->map->CMD) & RTL818X_CMD_RESET) {
+	if (!i) {
 		printk(KERN_ERR "%s: Reset timeout!\n", wiphy_name(dev->wiphy));
 		return -ETIMEDOUT;
 	}
 
+	/* reload registers from eeprom */
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_LOAD);
-	mdelay(200);
+
+	i = 10;
+	do {
+		mdelay(4);
+		if (!(rtl818x_ioread8(priv, &priv->map->EEPROM_CMD) &
+		      RTL818X_EEPROM_CMD_CONFIG))
+			break;
+	} while (--i);
+
+	if (!i) {
+		printk(KERN_ERR "%s: eeprom reset timeout!\n",
+		       wiphy_name(dev->wiphy));
+		return -ETIMEDOUT;
+	}
 
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	reg = rtl818x_ioread8(priv, &priv->map->CONFIG3);
@@ -283,15 +302,6 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	// TODO: set RESP_RATE and BRSR properly
 	rtl818x_iowrite8(priv, &priv->map->RESP_RATE, (8 << 4) | 0);
 	rtl818x_iowrite16(priv, &priv->map->BRSR, 0x01F3);
-
-	// FIXME: ehh?
-	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
-	reg = rtl818x_ioread8(priv, &priv->map->CONFIG3);
-	rtl818x_iowrite8(priv, &priv->map->CONFIG3, reg | RTL818X_CONFIG3_ANAPARAM_WRITE);
-	rtl818x_iowrite32(priv, &priv->map->ANAPARAM, RTL8225_ANAPARAM_ON);
-	reg = rtl818x_ioread8(priv, &priv->map->CONFIG3);
-	rtl818x_iowrite8(priv, &priv->map->CONFIG3, reg & ~RTL818X_CONFIG3_ANAPARAM_WRITE);
-	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
 	/* host_usb_init */
 	rtl818x_iowrite8(priv, (u8 *)0xFF85, 0);
@@ -583,7 +593,7 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 	skb_queue_head_init(&priv->rx_queue);
 	memcpy(priv->channels, rtl818x_channels, sizeof(rtl818x_channels));
 	memcpy(priv->rates, rtl818x_rates, sizeof(rtl818x_rates));
-	priv->map = (struct rtl818x_csr __iomem *)0xFF00;
+	priv->map = (struct rtl818x_csr *)0xFF00;
 	priv->modes[0].mode = MODE_IEEE80211G;
 	priv->modes[0].num_rates = ARRAY_SIZE(rtl818x_rates);
 	priv->modes[0].rates = priv->rates;
@@ -619,7 +629,8 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	udelay(10);
 
-	eeprom_93cx6_multiread(&eeprom, 0x7, dev->wiphy->perm_addr, 3);
+	eeprom_93cx6_multiread(&eeprom, 0x7,
+			       (__le16 __force *)dev->wiphy->perm_addr, 3);
 	if (!is_valid_ether_addr(dev->wiphy->perm_addr)) {
 		printk(KERN_WARNING "rtl8187: Invalid hwaddr! Using randomly generated MAC address\n");
 		random_ether_addr(dev->wiphy->perm_addr);
@@ -649,7 +660,7 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 	/* 0 means asic B-cut, we should use SW 3 wire
 	 * bit-by-bit banging for radio. 1 means we can use
 	 * USB specific request to write radio registers */
-	priv->asic_rev = rtl818x_ioread8(priv, (u8*)0xFFFE) & 0x3;
+	priv->asic_rev = rtl818x_ioread8(priv, (u8 *)0xFFFE) & 0x3;
 	rtl818x_iowrite16(priv, &priv->map->PGSELECT, reg);
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
