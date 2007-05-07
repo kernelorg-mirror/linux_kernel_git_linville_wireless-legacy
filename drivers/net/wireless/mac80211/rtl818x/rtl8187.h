@@ -68,7 +68,7 @@ static inline u8 rtl818x_ioread8(struct rtl8187_priv *priv, u8 __iomem *addr)
 
 	usb_control_msg(priv->udev, usb_rcvctrlpipe(priv->udev, 0),
 			RTL8187_REQ_GET_REG, RTL8187_REQT_READ,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 
 	return val;
 }
@@ -79,7 +79,7 @@ static inline u16 rtl818x_ioread16(struct rtl8187_priv *priv, __le16 __iomem *ad
 
 	usb_control_msg(priv->udev, usb_rcvctrlpipe(priv->udev, 0),
 			RTL8187_REQ_GET_REG, RTL8187_REQT_READ,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 
 	return le16_to_cpu(val);
 }
@@ -90,7 +90,7 @@ static inline u32 rtl818x_ioread32(struct rtl8187_priv *priv, __le32 __iomem *ad
 
 	usb_control_msg(priv->udev, usb_rcvctrlpipe(priv->udev, 0),
 			RTL8187_REQ_GET_REG, RTL8187_REQT_READ,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 
 	return le32_to_cpu(val);
 }
@@ -100,7 +100,7 @@ static inline void rtl818x_iowrite8(struct rtl8187_priv *priv,
 {
 	usb_control_msg(priv->udev, usb_sndctrlpipe(priv->udev, 0),
 			RTL8187_REQ_SET_REG, RTL8187_REQT_WRITE,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 }
 
 static inline void rtl818x_iowrite16(struct rtl8187_priv *priv,
@@ -110,7 +110,7 @@ static inline void rtl818x_iowrite16(struct rtl8187_priv *priv,
 
 	usb_control_msg(priv->udev, usb_sndctrlpipe(priv->udev, 0),
 			RTL8187_REQ_SET_REG, RTL8187_REQT_WRITE,
-			(unsigned long)addr, 0, &buf, sizeof(buf), HZ/2);
+			(unsigned long)addr, 0, &buf, sizeof(buf), HZ / 2);
 }
 
 static inline void rtl818x_iowrite32(struct rtl8187_priv *priv,
@@ -120,7 +120,7 @@ static inline void rtl818x_iowrite32(struct rtl8187_priv *priv,
 
 	usb_control_msg(priv->udev, usb_sndctrlpipe(priv->udev, 0),
 			RTL8187_REQ_SET_REG, RTL8187_REQT_WRITE,
-			(unsigned long)addr, 0, &buf, sizeof(buf), HZ/2);
+			(unsigned long)addr, 0, &buf, sizeof(buf), HZ / 2);
 }
 
 #endif /* RTL8187_H */

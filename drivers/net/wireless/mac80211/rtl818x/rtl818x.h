@@ -137,7 +137,7 @@ struct rtl818x_csr {
 	u8	reserved_19[18];
 	u16	TALLY_CNT;
 	u8	TALLY_SEL;
-} __attribute__ ((packed));
+} __attribute__((packed));
 
 static const struct ieee80211_rate rtl818x_rates[] = {
 	{ .rate = 10,

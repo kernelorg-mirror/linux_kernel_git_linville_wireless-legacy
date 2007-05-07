@@ -58,9 +58,9 @@ void rtl8187_write_phy(struct ieee80211_hw *dev, u8 addr, u32 data)
 
 static void rtl8187_tx_cb(struct urb *urb)
 {
-	struct ieee80211_tx_status status = {{0}};
+	struct ieee80211_tx_status status = { {0} };
 	struct sk_buff *skb = (struct sk_buff *)urb->context;
-	struct rtl8187_tx_info *info = (struct rtl8187_tx_info *) skb->cb;
+	struct rtl8187_tx_info *info = (struct rtl8187_tx_info *)skb->cb;
 
 	usb_free_urb(info->urb);
 	if (info->control)
@@ -88,30 +88,30 @@ static int rtl8187_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	}
 
 	if (ieee80211_get_hdrlen_from_skb(skb) >= 24) {
-		ieeehdr = (struct ieee80211_hdr *) skb->data;
+		ieeehdr = (struct ieee80211_hdr *)skb->data;
 		ieeehdr->seq_ctrl = cpu_to_le16(priv->seq_counter);
 		priv->seq_counter += 0x10;
 		priv->seq_counter &= IEEE80211_SCTL_SEQ;
 	}
 
-	hdr = (struct rtl8187_tx_hdr *) skb_push(skb, sizeof(*hdr));
+	hdr = (struct rtl8187_tx_hdr *)skb_push(skb, sizeof(*hdr));
 	tmp = skb->len - sizeof(*hdr);
 	tmp |= RTL8187_TX_FLAG_NO_ENCRYPT;
 	tmp |= control->rts_cts_rate << 19;
 	tmp |= control->tx_rate << 24;
-	if(ieee80211_get_morefrag((struct ieee80211_hdr  *)skb))
+	if (ieee80211_get_morefrag((struct ieee80211_hdr *)skb))
 		tmp |= RTL8187_TX_FLAG_MORE_FRAG;
-	if(control->flags & IEEE80211_TXCTL_USE_RTS_CTS)
+	if (control->flags & IEEE80211_TXCTL_USE_RTS_CTS)
 		tmp |= RTL8187_TX_FLAG_RTS;
-	if(control->flags & IEEE80211_TXCTL_USE_CTS_PROTECT)
+	if (control->flags & IEEE80211_TXCTL_USE_CTS_PROTECT)
 		tmp |= RTL8187_TX_FLAG_CTS;
 	hdr->flags = cpu_to_le32(tmp);
-	hdr->rts_duration = 0;	/* TODO : follow RTL sample */
+	hdr->rts_duration = 0;	/* TODO: follow RTL sample */
 	hdr->len = 0;
 	tmp = control->retry_limit << 8;
 	hdr->retry = cpu_to_le32(tmp);
 
-	info = (struct rtl8187_tx_info *) skb->cb;
+	info = (struct rtl8187_tx_info *)skb->cb;
 	info->control = kmemdup(control, sizeof(*control), GFP_ATOMIC);
 	info->urb = urb;
 	info->dev = dev;
@@ -122,15 +122,14 @@ static int rtl8187_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 	return 0;
 }
 
-
 static void rtl8187_rx_cb(struct urb *urb)
 {
-	struct sk_buff *skb = (struct sk_buff *) urb->context;
+	struct sk_buff *skb = (struct sk_buff *)urb->context;
 	struct rtl8187_rx_info *info = (struct rtl8187_rx_info *)skb->cb;
 	struct ieee80211_hw *dev = info->dev;
 	struct rtl8187_priv *priv = dev->priv;
 	struct rtl8187_rx_hdr *hdr;
-	struct ieee80211_rx_status rx_status = {0};
+	struct ieee80211_rx_status rx_status = { 0 };
 	int rate, signal;
 
 	if (unlikely(urb->status)) {
@@ -141,18 +140,18 @@ static void rtl8187_rx_cb(struct urb *urb)
 
 	skb_unlink(skb, &priv->rx_queue);
 	skb_put(skb, urb->actual_length);
-	hdr = (struct rtl8187_rx_hdr *) (skb->tail - sizeof(*hdr));
+	hdr = (struct rtl8187_rx_hdr *)(skb->tail - sizeof(*hdr));
 	skb_trim(skb, le16_to_cpu(hdr->len) & 0x0FFF);
 
 	signal = hdr->agc >> 1;
 	rate = (le16_to_cpu(hdr->rate) >> 4) & 0xF;
-	if (rate > 3) {	// OFDM rate.
+	if (rate > 3) {	/* OFDM rate */
 		if (signal > 90)
 			signal = 90;
 		else if (signal < 25)
 			signal = 25;
 		signal = 90 - signal;
-	} else {	// CCK rate.
+	} else {	/* CCK rate */
 		if (signal > 95)
 			signal = 95;
 		else if (signal < 30)
@@ -177,7 +176,7 @@ static void rtl8187_rx_cb(struct urb *urb)
 		return;
 	}
 
-	info = (struct rtl8187_rx_info *) skb->cb;
+	info = (struct rtl8187_rx_info *)skb->cb;
 	info->urb = urb;
 	info->dev = dev;
 	urb->transfer_buffer = skb->tail;
@@ -206,7 +205,7 @@ static int rtl8187_init_urbs(struct ieee80211_hw *dev)
 		usb_fill_bulk_urb(entry, priv->udev,
 				  usb_rcvbulkpipe(priv->udev, 1), skb->tail,
 				  RTL8187_MAX_RX, rtl8187_rx_cb, skb);
-		info = (struct rtl8187_rx_info *) skb->cb;
+		info = (struct rtl8187_rx_info *)skb->cb;
 		info->urb = entry;
 		info->dev = dev;
 		skb_queue_tail(&priv->rx_queue, skb);
@@ -246,9 +245,9 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 
 	mdelay(200);
 
-	// check success of reset
+	/* check success of reset */
 	if (rtl818x_ioread8(priv, &priv->map->CMD) & RTL818X_CMD_RESET) {
-		printk(KERN_ERR "rtl8187: reset timeout!\n");
+		printk(KERN_ERR "rtl8187: Reset timeout!\n");
 		return -ETIMEDOUT;
 	}
 
@@ -291,7 +290,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->RESP_RATE, (8 << 4) | 0);
 	rtl818x_iowrite16(priv, &priv->map->BRSR, 0x01F3);
 
-	// ehh?
+	// FIXME: ehh?
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	reg = rtl818x_ioread8(priv, &priv->map->CONFIG3);
 	rtl818x_iowrite8(priv, &priv->map->CONFIG3, reg | RTL818X_CONFIG3_ANAPARAM_WRITE);
@@ -300,7 +299,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->CONFIG3, reg & ~RTL818X_CONFIG3_ANAPARAM_WRITE);
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
-	// host_usb_init
+	/* host_usb_init */
 	rtl818x_iowrite8(priv, (u8 *)0xFF85, 0);
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 0);
 	reg = rtl818x_ioread8(priv, (u8 *)0xFE53);
@@ -367,18 +366,18 @@ static int rtl8187_open(struct ieee80211_hw *dev)
 
 	rtl8187_init_urbs(dev);
 
-	reg  = RTL818X_RX_CONF_ONLYERLPKT |
-	       RTL818X_RX_CONF_RX_AUTORESETPHY |
-	       RTL818X_RX_CONF_BSSID |
-	       RTL818X_RX_CONF_MGMT |
-	       RTL818X_RX_CONF_CTRL |
-	       RTL818X_RX_CONF_DATA |
-	       (7 << 13 /* RX FIFO threshold NONE */) |
-	       (7 << 10 /* MAX RX DMA */) |
-	       RTL818X_RX_CONF_BROADCAST |
-	       RTL818X_RX_CONF_MULTICAST |
-	       RTL818X_RX_CONF_NICMAC;
-	if(priv->mode == IEEE80211_IF_TYPE_MNTR)
+	reg = RTL818X_RX_CONF_ONLYERLPKT |
+	      RTL818X_RX_CONF_RX_AUTORESETPHY |
+	      RTL818X_RX_CONF_BSSID |
+	      RTL818X_RX_CONF_MGMT |
+	      RTL818X_RX_CONF_CTRL |
+	      RTL818X_RX_CONF_DATA |
+	      (7 << 13 /* RX FIFO threshold NONE */) |
+	      (7 << 10 /* MAX RX DMA */) |
+	      RTL818X_RX_CONF_BROADCAST |
+	      RTL818X_RX_CONF_MULTICAST |
+	      RTL818X_RX_CONF_NICMAC;
+	if (priv->mode == IEEE80211_IF_TYPE_MNTR)
 		reg |= RTL818X_RX_CONF_MONITOR;
 
 	rtl818x_iowrite32(priv, &priv->map->RX_CONF, reg);
@@ -429,7 +428,7 @@ static int rtl8187_stop(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
 	while ((skb = skb_dequeue(&priv->rx_queue))) {
-		info = (struct rtl8187_rx_info *) skb->cb;
+		info = (struct rtl8187_rx_info *)skb->cb;
 		if (!info->urb)
 			continue;
 
@@ -590,7 +589,7 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 	skb_queue_head_init(&priv->rx_queue);
 	memcpy(priv->channels, rtl818x_channels, sizeof(rtl818x_channels));
 	memcpy(priv->rates, rtl818x_rates, sizeof(rtl818x_rates));
-	priv->map = (struct rtl818x_csr __iomem *) 0xFF00;
+	priv->map = (struct rtl818x_csr __iomem *)0xFF00;
 	priv->modes[0].mode = MODE_IEEE80211G;
 	priv->modes[0].num_rates = ARRAY_SIZE(rtl818x_rates);
 	priv->modes[0].rates = priv->rates;
@@ -628,7 +627,7 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 
 	eeprom_93cx6_multiread(&eeprom, 0x7, dev->wiphy->perm_addr, 3);
 	if (!is_valid_ether_addr(dev->wiphy->perm_addr)) {
-		printk(KERN_WARNING "rtl8187: Invalid hwaddr! Using randomly generated MAC addr\n");
+		printk(KERN_WARNING "rtl8187: Invalid hwaddr! Using randomly generated MAC address\n");
 		random_ether_addr(dev->wiphy->perm_addr);
 	}
 
@@ -662,8 +661,7 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 
 	rtl8225_write(dev, 0, 0x1B7);
 
-	if (rtl8225_read(dev, 8) != 0x588 ||
-	    rtl8225_read(dev, 9) != 0x700)
+	if (rtl8225_read(dev, 8) != 0x588 || rtl8225_read(dev, 9) != 0x700)
 		priv->rf_init = rtl8225_rf_init;
 	else
 		priv->rf_init = rtl8225z2_rf_init;

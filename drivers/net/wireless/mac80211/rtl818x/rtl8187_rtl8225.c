@@ -45,7 +45,7 @@ void rtl8225_write_bitbang(struct ieee80211_hw *dev, u8 addr, u16 data)
 	rtl818x_iowrite16(priv, &priv->map->RFPinsOutput, reg80);
 	udelay(10);
 
-	for(i = 15; i >= 0; i--){
+	for (i = 15; i >= 0; i--) {
 		u16 reg = reg80 | (bangdata & (1 << i)) >> i;
 
 		if (i & 1)
@@ -104,7 +104,7 @@ void rtl8225_write(struct ieee80211_hw *dev, u8 addr, u16 data)
 {
 	struct rtl8187_priv *priv = dev->priv;
 
-	if(priv->asic_rev)
+	if (priv->asic_rev)
 		rtl8225_write_8051(dev, addr, data);
 	else
 		rtl8225_write_bitbang(dev, addr, data);
@@ -230,13 +230,13 @@ static const u8 rtl8225_agc[] = {
 };
 
 static const u8 rtl8225_gain[] = {
-	0x23, 0x88, 0x7c, 0xa5,// -82dbm
-	0x23, 0x88, 0x7c, 0xb5,// -82dbm
-	0x23, 0x88, 0x7c, 0xc5,// -82dbm
-	0x33, 0x80, 0x79, 0xc5,// -78dbm
-	0x43, 0x78, 0x76, 0xc5,// -74dbm
-	0x53, 0x60, 0x73, 0xc5,// -70dbm
-	0x63, 0x58, 0x70, 0xc5,// -66dbm
+	0x23, 0x88, 0x7c, 0xa5,	/* -82dBm */
+	0x23, 0x88, 0x7c, 0xb5,	/* -82dBm */
+	0x23, 0x88, 0x7c, 0xc5,	/* -82dBm */
+	0x33, 0x80, 0x79, 0xc5,	/* -78dBm */
+	0x43, 0x78, 0x76, 0xc5,	/* -74dBm */
+	0x53, 0x60, 0x73, 0xc5,	/* -70dBm */
+	0x63, 0x58, 0x70, 0xc5,	/* -66dBm */
 };
 
 static const u8 rtl8225_threshold[] = {
@@ -301,7 +301,7 @@ static void rtl8225_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
 
 	mdelay(1); // FIXME: optional?
 
-	// anaparam2 on
+	/* anaparam2 on */
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	reg = rtl818x_ioread8(priv, &priv->map->CONFIG3);
 	rtl818x_iowrite8(priv, &priv->map->CONFIG3, reg | RTL818X_CONFIG3_ANAPARAM_WRITE);
@@ -314,7 +314,7 @@ static void rtl8225_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
 	rtl8225_write_phy_ofdm(dev, 8, 0x00);
 
 	rtl818x_iowrite8(priv, &priv->map->TX_GAIN_OFDM,
-			 rtl8225_tx_gain_cck_ofdm[ofdm_power/6] >> 1);
+			 rtl8225_tx_gain_cck_ofdm[ofdm_power / 6] >> 1);
 
 	tmp = &rtl8225_tx_power_ofdm[ofdm_power % 6];
 
@@ -349,14 +349,14 @@ void rtl8225_rf_init(struct ieee80211_hw *dev)
 	rtl8225_write(dev, 0x2, 0xC4D); mdelay(200);
 	rtl8225_write(dev, 0x2, 0x44D); mdelay(200);
 
-	if (!(rtl8225_read(dev, 6) & (1 << 7))){
+	if (!(rtl8225_read(dev, 6) & (1 << 7))) {
 		rtl8225_write(dev, 0x02, 0x0c4d);
 		mdelay(200);
 		rtl8225_write(dev, 0x02, 0x044d);
 		mdelay(100);
 		if (!(rtl8225_read(dev, 6) & (1 << 7)))
-			printk("RF Calibration Failed!!!! %x\n",
-				rtl8225_read(dev, 6));
+			printk("rtl8187: RF Calibration Failed! %x\n",
+			       rtl8225_read(dev, 6));
 	}
 
 	rtl8225_write(dev, 0x0, 0x127);
@@ -453,15 +453,15 @@ void rtl8225_rf_init(struct ieee80211_hw *dev)
 
 	rtl8225_rf_set_tx_power(dev, 1);
 
-	// RX antenna default to A
-	rtl8225_write_phy_cck(dev, 0x10, 0x9b); mdelay(1);	// B: 0xDB
-	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); mdelay(1);	// B: 0x10
+	/* RX antenna default to A */
+	rtl8225_write_phy_cck(dev, 0x10, 0x9b); mdelay(1);	/* B: 0xDB */
+	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); mdelay(1);	/* B: 0x10 */
 
-	rtl818x_iowrite8(priv, &priv->map->TX_ANTENNA, 0x03);	// B: 0x00
+	rtl818x_iowrite8(priv, &priv->map->TX_ANTENNA, 0x03);	/* B: 0x00 */
 	mdelay(1);
 	rtl818x_iowrite32(priv, (__le32 *)0xFF94, 0x3dc00002);
 
-	// set sensitivity
+	/* set sensitivity */
 	rtl8225_write(dev, 0x0c, 0x50);
 	rtl8225_write_phy_ofdm(dev, 0x0d, rtl8225_gain[2 * 4]);
 	rtl8225_write_phy_ofdm(dev, 0x1b, rtl8225_gain[2 * 4 + 2]);
@@ -469,7 +469,6 @@ void rtl8225_rf_init(struct ieee80211_hw *dev)
 	rtl8225_write_phy_ofdm(dev, 0x23, rtl8225_gain[2 * 4 + 1]);
 	rtl8225_write_phy_cck(dev, 0x41, rtl8225_threshold[2]);
 }
-
 
 static const u8 rtl8225z2_tx_power_cck_ch14[] = {
 	0x36, 0x35, 0x2e, 0x1b, 0x00, 0x00, 0x00, 0x00
@@ -523,7 +522,7 @@ static void rtl8225z2_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
 			 rtl8225z2_tx_gain_cck_ofdm[cck_power]);
 	mdelay(1);
 
-	// anaparam2 on
+	/* anaparam2 on */
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	reg = rtl818x_ioread8(priv, &priv->map->CONFIG3);
 	rtl818x_iowrite8(priv, &priv->map->CONFIG3, reg | RTL818X_CONFIG3_ANAPARAM_WRITE);
@@ -558,13 +557,13 @@ static const u16 rtl8225z2_rxgain[] = {
 };
 
 static const u8 rtl8225z2_gain_bg[] = {
-	0x23, 0x15, 0xa5, // -82-1dBm
-	0x23, 0x15, 0xb5, // -82-2dBm
-	0x23, 0x15, 0xc5, // -82-3dBm
-	0x33, 0x15, 0xc5, // -78dBm
-	0x43, 0x15, 0xc5, // -74dBm
-	0x53, 0x15, 0xc5, // -70dBm
-	0x63, 0x15, 0xc5  // -66dBm
+	0x23, 0x15, 0xa5, /* -82-1dBm */
+	0x23, 0x15, 0xb5, /* -82-2dBm */
+	0x23, 0x15, 0xc5, /* -82-3dBm */
+	0x33, 0x15, 0xc5, /* -78dBm */
+	0x43, 0x15, 0xc5, /* -74dBm */
+	0x53, 0x15, 0xc5, /* -70dBm */
+	0x63, 0x15, 0xc5  /* -66dBm */
 };
 
 void rtl8225z2_rf_init(struct ieee80211_hw *dev)
@@ -611,8 +610,8 @@ void rtl8225z2_rf_init(struct ieee80211_hw *dev)
 		rtl8225_write(dev, 0x02, 0x044D);
 		mdelay(100);
 		if (!(rtl8225_read(dev, 6) & (1 << 7)))
-			printk("RF Calibration Failed!!!! %x\n",
-				rtl8225_read(dev, 6));
+			printk("rtl8187: RF Calibration Failed! %x\n",
+			       rtl8225_read(dev, 6));
 	}
 
 	mdelay(200);
@@ -706,11 +705,11 @@ void rtl8225z2_rf_init(struct ieee80211_hw *dev)
 
 	rtl8225z2_rf_set_tx_power(dev, 1);
 
-	// RX antenna default to A
-	rtl8225_write_phy_cck(dev, 0x10, 0x9b); mdelay(1);	// B: 0xDB
-	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); mdelay(1);	// B: 0x10
+	/* RX antenna default to A */
+	rtl8225_write_phy_cck(dev, 0x10, 0x9b); mdelay(1);	/* B: 0xDB */
+	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); mdelay(1);	/* B: 0x10 */
 
-	rtl818x_iowrite8(priv, &priv->map->TX_ANTENNA, 0x03);	// B: 0x00
+	rtl818x_iowrite8(priv, &priv->map->TX_ANTENNA, 0x03);	/* B: 0x00 */
 	mdelay(1);
 	rtl818x_iowrite32(priv, (__le32 *)0xFF94, 0x3dc00002);
 }
@@ -743,5 +742,3 @@ void rtl8225_rf_set_channel(struct ieee80211_hw *dev, int channel)
 	rtl8225_write(dev, 0x7, rtl8225_chan[channel - 1]);
 	mdelay(10);
 }
-
-
