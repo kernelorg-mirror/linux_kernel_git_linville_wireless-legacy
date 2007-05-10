@@ -53,7 +53,7 @@ void rtl8187_write_phy(struct ieee80211_hw *dev, u8 addr, u32 data)
 	rtl818x_iowrite8(priv, &priv->map->PHY[1], (data >> 8) & 0xFF);
 	rtl818x_iowrite8(priv, &priv->map->PHY[0], data & 0xFF);
 
-	mdelay(1);
+	msleep(1);
 }
 
 static void rtl8187_tx_cb(struct urb *urb)
@@ -227,11 +227,11 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 
 	rtl818x_iowrite16(priv, &priv->map->INT_MASK, 0);
 
-	mdelay(200);
+	msleep(200);
 	rtl818x_iowrite8(priv, (u8 *)0xFE18, 0x10);
 	rtl818x_iowrite8(priv, (u8 *)0xFE18, 0x11);
 	rtl818x_iowrite8(priv, (u8 *)0xFE18, 0x00);
-	mdelay(200);
+	msleep(200);
 
 	reg = rtl818x_ioread8(priv, &priv->map->CMD);
 	reg &= (1 << 1);
@@ -240,7 +240,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 
 	i = 10;
 	do {
-		mdelay(2);
+		msleep(2);
 		if (!(rtl818x_ioread8(priv, &priv->map->CMD) &
 		      RTL818X_CMD_RESET))
 			break;
@@ -256,7 +256,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 
 	i = 10;
 	do {
-		mdelay(4);
+		msleep(4);
 		if (!(rtl818x_ioread8(priv, &priv->map->EEPROM_CMD) &
 		      RTL818X_EEPROM_CMD_CONFIG))
 			break;
@@ -315,7 +315,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite16(priv, &priv->map->RFPinsOutput, 0x80);
 	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, 0x80);
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x80);
-	mdelay(100);
+	msleep(100);
 
 	rtl818x_iowrite32(priv, &priv->map->RF_TIMING, 0x000a8008);
 	rtl818x_iowrite16(priv, &priv->map->BRSR, 0xFFFF);
@@ -324,7 +324,7 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->CONFIG3, 0x44);
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FF7);
-	mdelay(100);
+	msleep(100);
 
 	priv->rf_init(dev);
 
@@ -351,9 +351,9 @@ static void rtl8187_set_channel(struct ieee80211_hw *dev, int channel)
 	 */
 	rtl818x_iowrite32(priv, &priv->map->TX_CONF,
 			  reg | RTL818X_TX_CONF_LOOPBACK_MAC);
-	mdelay(10);
+	msleep(10);
 	rtl8225_rf_set_channel(dev, channel);
-	mdelay(10);
+	msleep(10);
 	rtl818x_iowrite32(priv, &priv->map->TX_CONF, reg);
 }
 
