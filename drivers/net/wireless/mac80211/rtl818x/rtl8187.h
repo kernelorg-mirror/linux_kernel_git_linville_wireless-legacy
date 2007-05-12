@@ -44,10 +44,9 @@ struct rtl8187_tx_hdr {
 
 struct rtl8187_priv {
 	/* common between rtl818x drivers */
-	struct rtl818x_csr __iomem *map;
+	struct rtl818x_csr *map;
 	void (*rf_init)(struct ieee80211_hw *);
 	int mode;
-	u16 seq_counter;	/* FIXME: remove when mac80211 gets support */
 
 	/* rtl8187 specific */
 	struct ieee80211_channel channels[14];
@@ -62,65 +61,65 @@ struct rtl8187_priv {
 
 void rtl8187_write_phy(struct ieee80211_hw *dev, u8 addr, u32 data);
 
-static inline u8 rtl818x_ioread8(struct rtl8187_priv *priv, u8 __iomem *addr)
+static inline u8 rtl818x_ioread8(struct rtl8187_priv *priv, u8 *addr)
 {
 	u8 val;
 
 	usb_control_msg(priv->udev, usb_rcvctrlpipe(priv->udev, 0),
 			RTL8187_REQ_GET_REG, RTL8187_REQT_READ,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 
 	return val;
 }
 
-static inline u16 rtl818x_ioread16(struct rtl8187_priv *priv, __le16 __iomem *addr)
+static inline u16 rtl818x_ioread16(struct rtl8187_priv *priv, __le16 *addr)
 {
 	__le16 val;
 
 	usb_control_msg(priv->udev, usb_rcvctrlpipe(priv->udev, 0),
 			RTL8187_REQ_GET_REG, RTL8187_REQT_READ,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 
 	return le16_to_cpu(val);
 }
 
-static inline u32 rtl818x_ioread32(struct rtl8187_priv *priv, __le32 __iomem *addr)
+static inline u32 rtl818x_ioread32(struct rtl8187_priv *priv, __le32 *addr)
 {
 	__le32 val;
 
 	usb_control_msg(priv->udev, usb_rcvctrlpipe(priv->udev, 0),
 			RTL8187_REQ_GET_REG, RTL8187_REQT_READ,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 
 	return le32_to_cpu(val);
 }
 
 static inline void rtl818x_iowrite8(struct rtl8187_priv *priv,
-				    u8 __iomem *addr, u8 val)
+				    u8 *addr, u8 val)
 {
 	usb_control_msg(priv->udev, usb_sndctrlpipe(priv->udev, 0),
 			RTL8187_REQ_SET_REG, RTL8187_REQT_WRITE,
-			(unsigned long)addr, 0, &val, sizeof(val), HZ/2);
+			(unsigned long)addr, 0, &val, sizeof(val), HZ / 2);
 }
 
 static inline void rtl818x_iowrite16(struct rtl8187_priv *priv,
-				     __le16 __iomem *addr, u16 val)
+				     __le16 *addr, u16 val)
 {
 	__le16 buf = cpu_to_le16(val);
 
 	usb_control_msg(priv->udev, usb_sndctrlpipe(priv->udev, 0),
 			RTL8187_REQ_SET_REG, RTL8187_REQT_WRITE,
-			(unsigned long)addr, 0, &buf, sizeof(buf), HZ/2);
+			(unsigned long)addr, 0, &buf, sizeof(buf), HZ / 2);
 }
 
 static inline void rtl818x_iowrite32(struct rtl8187_priv *priv,
-				     __le32 __iomem *addr, u32 val)
+				     __le32 *addr, u32 val)
 {
 	__le32 buf = cpu_to_le32(val);
 
 	usb_control_msg(priv->udev, usb_sndctrlpipe(priv->udev, 0),
 			RTL8187_REQ_SET_REG, RTL8187_REQT_WRITE,
-			(unsigned long)addr, 0, &buf, sizeof(buf), HZ/2);
+			(unsigned long)addr, 0, &buf, sizeof(buf), HZ / 2);
 }
 
 #endif /* RTL8187_H */
