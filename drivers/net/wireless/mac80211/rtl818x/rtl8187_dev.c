@@ -285,10 +285,10 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
 	/* setup card */
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 0);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, 0);
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 0);
 
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 4);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, (4 << 8));
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 1);
 	rtl818x_iowrite8(priv, &priv->map->GP_ENABLE, 0);
 
@@ -313,11 +313,11 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite16(priv, &priv->map->BRSR, 0x01F3);
 
 	/* host_usb_init */
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 0);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, 0);
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 0);
 	reg = rtl818x_ioread8(priv, (u8 *)0xFE53);
 	rtl818x_iowrite8(priv, (u8 *)0xFE53, reg | (1 << 7));
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 4);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, (4 << 8));
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 0x20);
 	rtl818x_iowrite8(priv, &priv->map->GP_ENABLE, 0);
 	rtl818x_iowrite16(priv, &priv->map->RFPinsOutput, 0x80);
