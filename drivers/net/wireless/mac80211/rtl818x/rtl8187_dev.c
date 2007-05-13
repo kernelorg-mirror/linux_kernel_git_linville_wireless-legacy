@@ -540,7 +540,7 @@ static const struct ieee80211_ops rtl8187_ops = {
 	.config_interface	= rtl8187_config_interface,
 };
 
-static void rtl8187_register_read(struct eeprom_93cx6 *eeprom)
+static void rtl8187_eeprom_register_read(struct eeprom_93cx6 *eeprom)
 {
 	struct ieee80211_hw *dev = eeprom->data;
 	struct rtl8187_priv *priv = dev->priv;
@@ -552,7 +552,7 @@ static void rtl8187_register_read(struct eeprom_93cx6 *eeprom)
 	eeprom->reg_chip_select = reg & RTL818X_EEPROM_CMD_CS;
 }
 
-static void rtl8187_register_write(struct eeprom_93cx6 *eeprom)
+static void rtl8187_eeprom_register_write(struct eeprom_93cx6 *eeprom)
 {
 	struct ieee80211_hw *dev = eeprom->data;
 	struct rtl8187_priv *priv = dev->priv;
@@ -625,8 +625,8 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 			goto err_free_dev;
 
 	eeprom.data = dev;
-	eeprom.register_read = rtl8187_register_read;
-	eeprom.register_write = rtl8187_register_write;
+	eeprom.register_read = rtl8187_eeprom_register_read;
+	eeprom.register_write = rtl8187_eeprom_register_write;
 	if (rtl818x_ioread32(priv, &priv->map->RX_CONF) & (1 << 6))
 		eeprom.width = PCI_EEPROM_WIDTH_93C66;
 	else
