@@ -635,31 +635,36 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	udelay(10);
 
-	eeprom_93cx6_multiread(&eeprom, 0x7,
+	eeprom_93cx6_multiread(&eeprom, RTL8187_EEPROM_MAC_ADDR,
 			       (__le16 __force *)dev->wiphy->perm_addr, 3);
 	if (!is_valid_ether_addr(dev->wiphy->perm_addr)) {
-		printk(KERN_WARNING "rtl8187: Invalid hwaddr! Using randomly generated MAC address\n");
+		printk(KERN_WARNING "rtl8187: Invalid hwaddr! Using randomly "
+		       "generated MAC address\n");
 		random_ether_addr(dev->wiphy->perm_addr);
 	}
 
 	channel = priv->channels;
 	for (i = 0; i < 3; i++) {
-		eeprom_93cx6_read(&eeprom, 0x16 + i, &txpwr);
+		eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_CHAN_1 + i,
+				  &txpwr);
 		(*channel++).val = txpwr & 0xFF;
 		(*channel++).val = txpwr >> 8;
 	}
 	for (i = 0; i < 2; i++) {
-		eeprom_93cx6_read(&eeprom, 0x3D + i, &txpwr);
+		eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_CHAN_4 + i,
+				  &txpwr);
 		(*channel++).val = txpwr & 0xFF;
 		(*channel++).val = txpwr >> 8;
 	}
 	for (i = 0; i < 2; i++) {
-		eeprom_93cx6_read(&eeprom, 0x1B + i, &txpwr);
+		eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_CHAN_6 + i,
+				  &txpwr);
 		(*channel++).val = txpwr & 0xFF;
 		(*channel++).val = txpwr >> 8;
 	}
 
-	eeprom_93cx6_read(&eeprom, 0x05, &priv->txpwr_base);
+	eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_BASE,
+			  &priv->txpwr_base);
 
 	reg = rtl818x_ioread16(priv, &priv->map->PGSELECT) & ~1;
 	rtl818x_iowrite16(priv, &priv->map->PGSELECT, reg | 1);
