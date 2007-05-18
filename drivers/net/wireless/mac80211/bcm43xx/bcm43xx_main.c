@@ -1949,9 +1949,6 @@ static void bcm43xx_adjust_opmode(struct bcm43xx_wldev *dev)
 	if (wl->promisc)
 		ctl |= BCM43xx_MACCTL_PROMISC;
 
-/* FIXME: Always enable promisc mode, until we get the MAC filters working correctly. */
-ctl |= BCM43xx_MACCTL_PROMISC;
-
 	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, ctl);
 
 	cfp_pretbtt = 2;
