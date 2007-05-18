@@ -3240,9 +3240,6 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 		tmp = phy->gmode ? BCM43xx_TMSLOW_GMODE : 0;
 		bcm43xx_wireless_core_reset(dev, tmp);
 	}
-	err = bcm43xx_phy_versioning(dev);
-	if (err)
-		goto err_busdown;
 
 	if ((phy->type == BCM43xx_PHYTYPE_B) || (phy->type == BCM43xx_PHYTYPE_G)) {
 		phy->lo_control = kzalloc(sizeof(*(phy->lo_control)), GFP_KERNEL);
@@ -3625,20 +3622,19 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 	tmp = dev->phy.gmode ? BCM43xx_TMSLOW_GMODE : 0;
 	bcm43xx_wireless_core_reset(dev, tmp);
 
+	err = bcm43xx_phy_versioning(dev);
+	if (err)
+		goto err_leds_exit;
 	/* Check if this device supports multiband. */
 	if (!pdev ||
 	    (pdev->device != 0x4312 &&
 	     pdev->device != 0x4319 &&
 	     pdev->device != 0x4324)) {
 		/* No multiband support. */
-		u8 phytype;
-
-		tmp = bcm43xx_read16(dev, BCM43xx_MMIO_PHY_VER);
-		phytype = (tmp & 0x0F00) >> 8;
 		have_aphy = 0;
 		have_bphy = 0;
 		have_gphy = 0;
-		switch (phytype) {
+		switch (dev->phy.type) {
 		case BCM43xx_PHYTYPE_A:
 			have_aphy = 1;
 			break;
