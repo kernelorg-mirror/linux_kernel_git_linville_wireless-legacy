@@ -256,7 +256,8 @@ static void p54p_refill_rx_ring(struct ieee80211_hw *dev)
 			if (!skb)
 				break;
 
-			mapping = pci_map_single(priv->pdev, skb->tail,
+			mapping = pci_map_single(priv->pdev,
+						 skb_tail_pointer(skb),
 						 MAX_RX_SIZE,
 						 PCI_DMA_FROMDEVICE);
 			desc->host_addr = cpu_to_le32(mapping);

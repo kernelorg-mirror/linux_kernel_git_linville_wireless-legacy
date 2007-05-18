@@ -612,26 +612,9 @@ EXPORT_SYMBOL_GPL(rt2x00usb_resume);
 #endif /* CONFIG_PM */
 
 /*
- * rt2x00usb module information.
+ * rt2x00pci module information.
  */
-static char version[] =
-	DRV_NAME " - " DRV_VERSION " (" DRV_RELDATE ") by " DRV_PROJECT;
-
 MODULE_AUTHOR(DRV_PROJECT);
 MODULE_VERSION(DRV_VERSION);
 MODULE_DESCRIPTION("rt2x00 library");
 MODULE_LICENSE("GPL");
-
-static int __init rt2x00usb_init(void)
-{
-	printk(KERN_INFO "Loading module: %s.\n", version);
-	return 0;
-}
-
-static void __exit rt2x00usb_exit(void)
-{
-	printk(KERN_INFO "Unloading module: %s.\n", version);
-}
-
-module_init(rt2x00usb_init);
-module_exit(rt2x00usb_exit);

@@ -499,7 +499,7 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 					priv->rx_buffers[entry].mapping,
 					pktlen, PCI_DMA_FROMDEVICE);
 				memcpy(skb_put(skb, pktlen),
-				       priv->rx_buffers[entry].skb->tail,
+				       skb_tail_pointer(priv->rx_buffers[entry].skb),
 				       pktlen);
 				pci_dma_sync_single_for_device(
 					priv->pdev,
@@ -518,7 +518,7 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 				priv->rx_buffers[entry].skb = newskb;
 				priv->rx_buffers[entry].mapping =
 					pci_map_single(priv->pdev,
-						       newskb->tail,
+						       skb_tail_pointer(newskb),
 						       RX_PKT_SIZE,
 						       PCI_DMA_FROMDEVICE);
 			} else {
@@ -1537,7 +1537,8 @@ static int adm8211_init_rings(struct ieee80211_hw *dev)
 		rx_info->skb = dev_alloc_skb(RX_PKT_SIZE);
 		if (rx_info->skb == NULL)
 			break;
-		rx_info->mapping = pci_map_single(priv->pdev, rx_info->skb->tail,
+		rx_info->mapping = pci_map_single(priv->pdev,
+						  skb_tail_pointer(rx_info->skb),
 						  RX_PKT_SIZE,
 						  PCI_DMA_FROMDEVICE);
 		desc->buffer1 = cpu_to_le32(rx_info->mapping);

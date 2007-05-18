@@ -100,7 +100,7 @@ static void p54u_rx_cb(struct urb *urb)
 		info = (struct p54u_rx_info *) skb->cb;
 		info->urb = urb;
 		info->dev = dev;
-		urb->transfer_buffer = skb->tail;
+		urb->transfer_buffer = skb_tail_pointer(skb);
 		urb->context = skb;
 		skb_queue_tail(&priv->rx_queue, skb);
 	} else {
@@ -138,7 +138,7 @@ static int p54u_init_urbs(struct ieee80211_hw *dev)
 			kfree_skb(skb);
 			break;
 		}
-		usb_fill_bulk_urb(entry, priv->udev, usb_rcvbulkpipe(priv->udev, P54U_PIPE_DATA), skb->tail, MAX_RX_SIZE, p54u_rx_cb, skb);
+		usb_fill_bulk_urb(entry, priv->udev, usb_rcvbulkpipe(priv->udev, P54U_PIPE_DATA), skb_tail_pointer(skb), MAX_RX_SIZE, p54u_rx_cb, skb);
 		info = (struct p54u_rx_info *) skb->cb;
 		info->urb = entry;
 		info->dev = dev;

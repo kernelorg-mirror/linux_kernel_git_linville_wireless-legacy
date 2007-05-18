@@ -3,7 +3,7 @@
  *
  * Implements the standard CRC ITU-T V.41:
  *   Width 16
- *   Poly  0x1021 (x^16 + x^12 + x^15 + 1)
+ *   Poly  0x0x1021 (x^16 + x^12 + x^15 + 1)
  *   Init  0
  *
  * This source code is licensed under the GNU General Public License,
@@ -25,3 +25,4 @@ static inline u16 crc_itu_t_byte(u16 crc, const u8 data)
 }
 
 #endif /* CRC_ITU_T_H */
+

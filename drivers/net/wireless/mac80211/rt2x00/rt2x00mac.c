@@ -313,6 +313,7 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct interface *intf = &rt2x00dev->interface;
+	int status;
 
 	/*
 	 * Monitor mode does not need configuring.
@@ -338,7 +339,18 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 	rt2x00dev->ops->lib->config_type(rt2x00dev, conf->type);
 	rt2x00dev->ops->lib->config_bssid(rt2x00dev, intf->bssid);
 
-	return 0;
+	/*
+	 * We only need to initialize the beacon when master mode is enabled.
+	 */
+	if (conf->type != IEEE80211_IF_TYPE_AP || !conf->beacon)
+		return 0;
+
+	status = rt2x00dev->ops->hw->beacon_update(rt2x00dev->hw,
+		conf->beacon, conf->beacon_control);
+	if (status)
+		dev_kfree_skb(conf->beacon);
+
+	return status;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_config_interface);
 

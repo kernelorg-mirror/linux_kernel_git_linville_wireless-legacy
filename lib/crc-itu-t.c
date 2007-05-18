@@ -1,5 +1,5 @@
 /*
- *	crc-itu-t.c
+ *      crc-itu-t.c
  *
  * This source code is licensed under the GNU General Public License,
  * Version 2. See the file COPYING for more details.
@@ -44,13 +44,17 @@ const u16 crc_itu_t_table[256] = {
 	0xef1f, 0xff3e, 0xcf5d, 0xdf7c, 0xaf9b, 0xbfba, 0x8fd9, 0x9ff8,
 	0x6e17, 0x7e36, 0x4e55, 0x5e74, 0x2e93, 0x3eb2, 0x0ed1, 0x1ef0
 };
+
 EXPORT_SYMBOL(crc_itu_t_table);
 
 /**
  * crc_itu_t - Compute the CRC-ITU-T for the data buffer
- * @crc: previous CRC value
- * @buffer: data pointer
- * @len: number of bytes in the buffer
+ *
+ * @crc:     previous CRC value
+ * @buffer:  data pointer
+ * @len:     number of bytes in the buffer
+ *
+ * Returns the updated CRC value
  */
 u16 crc_itu_t(u16 crc, const u8 *buffer, size_t len)
 {
@@ -62,3 +66,4 @@ EXPORT_SYMBOL(crc_itu_t);
 
 MODULE_DESCRIPTION("CRC ITU-T V.41 calculations");
 MODULE_LICENSE("GPL");
+
