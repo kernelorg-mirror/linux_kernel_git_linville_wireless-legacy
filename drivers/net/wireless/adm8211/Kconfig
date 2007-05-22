@@ -1,6 +1,6 @@
 config ADM8211
 	tristate "ADMtek ADM8211 support"
-	depends on NET_RADIO && PCI && EXPERIMENTAL
+	depends on WLAN_80211 && PCI && EXPERIMENTAL
 	select IEEE80211
 	select CRYPTO_ARC4
 	---help---
