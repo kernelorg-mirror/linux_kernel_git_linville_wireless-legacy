@@ -541,7 +541,7 @@ config USB_ZD1201
 
 config PRISM54_USB
 	tristate "Linksys USB wireless adapters"
-	depends on USB && IEEE80211 && NET_RADIO && IEEE80211_SOFTMAC && EXPERIMENTAL
+	depends on USB && IEEE80211 && WLAN_80211 && IEEE80211_SOFTMAC && EXPERIMENTAL
 	select FW_LOADER
 	---help---
 	  This enables support for USB wireless adapters such as
