@@ -381,10 +381,10 @@ static int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 	unsigned int i;
 	int status = -EINVAL;
 	static const struct fw_entry fw_list[] = {
-		{ RT2561,	"rt2561.bin" },
-		{ RT2561s,	"rt2561s.bin" },
-		{ RT2661,	"rt2661.bin" },
-		{ RT2571,	"rt73.bin" },
+		{ RT2561,	FIRMWARE_RT2561 },
+		{ RT2561s,	FIRMWARE_RT2561s },
+		{ RT2661,	FIRMWARE_RT2661 },
+		{ RT2571,	FIRMWARE_RT2571 },
 	};
 
 	/*
