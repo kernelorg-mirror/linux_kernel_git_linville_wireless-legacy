@@ -405,13 +405,6 @@ int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
 		goto exit_fail;
 	}
 
-	/*
-	 * Reset the channel_change_time value
-	 * to make sure it will be correctly initialized
-	 * after the radio has been enabled.
-	 */
-	rt2x00dev->hw->channel_change_time = 0;
-
 	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
 
 	return 0;

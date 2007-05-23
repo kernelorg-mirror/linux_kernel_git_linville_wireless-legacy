@@ -291,13 +291,6 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	}
 
 	/*
-	 * Reset the channel_change_time value
-	 * to make sure it will be correctly initialized
-	 * after the radio has been enabled.
-	 */
-	rt2x00dev->hw->channel_change_time = 0;
-
-	/*
 	 * Register the rfkill handler.
 	 */
 	if (rt2x00lib_register_rfkill(rt2x00dev))
