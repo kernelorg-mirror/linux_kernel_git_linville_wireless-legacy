@@ -1,6 +1,6 @@
 rt2x00lib-objs := rt2x00dev.o rt2x00mac.o
 
-ifeq ($(CONFIG_RT2X00_DEBUGFS),y)
+ifeq ($(CONFIG_RT2X00_LIB_DEBUGFS),y)
 	rt2x00lib-objs += rt2x00debug.o
 endif
 

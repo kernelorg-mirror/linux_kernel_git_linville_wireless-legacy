@@ -319,7 +319,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-#ifdef CONFIG_RT2X00_DEBUGFS
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
 static void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
 	rt2x00dev->debugfs_intf = rt2x00debug_register(
@@ -332,10 +332,10 @@ static void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev)
 {
 	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
 }
-#else /* CONFIG_RT2X00_DEBUGFS */
+#else /* CONFIG_RT2X00_LIB_DEBUGFS */
 static inline void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev){}
 static inline void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev){}
-#endif /* CONFIG_RT2X00_DEBUGFS */
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
 struct fw_entry {

@@ -249,7 +249,7 @@ static void rt61pci_eepromregister_write(struct eeprom_93cx6 *eeprom)
 	rt2x00_register_write(rt2x00dev, E2PROM_CSR, reg);
 }
 
-#ifdef CONFIG_RT2X00_DEBUGFS
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
 static void rt61pci_read_csr(struct rt2x00_dev *rt2x00dev,
@@ -311,7 +311,7 @@ static const struct rt2x00debug rt61pci_rt2x00debug = {
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
-#endif /* CONFIG_RT2X00_DEBUGFS */
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 
 #ifdef CONFIG_RT61PCI_RFKILL
 static int rt61pci_rfkill_poll(struct rt2x00_dev *rt2x00dev)
@@ -2284,9 +2284,9 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 static const struct rt2x00_ops rt61pci_ops = {
 	.lib	= &rt61pci_rt2x00_ops,
 	.hw	= &rt61pci_mac80211_ops,
-#ifdef CONFIG_RT2X00_DEBUGFS
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
 	.debugfs = &rt61pci_rt2x00debug,
-#endif /* CONFIG_RT2X00_DEBUGFS */
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 };
 
 /*
