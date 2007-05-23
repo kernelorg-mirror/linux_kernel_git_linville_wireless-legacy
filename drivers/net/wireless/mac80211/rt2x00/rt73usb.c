@@ -36,7 +36,6 @@
 #include <linux/usb.h>
 #include <linux/delay.h>
 #include <linux/etherdevice.h>
-#include <linux/crc-itu-t.h>
 
 #include "rt2x00.h"
 #include "rt2x00usb.h"
@@ -1029,7 +1028,6 @@ static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev,
 	unsigned int i;
 	int status;
 	u32 reg;
-	u16 crc;
 
 	/*
 	 * Wait for stable hardware.
@@ -1045,24 +1043,6 @@ static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev,
 		ERROR("Unstable hardware.\n");
 		return -EBUSY;
 	}
-
-	/*
-	 * Validate the firmware using 16 bit CRC.
-	 * The last 2 bytes of the firmware are the CRC
-	 * so substract those 2 bytes from the CRC checksum,
-	 * and set those 2 bytes to 0 when calculating CRC.
-	 */
-	reg = 0;
-	crc = crc_itu_t(0, fw->data, fw->size - 2);
-	crc = crc_itu_t(crc, (u8*)&reg, 2);
-
-	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
-		ERROR("Firmware CRC error.\n");
-		return -EINVAL;
-	}
-
-	rt2x00_set_chip_fw(&rt2x00dev->chip,
-		fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
 	/*
 	 * Write firmware to device.

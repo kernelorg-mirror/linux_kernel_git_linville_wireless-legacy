@@ -34,6 +34,7 @@
 #include <linux/module.h>
 #include <linux/version.h>
 #include <linux/init.h>
+#include <linux/crc-itu-t.h>
 #include <linux/delay.h>
 #include <linux/etherdevice.h>
 
@@ -347,6 +348,8 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	void *context)
 {
 	struct rt2x00_dev *rt2x00dev = context;
+	u16 crc;
+	u16 tmp;
 
 	if (!fw || !fw->size || !fw->data) {
 		ERROR("Failed to read Firmware.\n");
@@ -354,10 +357,32 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 		return;
 	}
 
+	/*
+	 * Validate the firmware using 16 bit CRC.
+	 * The last 2 bytes of the firmware are the CRC
+	 * so substract those 2 bytes from the CRC checksum,
+	 * and set those 2 bytes to 0 when calculating CRC.
+	 */
+	tmp = 0;
+	crc = crc_itu_t(0, fw->data, fw->size - 2);
+	crc = crc_itu_t(crc, (u8*)&tmp, 2);
+
+	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
+		ERROR("Firmware CRC error.\n");
+		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
+		return;
+	}
+
+	/*
+	 * Send firmware to the device.
+	 */
 	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw)) {
 		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
 		return;
 	}
+
+	rt2x00_set_chip_fw(&rt2x00dev->chip,
+		fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
 	/*
 	 * Initialize ieee80211 structure.
