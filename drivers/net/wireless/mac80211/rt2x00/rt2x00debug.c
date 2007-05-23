@@ -257,7 +257,8 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 
 	blob->data = data;
 	data += sprintf(data, "csr length: %d\n", debug->reg_csr.word_count);
-	data += sprintf(data, "eeprom length: %d\n", debug->reg_eeprom.word_count);
+	data += sprintf(data, "eeprom length: %d\n",
+		debug->reg_eeprom.word_count);
 	data += sprintf(data, "bbp length: %d\n", debug->reg_bbp.word_count);
 	blob->size = strlen(blob->data);
 

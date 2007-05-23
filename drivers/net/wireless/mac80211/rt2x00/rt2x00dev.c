@@ -293,7 +293,8 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	 * Initialize MAC address.
 	 */
 	if (!is_valid_ether_addr(spec->mac_addr)) {
-		ERROR("Invalid MAC addr: " MAC_FMT ".\n", MAC_ARG(spec->mac_addr));
+		ERROR("Invalid MAC addr: " MAC_FMT ".\n",
+			MAC_ARG(spec->mac_addr));
 		return -EINVAL;
 	}
 	rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, spec->mac_addr);

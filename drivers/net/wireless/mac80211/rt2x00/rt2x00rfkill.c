@@ -84,7 +84,8 @@ int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00lib_rfkill_poll(&rt2x00dev->rfkill_work.work);
 
-	return !schedule_delayed_work(&rt2x00dev->rfkill_work, RFKILL_POLL_INTERVAL);
+	return !schedule_delayed_work(&rt2x00dev->rfkill_work,
+		RFKILL_POLL_INTERVAL);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_register_rfkill);
 
