@@ -923,13 +923,6 @@ enum ring_index {
 	})
 
 /*
- * LED control functions.
- */
-static void rt73usb_enable_led(struct rt2x00_dev *rt2x00dev);
-static void rt73usb_disable_led(struct rt2x00_dev *rt2x00dev);
-static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
-
-/*
  * Interrupt functions.
  */
 static void rt73usb_interrupt_rxdone(struct urb *urb);

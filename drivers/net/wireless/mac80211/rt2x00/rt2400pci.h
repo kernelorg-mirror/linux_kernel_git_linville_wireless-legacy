@@ -907,12 +907,4 @@ enum ring_index {
 		(MAX_TXPOWER - ((__txpower) - MIN_TXPOWER))); \
 	})
 
-/*
- * LED control functions.
- */
-static void rt2400pci_enable_led(struct rt2x00_dev *rt2x00dev);
-static void rt2400pci_disable_led(struct rt2x00_dev *rt2x00dev);
-static void rt2400pci_activity_led(struct rt2x00_dev *rt2x00dev,
-	char activity);
-
 #endif /* RT2400PCI_H */

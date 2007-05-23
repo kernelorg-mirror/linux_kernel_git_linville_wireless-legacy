@@ -1174,12 +1174,4 @@ enum ring_index {
 		(__txpower)); \
 	})
 
-/*
- * LED control functions.
- */
-static void rt2500pci_enable_led(struct rt2x00_dev *rt2x00dev);
-static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev);
-static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev,
-	char activity);
-
 #endif /* RT2500PCI_H */
