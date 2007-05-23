@@ -464,7 +464,11 @@ static int rt2x00usb_probe_dev(struct rt2x00_dev *rt2x00dev)
 		goto exit;
 	}
 
-	return rt2x00lib_alloc_dev(rt2x00dev);
+	retval = rt2x00lib_alloc_dev(rt2x00dev);
+	if (retval)
+		goto exit;
+
+	return 0;
 
 exit:
 	rt2x00usb_remove_dev(rt2x00dev);

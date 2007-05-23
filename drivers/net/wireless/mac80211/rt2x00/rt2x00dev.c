@@ -50,7 +50,9 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 * Don't enable the radio twice.
 	 * or if the hardware button has been disabled.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
+	    (GET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON) &&
+	     !GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO_HW)))
 		return 0;
 
 	status = rt2x00dev->ops->lib->enable_radio(rt2x00dev);

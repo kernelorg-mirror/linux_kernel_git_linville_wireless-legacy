@@ -20,7 +20,7 @@
 
 /*
 	Module: rt2x00debug
-	Abstract: Data structures for the rt2x00debug module.
+	Abstract: Data structures for the rt2x00debug.
 	Supported chipsets: RT2460, RT2560, RT2570,
 	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */

@@ -36,6 +36,7 @@
 
 #include "rt2x00lib.h"
 #include "rt2x00debug.h"
+#include "rt2x00rfkill.h"
 
 /*
  * Module information.
@@ -146,9 +147,10 @@ static int rt2x00_debug_level = 0;
 	     (((__fc) & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_PROBE_RESP)) )
 
 /*
- * Link tuning at 1 second intervals
+ * Interval defines
  */
 #define LINK_TUNE_INTERVAL	( 1 * HZ )
+#define RFKILL_POLL_INTERVAL	( HZ / 4 )
 
 /*
  * TX result flags.
@@ -697,6 +699,7 @@ struct rt2x00lib_ops {
 	void (*disable_radio)(struct rt2x00_dev *rt2x00dev);
 	int (*set_state)(struct rt2x00_dev *rt2x00dev, enum dev_state state);
 	void (*toggle_rx)(struct rt2x00_dev *rt2x00dev, int enable);
+	int (*rfkill_poll)(struct rt2x00_dev *rt2x00dev);
 
 	/*
 	 * TX control handlers
@@ -770,13 +773,22 @@ struct rt2x00_dev {
 #define HWMODE_A	2
 
 	/*
+	 * rfkill structure for RF state switching support.
+	 * This will only be compiled in when required.
+	 */
+#ifdef CONFIG_RT2X00_LIB_RFKILL
+	struct rfkill *rfkill;
+	struct delayed_work rfkill_work;
+#endif /* CONFIG_RT2X00_LIB_RFKILL */
+
+	/*
 	 * Device flags.
 	 * In these flags the current status and some
 	 * of the device capabilities are stored.
 	 */
 	unsigned int flags;
 #define DEVICE_ENABLED_RADIO		0x00000001
-
+#define DEVICE_ENABLED_RADIO_HW		0x00000002
 #define DEVICE_INITIALIZED		0x00000004
 #define DEVICE_INITIALIZED_HW		0x00000008
 

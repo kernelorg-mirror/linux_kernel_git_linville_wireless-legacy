@@ -298,6 +298,12 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->channel_change_time = 0;
 
 	/*
+	 * Register the rfkill handler.
+	 */
+	if (rt2x00lib_register_rfkill(rt2x00dev))
+		goto exit_fail;
+
+	/*
 	 * Register interrupt handler.
 	 */
 	status = request_irq(pci_dev->irq, rt2x00dev->ops->lib->irq_handler,
@@ -305,12 +311,15 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	if (status) {
 		ERROR("IRQ %d allocation failed (error %d).\n",
 			pci_dev->irq, status);
-		goto exit_fail;
+		goto exit_fail_rfkill;
 	}
 
 	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
 
 	return 0;
+
+exit_fail_rfkill:
+	rt2x00lib_unregister_rfkill(rt2x00dev);
 
 exit_fail:
 	rt2x00pci_free_rings(rt2x00dev);
@@ -328,6 +337,11 @@ void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 	 * Flush out all pending work.
 	 */
 	flush_workqueue(rt2x00dev->workqueue);
+
+	/*
+	 * Unregister rfkill.
+	 */
+	rt2x00lib_unregister_rfkill(rt2x00dev);
 
 	/*
 	 * Free DMA rings.
@@ -348,6 +362,11 @@ EXPORT_SYMBOL_GPL(rt2x00pci_uninitialize);
  */
 static void rt2x00pci_remove_dev(struct rt2x00_dev *rt2x00dev)
 {
+	/*
+	 * Free rfkill
+	 */
+	rt2x00lib_free_rfkill(rt2x00dev);
+
 	/*
 	 * Release CSR memory.
 	 */
@@ -384,7 +403,18 @@ static int rt2x00pci_probe_dev(struct rt2x00_dev *rt2x00dev)
 		goto exit;
 	}
 
-	return rt2x00lib_alloc_dev(rt2x00dev);
+	/*
+	 * Allocatie rfkill.
+	 */
+	retval = rt2x00lib_allocate_rfkill(rt2x00dev);
+	if (retval)
+		goto exit;
+
+	retval = rt2x00lib_alloc_dev(rt2x00dev);
+	if (retval)
+		goto exit;
+
+	return 0;
 
 exit:
 	rt2x00pci_remove_dev(rt2x00dev);
