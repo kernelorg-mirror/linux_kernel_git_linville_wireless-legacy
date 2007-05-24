@@ -728,6 +728,13 @@ static void rt2400pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 	char false_cca_delta;
 
 	/*
+	 * The link tuner should not run longer then 60 seconds,
+	 * and should run once every 2 seconds.
+	 */
+	if (rt2x00dev->link.count > 60 || !(rt2x00dev->link.count % 1))
+		return;
+
+	/*
 	 * Read false CCA counter.
 	 */
 	rt2x00_bbp_read(rt2x00dev, 39, &reg);
