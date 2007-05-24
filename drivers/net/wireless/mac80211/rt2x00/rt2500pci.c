@@ -786,18 +786,6 @@ static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_write(rt2x00dev, LEDCSR, reg);
 }
 
-static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev, char activity)
-{
-	u32 reg;
-
-	if (rt2x00dev->led_mode != LED_MODE_TXRX_ACTIVITY)
-		return;
-
-	rt2x00_register_read(rt2x00dev, LEDCSR, &reg);
-	rt2x00_set_field32(&reg, LEDCSR_ACTIVITY, activity);
-	rt2x00_register_write(rt2x00dev, LEDCSR, reg);
-}
-
 /*
  * Link tuning
  */
@@ -1401,11 +1389,6 @@ skip_entry:
 
 		rt2x00_ring_index_inc(ring);
 	}
-
-	/*
-	 * Update LED.
-	 */
-	rt2500pci_activity_led(rt2x00dev, 0);
 }
 
 static void rt2500pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
@@ -1486,12 +1469,9 @@ static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance)
 
 	/*
 	 * 2 - Rx ring done interrupt.
-	 * Enable the TXRX activity led.
 	 */
-	if (rt2x00_get_field32(reg, CSR7_RXDONE)) {
+	if (rt2x00_get_field32(reg, CSR7_RXDONE))
 		rt2500pci_rxdone(rt2x00dev, RING_RX);
-		rt2500pci_activity_led(rt2x00dev, 1);
-	}
 
 	/*
 	 * 3 - Atim ring transmit done interrupt.
