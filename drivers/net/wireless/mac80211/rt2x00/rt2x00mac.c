@@ -280,9 +280,8 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
 		if (!conf->radio_enabled)
 			rt2x00lib_disable_radio(rt2x00dev);
-		else {
-			rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 0);
-		}
+		else
+			rt2x00lib_toggle_rx(rt2x00dev, 0);
 	}
 
 	rt2x00dev->ops->lib->config_phymode(rt2x00dev, conf->phymode);
@@ -298,9 +297,9 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	/*
 	 * Reenable RX only if the radio should be on.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
-		rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 1);
-	} else if (conf->radio_enabled)
+	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+		rt2x00lib_toggle_rx(rt2x00dev, 1);
+	else if (conf->radio_enabled)
 		return rt2x00lib_enable_radio(rt2x00dev);
 
 	return 0;

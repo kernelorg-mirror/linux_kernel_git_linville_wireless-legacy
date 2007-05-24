@@ -62,7 +62,7 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
-	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 1);
+	rt2x00lib_toggle_rx(rt2x00dev, 1);
 
 	ieee80211_start_queues(rt2x00dev->hw);
 
@@ -77,13 +77,33 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	ieee80211_stop_queues(rt2x00dev->hw);
 
-	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 0);
+	rt2x00lib_toggle_rx(rt2x00dev, 0);
 
 	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
 	rt2x00dev->ops->lib->disable_radio(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
+
+void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
+{
+	/*
+	 * When we are disabling the rx, we should also stop the link tuner.
+	 */
+	if (!enable && work_pending(&rt2x00dev->link.work.work))
+		cancel_rearming_delayed_workqueue(
+			rt2x00dev->workqueue, &rt2x00dev->link.work);
+
+	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, enable);
+
+	/*
+	 * When we are enabling the rx, we should also start the link tuner.
+	 */
+	if (enable)
+		queue_delayed_work(rt2x00dev->workqueue,
+			&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_toggle_rx);
 
 /*
  * Driver initialization handlers.
