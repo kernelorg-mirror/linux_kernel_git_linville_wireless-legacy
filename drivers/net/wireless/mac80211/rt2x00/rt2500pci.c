@@ -801,27 +801,10 @@ static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev, char activity)
 /*
  * Link tuning
  */
-static void rt2500pci_link_tuner(struct work_struct *work)
+static void rt2500pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
-	struct rt2x00_dev *rt2x00dev =
-		container_of(work, struct rt2x00_dev, link.work.work);
 	u32 reg;
-	u32 rssi;
 	u8 reg_r17;
-
-	/*
-	 * Don't perform any tuning when it is disabled
-	 * in the EEPROM.
-	 */
-	if (GET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING))
-		return;
-
-	/*
-	 * Retrieve link quality.
-	 */
-	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
-	if (!rssi)
-		goto exit;
 
 	rt2x00_register_read(rt2x00dev, CSR0, &reg);
 	rt2x00_bbp_read(rt2x00dev, 17, &reg_r17);
@@ -858,9 +841,6 @@ exit:
 	 */
 	if (reg_r17)
 		rt2x00_update_link_noise(&rt2x00dev->link, reg_r17);
-
-	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
-		LINK_TUNE_INTERVAL);
 }
 
 /*
@@ -1880,7 +1860,6 @@ static const struct ieee80211_ops rt2500pci_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
 	.irq_handler		= rt2500pci_interrupt,
-	.link_tuner		= rt2500pci_link_tuner,
 	.init_hw		= rt2500pci_init_hw,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
@@ -1891,6 +1870,7 @@ static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
 #ifdef CONFIG_RT2500PCI_RFKILL
 	.rfkill_poll		= rt2500pci_rfkill_poll,
 #endif /* CONFIG_RT2500PCI_RFKILL */
+	.link_tuner		= rt2500pci_link_tuner,
 	.write_tx_desc		= rt2500pci_write_tx_desc,
 	.write_tx_data		= rt2x00pci_write_tx_data,
 	.kick_tx_queue		= rt2500pci_kick_tx_queue,

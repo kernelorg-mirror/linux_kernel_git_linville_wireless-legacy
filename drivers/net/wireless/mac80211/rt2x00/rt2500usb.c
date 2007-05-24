@@ -754,11 +754,8 @@ static void rt2500usb_disable_led(struct rt2x00_dev *rt2x00dev)
 /*
  * Link tuning
  */
-static void rt2500usb_link_tuner(struct work_struct *work)
+static void rt2500usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
-	struct rt2x00_dev *rt2x00dev =
-		container_of(work, struct rt2x00_dev, link.work.work);
-	u32 rssi;
 	u16 cca_alarm;
 	u16 bbp_thresh;
 	u16 reg_r24;
@@ -770,20 +767,6 @@ static void rt2500usb_link_tuner(struct work_struct *work)
 	u8 sens;
 	u8 up_bound;
 	u8 low_bound;
-
-	/*
-	 * Don't perform any tuning when it is disabled
-	 * in the EEPROM.
-	 */
-	if (GET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING))
-		return;
-
-	/*
-	 * Retrieve link quality.
-	 */
-	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
-	if (!rssi)
-		goto exit;
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE, &bbp_thresh);
 	bbp_thresh = eeprom_valid(bbp_thresh, 75, EEPROM_BBPTUNE_THRESHOLD);
@@ -844,10 +827,6 @@ static void rt2500usb_link_tuner(struct work_struct *work)
 	 * Update noise statistics.
 	 */
 	rt2x00_update_link_noise(&rt2x00dev->link, bbp_r17);
-
-exit:
-	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
-		LINK_TUNE_INTERVAL);
 }
 
 /*
@@ -1608,7 +1587,6 @@ static const struct ieee80211_ops rt2500usb_mac80211_ops = {
 };
 
 static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
-	.link_tuner		= rt2500usb_link_tuner,
 	.init_hw		= rt2500usb_init_hw,
 	.initialize		= rt2x00usb_initialize,
 	.uninitialize		= rt2x00usb_uninitialize,
@@ -1616,6 +1594,7 @@ static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
 	.disable_radio		= rt2500usb_disable_radio,
 	.set_state		= rt2500usb_set_state,
 	.toggle_rx		= rt2500usb_toggle_rx,
+	.link_tuner		= rt2500usb_link_tuner,
 	.write_tx_desc		= rt2500usb_write_tx_desc,
 	.write_tx_data		= rt2x00usb_write_tx_data,
 	.kick_beacon_gen	= rt2500usb_kick_beacon_gen,

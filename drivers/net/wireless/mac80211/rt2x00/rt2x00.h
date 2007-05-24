@@ -578,6 +578,13 @@ static inline void rt2x00_desc_write(struct data_desc *desc,
  */
 struct link {
 	/*
+	 * Link tuner counter
+	 * The number of times the link has been tuned
+	 * since the radio has been switched on.
+	 */
+	u32 count;
+
+	/*
 	 * RSSI statistics.
 	 */
 	u32 count_rssi;
@@ -593,42 +600,6 @@ struct link {
 	 */
 	struct delayed_work work;
 };
-
-static inline void rt2x00_start_link_tune(struct link *link)
-{
-	link->count_rssi = 0;
-	link->total_rssi = 0;
-	link->curr_noise = 0;
-}
-
-static inline void rt2x00_update_link_rssi(struct link *link, u32 rssi)
-{
-	link->count_rssi++;
-	link->total_rssi += rssi;
-}
-
-static inline void rt2x00_update_link_noise(struct link *link, u32 noise)
-{
-	link->curr_noise = noise;
-}
-
-static inline u32 rt2x00_get_link_rssi(struct link *link)
-{
-	u32 average = 0;
-
-	if (link->count_rssi && link->total_rssi)
-		average = link->total_rssi / link->count_rssi;
-
-	link->count_rssi = 0;
-	link->total_rssi = 0;
-
-	return average;
-}
-
-static inline u32 rt2x00_get_link_noise(struct link *link)
-{
-	return link->curr_noise;
-}
 
 /*
  * Interface structure
@@ -677,7 +648,6 @@ struct rt2x00lib_ops {
 	 * Interrupt handlers.
 	 */
 	irq_handler_t irq_handler;
-	work_func_t link_tuner;
 
 	/*
 	 * Device init handlers.
@@ -700,6 +670,7 @@ struct rt2x00lib_ops {
 	int (*set_state)(struct rt2x00_dev *rt2x00dev, enum dev_state state);
 	void (*toggle_rx)(struct rt2x00_dev *rt2x00dev, int enable);
 	int (*rfkill_poll)(struct rt2x00_dev *rt2x00dev);
+	void (*link_tuner)(struct rt2x00_dev *rt2x00dev, int rssi);
 
 	/*
 	 * TX control handlers
@@ -971,6 +942,56 @@ static inline void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
 	const u8 word, u16 data)
 {
 	rt2x00dev->eeprom[word] = cpu_to_le16(data);
+}
+
+/*
+ * Link tuning handlers
+ */
+static inline void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	rt2x00dev->link.count = 0;
+	rt2x00dev->link.count_rssi = 0;
+	rt2x00dev->link.total_rssi = 0;
+	rt2x00dev->link.curr_noise = 0;
+
+	queue_delayed_work(rt2x00dev->workqueue,
+		&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+}
+
+static inline void rt2x00_stop_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	if (work_pending(&rt2x00dev->link.work.work))
+		cancel_rearming_delayed_workqueue(
+			rt2x00dev->workqueue, &rt2x00dev->link.work);
+}
+
+static inline void rt2x00_update_link_rssi(struct link *link, u32 rssi)
+{
+	link->count_rssi++;
+	link->total_rssi += rssi;
+}
+
+static inline void rt2x00_update_link_noise(struct link *link, u32 noise)
+{
+	link->curr_noise = noise;
+}
+
+static inline u32 rt2x00_get_link_rssi(struct link *link)
+{
+	u32 average = 0;
+
+	if (link->count_rssi && link->total_rssi)
+		average = link->total_rssi / link->count_rssi;
+
+	link->count_rssi = 0;
+	link->total_rssi = 0;
+
+	return average;
+}
+
+static inline u32 rt2x00_get_link_noise(struct link *link)
+{
+	return link->curr_noise;
 }
 
 /*

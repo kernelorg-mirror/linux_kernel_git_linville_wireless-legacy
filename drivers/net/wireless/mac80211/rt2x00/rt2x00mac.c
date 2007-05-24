@@ -187,8 +187,7 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	 * to prevent new non-monitor interfaces to be added.
 	 */
 	if (conf->type != IEEE80211_IF_TYPE_MNTR) {
-		queue_delayed_work(rt2x00dev->workqueue,
-			&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+		rt2x00_start_link_tune(rt2x00dev);
 		SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
 	} else
 		SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR);
@@ -230,9 +229,7 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	 * new non-monitor interfaces to be added.
 	 */
 	if (conf->type != IEEE80211_IF_TYPE_MNTR) {
-		if (work_pending(&rt2x00dev->link.work.work))
-			cancel_rearming_delayed_workqueue(
-				rt2x00dev->workqueue, &rt2x00dev->link.work);
+		rt2x00_stop_link_tune(rt2x00dev);
 		CLEAR_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
 	}
 

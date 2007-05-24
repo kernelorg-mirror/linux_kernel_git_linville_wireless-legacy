@@ -877,22 +877,12 @@ static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, char rssi)
 /*
  * Link tuning
  */
-static void rt73usb_link_tuner(struct work_struct *work)
+static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
-	struct rt2x00_dev *rt2x00dev =
-		container_of(work, struct rt2x00_dev, link.work.work);
 	u32 reg;
-	u32 rssi;
 	u8 reg_r17;
 	u8 up_bound;
 	u8 low_bound;
-
-	/*
-	 * Retrieve link quality.
-	 */
-	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
-	if (!rssi)
-		goto exit;
 
 	/*
 	 * Update LED.
@@ -965,9 +955,6 @@ static void rt73usb_link_tuner(struct work_struct *work)
 exit:
 	if (reg_r17)
 		rt2x00_update_link_noise(&rt2x00dev->link, reg_r17);
-
-	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
-		LINK_TUNE_INTERVAL);
 }
 
 /*
@@ -1815,7 +1802,6 @@ static const struct ieee80211_ops rt73usb_mac80211_ops = {
 };
 
 static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
-	.link_tuner		= rt73usb_link_tuner,
 	.init_hw		= rt73usb_init_hw,
 	.load_firmware		= rt73usb_load_firmware,
 	.initialize		= rt2x00usb_initialize,
@@ -1824,6 +1810,7 @@ static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
 	.disable_radio		= rt73usb_disable_radio,
 	.set_state		= rt73usb_set_state,
 	.toggle_rx		= rt73usb_toggle_rx,
+	.link_tuner		= rt73usb_link_tuner,
 	.write_tx_desc		= rt73usb_write_tx_desc,
 	.write_tx_data		= rt2x00usb_write_tx_data,
 	.kick_beacon_gen	= rt73usb_kick_beacon_gen,

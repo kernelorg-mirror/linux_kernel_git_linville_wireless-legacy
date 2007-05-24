@@ -91,8 +91,7 @@ void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 	 * When we are disabling the rx, we should also stop the link tuner.
 	 */
 	if (!enable && work_pending(&rt2x00dev->link.work.work))
-		cancel_rearming_delayed_workqueue(
-			rt2x00dev->workqueue, &rt2x00dev->link.work);
+		rt2x00_stop_link_tune(rt2x00dev);
 
 	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, enable);
 
@@ -100,10 +99,38 @@ void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 	 * When we are enabling the rx, we should also start the link tuner.
 	 */
 	if (enable)
-		queue_delayed_work(rt2x00dev->workqueue,
-			&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+		rt2x00_start_link_tune(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_toggle_rx);
+
+static void rt2x00lib_link_tuner(struct work_struct *work)
+{
+	struct rt2x00_dev *rt2x00dev =
+		container_of(work, struct rt2x00_dev, link.work.work);
+	int rssi;
+
+	/*
+	 * Cancel all link tuning if the eeprom has indicated
+	 * it is not required.
+	 */
+	if (GET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING))
+		return;
+
+	/*
+	 * Retrieve link quality, and only start tuning when
+	 * a valid rssi has been reveived.
+	 */
+	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
+	if (rssi)
+		rt2x00dev->ops->lib->link_tuner(rt2x00dev, rssi);
+
+	/*
+	 * Increase tuner counter, and reschedule the next link tuner run.
+	 */
+	rt2x00dev->link.count++;
+	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
+		LINK_TUNE_INTERVAL);
+}
 
 /*
  * Driver initialization handlers.
@@ -526,8 +553,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize configuration work.
 	 */
-	INIT_DELAYED_WORK(&rt2x00dev->link.work,
-		rt2x00dev->ops->lib->link_tuner);
+	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2x00lib_link_tuner);
 
 	/*
 	 * Reset current working type.

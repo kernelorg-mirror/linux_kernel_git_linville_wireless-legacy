@@ -1029,22 +1029,12 @@ static void rt61pci_activity_led(struct rt2x00_dev *rt2x00dev, char rssi)
 /*
  * Link tuning
  */
-static void rt61pci_link_tuner(struct work_struct *work)
+static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
-	struct rt2x00_dev *rt2x00dev =
-		container_of(work, struct rt2x00_dev, link.work.work);
 	u32 reg;
-	u32 rssi;
 	u8 reg_r17;
 	u8 up_bound;
 	u8 low_bound;
-
-	/*
-	 * Retrieve link quality.
-	 */
-	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
-	if (!rssi)
-		goto exit;
 
 	/*
 	 * Update LED.
@@ -1098,9 +1088,6 @@ static void rt61pci_link_tuner(struct work_struct *work)
 exit:
 	if (reg_r17)
 		rt2x00_update_link_noise(&rt2x00dev->link, reg_r17);
-
-	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
-		LINK_TUNE_INTERVAL);
 }
 
 /*
@@ -2234,7 +2221,6 @@ static const struct ieee80211_ops rt61pci_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 	.irq_handler		= rt61pci_interrupt,
-	.link_tuner		= rt61pci_link_tuner,
 	.init_hw		= rt61pci_init_hw,
 	.load_firmware		= rt61pci_load_firmware,
 	.initialize		= rt2x00pci_initialize,
@@ -2246,6 +2232,7 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 #ifdef CONFIG_RT61PCI_RFKILL
 	.rfkill_poll		= rt61pci_rfkill_poll,
 #endif /* CONFIG_RT61PCI_RFKILL */
+	.link_tuner		= rt61pci_link_tuner,
 	.write_tx_desc		= rt61pci_write_tx_desc,
 	.write_tx_data		= rt2x00pci_write_tx_data,
 	.kick_tx_queue		= rt61pci_kick_tx_queue,
