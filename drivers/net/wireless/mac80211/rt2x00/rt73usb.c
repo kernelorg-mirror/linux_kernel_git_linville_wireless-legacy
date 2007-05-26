@@ -1171,7 +1171,12 @@ static int rt73usb_init_registers(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_write(rt2x00dev, SEC_CSR1, 0x00000000);
 	rt2x00_register_write(rt2x00dev, SEC_CSR5, 0x00000000);
 
-	rt2x00_register_write(rt2x00dev, PHY_CSR1, 0x000023b0);
+	reg = 0x000023b0;
+	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
+	    rt2x00_rf(&rt2x00dev->chip, RF2527))
+		rt2x00_set_field32(&reg, PHY_CSR1_RF_RPI, 1);
+	rt2x00_register_write(rt2x00dev, PHY_CSR1, reg);
+
 	rt2x00_register_write(rt2x00dev, PHY_CSR5, 0x00040a06);
 	rt2x00_register_write(rt2x00dev, PHY_CSR6, 0x00080606);
 	rt2x00_register_write(rt2x00dev, PHY_CSR7, 0x00000408);
