@@ -1386,6 +1386,7 @@ static int rt2400pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 {
 	struct eeprom_93cx6 eeprom;
 	u32 reg;
+	u16 word;
 
 	/*
 	 * Allocate the eeprom memory, check the eeprom width
@@ -1409,6 +1410,15 @@ static int rt2400pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 
 	eeprom_93cx6_multiread(&eeprom, EEPROM_BASE, rt2x00dev->eeprom,
 		EEPROM_SIZE / sizeof(u16));
+
+	/*
+	 * Start validation of the data that has been read.
+	 */
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &word);
+	if (word == 0xffff) {
+		ERROR("Invalid EEPROM data detected.\n");
+		return -EINVAL;
+	}
 
 	return 0;
 }
