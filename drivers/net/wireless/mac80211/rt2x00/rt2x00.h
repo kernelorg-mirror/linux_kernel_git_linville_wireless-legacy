@@ -591,9 +591,10 @@ struct link {
 	u32 total_rssi;
 
 	/*
-	 * Noise statistics.
+	 * Misc statistics.
 	 */
 	u32 curr_noise;
+	u32 false_cca;
 
 	/*
 	 * Work structure for scheduling periodic link tuning.
@@ -852,11 +853,6 @@ struct rt2x00_dev {
 	u8 eeprom_width;
 
 	/*
-	 * False CCA counter. (for rt2400pci).
-	 */
-	u8 false_cca;
-
-	/*
 	 * Frequency offset (for rt61pci & rt73usb).
 	 */
 	u8 freq_offset;
@@ -971,11 +967,6 @@ static inline void rt2x00_update_link_rssi(struct link *link, u32 rssi)
 	link->total_rssi += rssi;
 }
 
-static inline void rt2x00_update_link_noise(struct link *link, u32 noise)
-{
-	link->curr_noise = noise;
-}
-
 static inline u32 rt2x00_get_link_rssi(struct link *link)
 {
 	u32 average = 0;
@@ -987,11 +978,6 @@ static inline u32 rt2x00_get_link_rssi(struct link *link)
 	link->total_rssi = 0;
 
 	return average;
-}
-
-static inline u32 rt2x00_get_link_noise(struct link *link)
-{
-	return link->curr_noise;
 }
 
 /*

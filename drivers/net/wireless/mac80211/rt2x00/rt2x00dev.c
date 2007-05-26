@@ -117,12 +117,13 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 		return;
 
 	/*
-	 * Retrieve link quality, and only start tuning when
-	 * a valid rssi has been reveived.
+	 * Retrieve link quality.
+	 * Also convert rssi to dBm using the max_rssi value.
 	 */
 	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
-	if (rssi)
-		rt2x00dev->ops->lib->link_tuner(rt2x00dev, rssi);
+	rssi -= rt2x00dev->hw->max_rssi;
+
+	rt2x00dev->ops->lib->link_tuner(rt2x00dev, rssi);
 
 	/*
 	 * Increase tuner counter, and reschedule the next link tuner run.
@@ -727,7 +728,7 @@ void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 
 	rx_status->rate = val;
 	rx_status->ssi = rssi;
-	rx_status->noise = rt2x00_get_link_noise(&rt2x00dev->link);
+	rx_status->noise = rt2x00dev->link.curr_noise;
 	rt2x00_update_link_rssi(&rt2x00dev->link, rssi);
 
 	/*

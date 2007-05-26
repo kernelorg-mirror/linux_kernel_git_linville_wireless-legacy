@@ -756,77 +756,108 @@ static void rt2500usb_disable_led(struct rt2x00_dev *rt2x00dev)
  */
 static void rt2500usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
-	u16 cca_alarm;
 	u16 bbp_thresh;
-	u16 reg_r24;
-	u16 reg_r25;
-	u16 reg_r61;
-	u16 reg_r17;
+	u16 cca_alarm;
 	u16 vgc_bound;
-	u8 bbp_r17;
-	u8 sens;
+	u16 sens;
+	u16 r24;
+	u16 r25;
+	u16 r61;
+	u16 r17_sens;
+	u8 r17;
 	u8 up_bound;
 	u8 low_bound;
 
+	/*
+	 * Determine the BBP tuning threshold and correctly
+	 * set BBP 24, 25 and 61.
+	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE, &bbp_thresh);
-	bbp_thresh = eeprom_valid(bbp_thresh, 75, EEPROM_BBPTUNE_THRESHOLD);
+	bbp_thresh = eeprom_valid(bbp_thresh, 45, EEPROM_BBPTUNE_THRESHOLD);
 
-	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R24, &reg_r24);
-	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R25, &reg_r25);
-	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R61, &reg_r61);
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R24, &r24);
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R25, &r25);
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R61, &r61);
 
-	if (rssi > bbp_thresh) {
-		reg_r24 = eeprom_valid(reg_r24, 0x70, EEPROM_BBPTUNE_R24_HIGH);
-		reg_r25 = eeprom_valid(reg_r25, 0x40, EEPROM_BBPTUNE_R25_HIGH);
-		reg_r61 = eeprom_valid(reg_r61, 0x6d, EEPROM_BBPTUNE_R61_HIGH);
+	if ((rssi + bbp_thresh) > 0) {
+		r24 = eeprom_valid(r24, 0x70, EEPROM_BBPTUNE_R24_HIGH);
+		r25 = eeprom_valid(r25, 0x40, EEPROM_BBPTUNE_R25_HIGH);
+		r61 = eeprom_valid(r61, 0x6d, EEPROM_BBPTUNE_R61_HIGH);
 	} else {
-		reg_r24 = eeprom_valid(reg_r24, 0x80, EEPROM_BBPTUNE_R24_LOW);
-		reg_r25 = eeprom_valid(reg_r25, 0x50, EEPROM_BBPTUNE_R25_LOW);
-		reg_r61 = eeprom_valid(reg_r61, 0x60, EEPROM_BBPTUNE_R61_LOW);
+		r24 = eeprom_valid(r24, 0x70, EEPROM_BBPTUNE_R24_LOW);
+		r25 = eeprom_valid(r25, 0x40, EEPROM_BBPTUNE_R25_LOW);
+		r61 = eeprom_valid(r61, 0x6d, EEPROM_BBPTUNE_R61_LOW);
 	}
 
-	rt2x00_bbp_write(rt2x00dev, 24, reg_r24);
-	rt2x00_bbp_write(rt2x00dev, 25, reg_r25);
-	rt2x00_bbp_write(rt2x00dev, 61, reg_r61);
+	rt2x00_bbp_write(rt2x00dev, 24, r24);
+	rt2x00_bbp_write(rt2x00dev, 25, r25);
+	rt2x00_bbp_write(rt2x00dev, 61, r61);
 
+	/*
+	 * Read current r17 value, as well as the sensitivity values
+	 * for the r17 register.
+	 */
+	rt2x00_bbp_read(rt2x00dev, 17, &r17);
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R17, &r17_sens);
+
+	/*
+	 * A too low RSSI will cause too much false CCA which will
+	 * then corrupt the R17 tuning. To remidy this the tuning should
+	 * be stopped (While making sure the R17 value will not exceed limits)
+	 */
+	if (rssi >= -40) {
+		if (r17 != 0x60)
+			rt2x00_bbp_write(rt2x00dev, 17, 0x60);
+		return;
+	}
+
+	/*
+	 * Special big-R17 for short distance
+	 */
+	if (rssi >= -58) {
+		sens = eeprom_valid(r17_sens, 0x48, EEPROM_BBPTUNE_R17_LOW);
+		if (r17 != sens)
+			rt2x00_bbp_write(rt2x00dev, 17, sens);
+		return;
+	}
+
+	/*
+	 * Special mid-R17 for middle distance
+	 */
+	if (rssi >= -74) {
+		sens = eeprom_valid(r17_sens, 0x41, EEPROM_BBPTUNE_R17_HIGH);
+		if (r17 != sens)
+			rt2x00_bbp_write(rt2x00dev, 17, sens);
+		return;
+	}
+
+	/*
+	 * Leave short or middle distance condition, restore r17
+	 * to the dynamic tuning range.
+	 */
+	rt2x00_register_read(rt2x00dev, STA_CSR3, &cca_alarm);
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_VGC, &vgc_bound);
 	vgc_bound = eeprom_valid(vgc_bound, 0x40, EEPROM_BBPTUNE_VGCUPPER);
 
 	low_bound = 0x32;
-	if (rssi >= 43)
+	if (rssi >= -77)
 		up_bound = vgc_bound;
 	else
-		up_bound = vgc_bound - (43 - rssi);
+		up_bound = vgc_bound - (-77 - rssi);
+
 	if (up_bound < low_bound)
 		up_bound = low_bound;
 
-	rt2x00_bbp_read(rt2x00dev, 17, &bbp_r17);
-	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R17, &reg_r17);
-
-	sens = bbp_r17;
-
-	if (rssi > 80)
-		sens = 0x60;
-	else if (rssi >= 62)
-		sens = eeprom_valid(reg_r17, 0x48, EEPROM_BBPTUNE_R17_HIGH);
-	else if (rssi >= 46)
-		sens = eeprom_valid(reg_r17, 0x41, EEPROM_BBPTUNE_R17_LOW);
-	else if (bbp_r17 > up_bound)
-		sens = up_bound;
-	else {
-		rt2x00_register_read(rt2x00dev, STA_CSR3, &cca_alarm);
-		if (cca_alarm > 512 && bbp_r17 < up_bound)
-			sens = bbp_r17 + 1;
-		else if (cca_alarm < 100 && bbp_r17 > low_bound)
-			sens = bbp_r17 - 1;
+	if (r17 > up_bound) {
+		rt2x00_bbp_write(rt2x00dev, 17, up_bound);
+		rt2x00dev->link.curr_noise = up_bound;
+	} else if (cca_alarm > 512 && r17 < up_bound) {
+		rt2x00_bbp_write(rt2x00dev, 17, ++r17);
+		rt2x00dev->link.curr_noise = r17;
+	} else if (cca_alarm < 100 && r17 > low_bound) {
+		rt2x00_bbp_write(rt2x00dev, 17, --r17);
+		rt2x00dev->link.curr_noise = r17;
 	}
-
-	rt2x00_bbp_write(rt2x00dev, 17, sens);
-
-	/*
-	 * Update noise statistics.
-	 */
-	rt2x00_update_link_noise(&rt2x00dev->link, bbp_r17);
 }
 
 /*

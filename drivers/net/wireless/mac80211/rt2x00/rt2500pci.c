@@ -792,43 +792,82 @@ static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev)
 static void rt2500pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
 	u32 reg;
-	u8 reg_r17;
+	u8 r17;
 
-	rt2x00_register_read(rt2x00dev, CSR0, &reg);
-	rt2x00_bbp_read(rt2x00dev, 17, &reg_r17);
+	/*
+	 * To prevent collisions with MAC ASIC on chipsets
+	 * up to version C the link tuning should halt after 20
+	 * seconds.
+	 */
+	if (rt2x00_rev(&rt2x00dev->chip) < RT2560_VERSION_D &&
+	    rt2x00dev->link.count > 20)
+		return;
 
-	if (reg < RT2560_VERSION_D)
+	rt2x00_bbp_read(rt2x00dev, 17, &r17);
+
+	/*
+	 * Chipset versions C and lower should directly continue
+	 * to the dynamic CCA tuning.
+	 */
+	if (rt2x00_rev(&rt2x00dev->chip) < RT2560_VERSION_D)
 		goto dynamic_cca_tune;
 
-	if (rssi < 40) {
-		if (reg_r17 >= 0x41)
-			rt2x00_bbp_write(rt2x00dev, 17, reg_r17);
-		goto exit;
-	} else if (rssi >= 62) {
-		if (reg_r17 != 0x50)
+	/*
+	 * A too low RSSI will cause too much false CCA which will
+	 * then corrupt the R17 tuning. To remidy this the tuning should
+	 * be stopped (While making sure the R17 value will not exceed limits)
+	 */
+	if (rssi < -80 && rt2x00dev->link.count > 20) {
+		if (r17 >= 0x41) {
+			r17 = rt2x00dev->link.curr_noise;
+			rt2x00_bbp_write(rt2x00dev, 17, r17);
+		}
+		return;
+	}
+
+	/*
+	 * Special big-R17 for short distance
+	 */
+	if (rssi >= -58) {
+		if (r17 != 0x50)
 			rt2x00_bbp_write(rt2x00dev, 17, 0x50);
-		goto exit;
-	} else if (reg_r17 >= 0x41) {
-		rt2x00_bbp_write(rt2x00dev, 17, reg_r17);
-		goto exit;
+		return;
+	}
+
+	/*
+	 * Special mid-R17 for middle distance
+	 */
+	if (rssi >= -74) {
+		if (r17 != 0x41)
+			rt2x00_bbp_write(rt2x00dev, 17, 0x41);
+		return;
+	}
+
+	/*
+	 * Leave short or middle distance condition, restore r17
+	 * to the dynamic tuning range.
+	 */
+	if (r17 >= 0x41) {
+		rt2x00_bbp_write(rt2x00dev, 17, rt2x00dev->link.curr_noise);
+		return;
 	}
 
 dynamic_cca_tune:
-	rt2x00_register_read(rt2x00dev, CNT3, &reg);
 
-	reg = rt2x00_get_field32(reg, CNT3_FALSE_CCA);
-
-	if (reg > 512 && reg_r17 < 0x40)
-		rt2x00_bbp_write(rt2x00dev, 17, ++reg_r17);
-	else if (reg < 100 && reg_r17 > 0x32)
-		rt2x00_bbp_write(rt2x00dev, 17, --reg_r17);
-
-exit:
 	/*
-	 * Update noise statistics.
+	 * R17 is inside the dynamic tuning range,
+	 * start tuning the link based on the false cca counter.
 	 */
-	if (reg_r17)
-		rt2x00_update_link_noise(&rt2x00dev->link, reg_r17);
+	rt2x00_register_read(rt2x00dev, CNT3, &reg);
+	rt2x00dev->link.false_cca = rt2x00_get_field32(reg, CNT3_FALSE_CCA);
+
+	if (rt2x00dev->link.false_cca > 512 && r17 < 0x40) {
+		rt2x00_bbp_write(rt2x00dev, 17, ++r17);
+		rt2x00dev->link.curr_noise = r17;
+	} else if (rt2x00dev->link.false_cca < 100 && r17 > 0x32) {
+		rt2x00_bbp_write(rt2x00dev, 17, --r17);
+		rt2x00dev->link.curr_noise = r17;
+	}
 }
 
 /*

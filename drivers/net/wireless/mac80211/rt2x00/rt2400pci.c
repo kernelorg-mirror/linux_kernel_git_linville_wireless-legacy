@@ -730,8 +730,8 @@ static void rt2400pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 	/*
 	 * Determine difference with previous CCA counter.
 	 */
-	false_cca_delta = reg - rt2x00dev->false_cca;
-	rt2x00dev->false_cca = reg;
+	false_cca_delta = reg - rt2x00dev->link.false_cca;
+	rt2x00dev->link.false_cca = reg;
 
 	/*
 	 * Check if the difference is higher than the

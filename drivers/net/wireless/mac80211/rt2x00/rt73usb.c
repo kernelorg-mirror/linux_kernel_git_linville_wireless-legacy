@@ -880,81 +880,116 @@ static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, char rssi)
 static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
 	u32 reg;
-	u8 reg_r17;
+	u8 r17;
 	u8 up_bound;
 	u8 low_bound;
 
 	/*
-	 * Update LED.
+	 * Update Led strength
 	 */
 	rt73usb_activity_led(rt2x00dev, rssi);
 
+	rt2x00_bbp_read(rt2x00dev, 17, &r17);
+
 	/*
-	 * Determine upper and lower limits for BBP17 register.
+	 * Determine r17 bounds.
 	 */
 	if (rt2x00dev->rx_status.phymode == MODE_IEEE80211A) {
-		up_bound = 0x48;
 		low_bound = 0x28;
+		up_bound = 0x48;
+
+		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA)) {
+			low_bound += 0x10;
+			up_bound += 0x10;
+		}
 	} else {
-		if (rssi > 38) {
+		if (rssi > -82) {
+			low_bound = 0x1c;
 			up_bound = 0x40;
+		} else if (rssi > -84) {
 			low_bound = 0x1c;
-		} else if (rssi > 36) {
 			up_bound = 0x20;
-			low_bound = 0x1c;
 		} else {
-			up_bound = 0x1c;
 			low_bound = 0x1c;
+			up_bound = 0x1c;
 		}
 
 		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA)) {
-			up_bound += 0x10;
 			low_bound += 0x14;
+			up_bound += 0x10;
 		}
 	}
 
-	rt2x00_bbp_read(rt2x00dev, 17, &reg_r17);
-
-	if (rssi >= 85) {
-		if (reg_r17 != 0x60)
+	/*
+	 * Special big-R17 for very short distance
+	 */
+	if (rssi > -35) {
+		if (r17 != 0x60)
 			rt2x00_bbp_write(rt2x00dev, 17, 0x60);
-		goto exit;
-	} else if (rssi >= 62) {
-		if (reg_r17 != up_bound)
-			rt2x00_bbp_write(rt2x00dev, 17, up_bound);
-		goto exit;
-	} else if (rssi >= 54) {
-		low_bound += 0x10;
-		if (reg_r17 != low_bound)
-			rt2x00_bbp_write(rt2x00dev, 17, low_bound);
-		goto exit;
-	} else if (rssi >= 46) {
-		low_bound += 0x08;
-		if (reg_r17 != low_bound)
-			rt2x00_bbp_write(rt2x00dev, 17, low_bound);
-		goto exit;
-	} else {
-		up_bound -= 2 * (46 - rssi);
-		if (up_bound < low_bound)
-			up_bound =  low_bound;
-
-		if (reg_r17 > up_bound) {
-			rt2x00_bbp_write(rt2x00dev, 17, up_bound);
-			goto exit;
-		}
+		return;
 	}
 
+	/*
+	 * Special big-R17 for short distance
+	 */
+	if (rssi >= -58) {
+		if (r17 != up_bound)
+			rt2x00_bbp_write(rt2x00dev, 17, up_bound);
+		return;
+	}
+
+	/*
+	 * Special big-R17 for middle-short distance
+	 */
+	if (rssi >= -66) {
+		low_bound += 0x10;
+		if (r17 != low_bound)
+			rt2x00_bbp_write(rt2x00dev, 17, low_bound);
+		return;
+	}
+
+	/*
+	 * Special mid-R17 for middle distance
+	 */
+	if (rssi >= -74) {
+		if (r17 != (low_bound + 0x10))
+			rt2x00_bbp_write(rt2x00dev, 17, low_bound + 0x08);
+		return;
+	}
+
+	/*
+	 * Special case: Change up_bound based on the rssi.
+	 * Lower up_bound when rssi is weaker then -74 dBm.
+	 */
+	up_bound -= 2 * (-74 - rssi);
+	if (low_bound > up_bound)
+		up_bound = low_bound;
+
+	if (r17 > up_bound) {
+		rt2x00_bbp_write(rt2x00dev, 17, up_bound);
+		return;
+	}
+
+	/*
+	 * r17 does not yet exceed upper limit, continue and base
+	 * the r17 tuning on the false CCA count.
+	 */
 	rt2x00_register_read(rt2x00dev, STA_CSR1, &reg);
 	reg = rt2x00_get_field32(reg, STA_CSR1_FALSE_CCA_ERROR);
+	rt2x00dev->link.false_cca =
+		rt2x00_get_field32(reg, STA_CSR1_FALSE_CCA_ERROR);
 
-	if (reg > 512 && reg_r17 < up_bound)
-		rt2x00_bbp_write(rt2x00dev, 17, ++reg_r17);
-	else if (reg < 100 && reg_r17 > low_bound)
-		rt2x00_bbp_write(rt2x00dev, 17, --reg_r17);
-
-exit:
-	if (reg_r17)
-		rt2x00_update_link_noise(&rt2x00dev->link, reg_r17);
+	if (rt2x00dev->link.false_cca > 512 && r17 < up_bound) {
+		r17 += 4;
+		if (r17 > up_bound)
+			r17 = up_bound;
+		rt2x00_bbp_write(rt2x00dev, 17, r17);
+	} else if (rt2x00dev->link.false_cca < 100 && r17 > low_bound) {
+		r17 -= 4;
+		if (r17 < low_bound)
+			r17 = low_bound;
+		rt2x00_bbp_write(rt2x00dev, 17, r17);
+	}
 }
 
 /*
