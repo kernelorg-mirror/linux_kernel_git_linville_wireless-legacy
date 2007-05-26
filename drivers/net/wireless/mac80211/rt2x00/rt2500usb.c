@@ -784,9 +784,9 @@ static void rt2500usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 		r25 = eeprom_valid(r25, 0x40, EEPROM_BBPTUNE_R25_HIGH);
 		r61 = eeprom_valid(r61, 0x6d, EEPROM_BBPTUNE_R61_HIGH);
 	} else {
-		r24 = eeprom_valid(r24, 0x70, EEPROM_BBPTUNE_R24_LOW);
-		r25 = eeprom_valid(r25, 0x40, EEPROM_BBPTUNE_R25_LOW);
-		r61 = eeprom_valid(r61, 0x6d, EEPROM_BBPTUNE_R61_LOW);
+		r24 = eeprom_valid(r24, 0x80, EEPROM_BBPTUNE_R24_LOW);
+		r25 = eeprom_valid(r25, 0x50, EEPROM_BBPTUNE_R25_LOW);
+		r61 = eeprom_valid(r61, 0x60, EEPROM_BBPTUNE_R61_LOW);
 	}
 
 	rt2x00_bbp_write(rt2x00dev, 24, r24);
