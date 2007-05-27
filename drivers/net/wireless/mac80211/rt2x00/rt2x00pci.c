@@ -222,7 +222,7 @@ static int rt2x00pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 * plus the additional ATIM ring (if supported).
 	 */
 	rings = rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * First allocate the TX rings (minus BEACON).
@@ -260,7 +260,7 @@ static void rt2x00pci_free_rings(struct rt2x00_dev *rt2x00dev)
 	 * and the additional ATIM ring (if supported).
 	 */
 	rings = 2 + rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	for (i = 0; i < rings; i++)
 		rt2x00pci_free_ring(rt2x00dev, i);
@@ -271,7 +271,7 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	struct pci_dev *pci_dev = rt2x00dev_pci(rt2x00dev);
 	int status;
 
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
+	if (test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
 		return 0;
 
 	/*
@@ -307,7 +307,7 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 		goto exit_fail_rfkill;
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
+	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
 
 	return 0;
 
@@ -323,7 +323,7 @@ EXPORT_SYMBOL_GPL(rt2x00pci_initialize);
 
 void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
+	if (!__test_and_clear_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
 		return;
 
 	/*
@@ -345,8 +345,6 @@ void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 	 * Free irq line.
 	 */
 	free_irq(rt2x00dev_pci(rt2x00dev)->irq, rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_INITIALIZED);
 }
 EXPORT_SYMBOL_GPL(rt2x00pci_uninitialize);
 

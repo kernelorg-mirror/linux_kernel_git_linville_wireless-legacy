@@ -318,10 +318,10 @@ static void rt2400pci_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
 
 	if (promisc) {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 0);
-		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	} else {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 1);
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	}
 
 	rt2x00_register_write(rt2x00dev, RXCSR0, reg);
@@ -335,9 +335,9 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 * Only continue when there is something to be done.
 	 */
 	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
+	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
 	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
 		return;
 
 	rt2x00_register_write(rt2x00dev, CSR14, 0);
@@ -410,14 +410,16 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	if (type != IEEE80211_IF_TYPE_MNTR) {
 		if (is_interface_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 	} else {
 		if (is_monitor_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__set_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__clear_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 	}
 }
 
@@ -1210,13 +1212,13 @@ static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	rt2x00_set_field32(&word, TXD_W0_OWNER_NIC, 1);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
 	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
-		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
+		test_bit(ENTRY_TXD_MORE_FRAG, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+		test_bit(ENTRY_TXD_REQ_ACK, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
-		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+		test_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_RTS,
-		!!(entry->reg & ENTRY_TXD_RTS_FRAME));
+		test_bit(ENTRY_TXD_RTS_FRAME, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
 	rt2x00_desc_write(txd, 0, word);
@@ -1293,7 +1295,7 @@ static void rt2400pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
 			signal, rssi, 0);
 
 skip_entry:
-		if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+		if (test_bit(DEVICE_ENABLED_RADIO, &ring->rt2x00dev->flags)) {
 			rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
 			rt2x00_desc_write(rxd, 0, word0);
 		}
@@ -1331,7 +1333,7 @@ static void rt2400pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 		/*
 		 * Make this entry available for reuse.
 		 */
-		entry->reg = 0;
+		entry->flags = 0;
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
 		rt2x00_ring_index_done_inc(ring);
@@ -1363,7 +1365,7 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 	if (!reg)
 		return IRQ_NONE;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		return IRQ_HANDLED;
 
 	/*
@@ -1491,13 +1493,13 @@ static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 * Detect if this device has an hardware controlled radio.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
-		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
+		__set_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags);
 
 	/*
 	 * Check if the BBP tuning should be enabled.
 	 */
 	if (!rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RX_AGCVGC_TUNING))
-		SET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING);
+		__set_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags);
 
 	return 0;
 }
@@ -1535,7 +1537,7 @@ static void rt2400pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * This device supports ATIM
 	 */
-	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+	__set_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * Set device specific, but channel independent RF values.

@@ -316,10 +316,10 @@ static void rt2500usb_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
 
 	if (promisc) {
 		rt2x00_set_field16(&reg, TXRX_CSR2_DROP_NOT_TO_ME, 0);
-		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	} else {
 		rt2x00_set_field16(&reg, TXRX_CSR2_DROP_NOT_TO_ME, 1);
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	}
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR2, reg);
@@ -333,9 +333,9 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 * Only continue when there is something to be done.
 	 */
 	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
+	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
 	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
 		return;
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR19, 0);
@@ -412,14 +412,16 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	if (type != IEEE80211_IF_TYPE_MNTR) {
 		if (is_interface_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 	} else {
 		if (is_monitor_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__set_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__clear_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 	}
 }
 
@@ -896,7 +898,7 @@ static void rt2500usb_init_txring(struct rt2x00_dev *rt2x00dev,
 	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++)
-		CLEAR_FLAGS(&ring->entry[i]);
+		ring->entry[i].flags = 0;
 
 	rt2x00_ring_index_clear(ring);
 }
@@ -1095,7 +1097,7 @@ static int rt2500usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	ring = &rt2x00dev->ring[RING_RX];
 	for (i = 0; i < ring->stats.limit; i++) {
-		SET_FLAG(&ring->entry[i], ENTRY_OWNER_NIC);
+		__set_bit(ENTRY_OWNER_NIC, &ring->entry[i].flags);
 		usb_submit_urb(ring->entry[i].priv, GFP_ATOMIC);
 	}
 
@@ -1254,15 +1256,15 @@ static void rt2500usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_LIMIT, control->retry_limit);
 	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
-		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
+		test_bit(ENTRY_TXD_MORE_FRAG, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+		test_bit(ENTRY_TXD_REQ_ACK, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
-		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+		test_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_OFDM,
-		!!(entry->reg & ENTRY_TXD_OFDM_RATE));
+		test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_NEW_SEQ,
-		!!(entry->reg & ENTRY_TXD_NEW_SEQ));
+		test_bit(ENTRY_TXD_NEW_SEQ, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_DATABYTE_COUNT, length);
 	rt2x00_set_field32(&word, TXD_W0_CIPHER, CIPHER_NONE);
@@ -1312,11 +1314,9 @@ static void rt2500usb_interrupt_rxdone(struct urb *urb)
 	int ofdm;
 	u16 size;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
-	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
+	    !test_and_clear_bit(ENTRY_OWNER_NIC, &entry->flags))
 		return;
-
-	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
 
 	/*
 	 * Check if the received data is simply too small
@@ -1360,8 +1360,8 @@ static void rt2500usb_interrupt_rxdone(struct urb *urb)
 	urb->transfer_buffer_length = entry->skb->len;
 
 skip_entry:
-	if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
-		SET_FLAG(entry, ENTRY_OWNER_NIC);
+	if (test_bit(DEVICE_ENABLED_RADIO, &ring->rt2x00dev->flags)) {
+		__set_bit(ENTRY_OWNER_NIC, &entry->flags);
 		usb_submit_urb(urb, GFP_ATOMIC);
 	}
 
@@ -1517,7 +1517,7 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &eeprom);
 	if (rt2x00_get_field16(eeprom, EEPROM_NIC_DYN_BBP_TUNE))
-		SET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING);
+		__set_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags);
 
 	/*
 	 * Read the RSSI <-> dBm offset information.
@@ -1609,7 +1609,7 @@ static void rt2500usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * This device supports ATIM
 	 */
-	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+	__set_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * Set device specific, but channel independent RF values.

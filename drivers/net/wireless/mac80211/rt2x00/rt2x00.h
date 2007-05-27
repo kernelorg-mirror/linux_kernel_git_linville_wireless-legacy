@@ -28,6 +28,7 @@
 #ifndef RT2X00_H
 #define RT2X00_H
 
+#include <linux/bitops.h>
 #include <linux/firmware.h>
 #include <linux/skbuff.h>
 #include <linux/workqueue.h>
@@ -106,14 +107,6 @@ static int rt2x00_debug_level = 0;
 #define TX_ENTRIES	12
 #define ATIM_ENTRIES	1
 #define BEACON_ENTRIES	1
-
-/*
- * Flag handlers
- */
-#define SET_FLAG(__dev, __flag)		( (__dev)->flags |= (__flag) )
-#define GET_FLAG(__dev, __flag)		( !!((__dev)->flags & (__flag)) )
-#define CLEAR_FLAG(__dev, __flag)	( (__dev)->flags &= ~(__flag) )
-#define CLEAR_FLAGS(__dev)		( (__dev)->flags = 0 )
 
 /*
  * Standard timing and size defines.
@@ -399,20 +392,15 @@ struct data_entry {
 	/*
 	 * Status flags
 	 */
-	unsigned int flags;
-#define ENTRY_OWNER_NIC		0x00000001
-#define ENTRY_TXDONE		0x00000002
-
-	/*
-	 * extra register field (Used for txdesc information)
-	 */
-	unsigned int reg;
-#define ENTRY_TXD_RTS_FRAME	0x00000001
-#define ENTRY_TXD_OFDM_RATE	0x00000002
-#define ENTRY_TXD_MORE_FRAG	0x00000004
-#define ENTRY_TXD_REQ_TIMESTAMP	0x00000008
-#define ENTRY_TXD_REQ_ACK	0x00000010
-#define ENTRY_TXD_NEW_SEQ	0x00000020
+	unsigned long flags;
+#define ENTRY_OWNER_NIC		1
+#define ENTRY_TXDONE		2
+#define ENTRY_TXD_RTS_FRAME	3
+#define ENTRY_TXD_OFDM_RATE	4
+#define ENTRY_TXD_MORE_FRAG	5
+#define ENTRY_TXD_REQ_TIMESTAMP	6
+#define ENTRY_TXD_REQ_ACK	7
+#define ENTRY_TXD_NEW_SEQ	8
 
 	/*
 	 * Ring we belong to.
@@ -775,30 +763,26 @@ struct rt2x00_dev {
 	 * In these flags the current status and some
 	 * of the device capabilities are stored.
 	 */
-	unsigned int flags;
-#define DEVICE_ENABLED_RADIO		0x00000001
-#define DEVICE_ENABLED_RADIO_HW		0x00000002
-#define DEVICE_INITIALIZED		0x00000004
-#define DEVICE_INITIALIZED_HW		0x00000008
-
-#define FIRMWARE_REQUIRED		0x00000010
-#define FIRMWARE_LOADED			0x00000020
-#define FIRMWARE_FAILED			0x00000040
-
-#define INTERFACE_ENABLED		0x00000200
-#define INTERFACE_ENABLED_MONITOR	0x00000400
-#define INTERFACE_ENABLED_PROMISC	0x00000800
-
-#define DEVICE_SUPPORT_ATIM		0x00001000
-#define DEVICE_SUPPORT_HW_BUTTON	0x00002000
-
-#define CONFIG_FRAME_TYPE		0x00010000
-#define CONFIG_RF_SEQUENCE		0x00020000
-#define CONFIG_EXTERNAL_LNA		0x00040000
-#define CONFIG_EXTERNAL_LNA_A		0x00080000
-#define CONFIG_EXTERNAL_LNA_BG		0x00100000
-#define CONFIG_DOUBLE_ANTENNA		0x00200000
-#define CONFIG_DISABLE_LINK_TUNING	0x00400000
+	unsigned long flags;
+#define DEVICE_ENABLED_RADIO		1
+#define DEVICE_ENABLED_RADIO_HW		2
+#define DEVICE_INITIALIZED		3
+#define DEVICE_INITIALIZED_HW		4
+#define FIRMWARE_REQUIRED		5
+#define FIRMWARE_LOADED			6
+#define FIRMWARE_FAILED			7
+#define INTERFACE_ENABLED		8
+#define INTERFACE_ENABLED_MONITOR	9
+#define INTERFACE_ENABLED_PROMISC	10
+#define DEVICE_SUPPORT_ATIM		11
+#define DEVICE_SUPPORT_HW_BUTTON	12
+#define CONFIG_FRAME_TYPE		13
+#define CONFIG_RF_SEQUENCE		14
+#define CONFIG_EXTERNAL_LNA		15
+#define CONFIG_EXTERNAL_LNA_A		16
+#define CONFIG_EXTERNAL_LNA_BG		17
+#define CONFIG_DOUBLE_ANTENNA		18
+#define CONFIG_DISABLE_LINK_TUNING	19
 
 	/*
 	 * Chipset identification.
@@ -908,7 +892,7 @@ static inline struct data_ring* rt2x00_get_ring(
 {
 	int atim;
 
-	atim = GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+	atim = test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * Check if the rings have been allocated.

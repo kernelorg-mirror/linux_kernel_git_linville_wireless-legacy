@@ -102,12 +102,12 @@ int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	 * We only need a single byte, so lets recycle
 	 * the 'flags' field we are not using for beacons.
 	 */
-	guardian->reg = 0;
+	guardian->flags = 0;
 	usb_fill_bulk_urb(
 		guardian->priv,
 		usb_dev,
 		usb_sndbulkpipe(usb_dev, 1),
-		&guardian->reg,
+		&guardian->flags,
 		1,
 		rt2x00usb_beacondone,
 		guardian);
@@ -131,7 +131,7 @@ void rt2x00usb_beacondone(struct urb *urb)
 	struct data_entry *entry = (struct data_entry*)urb->context;
 	struct data_ring *ring = entry->ring;
 
-	if (!GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &ring->rt2x00dev->flags))
 		return;
 
 	/*
@@ -168,11 +168,9 @@ static void rt2x00usb_interrupt_txdone(struct urb *urb)
 	u32 word;
 	int tx_status;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
-	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
+	    !__test_and_clear_bit(ENTRY_OWNER_NIC, &rt2x00dev->flags))
 		return;
-
-	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
 
 	rt2x00_desc_read(txd, 0, &word);
 
@@ -191,7 +189,7 @@ static void rt2x00usb_interrupt_txdone(struct urb *urb)
 	/*
 	 * Make this entry available for reuse.
 	 */
-	entry->reg = 0;
+	entry->flags = 0;
 	rt2x00_ring_index_done_inc(entry->ring);
 
 	/*
@@ -220,7 +218,7 @@ int rt2x00usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 		return -EINVAL;
 	}
 
-	if (GET_FLAG(entry, ENTRY_OWNER_NIC)) {
+	if (test_bit(ENTRY_OWNER_NIC, &entry->flags)) {
 		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
 			"Please file bug report to %s.\n",
 			control->queue, DRV_PROJECT);
@@ -243,7 +241,7 @@ int rt2x00usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 	if (length % 2)
 		length++;
 
-	SET_FLAG(entry, ENTRY_OWNER_NIC);
+	__set_bit(ENTRY_OWNER_NIC, &entry->flags);
 	usb_fill_bulk_urb(
 		entry->priv,
 		usb_dev,
@@ -341,7 +339,7 @@ static int rt2x00usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 * plus the additional ATIM ring (if supported).
 	 */
 	rings = rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * First allocate the TX rings (minus BEACON).
@@ -379,7 +377,7 @@ static void rt2x00usb_free_rings(struct rt2x00_dev *rt2x00dev)
 	 * and the additional ATIM ring (if supported).
 	 */
 	rings = 2 + rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	for (i = 0; i < rings; i++)
 		rt2x00usb_free_ring(rt2x00dev, i);
@@ -387,7 +385,7 @@ static void rt2x00usb_free_rings(struct rt2x00_dev *rt2x00dev)
 
 int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
+	if (test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
 		return 0;
 
 	/*
@@ -405,7 +403,7 @@ int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
 		goto exit_fail;
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
+	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
 
 	return 0;
 
@@ -418,7 +416,7 @@ EXPORT_SYMBOL_GPL(rt2x00usb_initialize);
 
 void rt2x00usb_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
+	if (!__test_and_clear_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
 		return;
 
 	/*
@@ -430,8 +428,6 @@ void rt2x00usb_uninitialize(struct rt2x00_dev *rt2x00dev)
 	 * Free DMA rings.
 	 */
 	rt2x00usb_free_rings(rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_INITIALIZED);
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_uninitialize);
 

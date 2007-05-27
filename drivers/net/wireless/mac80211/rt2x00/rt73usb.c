@@ -312,10 +312,10 @@ static void rt73usb_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
 
 	if (promisc) {
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_NOT_TO_ME, 0);
-		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	} else {
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_NOT_TO_ME, 1);
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	}
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
@@ -329,9 +329,9 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 * Only continue when there is something to be done.
 	 */
 	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
+	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
 	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
 		return;
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR9, 0);
@@ -395,14 +395,16 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	if (type != IEEE80211_IF_TYPE_MNTR) {
 		if (is_interface_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 	} else {
 		if (is_monitor_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__set_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__clear_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 	}
 }
 
@@ -606,7 +608,7 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_read(rt2x00dev, PHY_CSR0, &reg);
 
 	if (rt2x00dev->curr_hwmode == HWMODE_A) {
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA, &rt2x00dev->flags)) {
 			rt2x00_bbp_write(rt2x00dev, 17, 0x38);
 			rt2x00_bbp_write(rt2x00dev, 96, 0x78);
 			rt2x00_bbp_write(rt2x00dev, 104, 0x48);
@@ -628,7 +630,7 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&reg, PHY_CSR0_PA_PE_BG, 0);
 		rt2x00_set_field32(&reg, PHY_CSR0_PA_PE_A, 1);
 	} else {
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA, &rt2x00dev->flags)) {
 			rt2x00_bbp_write(rt2x00dev, 17, 0x30);
 			rt2x00_bbp_write(rt2x00dev, 96, 0x68);
 			rt2x00_bbp_write(rt2x00dev, 104, 0x3c);
@@ -659,7 +661,7 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	reg_r3 &= ~0x01;
 	reg_r4 &= ~0x23;
-	frame_type = ~(GET_FLAG(rt2x00dev, CONFIG_FRAME_TYPE) << 5);
+	frame_type = ~(test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags) << 5);
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5226) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5225)) {
@@ -898,7 +900,7 @@ static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 		low_bound = 0x28;
 		up_bound = 0x48;
 
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA, &rt2x00dev->flags)) {
 			low_bound += 0x10;
 			up_bound += 0x10;
 		}
@@ -914,7 +916,7 @@ static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 			up_bound = 0x1c;
 		}
 
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA, &rt2x00dev->flags)) {
 			low_bound += 0x14;
 			up_bound += 0x10;
 		}
@@ -1076,7 +1078,7 @@ static void rt73usb_init_txring(struct rt2x00_dev *rt2x00dev,
 	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++)
-		CLEAR_FLAGS(&ring->entry[i]);
+		ring->entry[i].flags = 0;
 
 	rt2x00_ring_index_clear(ring);
 }
@@ -1272,7 +1274,7 @@ static int rt73usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	ring = &rt2x00dev->ring[RING_RX];
 	for (i = 0; i < ring->stats.limit; i++) {
-		SET_FLAG(&ring->entry[i], ENTRY_OWNER_NIC);
+		__set_bit(ENTRY_OWNER_NIC, &ring->entry[i].flags);
 		usb_submit_urb(ring->entry[i].priv, GFP_ATOMIC);
 	}
 
@@ -1449,13 +1451,13 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
 	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
-		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
+		test_bit(ENTRY_TXD_MORE_FRAG, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+		test_bit(ENTRY_TXD_REQ_ACK, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
-		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+		test_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_OFDM,
-		!!(entry->reg & ENTRY_TXD_OFDM_RATE));
+		test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
 	rt2x00_set_field32(&word, TXD_W0_TKIP_MIC, 0);
@@ -1497,11 +1499,9 @@ static void rt73usb_interrupt_rxdone(struct urb *urb)
 	int ofdm;
 	u16 size;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
-	    !GET_FLAG(entry, ENTRY_OWNER_NIC))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
+	    !__test_and_clear_bit(ENTRY_OWNER_NIC, &entry->flags))
 		return;
-
-	CLEAR_FLAG(entry, ENTRY_OWNER_NIC);
 
 	/*
 	 * Check if the received data is simply too small
@@ -1546,8 +1546,8 @@ static void rt73usb_interrupt_rxdone(struct urb *urb)
 	urb->transfer_buffer_length = entry->skb->len;
 
 skip_entry:
-	if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
-		SET_FLAG(entry, ENTRY_OWNER_NIC);
+	if (test_bit(DEVICE_ENABLED_RADIO, &ring->rt2x00dev->flags)) {
+		__set_bit(ENTRY_OWNER_NIC, &rt2x00dev->flags);
 		usb_submit_urb(urb, GFP_ATOMIC);
 	}
 
@@ -1662,7 +1662,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 * Read the Frame type.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_FRAME_TYPE))
-		SET_FLAG(rt2x00dev, CONFIG_FRAME_TYPE);
+		__set_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags);
 
 	/*
 	 * Read frequency offset.
@@ -1677,7 +1677,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &eeprom);
 
 	if (rt2x00_get_field16(eeprom, EEPROM_NIC_EXTERNAL_LNA))
-		SET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA);
+		__set_bit(CONFIG_EXTERNAL_LNA, &rt2x00dev->flags);
 
 	/*
 	 * Store led settings, for correct led behaviour.
@@ -1828,7 +1828,7 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * rt73usb requires firmware
 	 */
-	SET_FLAG(rt2x00dev, FIRMWARE_REQUIRED);
+	__set_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags);
 
 	return 0;
 }

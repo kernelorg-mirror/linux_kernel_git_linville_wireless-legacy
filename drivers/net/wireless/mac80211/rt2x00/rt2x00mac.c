@@ -193,7 +193,7 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	 * If this is the first interface which is being added,
 	 * we should write the MAC address to the device.
 	 */
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, conf->mac_addr);
 
 	/*
@@ -257,9 +257,9 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	 * Check which interfaces have been disabled.
 	 */
 	if (!is_interface_present(&rt2x00dev->interface))
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+		__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 	else if (!is_monitor_present(&rt2x00dev->interface))
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+		__clear_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_remove_interface);
 
@@ -271,7 +271,7 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	 * Check if we need to disable the radio,
 	 * if this is not the case, at least the RX must be disabled.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO)) {
+	if (test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags)) {
 		if (!conf->radio_enabled)
 			rt2x00lib_disable_radio(rt2x00dev);
 		else
@@ -291,7 +291,7 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	/*
 	 * Reenable RX only if the radio should be on.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		rt2x00lib_toggle_rx(rt2x00dev, 1);
 	else if (conf->radio_enabled)
 		return rt2x00lib_enable_radio(rt2x00dev);
@@ -360,7 +360,7 @@ void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	/*
 	 * Check if the new state is different then the old state.
 	 */
-	if (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC) ==
+	if (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) ==
 	    (flags & IFF_PROMISC))
 		return;
 

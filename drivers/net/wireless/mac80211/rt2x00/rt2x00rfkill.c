@@ -45,17 +45,17 @@ static int rt2x00lib_toggle_radio(void *data, enum rfkill_state state)
 	 * Only continue if we have an active interface,
 	 * either monitor or non-monitor should be present.
 	 */
-	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
-	    !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	if (!test_bit(INTERFACE_INITIALIZED_MONITOR, &rt2x00dev->flags) &&
+	    !test_bit(INTERFACE_INITIALIZED, &rt2x00dev->flags))
 		return 0;
 
 	if (state == RFKILL_STATE_ON) {
 		NOTICE("Hardware button pressed, enabling radio.\n");
-		SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO_HW);
+		__set_bit(DEVICE_ENABLED_RADIO_HW, &rt2x00dev->flags);
 		retval = rt2x00lib_enable_radio(rt2x00dev);
 	} else if (state == RFKILL_STATE_OFF) {
 		NOTICE("Hardware button pressed, disabling radio.\n");
-		CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO_HW);
+		__clear_bit(DEVICE_ENABLED_RADIO_HW, &rt2x00dev->flags);
 		rt2x00lib_disable_radio(rt2x00dev);
 	}
 
@@ -103,7 +103,7 @@ int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 {
 	struct rfkill *rfkill;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON))
+	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return 0;
 
 	rfkill = rfkill_allocate(rt2x00dev->device, RFKILL_TYPE_WLAN);
@@ -125,7 +125,7 @@ EXPORT_SYMBOL_GPL(rt2x00lib_allocate_rfkill);
 
 void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev)
 {
-	if (!GET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON))
+	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return;
 
 	rfkill_free(rt2x00dev->rfkill);

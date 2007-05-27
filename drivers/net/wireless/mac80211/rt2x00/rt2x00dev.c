@@ -51,9 +51,9 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 * Don't enable the radio twice.
 	 * or if the hardware button has been disabled.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO) ||
-	    (GET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON) &&
-	     !GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO_HW)))
+	if (test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
+	    (test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags) &&
+	     !test_bit(DEVICE_ENABLED_RADIO_HW, &rt2x00dev->flags)))
 		return 0;
 
 	status = rt2x00dev->ops->lib->set_device_state(
@@ -61,7 +61,7 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	if (status)
 		return status;
 
-	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
+	__set_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags);
 
 	rt2x00lib_toggle_rx(rt2x00dev, 1);
 
@@ -73,15 +73,12 @@ EXPORT_SYMBOL_GPL(rt2x00lib_enable_radio);
 
 void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (!__test_and_clear_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		return;
 
 	ieee80211_stop_queues(rt2x00dev->hw);
 
 	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_RX_OFF);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
-
 	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_OFF);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
@@ -117,7 +114,7 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	 * monitor mode, since promisc mode is forced on in that case.
 	 */
 	if (!is_monitor_present(&rt2x00dev->interface) &&
-	    (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC) !=
+	    (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) !=
 	     rt2x00dev->interface.promisc))
 		rt2x00dev->ops->lib->config_promisc(rt2x00dev,
 			rt2x00dev->interface.promisc);
@@ -126,7 +123,7 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	 * Cancel all link tuning if the eeprom has indicated
 	 * it is not required.
 	 */
-	if (GET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING))
+	if (test_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags))
 		return;
 
 	/*
@@ -329,7 +326,7 @@ exit:
 
 static void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
 {
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+	if (test_bit(DEVICE_INITIALIZED_HW, &rt2x00dev->flags))
 		ieee80211_unregister_hw(rt2x00dev->hw);
 
 	if (likely(rt2x00dev->hwmodes)) {
@@ -377,7 +374,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 		return status;
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+	__set_bit(DEVICE_INITIALIZED_HW, &rt2x00dev->flags);
 
 	return 0;
 }
@@ -415,7 +412,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 
 	if (!fw || !fw->size || !fw->data) {
 		ERROR("Failed to read Firmware.\n");
-		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
+		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
 		return;
 	}
 
@@ -431,7 +428,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 
 	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
 		ERROR("Firmware CRC error.\n");
-		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
+		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
 		return;
 	}
 
@@ -439,7 +436,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	 * Send firmware to the device.
 	 */
 	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw)) {
-		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
+		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
 		return;
 	}
 
@@ -460,7 +457,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	 */
 	rt2x00lib_open_debugfs(rt2x00dev);
 
-	SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
+	__set_bit(FIRMWARE_LOADED, &rt2x00dev->flags);
 }
 
 static int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
@@ -496,13 +493,13 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 {
 	unsigned int i;
 
-	if (!GET_FLAG(rt2x00dev, FIRMWARE_REQUIRED))
+	if (!test_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags))
 		return 0;
 
 	for (i = 0; i < 150; i++) {
-		if (GET_FLAG(rt2x00dev, FIRMWARE_FAILED))
+		if (test_bit(FIRMWARE_FAILED, &rt2x00dev->flags))
 			return -EIO;
-		if (GET_FLAG(rt2x00dev, FIRMWARE_LOADED))
+		if (test_bit(FIRMWARE_LOADED, &rt2x00dev->flags))
 			return 0;
 		msleep(20);
 	}
@@ -533,7 +530,7 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	 * if the driver has raised that flag.
 	 */
 	ring_num = 2 + rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	rt2x00dev->ring = kzalloc(
 		sizeof(struct data_ring) * ring_num, GFP_KERNEL);
@@ -586,7 +583,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Check if we need to load the firmware.
 	 */
-	if (GET_FLAG(rt2x00dev, FIRMWARE_REQUIRED)) {
+	if (test_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags)) {
 		/*
 		 * Request firmware and wait with further
 		 * initializing of the card until the firmware
@@ -801,7 +798,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * Check if this is a rts frame
 	 */
 	if (is_rts_frame(frame_control)) {
-		entry->reg |= ENTRY_TXD_RTS_FRAME;
+		__set_bit(ENTRY_TXD_RTS_FRAME, &entry->flags);
 		if (control->rts_cts_rate)
 			tx_rate = control->rts_cts_rate;
 	}
@@ -810,19 +807,19 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * Check for OFDM
 	 */
 	if (DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) & DEV_OFDM_RATE)
-		entry->reg |= ENTRY_TXD_OFDM_RATE;
+		__set_bit(ENTRY_TXD_OFDM_RATE, &entry->flags);
 
 	/*
 	 * Check if more fragments are pending
 	 */
 	if (ieee80211_get_morefrag(ieee80211hdr))
-		entry->reg |= ENTRY_TXD_MORE_FRAG;
+		__set_bit(ENTRY_TXD_MORE_FRAG, &entry->flags);
 
 	/*
 	 * Check if this is a new sequence
 	 */
 	if ((seq_ctrl & IEEE80211_SCTL_FRAG) == 0)
-		entry->reg |= ENTRY_TXD_NEW_SEQ;
+		__set_bit(ENTRY_TXD_NEW_SEQ, &entry->flags);
 
 	/*
 	 * Beacons and probe responses require the tsf timestamp
@@ -830,13 +827,13 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 */
 	if (control->queue == IEEE80211_TX_QUEUE_BEACON ||
 	    is_probe_resp(frame_control))
-		entry->reg |= ENTRY_TXD_REQ_TIMESTAMP;
+		__set_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags);
 
 	/*
 	 * Check if ACK is required
 	 */
 	if (!(control->flags & IEEE80211_TXCTL_NO_ACK))
-		entry->reg |= ENTRY_TXD_REQ_ACK;
+		__set_bit(ENTRY_TXD_REQ_ACK, &entry->flags);
 
 	/*
 	 * Determine with what IFS priority this frame should be send.
@@ -844,7 +841,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * or this fragment came after RTS/CTS.
 	 */
 	if ((seq_ctrl & IEEE80211_SCTL_FRAG) > 0 ||
-	    entry->reg & ENTRY_TXD_RTS_FRAME)
+	    test_bit(ENTRY_TXD_RTS_FRAME, &entry->flags))
 		desc.ifs = IFS_SIFS;
 	else
 		desc.ifs = IFS_BACKOFF;
@@ -853,7 +850,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * How the length should be processed depends
 	 * on if we are working with OFDM rates or not.
 	 */
-	if (entry->reg & ENTRY_TXD_OFDM_RATE) {
+	if (test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags)) {
 		residual = 0;
 		desc.length_high = ((length + FCS_LEN) >> 6) & 0x3f;
 		desc.length_low = ((length + FCS_LEN) & 0x3f);

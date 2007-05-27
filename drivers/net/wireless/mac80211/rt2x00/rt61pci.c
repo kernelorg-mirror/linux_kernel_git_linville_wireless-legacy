@@ -349,10 +349,10 @@ static void rt61pci_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
 
 	if (promisc) {
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_NOT_TO_ME, 0);
-		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	} else {
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_NOT_TO_ME, 1);
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	}
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
@@ -366,9 +366,9 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 * Only continue when there is something to be done.
 	 */
 	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
+	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
 	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
 		return;
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR9, 0);
@@ -432,14 +432,16 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	if (type != IEEE80211_IF_TYPE_MNTR) {
 		if (is_interface_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 	} else {
 		if (is_monitor_present(&rt2x00dev->interface))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__set_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__clear_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 	}
 }
 
@@ -463,7 +465,7 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	else
 		txpower = TXPOWER_TO_DEV(txpower);
 
-	if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE) || channel <= 14)
+	if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags) || channel <= 14)
 		rf1 = 0x00002ccc;
 	else if (channel == 36 ||
 		(channel >= 100 && channel <= 116) ||
@@ -474,7 +476,7 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 
 	if (channel <= 14) {
 		rf3 = 0x00068455;
-	} else if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE)) {
+	} else if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags)) {
 		if (channel >= 36 && channel <= 48)
 			rf3 = 0x0009be55;
 		else if (channel >= 52 && channel <= 64)
@@ -541,7 +543,7 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 			rf4 = 0x000ffa1f;
 	} else if (channel == 14) {
 		rf4 = 0x000ffa13;
-	} else if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE)) {
+	} else if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags)) {
 		switch (channel) {
 			case 36:
 			case 56:
@@ -740,7 +742,7 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_read(rt2x00dev, PHY_CSR0, &reg);
 
 	if (rt2x00dev->curr_hwmode == HWMODE_A) {
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_A)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA_A, &rt2x00dev->flags)) {
 			rt2x00_bbp_write(rt2x00dev, 17, 0x38);
 			rt2x00_bbp_write(rt2x00dev, 96, 0x78);
 			rt2x00_bbp_write(rt2x00dev, 104, 0x48);
@@ -762,7 +764,7 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&reg, PHY_CSR0_PA_PE_BG, 0);
 		rt2x00_set_field32(&reg, PHY_CSR0_PA_PE_A, 1);
 	} else {
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_BG)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA_BG, &rt2x00dev->flags)) {
 			rt2x00_bbp_write(rt2x00dev, 17, 0x30);
 			rt2x00_bbp_write(rt2x00dev, 96, 0x68);
 			rt2x00_bbp_write(rt2x00dev, 104, 0x3c);
@@ -795,7 +797,7 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	    rt2x00_rf(&rt2x00dev->chip, RF2527))
 		reg_r3 &= ~0x01;
 	reg_r4 &= ~0x23;
-	frame_type = ~(GET_FLAG(rt2x00dev, CONFIG_FRAME_TYPE) << 5);
+	frame_type = ~(test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags) << 5);
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
@@ -820,7 +822,7 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 		}
 	} else if (rt2x00_rf(&rt2x00dev->chip, RF2527) ||
 		   (rt2x00_rf(&rt2x00dev->chip, RF2529) &&
-		    GET_FLAG(rt2x00dev, CONFIG_DOUBLE_ANTENNA))) {
+		    test_bit(CONFIG_DOUBLE_ANTENNA, &rt2x00dev->flags))) {
 		if (antenna_rx == 0) {		/* Diversity. */
 			reg_r4 |= 0x22;
 			reg_r4 &= frame_type;
@@ -1049,14 +1051,14 @@ static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 	if (rt2x00dev->rx_status.phymode == MODE_IEEE80211A) {
 		low_bound = 0x28;
 		up_bound = 0x48;
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_A)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA_A, &rt2x00dev->flags)) {
 			low_bound += 0x10;
 			up_bound += 0x10;
 		}
 	} else {
 		low_bound = 0x20;
 		up_bound = 0x40;
-		if (GET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_BG)) {
+		if (test_bit(CONFIG_EXTERNAL_LNA_BG, &rt2x00dev->flags)) {
 			low_bound += 0x10;
 			up_bound += 0x10;
 		}
@@ -1726,13 +1728,13 @@ static void rt61pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	rt2x00_set_field32(&word, TXD_W0_OWNER_NIC, 1);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
 	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
-		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
+		test_bit(ENTRY_TXD_MORE_FRAG, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+		test_bit(ENTRY_TXD_REQ_ACK, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
-		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+		test_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_OFDM,
-		!!(entry->reg & ENTRY_TXD_OFDM_RATE));
+		test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
 	rt2x00_set_field32(&word, TXD_W0_TKIP_MIC, 0);
@@ -1817,7 +1819,7 @@ static void rt61pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
 			signal, rssi, ofdm);
 
 skip_entry:
-		if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+		if (test_bit(DEVICE_ENABLED_RADIO, &ring->rt2x00dev->flags)) {
 			rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
 			rt2x00_desc_write(rxd, 0, word0);
 		}
@@ -1870,15 +1872,15 @@ static void rt61pci_txdone(struct rt2x00_dev *rt2x00dev)
 		/*
 		 * Obtain the status about this packet.
 		 */
-		tx_status = rt2x00_get_field32(entry->reg, STA_CSR4_TX_RESULT);
-		retry = rt2x00_get_field32(entry->reg, STA_CSR4_RETRY_COUNT);
+		tx_status = rt2x00_get_field32(reg, STA_CSR4_TX_RESULT);
+		retry = rt2x00_get_field32(reg, STA_CSR4_RETRY_COUNT);
 
 		rt2x00lib_txdone(entry, tx_status, retry);
 
 		/*
 		 * Make this entry available for reuse.
 		 */
-		entry->reg = 0;
+		entry->flags = 0;
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
 		rt2x00_ring_index_done_inc(entry->ring);
@@ -1912,7 +1914,7 @@ static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 	if (!reg)
 		return IRQ_NONE;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		return IRQ_HANDLED;
 
 	/*
@@ -2064,26 +2066,26 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 * Read the Frame type.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_FRAME_TYPE))
-		SET_FLAG(rt2x00dev, CONFIG_FRAME_TYPE);
+		__set_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags);
 
 	/*
 	 * Determine number of antenna's.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_NUM) == 2)
-		SET_FLAG(rt2x00dev, CONFIG_DOUBLE_ANTENNA);
+		__set_bit(CONFIG_DOUBLE_ANTENNA, &rt2x00dev->flags);
 
 	/*
 	 * Detect if this device has an hardware controlled radio.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
-		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
+		__set_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags);
 
 	/*
 	 * Read frequency offset and RF programming sequence.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_FREQ, &eeprom);
 	if (rt2x00_get_field16(eeprom, EEPROM_FREQ_SEQ))
-		SET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE);
+		__set_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags);
 
 	rt2x00dev->freq_offset =
 		rt2x00_get_field16(eeprom, EEPROM_FREQ_OFFSET);
@@ -2094,9 +2096,9 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &eeprom);
 
 	if (rt2x00_get_field16(eeprom, EEPROM_NIC_EXTERNAL_LNA_A))
-		SET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_A);
+		__set_bit(CONFIG_EXTERNAL_LNA_A, &rt2x00dev->flags);
 	if (rt2x00_get_field16(eeprom, EEPROM_NIC_EXTERNAL_LNA_BG))
-		SET_FLAG(rt2x00dev, CONFIG_EXTERNAL_LNA_BG);
+		__set_bit(CONFIG_EXTERNAL_LNA_BG, &rt2x00dev->flags);
 
 	/*
 	 * Store led settings, for correct led behaviour.
@@ -2213,7 +2215,7 @@ static void rt61pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 			txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
 		spec->tx_power_a = txpower;
-		if (!GET_FLAG(rt2x00dev, CONFIG_RF_SEQUENCE))
+		if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags))
 			spec->chan_val_a = rf_vals_a_5x_noseq;
 		else
 			spec->chan_val_a = rf_vals_a_5x_seq;
@@ -2246,7 +2248,7 @@ static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * rt61pci requires firmware
 	 */
-	SET_FLAG(rt2x00dev, FIRMWARE_REQUIRED);
+	__set_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags);
 
 	return 0;
 }
