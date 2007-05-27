@@ -353,31 +353,29 @@ void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	unsigned short flags, int mc_count)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int update = 0;
-
-	if (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC)) {
-		if (!(flags & IFF_PROMISC)) {
-			rt2x00dev->interface.promisc = 0;
-			update = 1;
-		}
-	} else {
-		if (flags & IFF_PROMISC) {
-			rt2x00dev->interface.promisc = 1;
-			update = 1;
-		}
-	}
 
 	/*
-	 * Monitor mode works with PROMISC mode forced on,
-	 * so there is nothing to be done here in that case.
+	 * Promisc mode is forced on for Monitor interfaces.
 	 */
-	if (update && !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
-		if (rt2x00dev->ops->lib->config_promisc)
-			rt2x00dev->ops->lib->config_promisc(rt2x00dev,
-				rt2x00dev->interface.promisc);
-		else
-			NOTICE("For the moment promisc mode is ignored");
-	}
+	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+		return;
+
+	/*
+	 * Check if the new state is different then the old state.
+	 */
+	if (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC) ==
+	    (flags & IFF_PROMISC))
+		return;
+
+	rt2x00dev->interface.promisc = (flags & IFF_PROMISC);
+
+	/*
+	 * Schedule the link tuner if this does not run
+	 * automatically. The link tuner will be automatically
+	 * switched off when it is not required.
+	 */
+	if (!work_pending(&rt2x00dev->link.work.work))
+		queue_work(rt2x00dev->workqueue, &rt2x00dev->link.work.work);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_set_multicast_list);
 

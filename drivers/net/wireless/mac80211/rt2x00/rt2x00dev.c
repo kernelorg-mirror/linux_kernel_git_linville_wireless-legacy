@@ -112,6 +112,18 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	int rssi;
 
 	/*
+	 * Check if we should update promisc mode.
+	 * This is only needed when we are not working with
+	 * monitor mode, since promisc mode is forced on in that case.
+	 */
+	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
+		if (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC) !=
+		    rt2x00dev->interface.promisc)
+			rt2x00dev->ops->lib->config_promisc(rt2x00dev,
+				rt2x00dev->interface.promisc);
+	}
+
+	/*
 	 * Cancel all link tuning if the eeprom has indicated
 	 * it is not required.
 	 */

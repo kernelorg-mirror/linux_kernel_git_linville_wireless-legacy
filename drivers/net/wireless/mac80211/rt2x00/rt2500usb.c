@@ -1739,6 +1739,7 @@ static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
 	.config_channel		= rt2500usb_config_channel,
 	.config_mac_addr	= rt2500usb_config_mac_addr,
 	.config_bssid		= rt2500usb_config_bssid,
+	.config_promisc		= rt2500usb_config_promisc,
 	.config_txpower		= rt2500usb_config_txpower,
 	.config_antenna		= rt2500usb_config_antenna,
 	.config_duration	= rt2500usb_config_duration,

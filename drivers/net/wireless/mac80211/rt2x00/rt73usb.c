@@ -1922,6 +1922,7 @@ static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
 	.config_channel		= rt73usb_config_channel,
 	.config_mac_addr	= rt73usb_config_mac_addr,
 	.config_bssid		= rt73usb_config_bssid,
+	.config_promisc		= rt73usb_config_promisc,
 	.config_txpower		= rt73usb_config_txpower,
 	.config_antenna		= rt73usb_config_antenna,
 	.config_duration	= rt73usb_config_duration,
