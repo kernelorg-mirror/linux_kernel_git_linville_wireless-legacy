@@ -172,7 +172,7 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	 * We only support 1 non-monitor interface.
 	 */
 	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
-	    GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	    is_interface_present(&rt2x00dev->interface))
 		return -ENOBUFS;
 
 	/*
@@ -197,15 +197,10 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 		rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, conf->mac_addr);
 
 	/*
-	 * Enable periodic link tuning if this is a non-monitor
-	 * interface. Also set the INTERFACE_INITIALIZED FLAG
-	 * to prevent new non-monitor interfaces to be added.
+	 * Enable periodic link tuning if this is a non-monitor interface.
 	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR) {
+	if (conf->type != IEEE80211_IF_TYPE_MNTR)
 		rt2x00_start_link_tune(rt2x00dev);
-		SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
-	} else
-		SET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR);
 
 	return 0;
 }
@@ -221,7 +216,7 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	 * We only support 1 non-monitor interface.
 	 */
 	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
-	    !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	    !is_interface_present(&rt2x00dev->interface))
 		return;
 
 	/*
@@ -238,24 +233,19 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	}
 
 	/*
-	 * When this is a non-monitor mode,
-	 * stop the periodic link tuning,
-	 * and clear the INTERFACE_INITIALIZED FLAG to allow
-	 * new non-monitor interfaces to be added.
+	 * When this is a non-monitor mode, stop the periodic link tuning.
 	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR) {
+	if (conf->type != IEEE80211_IF_TYPE_MNTR)
 		rt2x00_stop_link_tune(rt2x00dev);
-		CLEAR_FLAG(rt2x00dev, INTERFACE_INITIALIZED);
-	}
 
 	/*
 	 * Check if we still have 1 non-monitor or a monitor
 	 * interface enabled. In that case we should update the
 	 * registers.
 	 */
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
-	    GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
-		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	if (is_monitor_present(&rt2x00dev->interface) ^
+	    is_interface_present(&rt2x00dev->interface)) {
+		if (is_interface_present(&rt2x00dev->interface))
 			rt2x00dev->ops->lib->config_type(rt2x00dev,
 				rt2x00dev->interface.type);
 		else
@@ -266,9 +256,9 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	/*
 	 * Check which interfaces have been disabled.
 	 */
-	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	if (!is_interface_present(&rt2x00dev->interface))
 		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
-	else if (!rt2x00dev->interface.monitor_count)
+	else if (!is_monitor_present(&rt2x00dev->interface))
 		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_remove_interface);
@@ -364,7 +354,7 @@ void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	/*
 	 * Promisc mode is forced on for Monitor interfaces.
 	 */
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+	if (is_monitor_present(&rt2x00dev->interface))
 		return;
 
 	/*

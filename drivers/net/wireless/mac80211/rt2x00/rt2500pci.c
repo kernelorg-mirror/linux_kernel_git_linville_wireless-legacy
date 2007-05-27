@@ -334,9 +334,9 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (!(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED) ^
+	if (!(is_interface_present(&rt2x00dev->interface) ^
 	     GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
-	    !(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
+	    !(is_monitor_present(&rt2x00dev->interface) ^
 	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
 		return;
 
@@ -347,14 +347,14 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
 
-	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+	if (!is_monitor_present(&rt2x00dev->interface) &&
 	    (type == IEEE80211_IF_TYPE_IBSS || type == IEEE80211_IF_TYPE_STA))
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 1);
 	else
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 0);
 
 	rt2x00_set_field32(&reg, RXCSR0_DROP_CRC, 1);
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
+	if (is_monitor_present(&rt2x00dev->interface)) {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_PHYSICAL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_CONTROL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_VERSION_ERROR, 0);
@@ -372,7 +372,7 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Enable promisc mode when in monitor mode.
 	 */
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+	if (is_monitor_present(&rt2x00dev->interface))
 		rt2500pci_config_promisc(rt2x00dev, 1);
 
 	/*
@@ -394,7 +394,7 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	rt2x00_register_write(rt2x00dev, CSR12, reg);
 
 	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
+	if (is_interface_present(&rt2x00dev->interface)) {
 		rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
 		rt2x00_set_field32(&reg, CSR14_TBCN, 1);
 	}
@@ -404,8 +404,8 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 2);
 	else if (type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 1);
-	else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
-		 !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	else if (is_monitor_present(&rt2x00dev->interface) &&
+		 !is_interface_present(&rt2x00dev->interface))
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
 
 	rt2x00_register_write(rt2x00dev, CSR14, reg);
@@ -414,12 +414,12 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 * Change flags of enabled interfaces.
 	 */
 	if (type != IEEE80211_IF_TYPE_MNTR) {
-		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+		if (is_interface_present(&rt2x00dev->interface))
 			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
 		else
 			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
 	} else {
-		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+		if (is_monitor_present(&rt2x00dev->interface))
 			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
 		else
 			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
@@ -1752,9 +1752,6 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
 	unsigned int i;
-
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return;
 
 	/*
 	 * Initialize all hw fields.

@@ -116,12 +116,11 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	 * This is only needed when we are not working with
 	 * monitor mode, since promisc mode is forced on in that case.
 	 */
-	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
-		if (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC) !=
-		    rt2x00dev->interface.promisc)
-			rt2x00dev->ops->lib->config_promisc(rt2x00dev,
-				rt2x00dev->interface.promisc);
-	}
+	if (!is_monitor_present(&rt2x00dev->interface) &&
+	    (GET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC) !=
+	     rt2x00dev->interface.promisc))
+		rt2x00dev->ops->lib->config_promisc(rt2x00dev,
+			rt2x00dev->interface.promisc);
 
 	/*
 	 * Cancel all link tuning if the eeprom has indicated
@@ -497,6 +496,9 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 {
 	unsigned int i;
 
+	if (!GET_FLAG(rt2x00dev, FIRMWARE_REQUIRED))
+		return 0;
+
 	for (i = 0; i < 150; i++) {
 		if (GET_FLAG(rt2x00dev, FIRMWARE_FAILED))
 			return -EIO;
@@ -584,7 +586,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Check if we need to load the firmware.
 	 */
-	if (rt2x00dev->ops->lib->load_firmware) {
+	if (GET_FLAG(rt2x00dev, FIRMWARE_REQUIRED)) {
 		/*
 		 * Request firmware and wait with further
 		 * initializing of the card until the firmware
@@ -593,12 +595,6 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		if (rt2x00lib_load_firmware(rt2x00dev))
 			goto exit;
 	} else {
-		/*
-		 * No firmware needed, just set the flag
-		 * as if it has been set correctly.
-		 */
-		SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
-
 		/*
 		 * Initialize ieee80211 structure.
 		 */

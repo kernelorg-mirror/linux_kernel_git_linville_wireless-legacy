@@ -328,9 +328,9 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (!(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED) ^
+	if (!(is_interface_present(&rt2x00dev->interface) ^
 	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
-	    !(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
+	    !(is_monitor_present(&rt2x00dev->interface) ^
 	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
 		return;
 
@@ -341,14 +341,14 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
 
-	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+	if (!is_monitor_present(&rt2x00dev->interface) &&
 	    (type == IEEE80211_IF_TYPE_IBSS || type == IEEE80211_IF_TYPE_STA))
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_TO_DS, 1);
 	else
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_TO_DS, 0);
 
 	rt2x00_set_field32(&reg, TXRX_CSR0_DROP_CRC, 1);
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
+	if (is_monitor_present(&rt2x00dev->interface)) {
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_PHYSICAL, 0);
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_CONTROL, 0);
 		rt2x00_set_field32(&reg, TXRX_CSR0_DROP_VERSION_ERROR, 0);
@@ -366,14 +366,14 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Enable promisc mode when in monitor mode.
 	 */
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+	if (is_monitor_present(&rt2x00dev->interface))
 		rt73usb_config_promisc(rt2x00dev, 1);
 
 	/*
 	 * Enable synchronisation.
 	 */
 	rt2x00_register_read(rt2x00dev, TXRX_CSR9, &reg);
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
+	if (is_interface_present(&rt2x00dev->interface)) {
 		rt2x00_set_field32(&reg, TXRX_CSR9_BEACON_INTERVAL, 100 * 16);
 		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_TICKING, 1);
 		rt2x00_set_field32(&reg, TXRX_CSR9_TBTT_ENABLE, 1);
@@ -384,8 +384,8 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC, 2);
 	else if (type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC, 1);
-	else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
-		 !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	else if (is_monitor_present(&rt2x00dev->interface) &&
+		 !is_interface_present(&rt2x00dev->interface))
 		rt2x00_set_field32(&reg, TXRX_CSR9_TSF_SYNC, 0);
 
 	rt2x00_register_write(rt2x00dev, TXRX_CSR9, reg);
@@ -394,12 +394,12 @@ static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 * Change flags of enabled interfaces.
 	 */
 	if (type != IEEE80211_IF_TYPE_MNTR) {
-		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+		if (is_interface_present(&rt2x00dev->interface))
 			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
 		else
 			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
 	} else {
-		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
+		if (is_monitor_present(&rt2x00dev->interface))
 			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
 		else
 			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
@@ -1744,9 +1744,6 @@ static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	u8 *txpower;
 	unsigned int i;
 
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return;
-
 	/*
 	 * Initialize all hw fields.
 	 */
@@ -1827,6 +1824,11 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	 * Initialize hw specifications.
 	 */
 	rt73usb_init_hw_mode(rt2x00dev);
+
+	/*
+	 * rt73usb requires firmware
+	 */
+	SET_FLAG(rt2x00dev, FIRMWARE_REQUIRED);
 
 	return 0;
 }

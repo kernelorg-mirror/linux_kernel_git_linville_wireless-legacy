@@ -651,6 +651,16 @@ struct interface {
 	short monitor_count;
 };
 
+static inline int is_interface_present(struct interface *intf)
+{
+	return !!intf->id;
+}
+
+static inline int is_monitor_present(struct interface *intf)
+{
+	return !!intf->monitor_count;
+}
+
 /*
  * rt2x00lib callback functions.
  */
@@ -771,22 +781,24 @@ struct rt2x00_dev {
 #define DEVICE_INITIALIZED		0x00000004
 #define DEVICE_INITIALIZED_HW		0x00000008
 
+#define FIRMWARE_REQUIRED		0x00000010
 #define FIRMWARE_LOADED			0x00000020
 #define FIRMWARE_FAILED			0x00000040
-#define INTERFACE_INITIALIZED		0x00000080
-#define INTERFACE_INITIALIZED_MONITOR	0x00000100
+
 #define INTERFACE_ENABLED		0x00000200
 #define INTERFACE_ENABLED_MONITOR	0x00000400
 #define INTERFACE_ENABLED_PROMISC	0x00000800
+
 #define DEVICE_SUPPORT_ATIM		0x00001000
 #define DEVICE_SUPPORT_HW_BUTTON	0x00002000
-#define CONFIG_FRAME_TYPE		0x00004000
-#define CONFIG_RF_SEQUENCE		0x00008000
-#define CONFIG_EXTERNAL_LNA		0x00010000
-#define CONFIG_EXTERNAL_LNA_A		0x00020000
-#define CONFIG_EXTERNAL_LNA_BG		0x00040000
-#define CONFIG_DOUBLE_ANTENNA		0x00080000
-#define CONFIG_DISABLE_LINK_TUNING	0x00100000
+
+#define CONFIG_FRAME_TYPE		0x00010000
+#define CONFIG_RF_SEQUENCE		0x00020000
+#define CONFIG_EXTERNAL_LNA		0x00040000
+#define CONFIG_EXTERNAL_LNA_A		0x00080000
+#define CONFIG_EXTERNAL_LNA_BG		0x00100000
+#define CONFIG_DOUBLE_ANTENNA		0x00200000
+#define CONFIG_DISABLE_LINK_TUNING	0x00400000
 
 	/*
 	 * Chipset identification.
