@@ -2201,11 +2201,6 @@ static int __devinit b44_init_one(struct ssb_device *sdev,
 		printk("%2.2x%c", dev->dev_addr[i],
 		       i == 5 ? '\n' : ':');
 
-	/* Initialize phy */
-	spin_lock_irq(&bp->lock);
-	b44_chip_reset(bp);
-	spin_unlock_irq(&bp->lock);
-
 	return 0;
 
 err_out_free_dev:
