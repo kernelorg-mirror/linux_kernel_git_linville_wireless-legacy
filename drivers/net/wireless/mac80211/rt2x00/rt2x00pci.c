@@ -526,7 +526,7 @@ int rt2x00pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	/*
 	 * Set device mode to sleep for power management.
 	 */
-	retval = rt2x00dev->ops->lib->set_state(rt2x00dev, STATE_SLEEP);
+	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_SLEEP);
 	if (retval)
 		return retval;
 
@@ -575,7 +575,7 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	/*
 	 * Set device mode to awake for power management.
 	 */
-	retval = rt2x00dev->ops->lib->set_state(rt2x00dev, STATE_AWAKE);
+	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE);
 	if (retval)
 		return retval;
 

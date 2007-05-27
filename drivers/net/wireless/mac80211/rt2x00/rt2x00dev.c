@@ -56,7 +56,8 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	     !GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO_HW)))
 		return 0;
 
-	status = rt2x00dev->ops->lib->enable_radio(rt2x00dev);
+	status = rt2x00dev->ops->lib->set_device_state(
+		rt2x00dev, STATE_RADIO_ON);
 	if (status)
 		return status;
 
@@ -77,11 +78,11 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	ieee80211_stop_queues(rt2x00dev->hw);
 
-	rt2x00lib_toggle_rx(rt2x00dev, 0);
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_RX_OFF);
 
 	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
 
-	rt2x00dev->ops->lib->disable_radio(rt2x00dev);
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_OFF);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
 
@@ -93,7 +94,8 @@ void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 	if (!enable && work_pending(&rt2x00dev->link.work.work))
 		rt2x00_stop_link_tune(rt2x00dev);
 
-	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, enable);
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev,
+		enable ? STATE_RADIO_RX_ON : STATE_RADIO_RX_OFF);
 
 	/*
 	 * When we are enabling the rx, we should also start the link tuner.

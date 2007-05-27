@@ -1133,57 +1133,6 @@ static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 }
 
 /*
- * Device state switch.
- * This will put the device to sleep, or awake it.
- */
-static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
-	enum dev_state state)
-{
-	u32 reg;
-	unsigned int i;
-	char put_to_sleep;
-	char current_state;
-
-	put_to_sleep = (state != STATE_AWAKE);
-
-	rt2x00_register_read(rt2x00dev, MAC_CSR12, &reg);
-	rt2x00_set_field32(&reg, MAC_CSR12_FORCE_WAKEUP, !put_to_sleep);
-	rt2x00_set_field32(&reg, MAC_CSR12_PUT_TO_SLEEP, put_to_sleep);
-	rt2x00_register_write(rt2x00dev, MAC_CSR12, reg);
-
-	if (put_to_sleep) {
-		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000005);
-		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x0000001c);
-		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000060);
-		rt2x00_mcu_request(rt2x00dev, MCU_SLEEP, 0xff, 0x00, 0x00);
-	} else {
-		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000007);
-		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x00000018);
-		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000020);
-		rt2x00_mcu_request(rt2x00dev, MCU_WAKEUP, 0xff, 0x00, 0x00);
-	}
-
-	/*
-	 * Device is not guaranteed to be in the requested state yet.
-	 * We must wait until the register indicates that the
-	 * device has entered the correct state.
-	 */
-	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
-		rt2x00_register_read(rt2x00dev, MAC_CSR12, &reg);
-		current_state = rt2x00_get_field32(reg,
-			MAC_CSR12_BBP_CURRENT_STATE);
-		if (current_state == !put_to_sleep)
-			return 0;
-		msleep(10);
-	}
-
-	NOTICE("Device failed to enter state %d, "
-		"current device state %d.\n", !put_to_sleep, current_state);
-
-	return -EBUSY;
-}
-
-/*
  * Initialization functions.
  */
 static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev,
@@ -1417,7 +1366,7 @@ static int rt61pci_init_registers(struct rt2x00_dev *rt2x00dev)
 {
 	u32 reg;
 
-	if (rt61pci_set_state(rt2x00dev, STATE_AWAKE))
+	if (rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE))
 		return -EBUSY;
 
 	rt2x00_register_write(rt2x00dev, MAC_CSR10, 0x00000718);
@@ -1561,14 +1510,16 @@ continue_csr_init:
 }
 
 /*
- * Radio control functions.
+ * Device state switch handlers.
  */
-static void rt61pci_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
+static void rt61pci_toggle_rx(struct rt2x00_dev *rt2x00dev,
+	enum dev_state state)
 {
 	u32 reg;
 
 	rt2x00_register_read(rt2x00dev, TXRX_CSR0, &reg);
-	rt2x00_set_field32(&reg, TXRX_CSR0_DISABLE_RX, !enable);
+	rt2x00_set_field32(&reg, TXRX_CSR0_DISABLE_RX,
+		state == STATE_RADIO_RX_OFF);
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
 }
 
@@ -1653,6 +1604,83 @@ static void rt61pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_write(rt2x00dev, INT_MASK_CSR, reg);
 
 	rt2x00_register_write(rt2x00dev, MCU_INT_MASK_CSR, 0xffffffff);
+}
+
+static int rt61pci_set_state(struct rt2x00_dev *rt2x00dev,
+	enum dev_state state)
+{
+	u32 reg;
+	unsigned int i;
+	char put_to_sleep;
+	char current_state;
+
+	put_to_sleep = (state != STATE_AWAKE);
+
+	rt2x00_register_read(rt2x00dev, MAC_CSR12, &reg);
+	rt2x00_set_field32(&reg, MAC_CSR12_FORCE_WAKEUP, !put_to_sleep);
+	rt2x00_set_field32(&reg, MAC_CSR12_PUT_TO_SLEEP, put_to_sleep);
+	rt2x00_register_write(rt2x00dev, MAC_CSR12, reg);
+
+	if (put_to_sleep) {
+		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000005);
+		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x0000001c);
+		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000060);
+		rt2x00_mcu_request(rt2x00dev, MCU_SLEEP, 0xff, 0x00, 0x00);
+	} else {
+		rt2x00_register_write(rt2x00dev, SOFT_RESET_CSR, 0x00000007);
+		rt2x00_register_write(rt2x00dev, IO_CNTL_CSR, 0x00000018);
+		rt2x00_register_write(rt2x00dev, PCI_USEC_CSR, 0x00000020);
+		rt2x00_mcu_request(rt2x00dev, MCU_WAKEUP, 0xff, 0x00, 0x00);
+	}
+
+	/*
+	 * Device is not guaranteed to be in the requested state yet.
+	 * We must wait until the register indicates that the
+	 * device has entered the correct state.
+	 */
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
+		rt2x00_register_read(rt2x00dev, MAC_CSR12, &reg);
+		current_state = rt2x00_get_field32(reg,
+			MAC_CSR12_BBP_CURRENT_STATE);
+		if (current_state == !put_to_sleep)
+			return 0;
+		msleep(10);
+	}
+
+	NOTICE("Device failed to enter state %d, "
+		"current device state %d.\n", !put_to_sleep, current_state);
+
+	return -EBUSY;
+}
+
+static int rt61pci_set_device_state(struct rt2x00_dev *rt2x00dev,
+	enum dev_state state)
+{
+	int retval = 0;
+
+	switch (state) {
+		case STATE_RADIO_ON:
+			retval = rt61pci_enable_radio(rt2x00dev);
+		break;
+		case STATE_RADIO_OFF:
+			rt61pci_disable_radio(rt2x00dev);
+		break;
+		case STATE_RADIO_RX_ON:
+		case STATE_RADIO_RX_OFF:
+			rt61pci_toggle_rx(rt2x00dev, state);
+		break;
+		case STATE_DEEP_SLEEP:
+		case STATE_SLEEP:
+		case STATE_STANDBY:
+		case STATE_AWAKE:
+			retval = rt61pci_set_state(rt2x00dev, state);
+		break;
+		default:
+			retval = -ENOTSUPP;
+		break;
+	}
+
+	return retval;
 }
 
 /*
@@ -2303,10 +2331,7 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 	.load_firmware		= rt61pci_load_firmware,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
-	.enable_radio		= rt61pci_enable_radio,
-	.disable_radio		= rt61pci_disable_radio,
-	.set_state		= rt61pci_set_state,
-	.toggle_rx		= rt61pci_toggle_rx,
+	.set_device_state	= rt61pci_set_device_state,
 #ifdef CONFIG_RT61PCI_RFKILL
 	.rfkill_poll		= rt61pci_rfkill_poll,
 #endif /* CONFIG_RT61PCI_RFKILL */

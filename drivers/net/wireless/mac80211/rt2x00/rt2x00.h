@@ -182,6 +182,16 @@ enum dev_state {
 	STATE_SLEEP = 1,
 	STATE_STANDBY = 2,
 	STATE_AWAKE = 3,
+
+/*
+ * Additional device states, these values are
+ * not strict since they are not directly passed
+ * into the device.
+ */
+	STATE_RADIO_ON,
+	STATE_RADIO_OFF,
+	STATE_RADIO_RX_ON,
+	STATE_RADIO_RX_OFF,
 };
 
 /*
@@ -666,10 +676,8 @@ struct rt2x00lib_ops {
 	/*
 	 * Radio control handlers.
 	 */
-	int (*enable_radio)(struct rt2x00_dev *rt2x00dev);
-	void (*disable_radio)(struct rt2x00_dev *rt2x00dev);
-	int (*set_state)(struct rt2x00_dev *rt2x00dev, enum dev_state state);
-	void (*toggle_rx)(struct rt2x00_dev *rt2x00dev, int enable);
+	int (*set_device_state)(struct rt2x00_dev *rt2x00dev,
+		enum dev_state state);
 	int (*rfkill_poll)(struct rt2x00_dev *rt2x00dev);
 	void (*link_tuner)(struct rt2x00_dev *rt2x00dev, int rssi);
 
