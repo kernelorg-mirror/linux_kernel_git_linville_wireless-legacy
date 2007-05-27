@@ -220,6 +220,11 @@ enum cipher {
  * This will simplify the process of setting and reading a certain field
  * inside the register while making sure the process remains byte order safe.
  */
+struct rt2x00_field8 {
+	u8 bit_offset;
+	u8 bit_mask;
+};
+
 struct rt2x00_field16 {
 	u16 bit_offset;
 	u16 bit_mask;
@@ -238,6 +243,16 @@ struct rt2x00_field32 {
 #define is_power_of_two(x)	( !((x) & ((x)-1)) )
 #define low_bit_mask(x)		( ((x)-1) & ~(x) )
 #define is_valid_mask(x)	is_power_of_two(1 + (x) + low_bit_mask(x))
+
+#define FIELD8(__mask)				\
+({						\
+	BUILD_BUG_ON(!(__mask) ||		\
+		     !is_valid_mask(__mask) ||	\
+		     (__mask) != (u8)(__mask));	\
+	(struct rt2x00_field8) {		\
+		__ffs(__mask), (__mask)		\
+	};					\
+})
 
 #define FIELD16(__mask)				\
 ({						\
@@ -281,6 +296,19 @@ static inline void rt2x00_set_field16(u16 *reg,
 
 static inline u16 rt2x00_get_field16(const u16 reg,
 	const struct rt2x00_field16 field)
+{
+	return (reg & field.bit_mask) >> field.bit_offset;
+}
+
+static inline void rt2x00_set_field8(u8 *reg,
+	const struct rt2x00_field16 field, const u8 value)
+{
+	*reg &= ~(field.bit_mask);
+	*reg |= (value << field.bit_offset) & field.bit_mask;
+}
+
+static inline u8 rt2x00_get_field8(const u8 reg,
+	const struct rt2x00_field8 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
 }
