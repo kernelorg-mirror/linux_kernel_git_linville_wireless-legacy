@@ -685,7 +685,6 @@ struct rt2x00lib_ops {
 		struct data_ring *ring, struct sk_buff *skb,
 		struct ieee80211_tx_control *control);
 	void (*kick_tx_queue)(struct rt2x00_dev *rt2x00dev, int queue);
-	void (*kick_beacon_gen)(struct rt2x00_dev *rt2x00dev);
 
 	/*
 	 * Configuration handlers.

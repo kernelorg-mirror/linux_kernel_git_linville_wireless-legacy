@@ -120,7 +120,7 @@ int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	/*
 	 * Enable beacon generation.
 	 */
-	rt2x00dev->ops->lib->kick_beacon_gen(rt2x00dev);
+	rt2x00dev->ops->lib->kick_tx_queue(rt2x00dev, control->queue);
 
 	return 0;
 }

@@ -1353,6 +1353,15 @@ static void rt2500pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 {
 	u32 reg;
 
+	if (queue == IEEE80211_TX_QUEUE_BEACON) {
+		rt2x00_register_read(rt2x00dev, CSR14, &reg);
+		if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
+			rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
+			rt2x00_register_write(rt2x00dev, CSR14, reg);
+		}
+		return;
+	}
+
 	rt2x00_register_read(rt2x00dev, TXCSR0, &reg);
 	if (queue == IEEE80211_TX_QUEUE_DATA0)
 		rt2x00_set_field32(&reg, TXCSR0_KICK_PRIO, 1);
@@ -1361,17 +1370,6 @@ static void rt2500pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 	else if (queue == IEEE80211_TX_QUEUE_AFTER_BEACON)
 		rt2x00_set_field32(&reg, TXCSR0_KICK_ATIM, 1);
 	rt2x00_register_write(rt2x00dev, TXCSR0, reg);
-}
-
-static void rt2500pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
-{
-	u32 reg;
-
-	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
-		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
-		rt2x00_register_write(rt2x00dev, CSR14, reg);
-	}
 }
 
 /*
@@ -1924,7 +1922,6 @@ static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
 	.write_tx_desc		= rt2500pci_write_tx_desc,
 	.write_tx_data		= rt2x00pci_write_tx_data,
 	.kick_tx_queue		= rt2500pci_kick_tx_queue,
-	.kick_beacon_gen	= rt2500pci_kick_beacon_gen,
 	.config_type		= rt2500pci_config_type,
 	.config_phymode		= rt2500pci_config_phymode,
 	.config_channel		= rt2500pci_config_channel,

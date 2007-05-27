@@ -1439,9 +1439,12 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 /*
  * TX data initialization
  */
-static void rt73usb_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
+static void rt73usb_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 {
 	u32 reg;
+
+	if (queue != IEEE80211_TX_QUEUE_BEACON)
+		return;
 
 	rt2x00_register_read(rt2x00dev, TXRX_CSR9, &reg);
 	if (!rt2x00_get_field32(reg, TXRX_CSR9_BEACON_GEN)) {
@@ -1888,7 +1891,7 @@ static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
 	.link_tuner		= rt73usb_link_tuner,
 	.write_tx_desc		= rt73usb_write_tx_desc,
 	.write_tx_data		= rt2x00usb_write_tx_data,
-	.kick_beacon_gen	= rt73usb_kick_beacon_gen,
+	.kick_tx_queue		= rt73usb_kick_tx_queue,
 	.config_type		= rt73usb_config_type,
 	.config_phymode		= rt73usb_config_phymode,
 	.config_channel		= rt73usb_config_channel,
