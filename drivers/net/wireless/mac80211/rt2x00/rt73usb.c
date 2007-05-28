@@ -262,8 +262,6 @@ static void rt73usb_write_bbp(struct rt2x00_dev *rt2x00dev,
 
 static const struct rt2x00debug rt73usb_rt2x00debug = {
 	.owner 		= THIS_MODULE,
-	.mod_name	= DRV_NAME,
-	.mod_version	= DRV_VERSION,
 	.reg_csr	= {
 		.read		= rt73usb_read_csr,
 		.write		= rt73usb_write_csr,
@@ -1933,6 +1931,7 @@ static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
 };
 
 static const struct rt2x00_ops rt73usb_ops = {
+	.name	= DRV_NAME,
 	.lib	= &rt73usb_rt2x00_ops,
 	.hw	= &rt73usb_mac80211_ops,
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS

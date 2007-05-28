@@ -30,9 +30,6 @@
 
 #include <net/wireless.h>
 
-struct rt2x00_dev;
-struct rt2x00debug_intf;
-
 typedef void (debug_access_t)(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data);
 
@@ -51,12 +48,6 @@ struct rt2x00debug {
 	struct module *owner;
 
 	/*
-	 * Driver module information
-	 */
-	char *mod_name;
-	char *mod_version;
-
-	/*
 	 * Register access information.
 	 */
 	struct rt2x00debug_reg reg_csr;
@@ -65,8 +56,7 @@ struct rt2x00debug {
 };
 
 const struct rt2x00debug_intf* rt2x00debug_register(
-	const struct rt2x00debug *debug, struct wiphy *wiphy,
-	struct rt2x00_dev *rt2x00dev);
+	const struct rt2x00debug *debug, struct rt2x00_dev *rt2x00dev);
 void rt2x00debug_deregister(const struct rt2x00debug_intf *intf);
 
 #endif /* RT2X00DEBUG_H */

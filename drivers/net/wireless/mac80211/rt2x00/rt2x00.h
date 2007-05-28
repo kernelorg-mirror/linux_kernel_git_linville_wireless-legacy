@@ -741,6 +741,7 @@ struct rt2x00lib_ops {
  * rt2x00 driver callback operation structure.
  */
 struct rt2x00_ops {
+	const char *name;
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
 	const struct rt2x00debug *debugfs;

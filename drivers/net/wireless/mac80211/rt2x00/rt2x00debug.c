@@ -29,7 +29,7 @@
 
 #include <asm/uaccess.h>
 
-#include "rt2x00debug.h"
+#include "rt2x00.h"
 
 #define PRINT_REG8_STR		( "0x%.2x\n" )
 #define PRINT_REG16_STR		( "0x%.4x\n" )
@@ -229,7 +229,6 @@ RT2X00DEBUGFS_OPS(bbp);
 static struct dentry *rt2x00debug_create_file_driver(const char *name,
 	struct rt2x00debug_intf *intf, struct debugfs_blob_wrapper *blob)
 {
-	const struct rt2x00debug *debug = intf->debug;
 	char *data;
 
 	data = kzalloc(3 * PRINT_LINE_LEN_MAX, GFP_KERNEL);
@@ -237,8 +236,8 @@ static struct dentry *rt2x00debug_create_file_driver(const char *name,
 		return NULL;
 
 	blob->data = data;
-	data += sprintf(data, "driver: %s\n", debug->mod_name);
-	data += sprintf(data, "version: %s\n", debug->mod_version);
+	data += sprintf(data, "driver: %s\n", intf->rt2x00dev->ops->name);
+	data += sprintf(data, "version: %s\n", DRV_VERSION);
 	data += sprintf(data, "compiled: %s %s\n", __DATE__, __TIME__);
 	blob->size = strlen(blob->data);
 
@@ -266,8 +265,7 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 }
 
 const struct rt2x00debug_intf* rt2x00debug_register(
-	const struct rt2x00debug *debug, struct wiphy *wiphy,
-	struct rt2x00_dev *rt2x00dev)
+	const struct rt2x00debug *debug, struct rt2x00_dev *rt2x00dev)
 {
 	struct rt2x00debug_intf *intf;
 
@@ -278,8 +276,8 @@ const struct rt2x00debug_intf* rt2x00debug_register(
 	intf->debug = debug;
 	intf->rt2x00dev = rt2x00dev;
 
-	intf->driver_folder = debugfs_create_dir(debug->mod_name,
-		wiphy->debugfsdir);
+	intf->driver_folder = debugfs_create_dir(intf->rt2x00dev->ops->name,
+		rt2x00dev->hw->wiphy->debugfsdir);
 	if (IS_ERR(intf->driver_folder))
 		goto exit;
 

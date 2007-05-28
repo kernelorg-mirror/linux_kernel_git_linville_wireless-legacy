@@ -260,8 +260,6 @@ static void rt2400pci_write_bbp(struct rt2x00_dev *rt2x00dev,
 
 static const struct rt2x00debug rt2400pci_rt2x00debug = {
 	.owner 		= THIS_MODULE,
-	.mod_name	= DRV_NAME,
-	.mod_version	= DRV_VERSION,
 	.reg_csr	= {
 		.read		= rt2400pci_read_csr,
 		.write		= rt2400pci_write_csr,
@@ -1733,6 +1731,7 @@ static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
 };
 
 static const struct rt2x00_ops rt2400pci_ops = {
+	.name	= DRV_NAME,
 	.lib	= &rt2400pci_rt2x00_ops,
 	.hw	= &rt2400pci_mac80211_ops,
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS

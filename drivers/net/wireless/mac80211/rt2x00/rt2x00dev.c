@@ -383,7 +383,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 static void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev)
 {
 	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		rt2x00dev->ops->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
+		rt2x00dev->ops->debugfs, rt2x00dev);
 	if (!rt2x00dev->debugfs_intf)
 		ERROR("Failed to register debug handler.\n");
 }

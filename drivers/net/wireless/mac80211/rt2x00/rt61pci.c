@@ -289,8 +289,6 @@ static void rt61pci_write_bbp(struct rt2x00_dev *rt2x00dev,
 
 static const struct rt2x00debug rt61pci_rt2x00debug = {
 	.owner 		= THIS_MODULE,
-	.mod_name	= DRV_NAME,
-	.mod_version	= DRV_VERSION,
 	.reg_csr	= {
 		.read		= rt61pci_read_csr,
 		.write		= rt61pci_write_csr,
@@ -2357,6 +2355,7 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 };
 
 static const struct rt2x00_ops rt61pci_ops = {
+	.name	= DRV_NAME,
 	.lib	= &rt61pci_rt2x00_ops,
 	.hw	= &rt61pci_mac80211_ops,
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS

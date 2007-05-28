@@ -112,7 +112,7 @@ int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 		return -ENOMEM;
 	}
 
-	rfkill->name = DRV_NAME;
+	rfkill->name = rt2x00dev->ops->name;
 	rfkill->data = rt2x00dev;
 	rfkill->toggle_radio = rt2x00lib_toggle_radio;
 	rt2x00dev->rfkill = rfkill;
