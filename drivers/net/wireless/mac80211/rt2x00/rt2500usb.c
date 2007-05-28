@@ -363,12 +363,6 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	rt2x00_register_write(rt2x00dev, TXRX_CSR2, reg);
 
 	/*
-	 * Enable promisc mode when in monitor mode.
-	 */
-	if (is_monitor_present(&rt2x00dev->interface))
-		rt2500usb_config_promisc(rt2x00dev, 1);
-
-	/*
 	 * Enable beacon config
 	 */
 	rt2x00_register_read(rt2x00dev, TXRX_CSR20, &reg);

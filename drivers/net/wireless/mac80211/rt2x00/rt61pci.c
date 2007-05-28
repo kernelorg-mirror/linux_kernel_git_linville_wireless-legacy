@@ -399,12 +399,6 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	rt2x00_register_write(rt2x00dev, TXRX_CSR0, reg);
 
 	/*
-	 * Enable promisc mode when in monitor mode.
-	 */
-	if (is_monitor_present(&rt2x00dev->interface))
-		rt61pci_config_promisc(rt2x00dev, 1);
-
-	/*
 	 * Enable synchronisation.
 	 */
 	rt2x00_register_read(rt2x00dev, TXRX_CSR9, &reg);

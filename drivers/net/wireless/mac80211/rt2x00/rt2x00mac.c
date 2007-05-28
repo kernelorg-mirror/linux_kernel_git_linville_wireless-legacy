@@ -327,8 +327,11 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 
 	/*
 	 * Enable configuration.
+	 * For Monitor mode, promisc mode will be forced on.
 	 */
 	rt2x00dev->ops->lib->config_type(rt2x00dev, conf->type);
+	if (conf->type == IEEE80211_IF_TYPE_MNTR)
+		rt2x00dev->ops->lib->config_promisc(rt2x00dev, 1);
 	rt2x00dev->ops->lib->config_bssid(rt2x00dev, intf->bssid);
 
 	/*
