@@ -72,7 +72,7 @@ struct iwl_priv {
 	const struct iwl_clip_group clip_groups[5];
 
 	/* thermal calibration */
-	s32 temperature;
+	s32 temperature;	/* degrees Kelvin */
 	s32 last_temperature;
 
 	/* Scan related variables */

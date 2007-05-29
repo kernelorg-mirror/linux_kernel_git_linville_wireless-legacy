@@ -2569,6 +2569,8 @@ static int iwl4965_set_ucode_ptrs(struct iwl_priv *priv)
 	return rc;
 }
 
+static int iwl4965_get_temperature(const struct iwl_priv *priv);
+
 /**
  * iwl_init_alive_start - Called after REPLY_ALIVE notification receieved
  *
@@ -2588,6 +2590,9 @@ static void iwl_init_alive_start(struct iwl_priv *priv)
 		iwl_down(priv);
 		return;
 	}
+
+	/* Calculate temperature */
+	priv->temperature = iwl4965_get_temperature(priv);
 
 	/* Send pointers to protocol/runtime uCode image ... init code will
 	 * load and launch runtime uCode, which will send us another "Alive"
@@ -2687,15 +2692,14 @@ static s32 iwl4965_sign_extend(u32 oper, u8 index)
  *
  * A return of <0 indicates bogus data in the statistics
  */
-static int iwl4965_get_temperature(const struct iwl_priv *priv,
-				   const struct iwl_notif_statistics
-				   *statistics)
+static int iwl4965_get_temperature(const struct iwl_priv *priv)
 {
 	s32 temperature;
 	s32 vt;
 	s32 R1, R2, R3, R4;
 
-	if (statistics->flag & STATISTICS_REPLY_FLG_FAT_MODE_MSK) {
+	if ((priv->status & STATUS_TEMPERATURE) &&
+		(priv->statistics.flag & STATISTICS_REPLY_FLG_FAT_MODE_MSK)) {
 		IWL_DEBUG_TEMP("Running FAT temperature calibration\n");
 		R1 = priv->card_alive_init.therm_r1[1];
 		R2 = priv->card_alive_init.therm_r2[1];
@@ -2718,40 +2722,31 @@ static int iwl4965_get_temperature(const struct iwl_priv *priv,
 	if (!(priv->status & STATUS_TEMPERATURE))
 		vt = iwl4965_sign_extend(R4, 23);
 	else
-		vt = iwl4965_sign_extend(statistics->general.temperature, 23);
+		vt = iwl4965_sign_extend(priv->statistics.general.temperature, 23);
 
-	IWL_DEBUG_TEMP("uCode reported temp: %d\n", vt);
-
-	IWL_DEBUG_TEMP("Calib values: R[1-3] - %d %d %d vt %d hw temp %d\n",
-		       R1, R2, R3, vt, statistics->general.temperature);
+	IWL_DEBUG_TEMP("Calib values: R[1-3] - %d %d %d R4 %d\n",
+		       R1, R2, R3, vt);
 
 	if (R3 == R1) {
 		IWL_ERROR("Calibration conflict R1 == R3\n");
 		return -1;
 	}
 
-	/* We take a 97% correction and then add the Kelvin calibration
-	 * offset */
+	/* Calculate temperature in degrees Kelvin, adjust by 97%.
+	 * Add offset to center the adjustment around 0 degrees Centigrade. */
 	temperature = TEMPERATURE_CALIB_A_VAL * (vt - R2);
 	temperature /= (R3 - R1);
 	temperature = (temperature * 97) / 100 +
 	    TEMPERATURE_CALIB_KELVIN_OFFSET;
 
-	IWL_DEBUG_TEMP("Calibrated temperature: %dK\n", temperature);
+	IWL_DEBUG_TEMP("Calibrated temperature: %dK, %dC\n", temperature,
+	    KELVIN_TO_CELSIUS(temperature));
 
 	return temperature;
 }
 
-/* Adjust Txpower only if temperature variance is greater than threshold.
- * Threshold for PA measurement is lower than for timer, so
- *    we can favor the PA measurement method, and let it track along
- *    as long as we keep getting measurements with reasonable frequency.
- * Both are lower than older versions' 9 degrees */
-#define IWL_TEMPERATURE_LIMIT_TIMER   6
-#define IWL_TEMPERATURE_LIMIT_MEAS_PA 4
-#define IWL_TEMP_TIME 0
-#define IWL_TEMP_PA 1
-#define IWL_TEMP_FORCE 2
+/* Adjust Txpower only if temperature variance is greater than threshold. */
+#define IWL_TEMPERATURE_THRESHOLD   3
 
 /**
  * iwl4965_is_temp_calib_needed - determines if new calibration is needed
@@ -2782,12 +2777,12 @@ static int iwl4965_is_temp_calib_needed(struct iwl_priv *priv)
 	else
 		IWL_DEBUG_POWER("Getting warmer, delta %d, \n", temp_diff);
 
-	if (temp_diff < IWL_TEMPERATURE_LIMIT_TIMER) {
-		IWL_DEBUG_POWER("Timed thermal calib not needed\n");
+	if (temp_diff < IWL_TEMPERATURE_THRESHOLD) {
+		IWL_DEBUG_POWER("Thermal txpower calib not needed\n");
 		return 0;
 	}
 
-	IWL_DEBUG_POWER("Timed thermal calib needed\n");
+	IWL_DEBUG_POWER("Thermal txpower calib needed\n");
 
 	return 1;
 }
@@ -2824,7 +2819,7 @@ void iwl_hw_rx_statistics(struct iwl_priv *priv, struct iwl_rx_mem_buffer *rxb)
 	if (!change)
 		return;
 
-	temp = iwl4965_get_temperature(priv, &priv->statistics);
+	temp = iwl4965_get_temperature(priv);
 	if (temp < 0)
 		return;
 
