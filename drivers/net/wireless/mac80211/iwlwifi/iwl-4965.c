@@ -2724,7 +2724,7 @@ static int iwl4965_get_temperature(const struct iwl_priv *priv)
 	else
 		vt = iwl4965_sign_extend(priv->statistics.general.temperature, 23);
 
-	IWL_DEBUG_TEMP("Calib values: R[1-3] - %d %d %d R4 %d\n",
+	IWL_DEBUG_TEMP("Calib values R[1-3]: %d %d %d R4: %d\n",
 		       R1, R2, R3, vt);
 
 	if (R3 == R1) {
