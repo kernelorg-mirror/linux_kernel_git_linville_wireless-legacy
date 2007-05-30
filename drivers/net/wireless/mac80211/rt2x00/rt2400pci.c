@@ -110,7 +110,7 @@ static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
-		ERROR("BBPCSR register busy. Write failed.\n");
+		ERROR(rt2x00dev, "BBPCSR register busy. Write failed.\n");
 		return;
 	}
 
@@ -135,7 +135,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
-		ERROR("BBPCSR register busy. Read failed.\n");
+		ERROR(rt2x00dev, "BBPCSR register busy. Read failed.\n");
 		return;
 	}
 
@@ -154,7 +154,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 */
 	reg = rt2x00_bbp_check(rt2x00dev);
 	if (reg == 0xffff)
-		ERROR("BBPCSR register busy. Read failed.\n");
+		ERROR(rt2x00dev, "BBPCSR register busy. Read failed.\n");
 
 	*value = rt2x00_get_field32(reg, BBPCSR_VALUE);
 }
@@ -172,7 +172,7 @@ static void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("RFCSR register busy. Write failed.\n");
+	ERROR(rt2x00dev, "RFCSR register busy. Write failed.\n");
 	return;
 
 rf_write:
@@ -434,7 +434,8 @@ static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	rt2x00_set_field32(&rf1, RF1_TUNER, 1);
 	rt2x00_set_field32(&rf3, RF3_TUNER, 1);
 
-	INFO("Switching channel. RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x.\n",
+	INFO(rt2x00dev, "Switching channel. "
+		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x.\n",
 		rf1, rf2, rf3);
 
 	rt2x00_rf_write(rt2x00dev, rf1);
@@ -966,11 +967,11 @@ static int rt2400pci_init_bbp(struct rt2x00_dev *rt2x00dev)
 		rt2x00_bbp_read(rt2x00dev, 0, &value);
 		if ((value != 0xff) && (value != 0x00))
 			goto continue_csr_init;
-		NOTICE("Waiting for BBP register.\n");
+		NOTICE(rt2x00dev, "Waiting for BBP register.\n");
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("BBP register access failed, aborting.\n");
+	ERROR(rt2x00dev, "BBP register access failed, aborting.\n");
 	return -EACCES;
 
 continue_csr_init:
@@ -990,18 +991,19 @@ continue_csr_init:
 	rt2x00_bbp_write(rt2x00dev, 30, 0x21);
 	rt2x00_bbp_write(rt2x00dev, 31, 0x00);
 
-	DEBUG("Start initialization from EEPROM...\n");
+	DEBUG(rt2x00dev, "Start initialization from EEPROM...\n");
 	for (i = 0; i < EEPROM_BBP_SIZE; i++) {
 		rt2x00_eeprom_read(rt2x00dev, EEPROM_BBP_START + i, &eeprom);
 
 		if (eeprom != 0xffff && eeprom != 0x0000) {
 			reg_id = rt2x00_get_field16(eeprom, EEPROM_BBP_REG_ID);
 			value = rt2x00_get_field16(eeprom, EEPROM_BBP_VALUE);
-			DEBUG("BBP: 0x%02x, value: 0x%02x.\n", reg_id, value);
+			DEBUG(rt2x00dev, "BBP: 0x%02x, value: 0x%02x.\n",
+				reg_id, value);
 			rt2x00_bbp_write(rt2x00dev, reg_id, value);
 		}
 	}
-	DEBUG("...End initialization from EEPROM.\n");
+	DEBUG(rt2x00dev, "...End initialization from EEPROM.\n");
 
 	return 0;
 }
@@ -1030,7 +1032,7 @@ static int rt2400pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	if (rt2400pci_init_rings(rt2x00dev) ||
 	    rt2400pci_init_registers(rt2x00dev) ||
 	    rt2400pci_init_bbp(rt2x00dev)) {
-		ERROR("Register initialization failed.\n");
+		ERROR(rt2x00dev, "Register initialization failed.\n");
 		return -EIO;
 	}
 
@@ -1126,7 +1128,7 @@ static int rt2400pci_set_state(struct rt2x00_dev *rt2x00dev,
 		msleep(10);
 	}
 
-	NOTICE("Device failed to enter state %d, "
+	NOTICE(rt2x00dev, "Device failed to enter state %d, "
 		"current device state: bbp %d and rf %d.\n",
 		state, bbp_state, rf_state);
 
@@ -1436,7 +1438,7 @@ static int rt2400pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &word);
 	if (word == 0xffff) {
-		ERROR("Invalid EEPROM data detected.\n");
+		ERROR(rt2x00dev, "Invalid EEPROM data detected.\n");
 		return -EINVAL;
 	}
 
@@ -1459,11 +1461,11 @@ static int rt2400pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 */
 	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
 	rt2x00_register_read(rt2x00dev, CSR0, &reg);
-	rt2x00_set_chip(&rt2x00dev->chip, RT2460, value, reg);
+	rt2x00_set_chip(rt2x00dev, RT2460, value, reg);
 
 	if (!rt2x00_rf(&rt2x00dev->chip, RF2420) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2421)) {
-		ERROR("Invalid RF chipset detected.\n");
+		ERROR(rt2x00dev, "Invalid RF chipset detected.\n");
 		return -ENODEV;
 	}
 

@@ -75,7 +75,7 @@ static int rt2x00_vendor_request(const struct rt2x00_dev *rt2x00dev,
 			return 0;
 	}
 
-	ERROR("vendor request error. Request 0x%02x failed "
+	ERROR(rt2x00dev, "vendor request error. Request 0x%02x failed "
 		"for offset 0x%04x with error %d.\n", request, offset, status);
 
 	return status;
@@ -146,7 +146,7 @@ static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
-		ERROR("PHY_CSR8 register busy. Write failed.\n");
+		ERROR(rt2x00dev, "PHY_CSR8 register busy. Write failed.\n");
 		return;
 	}
 
@@ -170,7 +170,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
-		ERROR("PHY_CSR8 register busy. Read failed.\n");
+		ERROR(rt2x00dev, "PHY_CSR8 register busy. Read failed.\n");
 		return;
 	}
 
@@ -187,7 +187,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
-		ERROR("PHY_CSR8 register busy. Read failed.\n");
+		ERROR(rt2x00dev, "PHY_CSR8 register busy. Read failed.\n");
 		*value = 0xff;
 		return;
 	}
@@ -209,7 +209,7 @@ static void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("PHY_CSR10 register busy. Write failed.\n");
+	ERROR(rt2x00dev, "PHY_CSR10 register busy. Write failed.\n");
 	return;
 
 rf_write:
@@ -478,8 +478,9 @@ static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
 	 */
 	rt2x00_set_field32(&rf3, RF3_TXPOWER, txpower);
 
-	INFO("Switching channel. RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, "
-		"RF4: 0x%08x.\n", rf1, rf2, rf3, rf4);
+	INFO(rt2x00dev, "Switching channel. "
+		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, RF4: 0x%08x.\n",
+		rf1, rf2, rf3, rf4);
 
 	/*
 	 * For RT2525E we should first set the channel to half band higher.
@@ -985,11 +986,11 @@ static int rt2500usb_init_bbp(struct rt2x00_dev *rt2x00dev)
 		rt2x00_bbp_read(rt2x00dev, 0, &value);
 		if ((value != 0xff) && (value != 0x00))
 			goto continue_csr_init;
-		NOTICE("Waiting for BBP register.\n");
+		NOTICE(rt2x00dev, "Waiting for BBP register.\n");
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("BBP register access failed, aborting.\n");
+	ERROR(rt2x00dev, "BBP register access failed, aborting.\n");
 	return -EACCES;
 
 continue_csr_init:
@@ -1026,18 +1027,19 @@ continue_csr_init:
 	rt2x00_bbp_write(rt2x00dev, 62, 0x10);
 	rt2x00_bbp_write(rt2x00dev, 75, 0xff);
 
-	DEBUG("Start initialization from EEPROM...\n");
+	DEBUG(rt2x00dev, "Start initialization from EEPROM...\n");
 	for (i = 0; i < EEPROM_BBP_SIZE; i++) {
 		rt2x00_eeprom_read(rt2x00dev, EEPROM_BBP_START + i, &eeprom);
 
 		if (eeprom != 0xffff && eeprom != 0x0000) {
 			reg_id = rt2x00_get_field16(eeprom, EEPROM_BBP_REG_ID);
 			value = rt2x00_get_field16(eeprom, EEPROM_BBP_VALUE);
-			DEBUG("BBP: 0x%02x, value: 0x%02x.\n", reg_id, value);
+			DEBUG(rt2x00dev, "BBP: 0x%02x, value: 0x%02x.\n",
+				reg_id, value);
 			rt2x00_bbp_write(rt2x00dev, reg_id, value);
 		}
 	}
-	DEBUG("...End initialization from EEPROM.\n");
+	DEBUG(rt2x00dev, "...End initialization from EEPROM.\n");
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R24, &eeprom);
 	value = rt2x00_get_field16(eeprom, EEPROM_BBPTUNE_R24_LOW);
@@ -1083,7 +1085,7 @@ static int rt2500usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 	if (rt2500usb_init_rings(rt2x00dev) ||
 	    rt2500usb_init_registers(rt2x00dev) ||
 	    rt2500usb_init_bbp(rt2x00dev)) {
-		ERROR("Register initialization failed.\n");
+		ERROR(rt2x00dev, "Register initialization failed.\n");
 		return -EIO;
 	}
 
@@ -1181,7 +1183,7 @@ static int rt2500usb_set_state(struct rt2x00_dev *rt2x00dev,
 		msleep(30);
 	}
 
-	NOTICE("Device failed to enter state %d, "
+	NOTICE(rt2x00dev, "Device failed to enter state %d, "
 		"current device state: bbp %d and rf %d.\n",
 		state, bbp_state, rf_state);
 
@@ -1393,7 +1395,7 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_ANTENNA_HARDWARE_RADIO, 0);
 		rt2x00_set_field16(&word, EEPROM_ANTENNA_RF_TYPE, RF2522);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_ANTENNA, word);
-		DEBUG("EEPROM recovery - Antenna: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "Antenna: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &word);
@@ -1402,7 +1404,7 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_NIC_DYN_BBP_TUNE, 0);
 		rt2x00_set_field16(&word, EEPROM_NIC_CCK_TX_POWER, 0);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_NIC, word);
-		DEBUG("EEPROM recovery - NIC: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "NIC: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_CALIBRATE_OFFSET, &word);
@@ -1410,21 +1412,21 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_CALIBRATE_OFFSET_RSSI,
 			MAX_RX_SSI);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_CALIBRATE_OFFSET, word);
-		DEBUG("EEPROM recovery - Calibrate offset: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "Calibrate offset: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE, &word);
 	if (word == 0xffff) {
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_THRESHOLD, 45);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_BBPTUNE, word);
-		DEBUG("EEPROM recovery - BBPtune: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "BBPtune: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_VGC, &word);
 	if (word == 0xffff) {
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_VGCUPPER, 0x40);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_BBPTUNE_VGC, word);
-		DEBUG("EEPROM recovery - BBPtune vgc: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "BBPtune vgc: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R17, &word);
@@ -1432,7 +1434,7 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R17_LOW, 0x48);
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R17_HIGH, 0x41);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_BBPTUNE_R17, word);
-		DEBUG("EEPROM recovery - BBPtune r17: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "BBPtune r17: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R24, &word);
@@ -1440,7 +1442,7 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R24_LOW, 0x40);
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R24_HIGH, 0x80);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_BBPTUNE_R24, word);
-		DEBUG("EEPROM recovery - BBPtune r24: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "BBPtune r24: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R25, &word);
@@ -1448,7 +1450,7 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R25_LOW, 0x40);
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R25_HIGH, 0x50);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_BBPTUNE_R25, word);
-		DEBUG("EEPROM recovery - BBPtune r25: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "BBPtune r25: 0x%04x\n", word);
 	}
 
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_BBPTUNE_R61, &word);
@@ -1456,7 +1458,7 @@ static int rt2500usb_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R61_LOW, 0x60);
 		rt2x00_set_field16(&word, EEPROM_BBPTUNE_R61_HIGH, 0x6d);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_BBPTUNE_R61, word);
-		DEBUG("EEPROM recovery - BBPtune r61: 0x%04x\n", word);
+		EEPROM(rt2x00dev, "BBPtune r61: 0x%04x\n", word);
 	}
 
 	return 0;
@@ -1478,7 +1480,7 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 */
 	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
 	rt2x00_register_read(rt2x00dev, MAC_CSR0, &reg);
-	rt2x00_set_chip(&rt2x00dev->chip, RT2570, value, reg);
+	rt2x00_set_chip(rt2x00dev, RT2570, value, reg);
 
 	if (!rt2x00_rf(&rt2x00dev->chip, RF2522) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2523) &&
@@ -1486,7 +1488,7 @@ static int rt2500usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525E) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		ERROR("Invalid RF chipset detected.\n");
+		ERROR(rt2x00dev, "Invalid RF chipset detected.\n");
 		return -ENODEV;
 	}
 

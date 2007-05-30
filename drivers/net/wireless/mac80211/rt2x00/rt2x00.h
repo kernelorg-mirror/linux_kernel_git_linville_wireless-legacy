@@ -53,43 +53,55 @@
  * Debug output has to be enabled during compile time,
  * and should be switched on using the module parameter.
  */
+#define DEBUG_PRINTK_MSG(__dev, __kernlvl, __lvl, __msg, __args...)	\
+	printk(__kernlvl "%s -> %s: %s - " __msg,			\
+		wiphy_name(rt2x00dev->hw->wiphy),			\
+		__FUNCTION__, __lvl, ##__args)
+
+#define DEBUG_PRINTK_PROBE(__kernlvl, __lvl, __msg, __args...)		\
+	printk(__kernlvl "%s -> %s: %s - " __msg,			\
+		DRV_NAME, __FUNCTION__, __lvl, 	##__args)
+
 #ifdef CONFIG_RT2X00_DEBUG
 /*
  * Module parameter.
  */
 static int rt2x00_debug_level = 0;
 
-#define DEBUG_PRINTK(__message...) \
-	do { if (rt2x00_debug_level) printk(__message); } while (0)
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
+	do {								\
+		if (rt2x00_debug_level)					\
+			DEBUG_PRINTK_MSG(__dev,				\
+				__kernlvl, __lvl, __msg, ##__args);	\
+	} while (0)
 #else /* CONFIG_RT2X00_DEBUG */
-#define DEBUG_PRINTK(__message...) \
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
 	do { } while (0)
-
 #endif /* CONFIG_RT2X00_DEBUG */
 
 /*
  * Various debug levels.
  * The debug levels PANIC and ERROR both indicate serious problems,
  * for this reason they should never be ignored.
+ * The special ERROR_PROBE message is for messages that are generated
+ * when the rt2x00_dev is not yet initialized.
  */
-#define PANIC(__message, __args...) \
-	printk(KERN_PANIC DRV_NAME "->%s: Panic - " __message, \
-		__FUNCTION__, ##__args);
-#define ERROR(__message, __args...) \
-	printk(KERN_ERR DRV_NAME "->%s: Error - " __message, \
-		__FUNCTION__, ##__args);
-#define WARNING(__message, __args...) \
-	DEBUG_PRINTK(KERN_WARNING DRV_NAME "->%s: Warning - " __message, \
-		__FUNCTION__, ##__args);
-#define NOTICE(__message, __args...) \
-	DEBUG_PRINTK(KERN_NOTICE DRV_NAME "->%s: Notice - " __message, \
-		__FUNCTION__, ##__args);
-#define INFO(__message, __args...) \
-	DEBUG_PRINTK(KERN_INFO DRV_NAME "->%s: Info - " __message, \
-		__FUNCTION__, ##__args);
-#define DEBUG(__message, __args...) \
-	DEBUG_PRINTK(KERN_DEBUG DRV_NAME "->%s: Debug - " __message, \
-		__FUNCTION__, ##__args);
+#define PANIC(__dev, __msg, __args...) \
+	DEBUG_PRINTK_MSG(__dev, KERN_CRIT, "Panic", __msg, ##__args)
+#define ERROR(__dev, __msg, __args...)	\
+	DEBUG_PRINTK_MSG(__dev, KERN_ERR, "Error", __msg, ##__args)
+#define ERROR_PROBE(__msg, __args...) \
+	DEBUG_PRINTK_PROBE(KERN_ERR, "Error", __msg, ##__args)
+#define WARNING(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_WARNING, "Warning", __msg, ##__args)
+#define NOTICE(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_NOTICE, "Notice", __msg, ##__args)
+#define INFO(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_INFO, "Info", __msg, ##__args)
+#define DEBUG(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_DEBUG, "Debug", __msg, ##__args)
+#define EEPROM(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_DEBUG, "EEPROM recovery", __msg, ##__args)
 
 /*
  * Ring sizes.
@@ -330,52 +342,7 @@ struct rt2x00_chip {
 
 	u16 rf;
 	u32 rev;
-	u8 fw_h;
-	u8 fw_l;
 };
-
-/*
- * Set chipset data.
- */
-static inline void rt2x00_set_chip(struct rt2x00_chip *chipset,
-	const u16 rt, const u16 rf, const u32 rev)
-{
-	INFO("Chipset detected - rt: %04x, rf: %04x, rev: %08x.\n",
-		rt, rf, rev);
-
-	chipset->rt = rt;
-	chipset->rf = rf;
-	chipset->rev = rev;
-}
-
-static inline void rt2x00_set_chip_fw(struct rt2x00_chip *chipset,
-	const u8 fw_h, const u8 fw_l)
-{
-	INFO("Firmware detected - version: %d.%d.\n", fw_h, fw_l);
-
-	chipset->fw_h = fw_h;
-	chipset->fw_l = fw_l;
-}
-
-static inline char rt2x00_rt(const struct rt2x00_chip *chipset, const u16 chip)
-{
-	return (chipset->rt == chip);
-}
-
-static inline char rt2x00_rf(const struct rt2x00_chip *chipset, const u16 chip)
-{
-	return (chipset->rf == chip);
-}
-
-static inline u16 rt2x00_rev(const struct rt2x00_chip *chipset)
-{
-	return chipset->rev;
-}
-
-static inline char* rt2x00_fw(const struct rt2x00_chip *chipset)
-{
-	return chipset->fw_h + "." + chipset->fw_l;
-}
 
 /*
  * data_desc
@@ -1010,6 +977,36 @@ static inline u32 rt2x00_get_link_rssi(struct link *link)
 	link->total_rssi = 0;
 
 	return average;
+}
+
+/*
+ * Chipset handlers
+ */
+static inline void rt2x00_set_chip(struct rt2x00_dev *rt2x00dev,
+	const u16 rt, const u16 rf, const u32 rev)
+{
+	INFO(rt2x00dev,
+		"Chipset detected - rt: %04x, rf: %04x, rev: %08x.\n",
+		rt, rf, rev);
+
+	rt2x00dev->chip.rt = rt;
+	rt2x00dev->chip.rf = rf;
+	rt2x00dev->chip.rev = rev;
+}
+
+static inline char rt2x00_rt(const struct rt2x00_chip *chipset, const u16 chip)
+{
+	return (chipset->rt == chip);
+}
+
+static inline char rt2x00_rf(const struct rt2x00_chip *chipset, const u16 chip)
+{
+	return (chipset->rf == chip);
+}
+
+static inline u16 rt2x00_rev(const struct rt2x00_chip *chipset)
+{
+	return chipset->rev;
 }
 
 /*

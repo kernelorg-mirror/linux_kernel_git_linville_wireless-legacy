@@ -219,7 +219,8 @@ int rt2x00usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 	}
 
 	if (test_bit(ENTRY_OWNER_NIC, &entry->flags)) {
-		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
+		ERROR(rt2x00dev,
+			"Arrived at non-free entry in the non-full queue %d.\n"
 			"Please file bug report to %s.\n",
 			control->queue, DRV_PROJECT);
 		ieee80211_stop_queue( rt2x00dev->hw, control->queue);
@@ -399,7 +400,7 @@ int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
 	 * Allocate all data rings.
 	 */
 	if (rt2x00usb_allocate_dma_rings(rt2x00dev)) {
-		ERROR("DMA allocation failed.\n");
+		ERROR(rt2x00dev, "DMA allocation failed.\n");
 		goto exit_fail;
 	}
 
@@ -449,7 +450,7 @@ static int rt2x00usb_probe_dev(struct rt2x00_dev *rt2x00dev)
 	 */
 	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
 	if (retval) {
-		ERROR("Failed to allocate device.\n");
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		goto exit;
 	}
 
@@ -478,7 +479,7 @@ int rt2x00usb_probe(struct usb_interface *usb_intf,
 
 	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev), ops->hw);
 	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
+		ERROR_PROBE("Failed to allocate hardware.\n");
 		retval = -ENOMEM;
 		goto exit_put_device;
 	}
@@ -541,7 +542,7 @@ int rt2x00usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE("Going to sleep.\n");
+	NOTICE(rt2x00dev, "Going to sleep.\n");
 
 	/*
 	 * Disable the radio.
@@ -576,7 +577,7 @@ int rt2x00usb_resume(struct usb_interface *usb_intf)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE("Waking up.\n");
+	NOTICE(rt2x00dev, "Waking up.\n");
 
 	/*
 	 * Increase usbdev refcount.
@@ -588,7 +589,7 @@ int rt2x00usb_resume(struct usb_interface *usb_intf)
 	 */
 	retval = rt2x00usb_probe_dev(rt2x00dev);
 	if (retval) {
-		ERROR("Failed to allocate device.\n");
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		return retval;
 	}
 

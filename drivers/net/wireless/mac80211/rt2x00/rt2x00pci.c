@@ -110,9 +110,10 @@ int rt2x00pci_write_tx_data(struct rt2x00_dev *rt2x00dev,
 	rt2x00_desc_read(txd, 0, &word);
 
 	if (rt2x00_get_field32(word, TXD_ENTRY_AVAILABLE)) {
-		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
-		      "Please file bug report to %s.\n",
-		      control->queue, DRV_PROJECT);
+		ERROR(rt2x00dev,
+			"Arrived at non-free entry in the non-full queue %d.\n"
+			"Please file bug report to %s.\n",
+			control->queue, DRV_PROJECT);
 		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
 		return -EINVAL;
 	}
@@ -286,7 +287,7 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	 */
 	status = rt2x00pci_allocate_dma_rings(rt2x00dev);
 	if (status) {
-		ERROR("DMA allocation failed.\n");
+		ERROR(rt2x00dev, "DMA allocation failed.\n");
 		goto exit_fail;
 	}
 
@@ -302,7 +303,7 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	status = request_irq(pci_dev->irq, rt2x00dev->ops->lib->irq_handler,
 		IRQF_SHARED, pci_dev->driver->name, rt2x00dev);
 	if (status) {
-		ERROR("IRQ %d allocation failed (error %d).\n",
+		ERROR(rt2x00dev, "IRQ %d allocation failed (error %d).\n",
 			pci_dev->irq, status);
 		goto exit_fail_rfkill;
 	}
@@ -380,7 +381,7 @@ static int rt2x00pci_probe_dev(struct rt2x00_dev *rt2x00dev)
 		pci_resource_start(rt2x00dev_pci(rt2x00dev), 0),
 		pci_resource_len(rt2x00dev_pci(rt2x00dev), 0));
 	if (!rt2x00dev->csr_addr) {
-		ERROR("Ioremap failed.\n");
+		ERROR(rt2x00dev, "Ioremap failed.\n");
 		return -ENOMEM;
 	}
 
@@ -390,7 +391,7 @@ static int rt2x00pci_probe_dev(struct rt2x00_dev *rt2x00dev)
 	 */
 	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
 	if (retval) {
-		ERROR("Failed to allocate device.\n");
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		goto exit;
 	}
 
@@ -422,31 +423,31 @@ int rt2x00pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
 
 	retval = pci_request_regions(pci_dev, pci_name(pci_dev));
 	if (retval) {
-		ERROR("PCI request regions failed.\n");
+		ERROR_PROBE("PCI request regions failed.\n");
 		return retval;
 	}
 
 	retval = pci_enable_device(pci_dev);
 	if (retval) {
-		ERROR("Enable device failed.\n");
+		ERROR_PROBE("Enable device failed.\n");
 		goto exit_release_regions;
 	}
 
 	pci_set_master(pci_dev);
 
 	if (pci_set_mwi(pci_dev))
-		NOTICE("MWI not available.\n");
+		ERROR_PROBE("MWI not available.\n");
 
 	if (pci_set_dma_mask(pci_dev, DMA_64BIT_MASK) &&
 	    pci_set_dma_mask(pci_dev, DMA_32BIT_MASK)) {
-		ERROR("PCI DMA not supported.\n");
+		ERROR_PROBE("PCI DMA not supported.\n");
 		retval = -EIO;
 		goto exit_disable_device;
 	}
 
 	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev), ops->hw);
 	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
+		ERROR_PROBE("Failed to allocate hardware.\n");
 		retval = -ENOMEM;
 		goto exit_disable_device;
 	}
@@ -514,7 +515,7 @@ int rt2x00pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE("Going to sleep.\n");
+	NOTICE(rt2x00dev, "Going to sleep.\n");
 
 	/*
 	 * Disable the radio.
@@ -549,7 +550,7 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE("Waking up.\n");
+	NOTICE(rt2x00dev, "Waking up.\n");
 
 	/*
 	 * Enable PCI.
@@ -557,7 +558,7 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	if (pci_set_power_state(pci_dev, PCI_D0) ||
 	    pci_enable_device(pci_dev) ||
 	    pci_restore_state(pci_dev)) {
-		ERROR("Failed to resume device.\n");
+		ERROR(rt2x00dev, "Failed to resume device.\n");
 		return -EIO;
 	}
 
@@ -566,7 +567,7 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	 */
 	retval = rt2x00pci_probe_dev(rt2x00dev);
 	if (retval) {
-		ERROR("Failed to allocate device.\n");
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		return retval;
 	}
 

@@ -320,7 +320,7 @@ exit_free_modes:
 	kfree(hwmodes);
 
 exit:
-	ERROR("Allocation ieee80211 modes failed.\n");
+	ERROR(rt2x00dev, "Allocation ieee80211 modes failed.\n");
 	return -ENOMEM;
 }
 
@@ -351,7 +351,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	 * Initialize MAC address.
 	 */
 	if (!is_valid_ether_addr(spec->mac_addr)) {
-		ERROR("Invalid MAC addr: " MAC_FMT ".\n",
+		ERROR(rt2x00dev, "Invalid MAC addr: " MAC_FMT ".\n",
 			MAC_ARG(spec->mac_addr));
 		return -EINVAL;
 	}
@@ -385,7 +385,7 @@ static void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->debugfs_intf = rt2x00debug_register(
 		rt2x00dev->ops->debugfs, rt2x00dev);
 	if (!rt2x00dev->debugfs_intf)
-		ERROR("Failed to register debug handler.\n");
+		ERROR(rt2x00dev, "Failed to register debug handler.\n");
 }
 
 static void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev)
@@ -411,7 +411,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	u16 tmp;
 
 	if (!fw || !fw->size || !fw->data) {
-		ERROR("Failed to read Firmware.\n");
+		ERROR(rt2x00dev, "Failed to read Firmware.\n");
 		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
 		return;
 	}
@@ -427,7 +427,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	crc = crc_itu_t(crc, (u8*)&tmp, 2);
 
 	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
-		ERROR("Firmware CRC error.\n");
+		ERROR(rt2x00dev, "Firmware CRC error.\n");
 		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
 		return;
 	}
@@ -440,14 +440,14 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 		return;
 	}
 
-	rt2x00_set_chip_fw(&rt2x00dev->chip,
+	INFO(rt2x00dev, "Firmware detected - version: %d.%d.\n",
 		fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
 	/*
 	 * Initialize ieee80211 structure.
 	 */
 	if (rt2x00lib_init_hw(rt2x00dev)) {
-		ERROR("Failed to initialize hw.\n");
+		ERROR(rt2x00dev, "Failed to initialize hw.\n");
 		rt2x00lib_free_dev(rt2x00dev);
 		return;
 	}
@@ -483,7 +483,7 @@ static int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 	}
 
 	if (status)
-		ERROR("Failed to request Firmware.\n");
+		ERROR(rt2x00dev, "Failed to request Firmware.\n");
 
 	return status;
 
@@ -504,14 +504,15 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 		msleep(20);
 	}
 
-	ERROR("Firmware loading timed out.\n");
+	ERROR(rt2x00dev, "Firmware loading timed out.\n");
 	return -ETIMEDOUT;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);
 #else /* CONFIG_RT2X00_LIB_FIRMWARE */
 int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev) 
 {
-	ERROR("Firmware loading requested by non-firmware driver.\n");
+	ERROR(rt2x00dev, "Firmware loading requested by "
+		"non-firmware driver.\n");
 	return -EINVAL;
 }
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
@@ -535,7 +536,7 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->ring = kzalloc(
 		sizeof(struct data_ring) * ring_num, GFP_KERNEL);
 	if (!rt2x00dev->ring) {
-		ERROR("Ring allocation failed.\n");
+		ERROR(rt2x00dev, "Ring allocation failed.\n");
 		return -ENOMEM;
 	}
 
@@ -596,7 +597,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		 * Initialize ieee80211 structure.
 		 */
 		if (rt2x00lib_init_hw(rt2x00dev)) {
-			ERROR("Failed to initialize hw.\n");
+			ERROR(rt2x00dev, "Failed to initialize hw.\n");
 			goto exit;
 		}
 

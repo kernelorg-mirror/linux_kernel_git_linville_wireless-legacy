@@ -48,7 +48,7 @@ static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 
 	skb = dev_alloc_skb(size + rt2x00dev->hw->extra_tx_headroom);
 	if (!skb) {
-		WARNING("Failed to create RTS/CTS frame.\n");
+		WARNING(rt2x00dev, "Failed to create RTS/CTS frame.\n");
 		return NETDEV_TX_BUSY;
 	}
 
@@ -65,7 +65,7 @@ static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 			(struct ieee80211_rts*)(skb->data));
 
 	if (rt2x00dev->ops->lib->write_tx_data(rt2x00dev, ring, skb, control)) {
-		WARNING("Failed to send RTS/CTS frame.\n");
+		WARNING(rt2x00dev, "Failed to send RTS/CTS frame.\n");
 		return NETDEV_TX_BUSY;
 	}
 
@@ -85,7 +85,8 @@ int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	 */
 	ring = rt2x00_get_ring(rt2x00dev, control->queue);
 	if (unlikely(!ring)) {
-		ERROR("Attempt to send packet over invalid queue %d.\n"
+		ERROR(rt2x00dev,
+			"Attempt to send packet over invalid queue %d.\n"
 			"Please file bug report to %s.\n",
 			control->queue, DRV_PROJECT);
 		dev_kfree_skb_any(skb);
@@ -422,7 +423,8 @@ int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
 	else
 		ring->tx_params.aifs = 2;
 
-	INFO("Configured TX ring %d - CWmin: %d, CWmax: %d, Aifs: %d.\n",
+	INFO(rt2x00dev,
+		"Configured TX ring %d - CWmin: %d, CWmax: %d, Aifs: %d.\n",
 		queue, ring->tx_params.cw_min, ring->tx_params.cw_max,
 		ring->tx_params.aifs);
 
