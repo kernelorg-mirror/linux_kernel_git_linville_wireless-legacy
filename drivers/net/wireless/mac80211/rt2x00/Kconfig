@@ -85,7 +85,7 @@ config RT61PCI
 	When compiled as a module, this driver will be called "rt61pci.ko".
 
 config RT61PCI_RFKILL
-	bool "RT2500 rfkill support"
+	bool "RT61 rfkill support"
 	depends on RT61PCI && RFKILL
 	select RT2X00_LIB_RFKILL
 	---help---
