@@ -156,9 +156,9 @@ struct islsm {
 
 /* 	struct timer_list       stats_update; */
 	struct net_device_stats statistics;
-#ifdef CONFIG_NET_WIRELESS
+#ifdef CONFIG_WLAN_80211
 	struct iw_statistics    iwstatistics;
-#endif				/* CONFIG_NET_WIRELESS */
+#endif				/* CONFIG_WLAN_80211 */
 
 	/* device-specific state machine and callbacks
 	   We handle three types of devices :

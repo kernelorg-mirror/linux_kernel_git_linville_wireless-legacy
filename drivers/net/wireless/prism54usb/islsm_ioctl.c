@@ -82,7 +82,7 @@ islsm_ioctl_sendannouncedpkt(struct net_device *netdev,
 
 #define SUPPORTED_WIRELESS_EXT                  16
 
-#ifdef CONFIG_NET_WIRELESS
+#ifdef CONFIG_WLAN_80211
 
 #ifndef MADWIFI
 
@@ -609,4 +609,4 @@ struct iw_handler_def islsm_iw_handler_def = {
 
 #endif				/* MADWIFI */
 
-#endif				/* CONFIG_NET_WIRELESS */
+#endif				/* CONFIG_WLAN_80211 */
