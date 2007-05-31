@@ -264,17 +264,20 @@ static struct dentry *rt2x00debug_create_file_chipset(const char *name,
 	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);
 }
 
-const struct rt2x00debug_intf* rt2x00debug_register(
-	const struct rt2x00debug *debug, struct rt2x00_dev *rt2x00dev)
+void rt2x00debug_register(struct rt2x00_dev *rt2x00dev)
 {
+	const struct rt2x00debug *debug = rt2x00dev->ops->debugfs;
 	struct rt2x00debug_intf *intf;
 
 	intf = kzalloc(sizeof(struct rt2x00debug_intf), GFP_KERNEL);
-	if (!intf)
-		return NULL;
+	if (!intf) {
+		ERROR(rt2x00dev, "Failed to allocate debug handler.\n");
+		return;
+	}
 
 	intf->debug = debug;
 	intf->rt2x00dev = rt2x00dev;
+	rt2x00dev->debugfs_intf = intf;
 
 	intf->driver_folder = debugfs_create_dir(intf->rt2x00dev->ops->name,
 		rt2x00dev->hw->wiphy->debugfsdir);
@@ -324,16 +327,19 @@ const struct rt2x00debug_intf* rt2x00debug_register(
 	if (IS_ERR(intf->bbp_val_entry))
 		goto exit;
 
-	return intf;
+	return;
 
 exit:
-	rt2x00debug_deregister(intf);
+	rt2x00debug_deregister(rt2x00dev);
+	ERROR(rt2x00dev, "Failed to register debug handler.\n");
 
-	return NULL;
+	return;
 }
 
-void rt2x00debug_deregister(const struct rt2x00debug_intf *intf)
+void rt2x00debug_deregister(struct rt2x00_dev *rt2x00dev)
 {
+	const struct rt2x00debug_intf *intf = rt2x00dev->debugfs_intf;
+
 	if (unlikely(!intf))
 		return;
 
@@ -349,4 +355,6 @@ void rt2x00debug_deregister(const struct rt2x00debug_intf *intf)
 	kfree(intf->chipset_blob.data);
 	kfree(intf->driver_blob.data);
 	kfree(intf);
+
+	rt2x00dev->debugfs_intf = NULL;
 }

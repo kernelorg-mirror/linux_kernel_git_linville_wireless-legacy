@@ -379,24 +379,6 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-#ifdef CONFIG_RT2X00_LIB_DEBUGFS
-static void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		rt2x00dev->ops->debugfs, rt2x00dev);
-	if (!rt2x00dev->debugfs_intf)
-		ERROR(rt2x00dev, "Failed to register debug handler.\n");
-}
-
-static void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
-}
-#else /* CONFIG_RT2X00_LIB_DEBUGFS */
-static inline void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev){}
-static inline void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev){}
-#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
-
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
 struct fw_entry {
 	u32	chip;
@@ -455,7 +437,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	/*
 	 * Open the debugfs entry.
 	 */
-	rt2x00lib_open_debugfs(rt2x00dev);
+	rt2x00debug_register(rt2x00dev);
 
 	__set_bit(FIRMWARE_LOADED, &rt2x00dev->flags);
 }
@@ -604,7 +586,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		/*
 		 * Open the debugfs entry.
 		 */
-		rt2x00lib_open_debugfs(rt2x00dev);
+		rt2x00debug_register(rt2x00dev);
 	}
 
 	return 0;
@@ -621,7 +603,7 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Close debugfs entry.
 	 */
-	rt2x00lib_close_debugfs(rt2x00dev);
+	rt2x00debug_deregister(rt2x00dev);
 
 	/*
 	 * Free workqueue.
