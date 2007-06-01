@@ -1834,7 +1834,7 @@ static void iwl4965_get_supported_rates(struct iwl_priv *priv,
 }
 
 #define RTS_HCCA_RETRY_LIMIT		3
-#define RTS_DFAULT_RETRY_LIMIT		7
+#define RTS_DFAULT_RETRY_LIMIT		60
 
 void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 			      struct iwl_cmd *cmd,
