@@ -933,6 +933,12 @@ M:	zambrano@broadcom.com
 L:	netdev@vger.kernel.org
 S:	Supported
 
+BROADCOM B44 - SONICS SILICON BACKPLANE (SSB) BITS
+P:	Michael Buesch
+M:	mb@bu3sch.de
+L:	netdev@vger.kernel.org
+S:	Maintained
+
 BROADCOM BNX2 GIGABIT ETHERNET DRIVER
 P:	Michael Chan
 M:	mchan@broadcom.com
