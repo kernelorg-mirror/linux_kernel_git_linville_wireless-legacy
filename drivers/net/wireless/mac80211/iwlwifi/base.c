@@ -2951,9 +2951,7 @@ static void iwl_radio_kill_sw(struct iwl_priv *priv, int disable_radio)
 		return;
 	}
 
-	queue_work(priv->workqueue, &priv->down);
-	queue_work(priv->workqueue, &priv->up);
-
+	queue_work(priv->workqueue, &priv->restart);
 	return;
 }
 
@@ -3318,7 +3316,7 @@ static int iwl_tx_queue_reclaim(struct iwl_priv *priv, int txq_id, int index)
 	     q->last_used = iwl_queue_inc_wrap(q->last_used, q->n_bd)) {
 		if (is_next) {
 			IWL_WARNING("command skipped\n");
-			queue_work(priv->workqueue, &priv->down);
+			queue_work(priv->workqueue, &priv->restart);
 		}
 		if (txq_id != IWL_CMD_QUEUE_NUM) {
 			iwl_txstatus_to_ieee(priv,
@@ -4453,7 +4451,7 @@ static void iwl_irq_handle_error(struct iwl_priv *priv)
 			priv->error_recovering = 1;
 		}
 
-		queue_work(priv->workqueue, &priv->down);
+		queue_work(priv->workqueue, &priv->restart);
 	}
 }
 
@@ -4921,10 +4919,6 @@ void iwl_down(struct iwl_priv *priv)
 
 	/* clear out any free frames */
 	iwl_clear_free_frames(priv);
-
-	if (priv->status & STATUS_FW_ERROR)
-		queue_work(priv->workqueue, &priv->up);
-
 }
 
 #define MAX_HW_RESTARTS 5
@@ -5735,8 +5729,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		/* We had an error bringing up the hardware, so take it
 		 * all the way back down so we can try again */
 		IWL_DEBUG_INFO("Alive failed.\n");
-		iwl_down(priv);
-		return;
+		goto restart;
 	}
 
 	/* bootstrap uCode has loaded runtime uCode ... verify inst image */
@@ -5744,8 +5737,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		/* Runtime instruction load was bad;
 		 * take it all the way back down so we can try again */
 		IWL_DEBUG_INFO("Bad runtime uCode load.\n");
-		iwl_down(priv);
-		return;
+		goto restart;
 	}
 
 	IWL_DEBUG_INFO("Runtime Alive received.\n");
@@ -5757,8 +5749,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 	if (rc) {
 		IWL_WARNING("Could not complete ALIVE transition [ntf]: %d\n",
 			    rc);
-		iwl_down(priv);
-		return;
+		goto restart;
 	}
 #elif IWL == 3945
 	rc = iwl_grab_restricted_access(priv);
@@ -5847,6 +5838,11 @@ static void iwl_alive_start(struct iwl_priv *priv)
 
 	if (priv->error_recovering)
 		iwl_error_recovery(priv);
+
+	return;
+
+restart:
+	queue_work(priv->workqueue, &priv->restart);
 }
 
 /*****************************************************************************
@@ -5937,10 +5933,8 @@ static void iwl_bg_rf_kill(struct work_struct *work)
 		IWL_DEBUG(IWL_DL_INFO | IWL_DL_RF_KILL,
 			  "HW RF Kill no longer active, restarting "
 			  "device\n");
-		if (!(priv->status & STATUS_EXIT_PENDING)) {
-			iwl_down(priv);
-			iwl_up(priv);
-		}
+		if (!(priv->status & STATUS_EXIT_PENDING))
+			queue_work(priv->workqueue, &priv->restart);
 	} else {
 
 		if (!(priv->status & STATUS_RF_KILL_HW))
@@ -5973,7 +5967,7 @@ static void iwl_bg_scan_check(struct work_struct *data)
 			  "adapter (%dms).\n",
 			  jiffies_to_msecs(IWL_SCAN_CHECK_WATCHDOG));
 		if (!(priv->status & STATUS_EXIT_PENDING))
-			iwl_down(priv);
+			queue_work(priv->workqueue, &priv->restart);
 	}
 	mutex_unlock(&priv->mutex);
 }
@@ -6201,9 +6195,9 @@ static void iwl_bg_up(struct work_struct *data)
 	mutex_unlock(&priv->mutex);
 }
 
-static void iwl_bg_down(struct work_struct *data)
+static void iwl_bg_restart(struct work_struct *data)
 {
-	struct iwl_priv *priv = container_of(data, struct iwl_priv, down);
+	struct iwl_priv *priv = container_of(data, struct iwl_priv, restart);
 
 	if (priv->status & STATUS_EXIT_PENDING)
 		return;
@@ -6211,6 +6205,8 @@ static void iwl_bg_down(struct work_struct *data)
 	mutex_lock(&priv->mutex);
 	iwl_down(priv);
 	mutex_unlock(&priv->mutex);
+
+	queue_work(priv->workqueue, &priv->up);
 }
 
 static void iwl_bg_rx_replenish(struct work_struct *data)
@@ -7554,7 +7550,7 @@ static void iwl_setup_deferred_work(struct iwl_priv *priv)
 	init_waitqueue_head(&priv->wait_command_queue);
 
 	INIT_WORK(&priv->up, iwl_bg_up);
-	INIT_WORK(&priv->down, iwl_bg_down);
+	INIT_WORK(&priv->restart, iwl_bg_restart);
 	INIT_WORK(&priv->rx_replenish, iwl_bg_rx_replenish);
 	INIT_WORK(&priv->scan_completed, iwl_bg_scan_completed);
 	INIT_WORK(&priv->request_scan, iwl_bg_request_scan);
@@ -7867,10 +7863,6 @@ static void iwl_pci_remove(struct pci_dev *pdev)
 	mutex_lock(&priv->mutex);
 
 	priv->status |= STATUS_EXIT_PENDING;
-
-	/* prevent iwl_down from queuing priv->up
-	 * when we are in fw error */
-	priv->status &= ~STATUS_FW_ERROR;
 
 	iwl_down(priv);
 

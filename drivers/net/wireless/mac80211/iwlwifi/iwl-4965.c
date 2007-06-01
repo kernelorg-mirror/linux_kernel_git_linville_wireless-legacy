@@ -2587,8 +2587,7 @@ static void iwl_init_alive_start(struct iwl_priv *priv)
 		/* We had an error bringing up the hardware, so take it
 		 * all the way back down so we can try again */
 		IWL_DEBUG_INFO("Initialize Alive failed.\n");
-		iwl_down(priv);
-		return;
+		goto restart;
 	}
 
 	/* Calculate temperature */
@@ -2602,9 +2601,12 @@ static void iwl_init_alive_start(struct iwl_priv *priv)
 		/* Runtime instruction load won't happen;
 		 * take it all the way back down so we can try again */
 		IWL_DEBUG_INFO("Couldn't set up uCode pointers.\n");
-		iwl_down(priv);
+		goto restart;
 	}
 	return;
+
+restart:
+	queue_work(priv->workqueue, &priv->restart);
 }
 
 static void iwl4965_bg_init_alive_start(struct work_struct *data)
