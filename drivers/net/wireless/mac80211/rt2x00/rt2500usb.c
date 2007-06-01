@@ -1657,9 +1657,6 @@ static int rt2500usb_init_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int retval;
 
-	rt2x00dev->rxd_size = RXD_DESC_SIZE;
-	rt2x00dev->txd_size = TXD_DESC_SIZE;
-
 	/*
 	 * Allocate eeprom data.
 	 */
@@ -1740,6 +1737,8 @@ static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
 
 static const struct rt2x00_ops rt2500usb_ops = {
 	.name	= DRV_NAME,
+	.rxd_size = RXD_DESC_SIZE,
+	.txd_size = TXD_DESC_SIZE,
 	.lib	= &rt2500usb_rt2x00_ops,
 	.hw	= &rt2500usb_mac80211_ops,
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS

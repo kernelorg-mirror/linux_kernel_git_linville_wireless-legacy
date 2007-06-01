@@ -347,7 +347,7 @@ static int rt2x00usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 */
 	for (i = 0; i < rings; i++) {
 		if (rt2x00usb_alloc_dma_ring(rt2x00dev, i,
-			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->txd_size, 0))
+			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
 			return -ENOMEM;
 	}
 
@@ -355,14 +355,14 @@ static int rt2x00usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 * Allocate the BEACON ring.
 	 */
 	if (rt2x00usb_alloc_dma_ring(rt2x00dev, rings,
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->txd_size, 0))
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
 		return -ENOMEM;
 
 	/*
 	 * Allocate the RX ring.
 	 */
 	if (rt2x00usb_alloc_dma_ring(rt2x00dev, rings + 1,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->rxd_size, 1))
+		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size, 1))
 		return -ENOMEM;
 
 	return 0;

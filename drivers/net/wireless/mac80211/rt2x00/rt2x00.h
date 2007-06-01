@@ -709,6 +709,8 @@ struct rt2x00lib_ops {
  */
 struct rt2x00_ops {
 	const char *name;
+	unsigned int rxd_size;
+	unsigned int txd_size;
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
 	const struct rt2x00debug *debugfs;
@@ -875,12 +877,6 @@ struct rt2x00_dev {
 	 * after that the beacon and RX ring follow.
 	 */
 	struct data_ring *ring;
-
-	/*
-	 * Descriptor size for each ring type.
-	 */
-	unsigned int rxd_size;
-	unsigned int txd_size;
 };
 
 static inline struct data_ring* rt2x00_get_ring(
