@@ -27,11 +27,6 @@
 #ifndef RT2X00FIRMWARE_H
 #define RT2X00FIRMWARE_H
 
-#define FIRMWARE_RT2561		"rt2561.bin"
-#define FIRMWARE_RT2561s	"rt2561s.bin"
-#define FIRMWARE_RT2661		"rt2661.bin"
-#define FIRMWARE_RT2571		"rt73.bin"
-
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
 int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev);
 int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev);

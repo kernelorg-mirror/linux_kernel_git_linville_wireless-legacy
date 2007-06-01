@@ -1129,6 +1129,31 @@ static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 }
 
 /*
+ * Firmware name function.
+ */
+static char *rt61pci_get_fw_name(struct rt2x00_dev *rt2x00dev)
+{
+	char *fw_name;
+
+	switch (rt2x00dev->chip.rt) {
+	case RT2561:
+		fw_name = FIRMWARE_RT2561;
+		break;
+	case RT2561s:
+		fw_name = FIRMWARE_RT2561s;
+		break;
+	case RT2661:
+		fw_name = FIRMWARE_RT2661;
+		break;
+	default:
+		fw_name = NULL;
+		break;
+	}
+
+	return fw_name;
+}
+
+/*
  * Initialization functions.
  */
 static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev, u8 *data,
@@ -2326,6 +2351,7 @@ static const struct ieee80211_ops rt61pci_mac80211_ops = {
 static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 	.irq_handler		= rt61pci_interrupt,
 	.init_hw		= rt61pci_init_hw,
+	.get_fw_name		= rt61pci_get_fw_name,
 	.load_firmware		= rt61pci_load_firmware,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,

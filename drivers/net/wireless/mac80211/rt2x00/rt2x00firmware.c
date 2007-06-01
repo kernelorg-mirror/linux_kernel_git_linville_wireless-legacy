@@ -84,25 +84,20 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 
 int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 {
-	unsigned int i;
+	char *fw_name;
 	int status = -EINVAL;
-	static const struct fw_entry fw_list[] = {
-		{ RT2561,	FIRMWARE_RT2561 },
-		{ RT2561s,	FIRMWARE_RT2561s },
-		{ RT2661,	FIRMWARE_RT2661 },
-		{ RT2571,	FIRMWARE_RT2571 },
-	};
 
 	/*
 	 * Read correct firmware from harddisk.
 	 */
-	for (i = 0; i < ARRAY_SIZE(fw_list); i++) {
-		if (!rt2x00_rt(&rt2x00dev->chip, fw_list[i].chip))
-			continue;
-		status = request_firmware_nowait(THIS_MODULE,
-			FW_ACTION_HOTPLUG, fw_list[i].name, rt2x00dev->device,
-			rt2x00dev, &rt2x00lib_load_firmware_continued);
-	}
+	fw_name = rt2x00dev->ops->lib->get_fw_name(rt2x00dev);
+	BUG_ON(fw_name == NULL);
+
+	INFO(rt2x00dev, "Loading firmware file '%s'.\n", fw_name);
+
+	status = request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
+		fw_name, rt2x00dev->device, rt2x00dev,
+		&rt2x00lib_load_firmware_continued);
 
 	if (status)
 		ERROR(rt2x00dev, "Failed to request Firmware.\n");

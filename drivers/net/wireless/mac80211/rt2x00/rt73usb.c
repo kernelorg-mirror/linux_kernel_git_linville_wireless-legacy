@@ -988,6 +988,14 @@ static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 }
 
 /*
+ * Firmware name function.
+ */
+static char *rt73usb_get_fw_name(struct rt2x00_dev *rt2x00dev)
+{
+	return FIRMWARE_RT2571;
+}
+
+/*
  * Initialization functions.
  */
 static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, u8 *data,
@@ -1904,6 +1912,7 @@ static const struct ieee80211_ops rt73usb_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
 	.init_hw		= rt73usb_init_hw,
+	.get_fw_name		= rt73usb_get_fw_name,
 	.load_firmware		= rt73usb_load_firmware,
 	.initialize		= rt2x00usb_initialize,
 	.uninitialize		= rt2x00usb_uninitialize,
