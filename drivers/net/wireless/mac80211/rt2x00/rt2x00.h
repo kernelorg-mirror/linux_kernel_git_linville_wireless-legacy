@@ -37,6 +37,7 @@
 #include "rt2x00lib.h"
 #include "rt2x00debug.h"
 #include "rt2x00rfkill.h"
+#include "rt2x00firmware.h"
 
 /*
  * Module information.
