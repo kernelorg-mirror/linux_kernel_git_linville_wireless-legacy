@@ -66,7 +66,7 @@
 /*
  * Module parameter.
  */
-static int rt2x00_debug_level = 0;
+extern int rt2x00_debug_level;
 
 #define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
 	do {								\
