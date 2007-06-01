@@ -695,10 +695,33 @@ static void rt2500pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 
 	preamble = DEVICE_GET_RATE_FIELD(rate, PREAMBLE) ? 0x08 : 0x00;
 
-	rt2x00_register_write(rt2x00dev, ARCSR2, 0x00700400 | preamble);
-	rt2x00_register_write(rt2x00dev, ARCSR3, 0x00380401 | preamble);
-	rt2x00_register_write(rt2x00dev, ARCSR4, 0x00150402 | preamble);
-	rt2x00_register_write(rt2x00dev, ARCSR5, 0x000b8403 | preamble);
+	rt2x00_register_read(rt2x00dev, ARCSR2, &reg);
+	rt2x00_set_field32(&reg, ARCSR2_SIGNAL, 0x00 | preamble);
+	rt2x00_set_field32(&reg, ARCSR2_SERVICE, 0x04);
+	rt2x00_set_field32(&reg, ARCSR2_LENGTH_LOW, 112);
+	rt2x00_set_field32(&reg, ARCSR2_LENGTH_HIGH, 0);
+	rt2x00_register_write(rt2x00dev, ARCSR2, reg);
+
+	rt2x00_register_read(rt2x00dev, ARCSR3, &reg);
+	rt2x00_set_field32(&reg, ARCSR3_SIGNAL, 0x01 | preamble);
+	rt2x00_set_field32(&reg, ARCSR3_SERVICE, 0x04);
+	rt2x00_set_field32(&reg, ARCSR3_LENGTH_LOW, 56);
+	rt2x00_set_field32(&reg, ARCSR3_LENGTH_HIGH, 0);
+	rt2x00_register_write(rt2x00dev, ARCSR3, reg);
+
+	rt2x00_register_read(rt2x00dev, ARCSR4, &reg);
+	rt2x00_set_field32(&reg, ARCSR4_SIGNAL, 0x02 | preamble);
+	rt2x00_set_field32(&reg, ARCSR4_SERVICE, 0x04);
+	rt2x00_set_field32(&reg, ARCSR4_LENGTH_LOW, 21);
+	rt2x00_set_field32(&reg, ARCSR4_LENGTH_HIGH, 0);
+	rt2x00_register_write(rt2x00dev, ARCSR4, reg);
+
+	rt2x00_register_read(rt2x00dev, ARCSR5, &reg);
+	rt2x00_set_field32(&reg, ARCSR5_SIGNAL, 0x03 | preamble);
+	rt2x00_set_field32(&reg, ARCSR5_SERVICE, 0x84);
+	rt2x00_set_field32(&reg, ARCSR5_LENGTH_LOW, 11);
+	rt2x00_set_field32(&reg, ARCSR5_LENGTH_HIGH, 0);
+	rt2x00_register_write(rt2x00dev, ARCSR5, reg);
 }
 
 static void rt2500pci_config_phymode(struct rt2x00_dev *rt2x00dev,
