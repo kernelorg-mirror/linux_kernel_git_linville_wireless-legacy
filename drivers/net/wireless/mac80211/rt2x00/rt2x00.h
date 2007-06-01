@@ -29,7 +29,6 @@
 #define RT2X00_H
 
 #include <linux/bitops.h>
-#include <linux/firmware.h>
 #include <linux/skbuff.h>
 #include <linux/workqueue.h>
 
@@ -657,8 +656,8 @@ struct rt2x00lib_ops {
 	 * Device init handlers.
 	 */
 	int (*init_hw)(struct rt2x00_dev *rt2x00dev);
-	int (*load_firmware)(struct rt2x00_dev *rt2x00dev,
-		const struct firmware *fw);
+	int (*load_firmware)(struct rt2x00_dev *rt2x00dev, u8 *data,
+		size_t len);
 
 	/*
 	 * Device initialization/deinitialization handlers.

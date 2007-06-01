@@ -37,6 +37,7 @@
 #include <linux/crc-itu-t.h>
 #include <linux/delay.h>
 #include <linux/etherdevice.h>
+#include <linux/firmware.h>
 
 #include "rt2x00.h"
 
@@ -417,7 +418,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	/*
 	 * Send firmware to the device.
 	 */
-	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw)) {
+	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw->data, fw->size)) {
 		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
 		return;
 	}

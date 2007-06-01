@@ -1131,8 +1131,8 @@ static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 /*
  * Initialization functions.
  */
-static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev,
-	const struct firmware *fw)
+static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev, u8 *data,
+	size_t len)
 {
 	int i;
 	u32 reg;
@@ -1171,7 +1171,7 @@ static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev,
 	rt2x00_register_write(rt2x00dev, MCU_CNTL_CSR, reg);
 
 	rt2x00_register_multiwrite(
-		rt2x00dev, FIRMWARE_IMAGE_BASE, fw->data, fw->size);
+		rt2x00dev, FIRMWARE_IMAGE_BASE, data, len);
 
 	rt2x00_set_field32(&reg, MCU_CNTL_CSR_SELECT_BANK, 0);
 	rt2x00_register_write(rt2x00dev, MCU_CNTL_CSR, reg);

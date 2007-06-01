@@ -990,8 +990,8 @@ static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 /*
  * Initialization functions.
  */
-static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev,
-	const struct firmware *fw)
+static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, u8 *data,
+	size_t len)
 {
 	unsigned int i;
 	int status;
@@ -1015,8 +1015,8 @@ static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Write firmware to device.
 	 */
-	for (i = 0; i < fw->size; i += sizeof(u32)) {
-		reg = *((u32*)&fw->data[i]);
+	for (i = 0; i < len; i += sizeof(u32)) {
+		reg = *((u32*)&data[i]);
 		rt2x00_register_multiwrite(rt2x00dev, FIRMWARE_IMAGE_BASE + i,
 			&reg, sizeof(u32));
 	}
