@@ -2394,7 +2394,8 @@ void iwl_hw_card_show_info(struct iwl_priv *priv)
 		       priv->eeprom.board_pba_number_4965);
 }
 
-#define BYTE_COUNT_ARR_VAL 8
+#define IWL_TX_CRC_SIZE		4
+#define IWL_TX_DELIMITER_SIZE	4
 
 int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
 				   struct iwl_tx_queue *txq, u16 byte_cnt)
@@ -2407,7 +2408,7 @@ int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
 	if (txq->need_update == 0)
 		return 0;
 
-	len = byte_cnt + BYTE_COUNT_ARR_VAL;
+	len = byte_cnt + IWL_TX_CRC_SIZE + IWL_TX_DELIMITER_SIZE;
 
 	IWL_SET_BITS(shared_data->queues_byte_cnt_tbls[txq_id].
 		     tfd_offset[txq->q.first_empty], byte_cnt, len);
