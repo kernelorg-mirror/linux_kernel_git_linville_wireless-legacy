@@ -1326,16 +1326,17 @@ enum ring_index {
 #define MAX_TXPOWER	31
 #define DEFAULT_TXPOWER	24
 
-#define TXPOWER_FROM_DEV(__txpower) \
-	({ \
-		((__txpower) > MAX_TXPOWER) ? DEFAULT_TXPOWER : (__txpower); \
-	})
+#define TXPOWER_FROM_DEV(__txpower)		\
+({						\
+	((__txpower) > MAX_TXPOWER) ?		\
+		DEFAULT_TXPOWER : (__txpower);	\
+})
 
-#define TXPOWER_TO_DEV(__txpower) \
-	({ \
-		((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER : \
-		(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER : \
-		(__txpower)); \
-	})
+#define TXPOWER_TO_DEV(__txpower)			\
+({							\
+	((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER :	\
+	(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER :	\
+	(__txpower));					\
+})
 
 #endif /* RT61PCI_H */

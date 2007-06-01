@@ -892,19 +892,19 @@ enum ring_index {
 #define MAX_TXPOWER	62
 #define DEFAULT_TXPOWER	39
 
-#define TXPOWER_FROM_DEV(__txpower) \
-	({ \
-		((__txpower) > MAX_TXPOWER) ? DEFAULT_TXPOWER - MIN_TXPOWER : \
-		((__txpower) < MIN_TXPOWER) ? DEFAULT_TXPOWER - MIN_TXPOWER : \
-		(((__txpower) - MAX_TXPOWER) + MIN_TXPOWER); \
-	})
+#define TXPOWER_FROM_DEV(__txpower)					\
+({									\
+	((__txpower) > MAX_TXPOWER) ? DEFAULT_TXPOWER - MIN_TXPOWER :	\
+	((__txpower) < MIN_TXPOWER) ? DEFAULT_TXPOWER - MIN_TXPOWER :	\
+	(((__txpower) - MAX_TXPOWER) + MIN_TXPOWER);			\
+})
 
-#define TXPOWER_TO_DEV(__txpower) \
-	({ \
-		(__txpower) += MIN_TXPOWER; \
-		((__txpower) <= MIN_TXPOWER) ? MAX_TXPOWER : \
-		(((__txpower) >= MAX_TXPOWER) ? MIN_TXPOWER : \
-		(MAX_TXPOWER - ((__txpower) - MIN_TXPOWER))); \
-	})
+#define TXPOWER_TO_DEV(__txpower)			\
+({							\
+	(__txpower) += MIN_TXPOWER;			\
+	((__txpower) <= MIN_TXPOWER) ? MAX_TXPOWER :	\
+	(((__txpower) >= MAX_TXPOWER) ? MIN_TXPOWER :	\
+	(MAX_TXPOWER - ((__txpower) - MIN_TXPOWER)));	\
+})
 
 #endif /* RT2400PCI_H */
