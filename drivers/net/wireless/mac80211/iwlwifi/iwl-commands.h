@@ -204,8 +204,6 @@ enum {
  * TX command Frame life time
  */
 
-#define MAX_REAL_TX_QUEUE_NUM 5
-
 #if IWL == 3945
 struct iwl_rate {
 	union {
