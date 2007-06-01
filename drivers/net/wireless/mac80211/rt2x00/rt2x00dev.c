@@ -426,20 +426,6 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	INFO(rt2x00dev, "Firmware detected - version: %d.%d.\n",
 		fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
-	/*
-	 * Initialize ieee80211 structure.
-	 */
-	if (rt2x00lib_init_hw(rt2x00dev)) {
-		ERROR(rt2x00dev, "Failed to initialize hw.\n");
-		rt2x00lib_free_dev(rt2x00dev);
-		return;
-	}
-
-	/*
-	 * Open the debugfs entry.
-	 */
-	rt2x00debug_register(rt2x00dev);
-
 	__set_bit(FIRMWARE_LOADED, &rt2x00dev->flags);
 }
 
@@ -565,6 +551,19 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		goto exit;
 
 	/*
+	 * Initialize ieee80211 structure.
+	 */
+	if (rt2x00lib_init_hw(rt2x00dev)) {
+		ERROR(rt2x00dev, "Failed to initialize hw.\n");
+		goto exit;
+	}
+
+	/*
+	 * Open the debugfs entry.
+	 */
+	rt2x00debug_register(rt2x00dev);
+
+	/*
 	 * Check if we need to load the firmware.
 	 */
 	if (test_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags)) {
@@ -575,19 +574,6 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		 */
 		if (rt2x00lib_load_firmware(rt2x00dev))
 			goto exit;
-	} else {
-		/*
-		 * Initialize ieee80211 structure.
-		 */
-		if (rt2x00lib_init_hw(rt2x00dev)) {
-			ERROR(rt2x00dev, "Failed to initialize hw.\n");
-			goto exit;
-		}
-
-		/*
-		 * Open the debugfs entry.
-		 */
-		rt2x00debug_register(rt2x00dev);
 	}
 
 	return 0;
