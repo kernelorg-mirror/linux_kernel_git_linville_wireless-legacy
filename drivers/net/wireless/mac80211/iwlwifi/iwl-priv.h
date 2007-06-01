@@ -249,9 +249,7 @@ struct iwl_priv {
 	struct work_struct rx_replenish;
 	struct work_struct rf_kill;
 	struct work_struct abort_scan;
-	struct work_struct link_up;
 	struct work_struct update_link_led;
-	struct work_struct link_down;
 	struct work_struct auth_work;
 	struct work_struct post_associate;
 	struct work_struct report_work;

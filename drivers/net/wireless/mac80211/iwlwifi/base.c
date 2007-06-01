@@ -2202,7 +2202,7 @@ static int iwl_scan_cancel(struct iwl_priv *priv, unsigned long ms)
 	return (priv->status & STATUS_SCANNING);
 }
 
-static void iwl_link_up(struct iwl_priv *priv)
+static void iwl_sequence_reset(struct iwl_priv *priv)
 {
 	/* Reset ieee stats */
 
@@ -2213,18 +2213,6 @@ static void iwl_link_up(struct iwl_priv *priv)
 	priv->last_frag_num = -1;
 	priv->last_packet_time = 0;
 
-	iwl_scan_cancel(priv, 0);
-
-	ieee80211_start_queues(priv->hw);
-
-}
-
-static void iwl_link_down(struct iwl_priv *priv)
-{
-	ieee80211_stop_queues(priv->hw);
-
-	/* Cancel any queued work ... */
-	cancel_delayed_work(&priv->scan_check);
 	iwl_scan_cancel(priv, 0);
 }
 
@@ -6225,28 +6213,6 @@ static void iwl_bg_down(struct work_struct *data)
 	mutex_unlock(&priv->mutex);
 }
 
-static void iwl_bg_link_up(struct work_struct *data)
-{
-	struct iwl_priv *priv = container_of(data, struct iwl_priv, link_up);
-	if (priv->status & STATUS_EXIT_PENDING)
-		return;
-
-	mutex_lock(&priv->mutex);
-	iwl_link_up(priv);
-	mutex_unlock(&priv->mutex);
-}
-
-static void iwl_bg_link_down(struct work_struct *data)
-{
-	struct iwl_priv *priv = container_of(data, struct iwl_priv, link_up);
-	if (priv->status & STATUS_EXIT_PENDING)
-		return;
-
-	mutex_lock(&priv->mutex);
-	iwl_link_down(priv);
-	mutex_unlock(&priv->mutex);
-}
-
 static void iwl_bg_rx_replenish(struct work_struct *data)
 {
 	struct iwl_priv *priv =
@@ -6352,7 +6318,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 
 	/* FIXME: not sure why this doesn't work in AP mode */
 	if (priv->iw_mode != IEEE80211_IF_TYPE_AP)
-		iwl_link_up(priv);
+		iwl_sequence_reset(priv);
 
 	mutex_unlock(&priv->mutex);
 }
@@ -7589,8 +7555,6 @@ static void iwl_setup_deferred_work(struct iwl_priv *priv)
 
 	INIT_WORK(&priv->up, iwl_bg_up);
 	INIT_WORK(&priv->down, iwl_bg_down);
-	INIT_WORK(&priv->link_up, iwl_bg_link_up);
-	INIT_WORK(&priv->link_down, iwl_bg_link_down);
 	INIT_WORK(&priv->rx_replenish, iwl_bg_rx_replenish);
 	INIT_WORK(&priv->scan_completed, iwl_bg_scan_completed);
 	INIT_WORK(&priv->request_scan, iwl_bg_request_scan);
