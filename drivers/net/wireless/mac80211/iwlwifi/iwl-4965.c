@@ -2210,6 +2210,43 @@ static int iwl4965_verify_initcode(struct iwl_priv *priv)
 	return rc2;
 }
 
+/* check contents of special bootstrap uCode SRAM */
+static int iwl4965_verify_bsm(struct iwl_priv *priv)
+{
+	u8 *image = priv->ucode_boot.v_addr;
+	u32 len = priv->ucode_boot.len;
+	u32 reg;
+	u32 val;
+	int rc;
+
+	rc = iwl_grab_restricted_access(priv);
+	if (rc)
+		return rc;
+
+	/* verify BSM SRAM contents */
+	val = iwl_read_restricted_reg(priv, BSM_WR_DWCOUNT_REG);
+	for (reg = BSM_SRAM_LOWER_BOUND;
+	     reg < BSM_SRAM_LOWER_BOUND + len;
+	     reg += sizeof(u32), image += sizeof(u32)) {
+		val = iwl_read_restricted_reg(priv, reg);
+		if (val != *(u32 *) image) {
+			IWL_ERROR("BSM uCode verification failed at "
+				  "addr 0x%08X+%u (of %u), is 0x%x, s/b 0x%x\n",
+				  BSM_SRAM_LOWER_BOUND,
+				  reg - BSM_SRAM_LOWER_BOUND, len,
+				  val, *(u32 *) image);
+			iwl_release_restricted_access(priv);
+			return -EIO;
+		}
+	}
+
+	iwl_release_restricted_access(priv);
+
+	IWL_DEBUG_INFO("BSM bootstrap uCode image OK\n");
+
+	return 0;
+}
+
 /**
  * iwl4965_load_bsm - Load bootstrap instructions
  *
@@ -2218,10 +2255,10 @@ static int iwl4965_verify_initcode(struct iwl_priv *priv)
  * BSM reloads bootstrap uCode after after power-down (suspend/resume
  * or RFKill), then bootstrap uCode reloads runtime uCode.
  */
-static int iwl4965_load_bsm(struct iwl_priv *priv, u8 * image, u32 len)
+static int iwl4965_load_bsm(struct iwl_priv *priv)
 {
-	u32 reg;
-	u32 val;
+	u8 *image = priv->ucode_boot.v_addr;
+	u32 len = priv->ucode_boot.len;
 	dma_addr_t pinst;
 	dma_addr_t pdata;
 	u32 inst_len;
@@ -2233,34 +2270,17 @@ static int iwl4965_load_bsm(struct iwl_priv *priv, u8 * image, u32 len)
 		return -EINVAL;
 
 	/* tell bootstrap uCode where to find the uCode in host DRAM ... */
-
-	/* if we're using Initialization uCode, point to that,
-	 *   or else (default) Protocol/Runtime uCode */
-	if (priv->ucode_init.len) {
 #if IWL == 3945
-		/* bits 31:0 for 3945 */
-		pinst = priv->ucode_init.p_addr;
-		pdata = priv->ucode_init_data.p_addr;
+	/* bits 31:0 for 3945 */
+	pinst = priv->ucode_code.p_addr;
+	pdata = priv->ucode_data.p_addr;
 #else
-		/* bits 35:4 for 4965 */
-		pinst = priv->ucode_init.p_addr >> 4;
-		pdata = priv->ucode_init_data.p_addr >> 4;
+	/* bits 35:4 for 4965 */
+	pinst = priv->ucode_code.p_addr >> 4;
+	pdata = priv->ucode_data.p_addr >> 4;
 #endif
-		inst_len = priv->ucode_init.len;
-		data_len = priv->ucode_init_data.len;
-	} else {
-#if IWL == 3945
-		/* bits 31:0 for 3945 */
-		pinst = priv->ucode_code.p_addr;
-		pdata = priv->ucode_data.p_addr;
-#else
-		/* bits 35:4 for 4965 */
-		pinst = priv->ucode_code.p_addr >> 4;
-		pdata = priv->ucode_data.p_addr >> 4;
-#endif
-		inst_len = priv->ucode_code.len;
-		data_len = priv->ucode_data.len;
-	}
+	inst_len = priv->ucode_code.len;
+	data_len = priv->ucode_data.len;
 
 	rc = iwl_grab_restricted_access(priv);
 	if (rc)
@@ -2286,30 +2306,9 @@ static int iwl4965_load_bsm(struct iwl_priv *priv, u8 * image, u32 len)
 	iwl_write_restricted_reg(priv, BSM_WR_CTRL_REG,
 				 BSM_WR_CTRL_REG_BIT_START_EN);
 
-	/* verify BSM SRAM contents */
-	val = iwl_read_restricted_reg(priv, BSM_WR_DWCOUNT_REG);
-	for (reg = BSM_SRAM_LOWER_BOUND;
-	     reg < BSM_SRAM_LOWER_BOUND + len;
-	     reg += sizeof(u32), image += sizeof(u32)) {
-		val = iwl_read_restricted_reg(priv, reg);
-		if (val != *(u32 *) image) {
-			IWL_ERROR("BSM uCode verification failed at "
-				  "addr 0x%08X+%u (of %u), is 0x%x, "
-				  "s/b 0x%x\n",
-				  BSM_SRAM_LOWER_BOUND,
-				  reg - BSM_SRAM_LOWER_BOUND, len,
-				  val, *(u32 *) image);
-			iwl_release_restricted_access(priv);
-			return -EIO;
-		}
-	}
-
-	IWL_DEBUG_INFO("BSM bootstrap uCode image OK\n");
-
 	iwl_release_restricted_access(priv);
 
-	return 0;
-
+	return iwl4965_verify_bsm(priv);
 }
 
 /**
@@ -2319,10 +2318,13 @@ int iwl_hw_setup_bootstrap(struct iwl_priv *priv)
 {
 	int rc;
 
+	/* Copy original ucode data image from disk into backup cache */
+	memcpy(priv->ucode_data_backup.v_addr, priv->ucode_data.v_addr,
+			priv->ucode_data.len);
+
 	/* Load bootstrap instructions into bootstrap state machine, for
 	 *   restoring after suspend/resume and rfkill power-downs */
-	rc = iwl4965_load_bsm(priv, priv->ucode_boot.v_addr,
-			      priv->ucode_boot.len);
+	rc = iwl4965_load_bsm(priv);
 	if (rc)
 		goto error;
 
@@ -2537,11 +2539,11 @@ static int iwl4965_set_ucode_ptrs(struct iwl_priv *priv)
 #if IWL == 3945
 	/* bits 31:0 for 3945 */
 	pinst = priv->ucode_code.p_addr;
-	pdata = priv->ucode_data.p_addr;
+	pdata = priv->ucode_data_backup.p_addr;
 #else
 	/* bits 35:4 for 4965 */
 	pinst = priv->ucode_code.p_addr >> 4;
-	pdata = priv->ucode_data.p_addr >> 4;
+	pdata = priv->ucode_data_backup.p_addr >> 4;
 #endif
 
 	spin_lock_irqsave(&priv->lock, flags);

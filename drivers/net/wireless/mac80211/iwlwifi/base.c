@@ -3607,6 +3607,8 @@ static void iwl_rx_scan_complete_notif(struct iwl_priv *priv,
 	queue_work(priv->workqueue, &priv->request_scan);
 }
 
+/* Handle notification from uCode that card's power state is changing
+ * due to software, hardware, or critical temperature RFKILL */
 static void iwl_rx_card_state_notif(struct iwl_priv *priv,
 				    struct iwl_rx_mem_buffer *rxb)
 {
@@ -3614,8 +3616,8 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
 	u32 flags = le32_to_cpu(pkt->u.card_state_notif.flags);
 	u32 status = priv->status;
 	IWL_DEBUG_RF_KILL("Card state received: HW:%s SW:%s\n",
-			  (flags & HW_CARD_DISABLED) ? "Off" : "On",
-			  (flags & SW_CARD_DISABLED) ? "Off" : "On");
+			  (flags & HW_CARD_DISABLED) ? "Kill" : "On",
+			  (flags & SW_CARD_DISABLED) ? "Kill" : "On");
 #if IWL == 4965
 	if (flags & (SW_CARD_DISABLED | HW_CARD_DISABLED|
 		     RF_CARD_DISABLED)) {
@@ -3660,16 +3662,11 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
 	else
 		priv->status &= ~STATUS_RF_KILL_HW;
 
-	/* uCode does never actually tells us SW KILL status -- we must
-	 * poll that through the ALM_APMG_RFKILL register or
-	 * use the SW state specified via the module
-	 * parameter or directly via sysfs
-	 *
-	 * if (flags & SW_CARD_DISABLED)
-	 *     priv->status |= STATUS_RF_KILL_SW;
-	 * else
-	 *     priv->status &= ~STATUS_RF_KILL_SW;
-	 */
+
+	if (flags & SW_CARD_DISABLED)
+		priv->status |= STATUS_RF_KILL_SW;
+	else
+		priv->status &= ~STATUS_RF_KILL_SW;
 
 #if IWL == 4965
 	if (!(flags & RXON_CARD_DISABLED))
@@ -4172,21 +4169,30 @@ int iwl_tx_queue_update_write_ptr(struct iwl_priv *priv,
 	if (txq->need_update == 0)
 		return rc;
 
+	/* if we're trying to save power */
 	if (priv->status & STATUS_POWER_PMI) {
+		/* wake up nic if it's powered down ...
+		 * uCode will wake up, and interrupt us again, so next
+		 * time we'll skip this part. */
 		reg = iwl_read32(priv, CSR_UCODE_DRV_GP1);
 
 		if (reg & CSR_UCODE_DRV_GP1_BIT_MAC_SLEEP) {
+			IWL_DEBUG_INFO("Requesting wakeup, GP1 = 0x%x\n", reg);
 			iwl_set_bit(priv, CSR_GP_CNTRL,
 				    CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
 			return rc;
 		}
 
+		/* restore this queue's parameters in nic hardware. */
 		rc = iwl_grab_restricted_access(priv);
 		if (rc)
 			return rc;
 		iwl_write_restricted(priv, HBUS_TARG_WRPTR,
 				     txq->q.first_empty | (txq_id << 8));
 		iwl_release_restricted_access(priv);
+
+	/* else not in power-save mode, uCode will never sleep when we're
+	 * trying to tx (during RFKILL, we're not trying to tx). */
 	} else {
 		iwl_write32(priv, HBUS_TARG_WRPTR,
 			    txq->q.first_empty | (txq_id << 8));
@@ -4926,17 +4932,25 @@ void iwl_down(struct iwl_priv *priv)
 static int iwl_up(struct iwl_priv *priv)
 {
 	int rc, i;
+	u32 hw_rf_kill = 0;
 
 	if (priv->status & STATUS_EXIT_PENDING) {
-		IWL_WARNING("Exit pending will not bring the NIC up\n");
+		IWL_WARNING("Exit pending; will not bring the NIC up\n");
 		return -EIO;
 	}
 
 	if (priv->status & STATUS_RF_KILL_SW) {
-		IWL_WARNING("Radio disabled by module parameter.\n");
+		IWL_WARNING("Radio disabled by SW RF kill (module parameter)\n");
 		return 0;
-	} else if (priv->status & STATUS_RF_KILL_HW)
-		IWL_WARNING("Radio disabled by HW RF Kill\n");
+	}
+
+	if(!(iwl_read32(priv, CSR_GP_CNTRL) & CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+		hw_rf_kill = 1;
+
+	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
+		IWL_WARNING("Radio disabled by HW RF Kill switch\n");
+		return 0;
+	}
 
 	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
 
@@ -4946,13 +4960,16 @@ static int iwl_up(struct iwl_priv *priv)
 		return rc;
 	}
 
+	/* make sure rfkill handshake bits are cleared */
 	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
 	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
 		    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
-	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
 
+	/* clear (again), then enable host interrupts */
+	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
 	iwl_enable_interrupts(priv);
 
+	/* really make sure rfkill handshake bits are cleared */
 	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
 	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
 
@@ -4960,6 +4977,7 @@ static int iwl_up(struct iwl_priv *priv)
 
 		iwl_clear_stations_table(priv);
 
+		/* load bootstrap state machine and the "initialize" uCode */
 		rc = iwl_hw_setup_bootstrap(priv);
 
 		if (rc) {
@@ -4967,7 +4985,7 @@ static int iwl_up(struct iwl_priv *priv)
 			continue;
 		}
 
-		/* start card; bootstrap will load runtime ucode */
+		/* start card; "initialize" will load runtime ucode */
 		iwl_hw_nic_start(priv);
 
 		/* MAC Address location in EEPROM same for 3945/4965 */
@@ -5590,11 +5608,21 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 				 priv->ucode_code.len,
 				 &(priv->ucode_code.p_addr));
 
+	/* 2 copies of runtime ucode data:
+	 * 1) unmodified from disk
+	 * 2) backup cache for save/restore during power-downs */
 	priv->ucode_data.len = ucode->data_size;
 	priv->ucode_data.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_data.len,
 				 &(priv->ucode_data.p_addr));
+
+	priv->ucode_data_backup.len = ucode->data_size;
+	priv->ucode_data_backup.v_addr =
+	    pci_alloc_consistent(priv->pci_dev,
+				 priv->ucode_data_backup.len,
+				 &(priv->ucode_data_backup.p_addr));
+
 
 #if IWL == 4965
 	/* initialization images are optional */
@@ -5653,6 +5681,8 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("Copying (but not loading) uCode instr len %d\n",
 		       (int)len);
 	memcpy(priv->ucode_code.v_addr, src, len);
+	IWL_DEBUG_INFO("uCode instr buf vaddr = 0x%p, paddr = 0x%08x\n",
+		priv->ucode_code.v_addr, (u32)priv->ucode_code.p_addr);
 
 	/* runtime data (2nd block) */
 	src = &ucode->data[ucode->inst_size];
@@ -5660,6 +5690,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("Copying (but not loading) uCode data len %d\n",
 		       (int)len);
 	memcpy(priv->ucode_data.v_addr, src, len);
+	memcpy(priv->ucode_data_backup.v_addr, src, len);
 
 #if IWL == 4965
 	/* initialization instructions (3rd block) */
@@ -5684,6 +5715,9 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 
 	/* bootstrap instructions (5th block) */
 	src = &ucode->data[ucode->inst_size + ucode->data_size];
+#if IWL == 4965
+	src += ucode->init_size + ucode->init_data_size;
+#endif
 	len = priv->ucode_boot.len;
 	IWL_DEBUG_INFO("Copying (but not loading) boot instr len %d\n",
 		       (int)len);
@@ -5725,6 +5759,8 @@ static void iwl_alive_start(struct iwl_priv *priv)
 	u32 rfkill;
 #endif
 
+	IWL_DEBUG_INFO("Runtime Alive received.\n");
+
 	if (priv->card_alive.is_valid != 1) {
 		/* We had an error bringing up the hardware, so take it
 		 * all the way back down so we can try again */
@@ -5739,8 +5775,6 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		IWL_DEBUG_INFO("Bad runtime uCode load.\n");
 		goto restart;
 	}
-
-	IWL_DEBUG_INFO("Runtime Alive received.\n");
 
 	iwl_clear_stations_table(priv);
 
@@ -5931,7 +5965,7 @@ static void iwl_bg_rf_kill(struct work_struct *work)
 
 	if (!(priv->status & STATUS_RF_KILL_MASK)) {
 		IWL_DEBUG(IWL_DL_INFO | IWL_DL_RF_KILL,
-			  "HW RF Kill no longer active, restarting "
+			  "HW and/or SW RF Kill no longer active, restarting "
 			  "device\n");
 		if (!(priv->status & STATUS_EXIT_PENDING))
 			queue_work(priv->workqueue, &priv->restart);

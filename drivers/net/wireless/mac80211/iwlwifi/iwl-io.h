@@ -165,6 +165,25 @@ static inline void __iwl_clear_bit(const char *f, u32 l,
 static inline int _iwl_grab_restricted_access(struct iwl_priv *priv)
 {
 	int rc;
+	u32 gp_ctl;
+
+	if(priv->status & STATUS_RF_KILL_MASK) {
+		IWL_WARNING("WARNING: Requesting MAC access during RFKILL "
+			"wakes up NIC");
+
+		/* 10 msec allows time for NIC to complete its data save */
+		gp_ctl = _iwl_read32(priv, CSR_GP_CNTRL);
+		if (gp_ctl & CSR_GP_CNTRL_REG_FLAG_MAC_CLOCK_READY) {
+			IWL_DEBUG_RF_KILL("Wait for complete power-down, "
+				"gpctl = 0x%08x\n", gp_ctl);
+			mdelay(10);
+		} else {
+			IWL_DEBUG_RF_KILL("power-down complete, "
+				"gpctl = 0x%08x\n", gp_ctl);
+		}
+	}
+
+	/* this bit wakes up the NIC */
 	_iwl_set_bit(priv, CSR_GP_CNTRL, CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
 	rc = _iwl_poll_bit(priv, CSR_GP_CNTRL,
 			   CSR_GP_CNTRL_REG_VAL_MAC_ACCESS_EN,

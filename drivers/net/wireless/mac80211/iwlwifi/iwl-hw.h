@@ -931,6 +931,7 @@ struct statistics {
 
 #define CSR_GP_CNTRL_REG_MSK_POWER_SAVE_TYPE        (0x07000000)
 #define CSR_GP_CNTRL_REG_FLAG_MAC_POWER_SAVE         (0x04000000)
+#define CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW          (0x08000000)
 
 /* APMG (power management) constants */
 #define APMG_CLK_CTRL_REG                        (0x003000)

@@ -100,7 +100,8 @@ struct iwl_priv {
 
 	/* uCode images, save to reload in case of failure */
 	struct fw_image_desc ucode_code;	/* runtime inst */
-	struct fw_image_desc ucode_data;	/* runtime data */
+	struct fw_image_desc ucode_data;	/* runtime data original */
+	struct fw_image_desc ucode_data_backup;	/* runtime data save/restore */
 #if IWL == 4965
 	struct fw_image_desc ucode_init;	/* initialization inst */
 	struct fw_image_desc ucode_init_data;	/* initialization data */
