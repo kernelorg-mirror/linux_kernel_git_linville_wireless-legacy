@@ -8001,9 +8001,8 @@ static int iwl_pci_resume(struct pci_dev *pdev)
 	 */
 	pci_write_config_byte(pdev, 0x41, 0x00);
 
-	/* Give the system 3 seconds to settle before we kick off the
-	 * actual adapter resume work */
-	queue_delayed_work(priv->workqueue, &priv->resume_work, 3 * HZ);
+	priv->status &= ~STATUS_IN_SUSPEND;
+	queue_work(priv->workqueue, &priv->restart);
 
 	mutex_unlock(&priv->mutex);
 
