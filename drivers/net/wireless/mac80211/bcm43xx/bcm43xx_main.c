@@ -2262,7 +2262,8 @@ static void do_periodic_work(struct bcm43xx_wldev *dev)
 
 	dev->periodic_state = state + 1;
 
-	schedule_delayed_work(&dev->periodic_work, HZ);
+	queue_delayed_work(dev->wl->hw->workqueue,
+			   &dev->periodic_work, HZ);
 }
 
 /* Estimate a "Badness" value based on the periodic work
@@ -2294,17 +2295,22 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 	u32 savedirqs = 0;
 	int badness;
 
+	mutex_lock(&dev->wl->mutex);
+
+	if (unlikely(bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED))
+		return;
+	if (unlikely(!dev->started))
+		return;
+
 	badness = estimate_periodic_work_badness(dev->periodic_state);
 	if (badness > BADNESS_LIMIT) {
-		/* Periodic work will take a long time, so we want it to
-		 * be preemtible and release the spinlock.
-		 */
-		mutex_lock(&dev->wl->mutex);
 		spin_lock_irqsave(&dev->wl->irq_lock, flags);
 		/* Suspend TX as we don't want to transmit packets while
 		 * we recalibrate the hardware. */
 		bcm43xx_tx_suspend(dev);
 		savedirqs = bcm43xx_interrupt_disable(dev, BCM43xx_IRQ_ALL);
+		/* Periodic work will take a long time, so we want it to
+		 * be preemtible and release the spinlock. */
 		spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 		bcm43xx_synchronize_irq(dev);
 
@@ -2315,18 +2321,16 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 		bcm43xx_tx_resume(dev);
 		mmiowb();
 		spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
-		mutex_unlock(&dev->wl->mutex);
 	} else {
-		/* Take the global driver locks. This will lock any operation. */
-		mutex_lock(&dev->wl->mutex);
+		/* Take the global driver lock. This will lock any operation. */
 		spin_lock_irqsave(&dev->wl->irq_lock, flags);
 
 		do_periodic_work(dev);
 
 		mmiowb();
 		spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
-		mutex_unlock(&dev->wl->mutex);
 	}
+	mutex_unlock(&dev->wl->mutex);
 }
 
 static void bcm43xx_periodic_tasks_delete(struct bcm43xx_wldev *dev)
@@ -2341,7 +2345,7 @@ static void bcm43xx_periodic_tasks_setup(struct bcm43xx_wldev *dev)
 	assert(bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED);
 	dev->periodic_state = 0;
 	INIT_DELAYED_WORK(work, bcm43xx_periodic_work_handler);
-	schedule_delayed_work(work, 0);
+	queue_delayed_work(dev->wl->hw->workqueue, work, 0);
 }
 
 /* Validate access to the chip (SHM) */
@@ -2928,8 +2932,8 @@ static void bcm43xx_wireless_core_stop(struct bcm43xx_wldev *dev)
 		return;
 
 	mutex_unlock(&wl->mutex);
+	/* Must unlock as it would otherwise deadlock. No races here. */
 	bcm43xx_periodic_tasks_delete(dev);
-	flush_scheduled_work();
 	mutex_lock(&wl->mutex);
 
 	ieee80211_stop_queues(wl->hw);
@@ -3886,7 +3890,7 @@ void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason)
 	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
 		return;
 	printk(KERN_ERR PFX "Controller RESET (%s) ...\n", reason);
-	schedule_work(&dev->restart_work);
+	queue_work(dev->wl->hw->workqueue, &dev->restart_work);
 }
 
 #ifdef CONFIG_PM
