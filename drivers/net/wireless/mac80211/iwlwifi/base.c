@@ -5845,7 +5845,8 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		priv->mac80211_registered = 1;
 
 		iwl_reset_channel_flag(priv);
-	}
+	} else
+		ieee80211_start_queues(priv->hw);
 
 	priv->active_rate = priv->rates_mask;
 	priv->active_rate_basic = priv->rates_mask & IWL_BASIC_RATES_MASK;
