@@ -2298,9 +2298,9 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 	mutex_lock(&dev->wl->mutex);
 
 	if (unlikely(bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED))
-		return;
+		goto out;
 	if (unlikely(!dev->started))
-		return;
+		goto out;
 
 	badness = estimate_periodic_work_badness(dev->periodic_state);
 	if (badness > BADNESS_LIMIT) {
@@ -2330,6 +2330,7 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 		mmiowb();
 		spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	}
+out:
 	mutex_unlock(&dev->wl->mutex);
 }
 
