@@ -4119,6 +4119,12 @@ void bcm43xx_radio_set_txpower_bg(struct bcm43xx_wldev *dev,
 	phy->bbatt = baseband_attenuation;
 	phy->rfatt = radio_attenuation;
 
+	if (bcm43xx_debug(dev, BCM43xx_DBG_XMITPOWER)) {
+		dprintk(KERN_DEBUG PFX "Tuning TX-power to bbatt(%u), "
+			"rfatt(%u), tx_bias(0x%02X), tx_magn(0x%02X)\n",
+			phy->bbatt, phy->rfatt, tx_bias, tx_magn);
+	}
+
 	/* Set Baseband Attenuation on device. */
 	bcm43xx_phy_set_baseband_attenuation(dev, baseband_attenuation);
 
