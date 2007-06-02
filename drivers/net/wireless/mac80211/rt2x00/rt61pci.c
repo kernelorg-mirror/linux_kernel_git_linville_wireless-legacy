@@ -1156,8 +1156,8 @@ static char *rt61pci_get_fw_name(struct rt2x00_dev *rt2x00dev)
 /*
  * Initialization functions.
  */
-static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev, u8 *data,
-	size_t len)
+static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev, void *data,
+	const size_t len)
 {
 	int i;
 	u32 reg;

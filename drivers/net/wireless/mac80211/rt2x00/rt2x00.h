@@ -658,8 +658,8 @@ struct rt2x00lib_ops {
 	 */
 	int (*init_hw)(struct rt2x00_dev *rt2x00dev);
 	char* (*get_fw_name)(struct rt2x00_dev *rt2x00dev);
-	int (*load_firmware)(struct rt2x00_dev *rt2x00dev, u8 *data,
-		size_t len);
+	int (*load_firmware)(struct rt2x00_dev *rt2x00dev, void *data,
+		const size_t len);
 
 	/*
 	 * Device initialization/deinitialization handlers.

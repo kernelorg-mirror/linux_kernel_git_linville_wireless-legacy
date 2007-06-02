@@ -998,12 +998,15 @@ static char *rt73usb_get_fw_name(struct rt2x00_dev *rt2x00dev)
 /*
  * Initialization functions.
  */
-static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, u8 *data,
-	size_t len)
+static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, void *data,
+	const size_t len)
 {
 	unsigned int i;
 	int status;
 	u32 reg;
+	char buf[64];
+	char *ptr = data;
+	int buflen;
 
 	/*
 	 * Wait for stable hardware.
@@ -1023,10 +1026,12 @@ static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, u8 *data,
 	/*
 	 * Write firmware to device.
 	 */
-	for (i = 0; i < len; i += sizeof(u32)) {
-		reg = *((u32*)&data[i]);
+	for (i = 0; i < len; i += sizeof(buf)) {
+		buflen = min(len - i, sizeof(buf));
+		memcpy(buf, ptr, buflen);
 		rt2x00_register_multiwrite(rt2x00dev, FIRMWARE_IMAGE_BASE + i,
-			&reg, sizeof(u32));
+			buf, buflen);
+		ptr += buflen;
 	}
 
 	/*
