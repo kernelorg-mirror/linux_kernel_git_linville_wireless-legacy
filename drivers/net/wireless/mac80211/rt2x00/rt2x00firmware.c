@@ -48,8 +48,7 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 
 	if (!fw || !fw->size || !fw->data) {
 		ERROR(rt2x00dev, "Failed to read Firmware.\n");
-		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
-		return;
+		goto exit_failed;
 	}
 
 	/*
@@ -64,22 +63,26 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 
 	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
 		ERROR(rt2x00dev, "Firmware CRC error.\n");
-		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
-		return;
+		goto exit_failed;
 	}
 
 	/*
 	 * Send firmware to the device.
 	 */
-	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw->data, fw->size)) {
-		__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
-		return;
-	}
+	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw->data, fw->size))
+		goto exit_failed;
 
 	INFO(rt2x00dev, "Firmware detected - version: %d.%d.\n",
 		fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
 	__set_bit(FIRMWARE_LOADED, &rt2x00dev->flags);
+
+	return;
+
+exit_failed:
+	rt2x00debug_deregister(rt2x00dev);
+
+	__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
 }
 
 int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
