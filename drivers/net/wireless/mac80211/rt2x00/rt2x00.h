@@ -45,7 +45,7 @@
 #ifndef DRV_NAME
 #define DRV_NAME	"rt2x00"
 #endif /* DRV_NAME */
-#define DRV_VERSION	"2.0.0"
+#define DRV_VERSION	"2.0.1"
 #define DRV_PROJECT	"http://rt2x00.serialmonkey.com"
 
 /*
