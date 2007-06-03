@@ -27,6 +27,8 @@
 #ifndef RT2X00USB_H
 #define RT2X00USB_H
 
+#include <linux/usb.h>
+
 /*
  * This variable should be used with the
  * usb_driver structure initialization.
@@ -84,6 +86,13 @@
  */
 #undef BEACON_ENTRIES
 #define BEACON_ENTRIES 2
+
+/*
+ * Interfacing with the HW.
+ */
+int rt2x00usb_vendor_request(const struct rt2x00_dev *rt2x00dev,
+	const u8 request, const u8 type, const u16 offset,
+	u32 value, void *buffer, const u16 buffer_length, const u16 timeout);
 
 /*
  * Beacon handlers.
