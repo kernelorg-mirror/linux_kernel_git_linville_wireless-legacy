@@ -336,19 +336,16 @@ static u8 iwl_remove_station(struct iwl_priv *priv, const u8 * bssid, int is_ap)
 		index = IWL_BROADCAST_ID;
 		if ((priv->stations[index].used))
 			priv->stations[index].used = 0;
-	} else {
-		for (i = IWL_STA_ID; i < (priv->num_stations + IWL_STA_ID);
-		     i++) {
-			if ((priv->stations[i].used)
-			    &&
-			    (!compare_ether_addr(
-				    priv->stations[i].sta.sta.addr, bssid))) {
+	} else
+		for (i = IWL_STA_ID; i < priv->num_stations + IWL_STA_ID; i++) {
+			if (priv->stations[i].used &&
+			    !compare_ether_addr(
+				    priv->stations[i].sta.sta.addr, bssid)) {
 				index = i;
 				priv->stations[index].used = 0;
 				break;
 			}
 		}
-	}
 
 	if (index != IWL_INVALID_STATION) {
 		if (priv->num_stations > 0)
@@ -357,17 +354,6 @@ static u8 iwl_remove_station(struct iwl_priv *priv, const u8 * bssid, int is_ap)
 
 	spin_unlock_irqrestore(&priv->sta_lock, flags);
 	return 0;
-}
-
-static void iwl_delete_stations_table(struct iwl_priv *priv, u8 just_ibss)
-{
-	unsigned long flags;
-
-	spin_lock_irqsave(&priv->sta_lock, flags);
-	priv->num_stations = 0;
-	memset(priv->stations, 0,
-	       IWL_STATION_COUNT * sizeof(struct iwl_station_entry));
-	spin_unlock_irqrestore(&priv->sta_lock, flags);
 }
 
 static void iwl_clear_stations_table(struct iwl_priv *priv)
@@ -386,6 +372,7 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 {
 	int i = IWL_STATION_COUNT;
 	int index = IWL_INVALID_STATION;
+	struct iwl_station_entry *station;
 	unsigned long flags_spin;
 
 	spin_lock_irqsave(&priv->sta_lock, flags_spin);
@@ -402,15 +389,14 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 					bssid))
 			goto done;
 	} else
-		for (i = IWL_STA_ID; i < (priv->num_stations + IWL_STA_ID);
-		     i++) {
+		for (i = IWL_STA_ID; i < priv->num_stations + IWL_STA_ID; i++) {
 			if (priv->stations[i].used &&
 			    !compare_ether_addr(priv->stations[i].sta.sta.addr,
 						bssid))
 				goto done;
 
-			if (!priv->stations[i].used
-			    && (index == IWL_INVALID_STATION))
+			if (!priv->stations[i].used &&
+			    index == IWL_INVALID_STATION)
 				index = i;
 		}
 
@@ -423,41 +409,41 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	}
 
 	IWL_DEBUG_ASSOC("Adding STA ID %d: " MAC_FMT "\n", i, MAC_ARG(bssid));
+	station = &priv->stations[i];
 
-	priv->stations[i].used = 1;
-	priv->stations[i].current_rate.s.rate = IWL_RATE_1M_PLCP;
-	memset(&priv->stations[i].sta, 0, sizeof(struct iwl_addsta_cmd));
-	memcpy(priv->stations[i].sta.sta.addr, bssid, ETH_ALEN);
-	priv->stations[i].sta.mode = 0;
-	priv->stations[i].sta.sta.sta_id = i;
-	priv->stations[i].sta.station_flags = 0;
+	station->used = 1;
+	station->current_rate.s.rate = IWL_RATE_1M_PLCP;
+	memset(&station->sta, 0, sizeof(struct iwl_addsta_cmd));
+	memcpy(station->sta.sta.addr, bssid, ETH_ALEN);
+	station->sta.mode = 0;
+	station->sta.sta.sta_id = i;
+	station->sta.station_flags = 0;
 
 	/* todoG do we need this
 	 * all TID's disabled
 	 *  priv->stations[i].sta.tid_disable_tx = 0xffff;
 	 */
 	if (priv->phymode == MODE_IEEE80211A)
-		priv->stations[i].sta.tx_rate.rate_n_flags = IWL_RATE_6M_PLCP;
+		station->sta.tx_rate.rate_n_flags = IWL_RATE_6M_PLCP;
 	else
-		priv->stations[i].sta.tx_rate.rate_n_flags = IWL_RATE_1M_PLCP |
-		    priv->hw_setting.cck_flag;
+		station->sta.tx_rate.rate_n_flags = IWL_RATE_1M_PLCP |
+						    priv->hw_setting.cck_flag;
 
 	/* Turn on both antennas for the station... */
-	priv->stations[i].sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_AB_MSK;
+	station->sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_AB_MSK;
 
 	/*
 	 * priv->stations[i].sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
 	 * priv->stations[i].sta.tx_rate.rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
 	 */
 
-	priv->stations[i].sta.station_flags |= STA_MODIFY_TX_RATE_MSK;
+	station->sta.station_flags |= STA_MODIFY_TX_RATE_MSK;
 
-	priv->stations[i].current_rate.rate_n_flags =
-	    priv->stations[i].sta.tx_rate.rate_n_flags;
+	station->current_rate.rate_n_flags = station->sta.tx_rate.rate_n_flags;
 
 	priv->num_stations++;
 	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
-	iwl_send_add_station(priv, &priv->stations[i].sta, flags);
+	iwl_send_add_station(priv, &station->sta, flags);
 	return i;
 
  done:
@@ -2457,7 +2443,7 @@ static int iwl_set_mode(struct iwl_priv *priv, int mode)
 	iwl_connection_init_rx_config(priv);
 	memcpy(priv->staging_rxon.node_addr, priv->mac_addr, ETH_ALEN);
 
-	iwl_delete_stations_table(priv, 1);
+	iwl_clear_stations_table(priv);
 
 	iwl_commit_rxon(priv);
 
@@ -7920,7 +7906,7 @@ static void iwl_pci_remove(struct pci_dev *pdev)
 	iwl_hw_txq_ctx_free(priv);
 
 	iwl_unset_hw_setting(priv);
-	iwl_delete_stations_table(priv, 0);
+	iwl_clear_stations_table(priv);
 
 	if (priv->mac80211_registered)
 		ieee80211_unregister_hw(priv->hw);
