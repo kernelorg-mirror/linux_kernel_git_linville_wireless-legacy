@@ -772,6 +772,11 @@ struct statistics {
 /* 0x028 - reserved */
 #define CSR_EEPROM_REG          (CSR_BASE+0x02c)
 #define CSR_EEPROM_GP           (CSR_BASE+0x030)
+#define   CSR_EEPROM_GP_VALID_MSK	0x00000007
+#define   CSR_EEPROM_GP_BAD_SIGNATURE	0x00000000
+#if IWL == 3945
+#define   CSR_EEPROM_GP_OWNER		0x00000180
+#endif
 #define CSR_UCODE_DRV_GP1       (CSR_BASE+0x054)
 #define CSR_UCODE_DRV_GP1_SET   (CSR_BASE+0x058)
 #define CSR_UCODE_DRV_GP1_CLR   (CSR_BASE+0x05c)

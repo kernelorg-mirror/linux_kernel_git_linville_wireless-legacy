@@ -1576,7 +1576,7 @@ static int iwl_send_beacon_cmd(struct iwl_priv *priv)
  *
  ******************************************************************************/
 
-static void eeprom_parse_mac(struct iwl_priv *priv, u8 * mac)
+static void get_eeprom_mac(struct iwl_priv *priv, u8 * mac)
 {
 	memcpy(mac, priv->eeprom.mac_address, 6);
 }
@@ -1604,12 +1604,12 @@ int iwl_eeprom_init(struct iwl_priv *priv)
 	 * checking the resulting size of the eeprom map. */
 	BUILD_BUG_ON(sizeof(priv->eeprom) != IWL_EEPROM_IMAGE_SIZE);
 
-	if ((gp & 0x00000007) == 0x00000000) {
+	if ((gp & CSR_EEPROM_GP_VALID_MSK) == CSR_EEPROM_GP_BAD_SIGNATURE) {
 		IWL_ERROR("EEPROM not found, EEPROM_GP=0x%08x", gp);
 		return -ENOENT;
 	}
 #if IWL == 3945
-	_iwl_clear_bit(priv, CSR_EEPROM_GP, 0x00000180);
+	_iwl_clear_bit(priv, CSR_EEPROM_GP, CSR_EEPROM_GP_OWNER);
 #endif
 
 	for (addr = 0, r = 0; addr < sz; addr += 2) {
@@ -4972,7 +4972,7 @@ static int iwl_up(struct iwl_priv *priv)
 		iwl_hw_nic_start(priv);
 
 		/* MAC Address location in EEPROM same for 3945/4965 */
-		eeprom_parse_mac(priv, priv->mac_addr);
+		get_eeprom_mac(priv, priv->mac_addr);
 		IWL_DEBUG_INFO("MAC address: " MAC_FMT "\n",
 			       MAC_ARG(priv->mac_addr));
 
