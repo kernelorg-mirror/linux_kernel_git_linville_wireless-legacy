@@ -27,8 +27,6 @@
 #ifndef RT2X00USB_H
 #define RT2X00USB_H
 
-#include <linux/usb.h>
-
 /*
  * This variable should be used with the
  * usb_driver structure initialization.
