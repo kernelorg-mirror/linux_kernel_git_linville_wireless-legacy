@@ -50,8 +50,7 @@
 
 /*
  * Debug definitions.
- * Debug output has to be enabled during compile time,
- * and should be switched on using the module parameter.
+ * Debug output has to be enabled during compile time.
  */
 #define DEBUG_PRINTK_MSG(__dev, __kernlvl, __lvl, __msg, __args...)	\
 	printk(__kernlvl "%s -> %s: %s - " __msg,			\
@@ -63,19 +62,10 @@
 		DRV_NAME, __FUNCTION__, __lvl, 	##__args)
 
 #ifdef CONFIG_RT2X00_DEBUG
-/*
- * Module parameter.
- */
-extern int rt2x00_debug_level;
-
-#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
-	do {								\
-		if (rt2x00_debug_level)					\
-			DEBUG_PRINTK_MSG(__dev,				\
-				__kernlvl, __lvl, __msg, ##__args);	\
-	} while (0)
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...) \
+	DEBUG_PRINTK_MSG(__dev, __kernlvl, __lvl, __msg, ##__args);
 #else /* CONFIG_RT2X00_DEBUG */
-#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...) \
 	do { } while (0)
 #endif /* CONFIG_RT2X00_DEBUG */
 

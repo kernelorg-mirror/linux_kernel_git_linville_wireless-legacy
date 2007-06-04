@@ -1768,12 +1768,6 @@ MODULE_SUPPORTED_DEVICE("Ralink RT2460 PCI & PCMCIA chipset based cards");
 MODULE_DEVICE_TABLE(pci, rt2400pci_device_table);
 MODULE_LICENSE("GPL");
 
-#ifdef CONFIG_RT2X00_DEBUG
-int rt2x00_debug_level = 0;
-module_param_named(debug, rt2x00_debug_level, bool, S_IWUSR | S_IRUGO);
-MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
-#endif /* CONFIG_RT2X00_DEBUG */
-
 static struct pci_driver rt2400pci_driver = {
 	.name		= DRV_NAME,
 	.id_table	= rt2400pci_device_table,
