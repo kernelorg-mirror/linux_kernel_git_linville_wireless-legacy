@@ -567,9 +567,8 @@ extern void iwl_rx_replenish(void *data);
 extern void iwl_tx_queue_free(struct iwl_priv *priv, struct iwl_tx_queue *txq);
 extern int iwl_send_cmd_pdu(struct iwl_priv *priv, u8 id, u16 len,
 			    const void *data);
-extern int iwl_send_cmd(struct iwl_priv *priv, struct iwl_host_cmd *cmd)
-    __attribute__ ((warn_unused_result));
-
+extern int __must_check iwl_send_cmd(struct iwl_priv *priv,
+				     struct iwl_host_cmd *cmd);
 extern int iwl_fill_beacon_frame(struct iwl_priv *priv,
 				 struct ieee80211_hdr *hdr, const u8 * dest,
 				 int left);

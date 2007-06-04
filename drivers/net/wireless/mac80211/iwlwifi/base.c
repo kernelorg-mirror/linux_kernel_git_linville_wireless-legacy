@@ -824,9 +824,7 @@ int iwl_send_cmd_pdu(struct iwl_priv *priv, u8 id, u16 len, const void *data)
 	return iwl_send_cmd(priv, &cmd);
 }
 
-static int iwl_send_cmd_u32(struct iwl_priv *priv, u8 id, u32 val)
-    __attribute__ ((warn_unused_result));
-static int iwl_send_cmd_u32(struct iwl_priv *priv, u8 id, u32 val)
+static int __must_check iwl_send_cmd_u32(struct iwl_priv *priv, u8 id, u32 val)
 {
 	struct iwl_host_cmd cmd = {
 		.id = id,
