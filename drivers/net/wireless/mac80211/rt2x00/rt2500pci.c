@@ -542,8 +542,8 @@ static void rt2500pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	int antenna_tx, int antenna_rx)
 {
 	u32 reg;
-	u8 reg_rx;
-	u8 reg_tx;
+	u8 r14;
+	u8 r2;
 
 	/*
 	 * Only continue when there is something to be done.
@@ -552,28 +552,22 @@ static void rt2500pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 		return;
 
 	rt2x00pci_register_read(rt2x00dev, BBPCSR1, &reg);
-	rt2500pci_bbp_read(rt2x00dev, 14, &reg_rx);
-	rt2500pci_bbp_read(rt2x00dev, 2, &reg_tx);
-
-	/*
-	 * Clear current config antenna bits.
-	 */
-	reg_rx &= ~0x03;
-	reg_tx &= ~0x03;
+	rt2500pci_bbp_read(rt2x00dev, 14, &r14);
+	rt2500pci_bbp_read(rt2x00dev, 2, &r2);
 
 	/*
 	 * Configure the TX antenna.
 	 */
-	if (antenna_tx == 0) {		/* Diversity. */
-		reg_tx |= 0x02;
+	if (antenna_tx == ANTENNA_DIVERSITY) {
+		rt2x00_set_field8(&r2, BBP_R2_TX_ANTENNA, 2);
 		rt2x00_set_field32(&reg, BBPCSR1_CCK, 2);
 		rt2x00_set_field32(&reg, BBPCSR1_OFDM, 2);
-	} else if (antenna_tx == 1) {	/* TX: Antenna A */
-		reg_tx |= 0x00;
+	} else if (antenna_tx == ANTENNA_A) {
+		rt2x00_set_field8(&r2, BBP_R2_TX_ANTENNA, 0);
 		rt2x00_set_field32(&reg, BBPCSR1_CCK, 0);
 		rt2x00_set_field32(&reg, BBPCSR1_OFDM, 0);
-	} else if (antenna_tx == 2) {	/* TX: Antenna B */
-		reg_tx |= 0x02;
+	} else if (antenna_tx == ANTENNA_B) {
+		rt2x00_set_field8(&r2, BBP_R2_TX_ANTENNA, 2);
 		rt2x00_set_field32(&reg, BBPCSR1_CCK, 2);
 		rt2x00_set_field32(&reg, BBPCSR1_OFDM, 2);
 	}
@@ -581,19 +575,19 @@ static void rt2500pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Configure the RX antenna.
 	 */
-	if (antenna_rx == 0)		/* Diversity. */
-		reg_rx |= 0x02;
-	else if (antenna_rx == 1)	/* RX: Antenna A */
-		reg_rx |= 0x00;
-	else if (antenna_rx == 2)	/* RX: Antenna B */
-		reg_rx |= 0x02;
+	if (antenna_rx == ANTENNA_DIVERSITY)
+		rt2x00_set_field8(&r14, BBP_R14_RX_ANTENNA, 2);
+	else if (antenna_rx == ANTENNA_A)
+		rt2x00_set_field8(&r14, BBP_R14_RX_ANTENNA, 0);
+	else if (antenna_rx == ANTENNA_B)
+		rt2x00_set_field8(&r14, BBP_R14_RX_ANTENNA, 2);
 
 	/*
 	 * RT2525E and RT5222 need to flip TX I/Q
 	 */
 	if (rt2x00_rf(&rt2x00dev->chip, RF2525E) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		reg_tx |= 0x04;
+		rt2x00_set_field8(&r2, BBP_R2_TX_IQ_FLIP, 1);
 		rt2x00_set_field32(&reg, BBPCSR1_CCK_FLIP, 1);
 		rt2x00_set_field32(&reg, BBPCSR1_OFDM_FLIP, 1);
 
@@ -601,15 +595,15 @@ static void rt2500pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 		 * RT2525E does not need RX I/Q Flip.
 		 */
 		if (rt2x00_rf(&rt2x00dev->chip, RF2525E))
-			reg_rx &= ~0x04;
+			rt2x00_set_field8(&r14, BBP_R14_RX_IQ_FLIP, 0);
 	} else {
 		rt2x00_set_field32(&reg, BBPCSR1_CCK_FLIP, 0);
 		rt2x00_set_field32(&reg, BBPCSR1_OFDM_FLIP, 0);
 	}
 
 	rt2x00pci_register_write(rt2x00dev, BBPCSR1, reg);
-	rt2500pci_bbp_write(rt2x00dev, 14, reg_rx);
-	rt2500pci_bbp_write(rt2x00dev, 2, reg_tx);
+	rt2500pci_bbp_write(rt2x00dev, 14, r14);
+	rt2500pci_bbp_write(rt2x00dev, 2, r2);
 
 	/*
 	 * Update active info for RX.

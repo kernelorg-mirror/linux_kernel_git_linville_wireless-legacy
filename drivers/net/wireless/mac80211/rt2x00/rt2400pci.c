@@ -485,8 +485,8 @@ static void rt2400pci_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 static void rt2400pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	int antenna_tx, int antenna_rx)
 {
-	u8 reg_rx;
-	u8 reg_tx;
+	u8 r1;
+	u8 r4;
 
 	/*
 	 * Only continue when there is something to be done.
@@ -494,37 +494,31 @@ static void rt2400pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	if (rt2x00dev->rx_status.antenna == antenna_rx)
 		return;
 
-	rt2400pci_bbp_read(rt2x00dev, 4, &reg_rx);
-	rt2400pci_bbp_read(rt2x00dev, 1, &reg_tx);
-
-	/*
-	 * Clear current config antenna bits.
-	 */
-	reg_rx &= ~0x06;
-	reg_tx &= ~0x03;
+	rt2400pci_bbp_read(rt2x00dev, 4, &r4);
+	rt2400pci_bbp_read(rt2x00dev, 1, &r1);
 
 	/*
 	 * Configure the TX antenna.
 	 */
-	if (antenna_tx == 0)		/* Diversity. */
-		reg_tx |= 0x01;
-	else if (antenna_tx == 1)	/* TX: Antenna A */
-		reg_tx |= 0x00;
-	else if (antenna_tx == 2)	/* TX: Antenna B */
-		reg_tx |= 0x02;
+	if (antenna_tx == ANTENNA_DIVERSITY)
+		rt2x00_set_field8(&r1, BBP_R1_TX_ANTENNA, 1);
+	else if (antenna_tx == ANTENNA_A)
+		rt2x00_set_field8(&r1, BBP_R1_TX_ANTENNA, 0);
+	else if (antenna_tx == ANTENNA_B)
+		rt2x00_set_field8(&r1, BBP_R1_TX_ANTENNA, 2);
 
 	/*
 	 * Configure the RX antenna.
 	 */
-	if (antenna_rx == 0)		/* Diversity. */
-		reg_rx |= 0x02;
-	else if (antenna_rx == 1)	/* RX: Antenna A */
-		reg_rx |= 0x00;
-	else if (antenna_rx == 2)	/* RX: Antenna B */
-		reg_rx |= 0x04;
+	if (antenna_rx == ANTENNA_DIVERSITY)
+		rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
+	else if (antenna_rx == ANTENNA_A)
+		rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 0);
+	else if (antenna_rx == ANTENNA_B)
+		rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 2);
 
-	rt2400pci_bbp_write(rt2x00dev, 4, reg_rx);
-	rt2400pci_bbp_write(rt2x00dev, 1, reg_tx);
+	rt2400pci_bbp_write(rt2x00dev, 4, r4);
+	rt2400pci_bbp_write(rt2x00dev, 1, r1);
 
 	/*
 	 * Update active info for RX.
@@ -1167,10 +1161,10 @@ static void rt2400pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	unsigned int length, struct ieee80211_tx_control *control)
 {
 	u32 word;
-	u32 signal;
-	u32 service;
-	u32 length_high;
-	u32 length_low;
+	u32 signal = 0;
+	u32 service = 0;
+	u32 length_high = 0;
+	u32 length_low = 0;
 
 	/*
 	 * The PLCP values should be treated as if they

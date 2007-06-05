@@ -690,10 +690,9 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 	int antenna_tx, int antenna_rx)
 {
 	u32 reg;
-	u8 reg_r3;
-	u8 reg_r4;
-	u8 reg_r77;
-	u8 frame_type;
+	u8 r3;
+	u8 r4;
+	u8 r77;
 
 	/*
 	 * Only continue when there is something to be done.
@@ -751,64 +750,68 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00pci_register_write(rt2x00dev, PHY_CSR0, reg);
 
-	rt61pci_bbp_read(rt2x00dev, 3, &reg_r3);
-	rt61pci_bbp_read(rt2x00dev, 4, &reg_r4);
-	rt61pci_bbp_read(rt2x00dev, 77, &reg_r77);
+	rt61pci_bbp_read(rt2x00dev, 3, &r3);
+	rt61pci_bbp_read(rt2x00dev, 4, &r4);
+	rt61pci_bbp_read(rt2x00dev, 77, &r77);
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF2527))
-		reg_r3 &= ~0x01;
-	reg_r4 &= ~0x23;
-	frame_type = ~(test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags) << 5);
+		rt2x00_set_field8(&r3, BBP_R3_SMART_MODE, 0);
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
-		if (antenna_rx == 0) {		/* Diversity. */
-			reg_r4 |= 0x02;
+		if (antenna_rx == ANTENNA_DIVERSITY) {
+			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 2);
 			if (rt2x00dev->curr_hwmode != HWMODE_A)
-				reg_r4 |= 0x20;
-		} else if (antenna_rx == 1) {	/* RX: Antenna A */
-			reg_r4 |= 0x01;
+				rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
+		} else if (antenna_rx == ANTENNA_A) {
+			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
 			if (rt2x00dev->curr_hwmode == HWMODE_A)
-				reg_r77 &= ~0x03;
+				rt2x00_set_field8(&r77, BBP_R77_PAIR, 0);
 			else
-				reg_r77 |= 0x03;
-			rt61pci_bbp_write(rt2x00dev, 77, reg_r77);
-		} else if (antenna_rx == 2) {	/* RX: Antenna B */
-			reg_r4 |= 0x01;
+				rt2x00_set_field8(&r77, BBP_R77_PAIR, 3);
+			rt61pci_bbp_write(rt2x00dev, 77, r77);
+		} else if (antenna_rx == ANTENNA_B) {
+			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
 			if (rt2x00dev->curr_hwmode == HWMODE_A)
-				reg_r77 |= 0x03;
+				rt2x00_set_field8(&r77, BBP_R77_PAIR, 3);
 			else
-				reg_r77 &= ~0x03;
-			rt61pci_bbp_write(rt2x00dev, 77, reg_r77);
+				rt2x00_set_field8(&r77, BBP_R77_PAIR, 0);
+			rt61pci_bbp_write(rt2x00dev, 77, r77);
 		}
 	} else if (rt2x00_rf(&rt2x00dev->chip, RF2527) ||
 		   (rt2x00_rf(&rt2x00dev->chip, RF2529) &&
 		    test_bit(CONFIG_DOUBLE_ANTENNA, &rt2x00dev->flags))) {
-		if (antenna_rx == 0) {		/* Diversity. */
-			reg_r4 |= 0x22;
-			reg_r4 &= frame_type;
-		} else if (antenna_rx == 1) {	/* RX: Antenna A */
-			reg_r4 |= 0x21;
-			reg_r4 &= frame_type;
-			reg_r77 |= 0x03;
-			rt61pci_bbp_write(rt2x00dev, 77, reg_r77);
-		} else if (antenna_rx == 2) {	/* RX: Antenna B */
-			reg_r4 |= 0x21;
-			reg_r4 &= frame_type;
-			reg_r77 &= ~0x03;
-			rt61pci_bbp_write(rt2x00dev, 77, reg_r77);
+		if (antenna_rx == ANTENNA_DIVERSITY) {
+			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 2);
+			rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
+			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
+				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+		} else if (antenna_rx == ANTENNA_A) {
+			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
+			rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
+			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
+				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+			rt2x00_set_field8(&r77, BBP_R77_PAIR, 3);
+			rt61pci_bbp_write(rt2x00dev, 77, r77);
+		} else if (antenna_rx == ANTENNA_B) {
+			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
+			rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
+			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
+				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+			rt2x00_set_field8(&r77, BBP_R77_PAIR, 0);
+			rt61pci_bbp_write(rt2x00dev, 77, r77);
 		}
 	}
 
 	/*
-	 * TODO: RF2529 with another antenna value than 2 are ignored.
+	 * TODO: RF2529 with another antenna value then 2 are ignored.
 	 * The legacy driver is unclear whether in those cases there is
 	 * a possibility to switch antenna.
 	 */
 
-	rt61pci_bbp_write(rt2x00dev, 3, reg_r3);
-	rt61pci_bbp_write(rt2x00dev, 4, reg_r4);
+	rt61pci_bbp_write(rt2x00dev, 3, r3);
+	rt61pci_bbp_write(rt2x00dev, 4, r4);
 
 	/*
 	 * Update active info for RX.

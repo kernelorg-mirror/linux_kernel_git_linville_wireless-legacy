@@ -159,6 +159,15 @@ enum TX_STATUS {
 };
 
 /*
+ * Antenna values
+ */
+enum antenna {
+	ANTENNA_DIVERSITY = 0,
+	ANTENNA_A = 1,
+	ANTENNA_B = 2,
+};
+
+/*
  * Led mode values.
  */
 enum led_mode {
@@ -303,7 +312,7 @@ static inline u16 rt2x00_get_field16(const u16 reg,
 }
 
 static inline void rt2x00_set_field8(u8 *reg,
-	const struct rt2x00_field16 field, const u8 value)
+	const struct rt2x00_field8 field, const u8 value)
 {
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;

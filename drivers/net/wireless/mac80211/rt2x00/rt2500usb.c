@@ -512,10 +512,10 @@ static void rt2500usb_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 static void rt2500usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 	int antenna_tx, int antenna_rx)
 {
-	u8 reg_rx;
-	u8 reg_tx;
-	u16 csr5_reg;
-	u16 csr6_reg;
+	u8 r2;
+	u8 r14;
+	u16 csr5;
+	u16 csr6;
 
 	/*
 	 * Only continue when there is something to be done.
@@ -523,67 +523,61 @@ static void rt2500usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 	if (rt2x00dev->rx_status.antenna == antenna_rx)
 		return;
 
-	rt2500usb_bbp_read(rt2x00dev, 2, &reg_tx);
-	rt2500usb_bbp_read(rt2x00dev, 14, &reg_rx);
-	rt2500usb_register_read(rt2x00dev, PHY_CSR5, &csr5_reg);
-	rt2500usb_register_read(rt2x00dev, PHY_CSR6, &csr6_reg);
-
-	/*
-	 * Clear current config antenna bits.
-	 */
-	reg_tx &= ~0x03;
-	reg_rx &= ~0x03;
+	rt2500usb_bbp_read(rt2x00dev, 2, &r2);
+	rt2500usb_bbp_read(rt2x00dev, 14, &r14);
+	rt2500usb_register_read(rt2x00dev, PHY_CSR5, &csr5);
+	rt2500usb_register_read(rt2x00dev, PHY_CSR6, &csr6);
 
 	/*
 	 * Configure the TX antenna.
 	 */
-	if (antenna_tx == 0) {		/* Diversity. */
-		reg_tx |= 0x01;
-		rt2x00_set_field16(&csr5_reg, PHY_CSR5_CCK, 1);
-		rt2x00_set_field16(&csr6_reg, PHY_CSR6_OFDM, 1);
-	} else if (antenna_tx == 1) {	/* TX: Antenna A */
-		reg_tx |= 0x00;
-		rt2x00_set_field16(&csr5_reg, PHY_CSR5_CCK, 0);
-		rt2x00_set_field16(&csr6_reg, PHY_CSR6_OFDM, 0);
-	} else if (antenna_tx == 2) {	/* TX: Antenna B */
-		reg_tx |= 0x02;
-		rt2x00_set_field16(&csr5_reg, PHY_CSR5_CCK, 2);
-		rt2x00_set_field16(&csr6_reg, PHY_CSR6_OFDM, 2);
+	if (antenna_tx == ANTENNA_DIVERSITY) {
+		rt2x00_set_field8(&r2, BBP_R2_TX_ANTENNA, 1);
+		rt2x00_set_field16(&csr5, PHY_CSR5_CCK, 1);
+		rt2x00_set_field16(&csr6, PHY_CSR6_OFDM, 1);
+	} else if (antenna_tx == ANTENNA_A) {
+		rt2x00_set_field8(&r2, BBP_R2_TX_ANTENNA, 0);
+		rt2x00_set_field16(&csr5, PHY_CSR5_CCK, 0);
+		rt2x00_set_field16(&csr6, PHY_CSR6_OFDM, 0);
+	} else if (antenna_tx == ANTENNA_B) {
+		rt2x00_set_field8(&r2, BBP_R2_TX_ANTENNA, 2);
+		rt2x00_set_field16(&csr5, PHY_CSR5_CCK, 2);
+		rt2x00_set_field16(&csr6, PHY_CSR6_OFDM, 2);
 	}
 
 	/*
 	 * Configure the RX antenna.
 	 */
-	if (antenna_rx == 0)		/* Diversity. */
-		reg_rx |= 0x01;
-	else if (antenna_rx == 1)	/* RX: Antenna A */
-		reg_rx |= 0x00;
-	else if (antenna_rx == 2)	/* RX: Antenna B */
-		reg_rx |= 0x02;
+	if (antenna_rx == ANTENNA_DIVERSITY)
+		rt2x00_set_field8(&r14, BBP_R14_RX_ANTENNA, 1);
+	else if (antenna_rx == ANTENNA_A)
+		rt2x00_set_field8(&r14, BBP_R14_RX_ANTENNA, 0);
+	else if (antenna_rx == ANTENNA_B)
+		rt2x00_set_field8(&r14, BBP_R14_RX_ANTENNA, 2);
 
 	/*
 	 * RT2525E and RT5222 need to flip TX I/Q
 	 */
 	if (rt2x00_rf(&rt2x00dev->chip, RF2525E) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		reg_tx |= 0x04;
-		rt2x00_set_field16(&csr5_reg, PHY_CSR5_CCK_FLIP, 1);
-		rt2x00_set_field16(&csr6_reg, PHY_CSR6_OFDM_FLIP, 1);
+		rt2x00_set_field8(&r2, BBP_R2_TX_IQ_FLIP, 1);
+		rt2x00_set_field16(&csr5, PHY_CSR5_CCK_FLIP, 1);
+		rt2x00_set_field16(&csr6, PHY_CSR6_OFDM_FLIP, 1);
 
 		/*
 		 * RT2525E does not need RX I/Q Flip.
 		 */
 		if (rt2x00_rf(&rt2x00dev->chip, RF2525E))
-			reg_rx &= ~0x04;
+			rt2x00_set_field8(&r14, BBP_R14_RX_IQ_FLIP, 0);
 	} else {
-		rt2x00_set_field16(&csr5_reg, PHY_CSR5_CCK_FLIP, 0);
-		rt2x00_set_field16(&csr6_reg, PHY_CSR6_OFDM_FLIP, 0);
+		rt2x00_set_field16(&csr5, PHY_CSR5_CCK_FLIP, 0);
+		rt2x00_set_field16(&csr6, PHY_CSR6_OFDM_FLIP, 0);
 	}
 
-	rt2500usb_bbp_write(rt2x00dev, 2, reg_tx);
-	rt2500usb_bbp_write(rt2x00dev, 14, reg_rx);
-	rt2500usb_register_write(rt2x00dev, PHY_CSR5, csr5_reg);
-	rt2500usb_register_write(rt2x00dev, PHY_CSR6, csr6_reg);
+	rt2500usb_bbp_write(rt2x00dev, 2, r2);
+	rt2500usb_bbp_write(rt2x00dev, 14, r14);
+	rt2500usb_register_write(rt2x00dev, PHY_CSR5, csr5);
+	rt2500usb_register_write(rt2x00dev, PHY_CSR6, csr6);
 
 	/*
 	 * Update active info for RX.
