@@ -2269,16 +2269,10 @@ static int iwl4965_load_bsm(struct iwl_priv *priv)
 	if (len > IWL_MAX_BSM_SIZE)
 		return -EINVAL;
 
-	/* tell bootstrap uCode where to find the uCode in host DRAM ... */
-#if IWL == 3945
-	/* bits 31:0 for 3945 */
-	pinst = priv->ucode_code.p_addr;
-	pdata = priv->ucode_data.p_addr;
-#else
-	/* bits 35:4 for 4965 */
+	/* tell bootstrap uCode where to find the uCode in host DRAM ...
+	 * bits 35:4 for 4965 */
 	pinst = priv->ucode_code.p_addr >> 4;
 	pdata = priv->ucode_data.p_addr >> 4;
-#endif
 	inst_len = priv->ucode_code.len;
 	data_len = priv->ucode_data.len;
 
@@ -2537,15 +2531,9 @@ static int iwl4965_set_ucode_ptrs(struct iwl_priv *priv)
 	int rc = 0;
 	unsigned long flags;
 
-#if IWL == 3945
-	/* bits 31:0 for 3945 */
-	pinst = priv->ucode_code.p_addr;
-	pdata = priv->ucode_data_backup.p_addr;
-#else
 	/* bits 35:4 for 4965 */
 	pinst = priv->ucode_code.p_addr >> 4;
 	pdata = priv->ucode_data_backup.p_addr >> 4;
-#endif
 
 	spin_lock_irqsave(&priv->lock, flags);
 	rc = iwl_grab_restricted_access(priv);
