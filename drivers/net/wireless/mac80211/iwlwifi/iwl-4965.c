@@ -1933,17 +1933,15 @@ int iwl_hw_get_beacon_cmd(struct iwl_priv *priv,
 	tx_beacon_cmd->tx.stop_time.life_time = 0xFFFFFFFF;
 
 	frame_size = iwl_fill_beacon_frame(priv,
-					   tx_beacon_cmd->frame,
-					   BROADCAST_ADDR,
-					   sizeof(frame->u) -
-					   sizeof(*tx_beacon_cmd));
+				tx_beacon_cmd->frame,
+				BROADCAST_ADDR,
+				sizeof(frame->u) - sizeof(*tx_beacon_cmd));
 
 	tx_beacon_cmd->tx.len = frame_size;
 
 	tx_beacon_cmd->tx.rate.rate_n_flags = rate;
 	tx_beacon_cmd->tx.tx_flags = (TX_CMD_FLG_SEQ_CTL_MSK |
-				      TX_CMD_FLG_TSF_MSK |
-				      TX_CMD_FLG_STA_RATE_MSK);
+				TX_CMD_FLG_TSF_MSK | TX_CMD_FLG_STA_RATE_MSK);
 	return (sizeof(*tx_beacon_cmd) + frame_size);
 }
 

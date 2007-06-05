@@ -1473,14 +1473,11 @@ static void iwl_clear_free_frames(struct iwl_priv *priv)
 	}
 
 	if (priv->frames_count) {
-		IWL_WARNING
-		    ("%d frames still in use.  Did we lose one?\n",
-		     priv->frames_count);
+		IWL_WARNING("%d frames still in use.  Did we lose one?\n",
+			    priv->frames_count);
 		priv->frames_count = 0;
 	}
 }
-
-#define FREE_FRAME_THRESHOLD 5
 
 static struct iwl_frame *iwl_get_free_frame(struct iwl_priv *priv)
 {
@@ -1494,13 +1491,6 @@ static struct iwl_frame *iwl_get_free_frame(struct iwl_priv *priv)
 		}
 
 		priv->frames_count++;
-
-		if (priv->frames_count >= FREE_FRAME_THRESHOLD) {
-			IWL_WARNING("%d frames allocated.  "
-				    "Are we losing them?\n",
-				    priv->frames_count);
-		}
-
 		return frame;
 	}
 
@@ -1541,21 +1531,18 @@ static int iwl_send_beacon_cmd(struct iwl_priv *priv)
 	frame = iwl_get_free_frame(priv);
 
 	if (!frame) {
-		IWL_ERROR
-		    ("Coult not obtain free frame buffer for beacon "
-		     "command.\n");
+		IWL_ERROR("Coult not obtain free frame buffer for beacon "
+			  "command.\n");
 		return -ENOMEM;
 	}
 
 	if (!(priv->staging_rxon.flags & RXON_FLG_BAND_24G_MSK)) {
-		rate =
-		    iwl_rate_get_lowest_plcp(priv->active_rate_basic & 0xFF0);
-
+		rate = iwl_rate_get_lowest_plcp(priv->active_rate_basic &
+						0xFF0);
 		if (rate <= 0)
 			rate = IWL_RATE_6M_PLCP;
 	} else {
 		rate = iwl_rate_get_lowest_plcp(priv->active_rate_basic & 0xF);
-
 		if (rate <= 0)
 			rate = IWL_RATE_1M_PLCP;
 	}

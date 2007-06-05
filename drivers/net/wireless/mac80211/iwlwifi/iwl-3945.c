@@ -2392,10 +2392,9 @@ int iwl_hw_get_beacon_cmd(struct iwl_priv *priv,
 	tx_beacon_cmd->tx.stop_time.life_time = 0xFFFFFFFF;
 
 	frame_size = iwl_fill_beacon_frame(priv,
-					   tx_beacon_cmd->frame,
-					   BROADCAST_ADDR,
-					   sizeof(frame->u) -
-					   sizeof(*tx_beacon_cmd));
+				tx_beacon_cmd->frame,
+				BROADCAST_ADDR,
+				sizeof(frame->u) - sizeof(*tx_beacon_cmd));
 
 	tx_beacon_cmd->tx.len = frame_size;
 
