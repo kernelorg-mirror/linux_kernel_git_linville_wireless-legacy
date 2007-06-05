@@ -5346,16 +5346,16 @@ static int iwl_init_geos(struct iwl_priv *priv)
  * @data: data appears in same order as "size" elements
  */
 struct iwl_ucode {
-	__le32 ver;
-	__le32 inst_size;
-	__le32 data_size;
+	u32 ver;
+	u32 inst_size;
+	u32 data_size;
 #if IWL == 4965
-	__le32 init_size;
-	__le32 init_data_size;
+	u32 init_size;
+	u32 init_data_size;
 #endif
-	__le32 boot_size;
+	u32 boot_size;
 #if IWL == 3945
-	__le32 boot_data_size;
+	u32 boot_data_size;
 #endif
 	u8 data[0];
 };
@@ -5510,6 +5510,18 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 
 	/* data from ucode file:  header followed by uCode images */
 	ucode = (void *)ucode_raw->data;
+
+	ucode->ver = le32_to_cpu(ucode->ver);
+	ucode->inst_size = le32_to_cpu(ucode->inst_size);
+	ucode->data_size = le32_to_cpu(ucode->data_size);
+#if IWL == 4965
+	ucode->init_size = le32_to_cpu(ucode->init_size);
+	ucode->init_data_size = le32_to_cpu(ucode->init_data_size);
+#endif
+	ucode->boot_size = le32_to_cpu(ucode->boot_size);
+#if IWL == 3945
+	ucode->boot_data_size = le32_to_cpu(ucode->boot_data_size);
+#endif
 
 	IWL_DEBUG_INFO("f/w package hdr ucode version = 0x%x\n", ucode->ver);
 	IWL_DEBUG_INFO("f/w package hdr runtime inst size = %u\n",
