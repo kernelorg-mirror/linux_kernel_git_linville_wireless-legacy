@@ -34,16 +34,16 @@
 ({                                    \
 	u32 __tmp = le32_to_cpu(src); \
 	__tmp >>= pos;                \
-	__tmp &= (1UL << len) - 1;    \
+	__tmp &= (1ULL << len) - 1;    \
 	__tmp;                        \
 })
 
 #define iwl_set_bits(dst, pos, len, val)                 \
 ({                                                       \
 	u32 __tmp = le32_to_cpu(*dst);                   \
-        __tmp &= ~((1UL << (pos+len)) - (1 << pos));     \
-	__tmp |= (val & ((1UL << len) - 1)) << pos;      \
-        *dst = cpu_to_le32(__tmp);                       \
+	__tmp &= ~((1ULL << (pos+len)) - (1 << pos));    \
+	__tmp |= (val & ((1ULL << len) - 1)) << pos;     \
+	*dst = cpu_to_le32(__tmp);                       \
 })
 
 #define _IWL_SET_BITS(s, d, o, l, v) \
