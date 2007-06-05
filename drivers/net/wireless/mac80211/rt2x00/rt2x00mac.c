@@ -287,7 +287,8 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	rt2x00dev->ops->lib->config_antenna(rt2x00dev,
 		conf->antenna_sel_tx, conf->antenna_sel_rx);
 	rt2x00dev->ops->lib->config_duration(rt2x00dev,
-		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME));
+		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME),
+		conf->beacon_int);
 
 	/*
 	 * Reenable RX only if the radio should be on.

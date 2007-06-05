@@ -354,11 +354,6 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Enable synchronisation.
 	 */
-	rt2x00pci_register_read(rt2x00dev, CSR12, &reg);
-	rt2x00_set_field32(&reg, CSR12_BEACON_INTERVAL, 100 * 16);
-	rt2x00_set_field32(&reg, CSR12_CFPMAX_DURATION, 100 * 16);
-	rt2x00pci_register_write(rt2x00dev, CSR12, reg);
-
 	rt2x00pci_register_read(rt2x00dev, CSR14, &reg);
 	if (is_interface_present(&rt2x00dev->interface)) {
 		rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
@@ -612,7 +607,7 @@ static void rt2500pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt2500pci_config_duration(struct rt2x00_dev *rt2x00dev,
-	int short_slot_time)
+	int short_slot_time, int beacon_int)
 {
 	u32 reg;
 
@@ -637,6 +632,11 @@ static void rt2500pci_config_duration(struct rt2x00_dev *rt2x00dev,
 	rt2x00_set_field32(&reg, TXCSR1_TSF_OFFSET, IEEE80211_HEADER);
 	rt2x00_set_field32(&reg, TXCSR1_AUTORESPONDER, 1);
 	rt2x00pci_register_write(rt2x00dev, TXCSR1, reg);
+
+	rt2x00pci_register_read(rt2x00dev, CSR12, &reg);
+	rt2x00_set_field32(&reg, CSR12_BEACON_INTERVAL, beacon_int * 16);
+	rt2x00_set_field32(&reg, CSR12_CFP_MAX_DURATION, beacon_int * 16);
+	rt2x00pci_register_write(rt2x00dev, CSR12, reg);
 }
 
 static void rt2500pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)

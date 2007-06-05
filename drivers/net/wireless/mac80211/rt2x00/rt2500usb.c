@@ -351,7 +351,6 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	rt2500usb_register_read(rt2x00dev, TXRX_CSR18, &reg);
 	rt2x00_set_field16(&reg, TXRX_CSR18_OFFSET, 0);
-	rt2x00_set_field16(&reg, TXRX_CSR18_INTERVAL, 100 << 2);
 	rt2500usb_register_write(rt2x00dev, TXRX_CSR18, reg);
 
 	rt2500usb_register_read(rt2x00dev, TXRX_CSR19, &reg);
@@ -586,11 +585,16 @@ static void rt2500usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt2500usb_config_duration(struct rt2x00_dev *rt2x00dev,
-	int short_slot_time)
+	int short_slot_time, int beacon_int)
 {
-	short_slot_time = short_slot_time ? SHORT_SLOT_TIME : SLOT_TIME;
+	u16 reg;
 
-	rt2500usb_register_write(rt2x00dev, MAC_CSR10, short_slot_time);
+	rt2500usb_register_write(rt2x00dev, MAC_CSR10,
+		short_slot_time ? SHORT_SLOT_TIME : SLOT_TIME);
+
+	rt2500usb_register_read(rt2x00dev, TXRX_CSR18, &reg);
+	rt2x00_set_field16(&reg, TXRX_CSR18_INTERVAL, beacon_int * 4);
+	rt2500usb_register_write(rt2x00dev, TXRX_CSR18, reg);
 }
 
 static void rt2500usb_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)

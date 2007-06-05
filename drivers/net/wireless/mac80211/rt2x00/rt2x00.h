@@ -701,7 +701,7 @@ struct rt2x00lib_ops {
 	void (*config_antenna)(struct rt2x00_dev *rt2x00dev,
 		int antenna_tx, int antenna_rx);
 	void (*config_duration)(struct rt2x00_dev *rt2x00dev,
-		int short_slot_time);
+		int short_slot_time, int beacon_int);
 };
 
 /*

@@ -249,11 +249,11 @@
  * CSR12: Synchronization configuration register 0.
  * All units in 1/16 TU.
  * BEACON_INTERVAL: Beacon interval, default is 100 TU.
- * CFPMAX_DURATION: Cfp maximum duration, default is 100 TU.
+ * CFP_MAX_DURATION: Cfp maximum duration, default is 100 TU.
  */
 #define CSR12				0x0030
 #define CSR12_BEACON_INTERVAL		FIELD32(0x0000ffff)
-#define CSR12_CFPMAX_DURATION		FIELD32(0xffff0000)
+#define CSR12_CFP_MAX_DURATION		FIELD32(0xffff0000)
 
 /*
  * CSR13: Synchronization configuration register 1.
