@@ -424,16 +424,16 @@
  * BBP_READ_CONTROL: 0: write, 1: read.
  */
 #define PHY_CSR7			0x04ce
-#define PHY_CSR7_BBP_DATA		FIELD16(0x00ff)
-#define PHY_CSR7_BBP_REG_ID		FIELD16(0x7f00)
-#define PHY_CSR7_BBP_READ_CONTROL	FIELD16(0x8000)
+#define PHY_CSR7_DATA			FIELD16(0x00ff)
+#define PHY_CSR7_REG_ID			FIELD16(0x7f00)
+#define PHY_CSR7_READ_CONTROL		FIELD16(0x8000)
 
 /*
  * PHY_CSR8: BBP access register 1.
  * BBP_BUSY: ASIC is busy execute BBP programming.
  */
 #define PHY_CSR8			0x04d0
-#define PHY_CSR8_BBP_BUSY		FIELD16(0x0001)
+#define PHY_CSR8_BUSY			FIELD16(0x0001)
 
 /*
  * PHY_CSR9: RF access register.

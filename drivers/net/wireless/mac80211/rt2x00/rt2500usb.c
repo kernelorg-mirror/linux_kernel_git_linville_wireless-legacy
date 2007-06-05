@@ -102,12 +102,12 @@ static u16 rt2500usb_bbp_check(const struct rt2x00_dev *rt2x00dev)
 
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt2500usb_register_read(rt2x00dev, PHY_CSR8, &reg);
-		if (!rt2x00_get_field16(reg, PHY_CSR8_BBP_BUSY))
-			return reg;
+		if (!rt2x00_get_field16(reg, PHY_CSR8_BUSY))
+			break;
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	return 0xffff;
+	return reg;
 }
 
 static void rt2500usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
@@ -118,7 +118,7 @@ static void rt2500usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2500usb_bbp_check(rt2x00dev) == 0xffff) {
+	if (rt2x00_get_field16(rt2500usb_bbp_check(rt2x00dev), PHY_CSR8_BUSY)) {
 		ERROR(rt2x00dev, "PHY_CSR8 register busy. Write failed.\n");
 		return;
 	}
@@ -127,9 +127,9 @@ static void rt2500usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	 * Write the data into the BBP.
 	 */
 	reg = 0;
-	rt2x00_set_field16(&reg, PHY_CSR7_BBP_DATA, value);
-	rt2x00_set_field16(&reg, PHY_CSR7_BBP_REG_ID, reg_id);
-	rt2x00_set_field16(&reg, PHY_CSR7_BBP_READ_CONTROL, 0);
+	rt2x00_set_field16(&reg, PHY_CSR7_DATA, value);
+	rt2x00_set_field16(&reg, PHY_CSR7_REG_ID, reg_id);
+	rt2x00_set_field16(&reg, PHY_CSR7_READ_CONTROL, 0);
 
 	rt2500usb_register_write(rt2x00dev, PHY_CSR7, reg);
 }
@@ -142,7 +142,7 @@ static void rt2500usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2500usb_bbp_check(rt2x00dev) == 0xffff) {
+	if (rt2x00_get_field16(rt2500usb_bbp_check(rt2x00dev), PHY_CSR8_BUSY)) {
 		ERROR(rt2x00dev, "PHY_CSR8 register busy. Read failed.\n");
 		return;
 	}
@@ -151,22 +151,22 @@ static void rt2500usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 * Write the request into the BBP.
 	 */
 	reg =0;
-	rt2x00_set_field16(&reg, PHY_CSR7_BBP_REG_ID, reg_id);
-	rt2x00_set_field16(&reg, PHY_CSR7_BBP_READ_CONTROL, 1);
+	rt2x00_set_field16(&reg, PHY_CSR7_REG_ID, reg_id);
+	rt2x00_set_field16(&reg, PHY_CSR7_READ_CONTROL, 1);
 
 	rt2500usb_register_write(rt2x00dev, PHY_CSR7, reg);
 
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2500usb_bbp_check(rt2x00dev) == 0xffff) {
+	if (rt2x00_get_field16(rt2500usb_bbp_check(rt2x00dev), PHY_CSR8_BUSY)) {
 		ERROR(rt2x00dev, "PHY_CSR8 register busy. Read failed.\n");
 		*value = 0xff;
 		return;
 	}
 
 	rt2500usb_register_read(rt2x00dev, PHY_CSR7, &reg);
-	*value = rt2x00_get_field16(reg, PHY_CSR7_BBP_DATA);
+	*value = rt2x00_get_field16(reg, PHY_CSR7_DATA);
 }
 
 static void rt2500usb_rf_write(const struct rt2x00_dev *rt2x00dev,
@@ -187,12 +187,11 @@ static void rt2500usb_rf_write(const struct rt2x00_dev *rt2x00dev,
 
 rf_write:
 	reg = 0;
-	rt2x00_set_field16(&reg, PHY_CSR9_RF_VALUE, value & 0x0000ffff);
+	rt2x00_set_field16(&reg, PHY_CSR9_RF_VALUE, value);
 	rt2500usb_register_write(rt2x00dev, PHY_CSR9, reg);
 
 	reg = 0;
-	rt2x00_set_field16(&reg, PHY_CSR10_RF_VALUE,
-		(value >> 16) & 0x0000ffff);
+	rt2x00_set_field16(&reg, PHY_CSR10_RF_VALUE, value >> 16);
 	rt2x00_set_field16(&reg, PHY_CSR10_RF_NUMBER_OF_BITS, 20);
 	rt2x00_set_field16(&reg, PHY_CSR10_RF_IF_SELECT, 0);
 	rt2x00_set_field16(&reg, PHY_CSR10_RF_BUSY, 1);
