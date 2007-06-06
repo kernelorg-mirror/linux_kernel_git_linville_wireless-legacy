@@ -278,35 +278,20 @@ static void rt2500usb_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 	rt2500usb_register_multiwrite(rt2x00dev, MAC_CSR5, &reg, sizeof(reg));
 }
 
-static void rt2500usb_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
+static void rt2500usb_config_promisc(struct rt2x00_dev *rt2x00dev,
+	const int promisc)
 {
 	u16 reg;
 
 	rt2500usb_register_read(rt2x00dev, TXRX_CSR2, &reg);
-
-	if (promisc) {
-		rt2x00_set_field16(&reg, TXRX_CSR2_DROP_NOT_TO_ME, 0);
-		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	} else {
-		rt2x00_set_field16(&reg, TXRX_CSR2_DROP_NOT_TO_ME, 1);
-		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	}
-
+	rt2x00_set_field16(&reg, TXRX_CSR2_DROP_NOT_TO_ME, !promisc);
 	rt2500usb_register_write(rt2x00dev, TXRX_CSR2, reg);
 }
 
-static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
+static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev,
+	const int type)
 {
 	u16 reg;
-
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
-	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
-		return;
 
 	rt2500usb_register_write(rt2x00dev, TXRX_CSR19, 0);
 
@@ -369,43 +354,15 @@ static void rt2500usb_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2x00_set_field16(&reg, TXRX_CSR19_TSF_SYNC, 0);
 
 	rt2500usb_register_write(rt2x00dev, TXRX_CSR19, reg);
-
-	/*
-	 * Change flags of enabled interfaces.
-	 */
-	if (type != IEEE80211_IF_TYPE_MNTR) {
-		if (is_interface_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-	} else {
-		if (is_monitor_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED_MONITOR,
-				&rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED_MONITOR,
-				&rt2x00dev->flags);
-	}
 }
 
 static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
-	int value, int channel, int freq, int txpower)
+	const int value, const int channel, const int txpower)
 {
 	u32 rf1 = rt2x00dev->rf1;
 	u32 rf2 = value;
 	u32 rf3 = rt2x00dev->rf3;
 	u32 rf4 = rt2x00dev->rf4;
-
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (channel == rt2x00dev->rx_status.channel)
-		return;
-
-	if (txpower == 0xff)
-		txpower = rt2x00dev->tx_power;
-	else
-		txpower = TXPOWER_TO_DEV(txpower);
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF2525))
 		rf2 |= 0x00080000;
@@ -447,11 +404,8 @@ static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Set TXpower.
 	 */
-	rt2x00_set_field32(&rf3, RF3_TXPOWER, txpower);
-
-	INFO(rt2x00dev, "Switching channel. "
-		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, RF4: 0x%08x.\n",
-		rf1, rf2, rf3, rf4);
+	rt2x00_set_field32(&rf3, RF3_TXPOWER, (txpower == 0xff) ?
+		rt2x00dev->tx_power : TXPOWER_TO_DEV(txpower));
 
 	/*
 	 * For RT2525E we should first set the channel to half band higher.
@@ -476,51 +430,30 @@ static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
 		rt2500usb_rf_write(rt2x00dev, rf4);
 
 	/*
-	 * Update active info for RX.
-	 */
-	rt2x00dev->rx_status.freq = freq;
-	rt2x00dev->rx_status.channel = channel;
-
-	/*
 	 * Update rf fields
 	 */
 	rt2x00dev->rf1 = rf1;
 	rt2x00dev->rf2 = rf2;
 	rt2x00dev->rf3 = rf3;
 	rt2x00dev->rf4 = rf4;
-
 	rt2x00dev->tx_power = txpower;
 }
 
-static void rt2500usb_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
+static void rt2500usb_config_txpower(struct rt2x00_dev *rt2x00dev,
+	const int txpower)
 {
-	txpower = TXPOWER_TO_DEV(txpower);
-
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (txpower == rt2x00dev->tx_power)
-		return;
-
-	rt2x00_set_field32(&rt2x00dev->rf3, RF3_TXPOWER, txpower);
+	rt2x00_set_field32(&rt2x00dev->rf3, RF3_TXPOWER,
+		TXPOWER_TO_DEV(txpower));
 	rt2500usb_rf_write(rt2x00dev, rt2x00dev->rf3);
-
-	rt2x00dev->tx_power = txpower;
 }
 
 static void rt2500usb_config_antenna(struct rt2x00_dev *rt2x00dev,
-	int antenna_tx, int antenna_rx)
+	const int antenna_tx, const int antenna_rx)
 {
 	u8 r2;
 	u8 r14;
 	u16 csr5;
 	u16 csr6;
-
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (rt2x00dev->rx_status.antenna == antenna_rx)
-		return;
 
 	rt2500usb_bbp_read(rt2x00dev, 2, &r2);
 	rt2500usb_bbp_read(rt2x00dev, 14, &r14);
@@ -577,15 +510,10 @@ static void rt2500usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 	rt2500usb_bbp_write(rt2x00dev, 14, r14);
 	rt2500usb_register_write(rt2x00dev, PHY_CSR5, csr5);
 	rt2500usb_register_write(rt2x00dev, PHY_CSR6, csr6);
-
-	/*
-	 * Update active info for RX.
-	 */
-	rt2x00dev->rx_status.antenna = antenna_rx;
 }
 
 static void rt2500usb_config_duration(struct rt2x00_dev *rt2x00dev,
-	int short_slot_time, int beacon_int)
+	const int short_slot_time, const int beacon_int)
 {
 	u16 reg;
 
@@ -632,12 +560,6 @@ static void rt2500usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 	struct ieee80211_hw_mode *mode;
 	struct ieee80211_rate *rate;
 
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (rt2x00dev->rx_status.phymode == phymode)
-		return;
-
 	if (phymode == MODE_IEEE80211A)
 		rt2x00dev->curr_hwmode = HWMODE_A;
 	else if (phymode == MODE_IEEE80211B)
@@ -657,11 +579,6 @@ static void rt2500usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 		rt2500usb_register_write(rt2x00dev, MAC_CSR11, 0x0005);
 		rt2500usb_register_write(rt2x00dev, MAC_CSR12, 0x016c);
 	}
-
-	/*
-	 * Update physical mode for rx ring.
-	 */
-	rt2x00dev->rx_status.phymode = phymode;
 }
 
 static void rt2500usb_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)

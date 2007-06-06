@@ -282,35 +282,19 @@ static void rt2400pci_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 	rt2x00pci_register_multiwrite(rt2x00dev, CSR5, &reg, sizeof(reg));
 }
 
-static void rt2400pci_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
+static void rt2400pci_config_promisc(struct rt2x00_dev *rt2x00dev,
+	const int promisc)
 {
 	u32 reg;
 
 	rt2x00pci_register_read(rt2x00dev, RXCSR0, &reg);
-
-	if (promisc) {
-		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 0);
-		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	} else {
-		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 1);
-		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	}
-
+	rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, !promisc);
 	rt2x00pci_register_write(rt2x00dev, RXCSR0, reg);
 }
 
 static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 {
 	u32 reg;
-
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
-	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
-		return;
 
 	rt2x00pci_register_write(rt2x00dev, CSR14, 0);
 
@@ -365,47 +349,20 @@ static void rt2400pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
 
 	rt2x00pci_register_write(rt2x00dev, CSR14, reg);
-
-	/*
-	 * Change flags of enabled interfaces.
-	 */
-	if (type != IEEE80211_IF_TYPE_MNTR) {
-		if (is_interface_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-	} else {
-		if (is_monitor_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED_MONITOR,
-				&rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED_MONITOR,
-				&rt2x00dev->flags);
-	}
 }
 
 static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
-	int value, int channel, int freq, int txpower)
+	const int value, const int channel, const int txpower)
 {
 	u32 rf1 = rt2x00dev->rf1;
 	u32 rf2 = value;
 	u32 rf3 = rt2x00dev->rf3;
 
 	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (channel == rt2x00dev->rx_status.channel)
-		return;
-
-	/*
 	 * Switch on tuning bits.
 	 */
 	rt2x00_set_field32(&rf1, RF1_TUNER, 1);
 	rt2x00_set_field32(&rf3, RF3_TUNER, 1);
-
-	INFO(rt2x00dev, "Switching channel. "
-		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x.\n",
-		rf1, rf2, rf3);
 
 	rt2400pci_rf_write(rt2x00dev, rf1);
 	rt2400pci_rf_write(rt2x00dev, rf2);
@@ -444,12 +401,6 @@ static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	rt2400pci_rf_write(rt2x00dev, rf3);
 
 	/*
-	 * Update active info for RX.
-	 */
-	rt2x00dev->rx_status.freq = freq;
-	rt2x00dev->rx_status.channel = channel;
-
-	/*
 	 * Update rf fields
 	 */
 	rt2x00dev->rf1 = rf1;
@@ -464,17 +415,7 @@ static void rt2400pci_config_channel(struct rt2x00_dev *rt2x00dev,
 
 static void rt2400pci_config_txpower(struct rt2x00_dev *rt2x00dev, int txpower)
 {
-	txpower = TXPOWER_TO_DEV(txpower);
-
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (txpower == rt2x00dev->tx_power)
-		return;
-
-	rt2400pci_bbp_write(rt2x00dev, 3, txpower);
-
-	rt2x00dev->tx_power = txpower;
+	rt2400pci_bbp_write(rt2x00dev, 3, TXPOWER_TO_DEV(txpower));
 }
 
 static void rt2400pci_config_antenna(struct rt2x00_dev *rt2x00dev,
@@ -482,12 +423,6 @@ static void rt2400pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 {
 	u8 r1;
 	u8 r4;
-
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (rt2x00dev->rx_status.antenna == antenna_rx)
-		return;
 
 	rt2400pci_bbp_read(rt2x00dev, 4, &r4);
 	rt2400pci_bbp_read(rt2x00dev, 1, &r1);
@@ -514,11 +449,6 @@ static void rt2400pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	rt2400pci_bbp_write(rt2x00dev, 4, r4);
 	rt2400pci_bbp_write(rt2x00dev, 1, r1);
-
-	/*
-	 * Update active info for RX.
-	 */
-	rt2x00dev->rx_status.antenna = antenna_rx;
 }
 
 static void rt2400pci_config_cw(struct rt2x00_dev *rt2x00dev,
@@ -620,23 +550,12 @@ static void rt2400pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	struct ieee80211_hw_mode *mode;
 	struct ieee80211_rate *rate;
 
-	/*
-	 * Only continue when there is something to be done.
-	 */
-	if (rt2x00dev->rx_status.phymode == phymode)
-		return;
-
 	rt2x00dev->curr_hwmode = HWMODE_B;
 
 	mode = &rt2x00dev->hwmodes[rt2x00dev->curr_hwmode];
 	rate = &mode->rates[mode->num_rates - 1];
 
 	rt2400pci_config_rate(rt2x00dev, rate->val2);
-
-	/*
-	 * Update physical mode for rx ring.
-	 */
-	rt2x00dev->rx_status.phymode = phymode;
 }
 
 static void rt2400pci_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)

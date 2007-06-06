@@ -108,15 +108,10 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	int rssi;
 
 	/*
-	 * Check if we should update promisc mode.
-	 * This is only needed when we are not working with
-	 * monitor mode, since promisc mode is forced on in that case.
+	 * Update promisc mode (this function will first check
+	 * if updating is really required).
 	 */
-	if (!is_monitor_present(&rt2x00dev->interface) &&
-	    (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) !=
-	     rt2x00dev->interface.promisc))
-		rt2x00dev->ops->lib->config_promisc(rt2x00dev,
-			rt2x00dev->interface.promisc);
+	rt2x00lib_config_promisc(rt2x00dev, rt2x00dev->interface.promisc);
 
 	/*
 	 * Cancel all link tuning if the eeprom has indicated
@@ -141,6 +136,106 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
 		LINK_TUNE_INTERVAL);
 }
+
+/*
+ * Config handlers
+ */
+void rt2x00lib_config_type(struct rt2x00_dev *rt2x00dev, const int type)
+{
+	if (!(is_interface_present(&rt2x00dev->interface) ^
+	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
+	    !(is_monitor_present(&rt2x00dev->interface) ^
+	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
+		return;
+
+	rt2x00dev->ops->lib->config_type(rt2x00dev, type);
+
+	if (type != IEEE80211_IF_TYPE_MNTR) {
+		if (is_interface_present(&rt2x00dev->interface))
+			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
+		else
+			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
+	} else {
+		if (is_monitor_present(&rt2x00dev->interface))
+			__set_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
+		else
+			__clear_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_config_type);
+
+void rt2x00lib_config_phymode(struct rt2x00_dev *rt2x00dev, const int phymode)
+{
+	if (rt2x00dev->rx_status.phymode == phymode)
+		return;
+
+	rt2x00dev->ops->lib->config_phymode(rt2x00dev, phymode);
+
+	rt2x00dev->rx_status.phymode = phymode;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_config_phymode);
+
+void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
+	const int channel, const int freq, const int txpower)
+{
+	if (channel == rt2x00dev->rx_status.channel)
+		return;
+
+	rt2x00dev->ops->lib->config_channel(rt2x00dev, value, channel, txpower);
+
+	INFO(rt2x00dev, "Switching channel. "
+		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, RF3: 0x%08x.\n",
+		rt2x00dev->rf1, rt2x00dev->rf2,
+		rt2x00dev->rf3, rt2x00dev->rf4);
+
+	rt2x00dev->rx_status.freq = freq;
+	rt2x00dev->rx_status.channel = channel;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_config_channel);
+
+void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, const int promisc)
+{
+	/*
+	 * Monitor mode implies promisc mode enabled.
+	 * In all other instances, check if we need to toggle promisc mode.
+	 */
+	if (is_monitor_present(&rt2x00dev->interface) &&
+	    !test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags)) {
+		rt2x00dev->ops->lib->config_promisc(rt2x00dev, 1);
+		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
+	}
+
+	if (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) != promisc) {
+		rt2x00dev->ops->lib->config_promisc(rt2x00dev, promisc);
+		__change_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_config_promisc);
+
+void rt2x00lib_config_txpower(struct rt2x00_dev *rt2x00dev, const int txpower)
+{
+	if (txpower == rt2x00dev->tx_power)
+		return;
+
+	rt2x00dev->ops->lib->config_txpower(rt2x00dev, txpower);
+
+	rt2x00dev->tx_power = txpower;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_config_txpower);
+
+void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
+	const int antenna_tx, const int antenna_rx)
+{
+	if (rt2x00dev->rx_status.antenna == antenna_rx)
+		return;
+
+	rt2x00dev->ops->lib->config_antenna(rt2x00dev, antenna_tx, antenna_rx);
+
+	rt2x00dev->rx_status.antenna = antenna_rx;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_config_antenna);
 
 /*
  * Driver initialization handlers.
@@ -354,6 +449,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 			MAC_ARG(spec->mac_addr));
 		return -EINVAL;
 	}
+
 	rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, spec->mac_addr);
 	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, spec->mac_addr);
 

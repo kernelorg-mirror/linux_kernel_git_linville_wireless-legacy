@@ -690,18 +690,18 @@ struct rt2x00lib_ops {
 	/*
 	 * Configuration handlers.
 	 */
-	void (*config_type)(struct rt2x00_dev *rt2x00dev, int type);
+	void (*config_type)(struct rt2x00_dev *rt2x00dev, const int type);
 	void (*config_phymode)(struct rt2x00_dev *rt2x00dev, const int phy);
 	void (*config_channel)(struct rt2x00_dev *rt2x00dev, const int value,
-		const int channel, const int freq, const int txpower);
+	const int channel, const int txpower);
 	void (*config_mac_addr)(struct rt2x00_dev *rt2x00dev, u8 *mac);
 	void (*config_bssid)(struct rt2x00_dev *rt2x00dev, u8 *bssid);
-	void (*config_promisc)(struct rt2x00_dev *rt2x00dev, int promisc);
-	void (*config_txpower)(struct rt2x00_dev *rt2x00dev, int txpower);
+	void (*config_promisc)(struct rt2x00_dev *rt2x00dev, const int promisc);
+	void (*config_txpower)(struct rt2x00_dev *rt2x00dev, const int txpower);
 	void (*config_antenna)(struct rt2x00_dev *rt2x00dev,
-		int antenna_tx, int antenna_rx);
+		const int antenna_tx, const int antenna_rx);
 	void (*config_duration)(struct rt2x00_dev *rt2x00dev,
-		int short_slot_time, int beacon_int);
+		const int short_slot_time, const int beacon_int);
 };
 
 /*

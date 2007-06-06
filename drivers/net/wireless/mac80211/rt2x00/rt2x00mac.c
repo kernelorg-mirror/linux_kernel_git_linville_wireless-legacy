@@ -247,10 +247,10 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	if (is_monitor_present(&rt2x00dev->interface) ^
 	    is_interface_present(&rt2x00dev->interface)) {
 		if (is_interface_present(&rt2x00dev->interface))
-			rt2x00dev->ops->lib->config_type(rt2x00dev,
+			rt2x00lib_config_type(rt2x00dev,
 				rt2x00dev->interface.type);
 		else
-			rt2x00dev->ops->lib->config_type(rt2x00dev,
+			rt2x00lib_config_type(rt2x00dev,
 				IEEE80211_IF_TYPE_MNTR);
 	}
 
@@ -279,12 +279,11 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 			rt2x00lib_toggle_rx(rt2x00dev, 0);
 	}
 
-	rt2x00dev->ops->lib->config_phymode(rt2x00dev, conf->phymode);
-	rt2x00dev->ops->lib->config_channel(rt2x00dev,
-		conf->channel_val, conf->channel, conf->freq,
-		conf->power_level);
-	rt2x00dev->ops->lib->config_txpower(rt2x00dev, conf->power_level);
-	rt2x00dev->ops->lib->config_antenna(rt2x00dev,
+	rt2x00lib_config_phymode(rt2x00dev, conf->phymode);
+	rt2x00lib_config_channel(rt2x00dev, conf->channel_val,
+		conf->channel, conf->freq, conf->power_level);
+	rt2x00lib_config_txpower(rt2x00dev, conf->power_level);
+	rt2x00lib_config_antenna(rt2x00dev,
 		conf->antenna_sel_tx, conf->antenna_sel_rx);
 	rt2x00dev->ops->lib->config_duration(rt2x00dev,
 		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME),
@@ -331,9 +330,8 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 	 * Enable configuration.
 	 * For Monitor mode, promisc mode will be forced on.
 	 */
-	rt2x00dev->ops->lib->config_type(rt2x00dev, conf->type);
-	if (conf->type == IEEE80211_IF_TYPE_MNTR)
-		rt2x00dev->ops->lib->config_promisc(rt2x00dev, 1);
+	rt2x00lib_config_type(rt2x00dev, conf->type);
+	rt2x00lib_config_promisc(rt2x00dev, rt2x00dev->interface.promisc);
 	rt2x00dev->ops->lib->config_bssid(rt2x00dev, intf->bssid);
 
 	/*
