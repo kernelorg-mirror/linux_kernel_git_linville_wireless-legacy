@@ -5150,7 +5150,7 @@ static void iwl_init_hw_rates(struct iwl_priv *priv,
 
 	for (i = 0; i < IWL_RATE_COUNT; i++) {
 		rates[i].rate = iwl_rates[i].ieee * 5;
-		rates[i].val = i;	/* Rate scaling will work on indexes */
+		rates[i].val = i; /* Rate scaling will work on indexes */
 		rates[i].val2 = i;
 		rates[i].flags = IEEE80211_RATE_SUPPORTED;
 		/* Only OFDM have the bits-per-symbol set */
@@ -5816,6 +5816,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		/* Unlock so any user space entry points can call back into
 		 * the driver without a deadlock... */
 		mutex_unlock(&priv->mutex);
+		iwl_rate_control_register();
 		rc = ieee80211_register_hw(priv->hw);
 		mutex_lock(&priv->mutex);
 
@@ -6300,6 +6301,8 @@ static void iwl_bg_post_associate(struct work_struct *data)
 				 (priv->phymode == MODE_IEEE80211A) ?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
 				 CMD_ASYNC | CMD_NO_LOCK);
+		iwl_rate_scale_init(priv->hw, IWL_AP_ID);
+
 		break;
 
 	case IEEE80211_IF_TYPE_IBSS:
@@ -6314,7 +6317,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 				 (priv->phymode == MODE_IEEE80211A) ?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
 				 CMD_ASYNC | CMD_NO_LOCK);
-
+		iwl_rate_scale_init(priv->hw, IWL_STA_ID);
 		iwl_send_beacon_cmd(priv);
 
 		break;
@@ -6996,6 +6999,15 @@ static ssize_t show_temperature(struct device *d,
 
 static DEVICE_ATTR(temperature, S_IRUGO, show_temperature, NULL);
 
+static ssize_t show_rs_window(struct device *d,
+			      struct device_attribute *attr,
+			      char *buf)
+{
+	struct iwl_priv *priv = d->driver_data;
+	return iwl_fill_rs_info(priv->hw, buf, IWL_AP_ID);
+}
+static DEVICE_ATTR(rs_window, S_IRUGO, show_rs_window, NULL);
+
 static ssize_t show_tx_power(struct device *d,
 			     struct device_attribute *attr, char *buf)
 {
@@ -7609,6 +7621,7 @@ static struct attribute *iwl_sysfs_entries[] = {
 	&dev_attr_rate.attr,
 	&dev_attr_retry_rate.attr,
 	&dev_attr_rf_kill.attr,
+	&dev_attr_rs_window.attr,
 	&dev_attr_statistics.attr,
 	&dev_attr_status.attr,
 	&dev_attr_temperature.attr,
@@ -7905,9 +7918,10 @@ static void iwl_pci_remove(struct pci_dev *pdev)
 	iwl_unset_hw_setting(priv);
 	iwl_clear_stations_table(priv);
 
-	if (priv->mac80211_registered)
+	if (priv->mac80211_registered) {
 		ieee80211_unregister_hw(priv->hw);
-
+		iwl_rate_control_unregister();
+	}
 
 	/* ieee80211_unregister_hw calls d_stop, which flushes
 	 * priv->workqueue... so we can't take down the workqueue
@@ -7948,6 +7962,7 @@ static int iwl_pci_suspend(struct pci_dev *pdev, pm_message_t state)
 	/* Remove the device from being registered with the stack */
 	if (priv->mac80211_registered) {
 		ieee80211_unregister_hw(priv->hw);
+		iwl_rate_control_unregister();
 
 		/* The ALIVE response will re-register with the
 		 * network stack on resume */

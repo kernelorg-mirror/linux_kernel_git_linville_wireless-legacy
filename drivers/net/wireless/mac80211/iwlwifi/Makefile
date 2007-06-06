@@ -10,7 +10,8 @@
 # -jpk
 
 obj-$(CONFIG_IWL3945)	+= iwl3945.o
-iwl3945-objs		= base-3945.o iwl-3945.o
+iwl3945-objs		= base-3945.o iwl-3945.o iwl-3945-rs.o
+CFLAGS_iwl-3945-rs.o    = -DIWL=3945
 CFLAGS_iwl-3945.o	= -DIWL=3945
 CFLAGS_base-3945.o	= -DIWL=3945 -D"KBUILD_MODNAME=KBUILD_STR(iwl3945)"
 $(obj)/base-3945.o: $(src)/base.c FORCE
