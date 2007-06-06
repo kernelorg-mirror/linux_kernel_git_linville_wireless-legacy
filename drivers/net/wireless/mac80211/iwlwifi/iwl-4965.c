@@ -43,17 +43,6 @@
 #include "iwl-4965.h"
 #include "iwl-helpers.h"
 
-/*
- * NOTE ----- ***** ----- ***** ----- ***** ----- ***** ----- NOTE
- *
- * iwl4965.ko currently does not run; it does build and we are
- * continuing to clean out this file and add the appropriate
- * functionality.  It is provided here to enable the build system
- * to move forward and for people to have a foundation upon
- * which changes can be applied.
- *
- * NOTE ----- ***** ----- ***** ----- ***** ----- ***** ----- NOTE */
-
 #define IWL_DECLARE_RATE_INFO(r, ip, in, rp, rn, pp, np)    \
         [IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
                                     IWL_RATE_##r##M_IEEE,   \
