@@ -795,11 +795,7 @@ struct iwl4965_rx_non_cfg_mib {
 } __attribute__ ((packed));
 
 struct iwl_tfd_frame_data {
-	__le32 val0;
-	/* __le32 ptb1_0_31; */
-#define IWL_tb1_addr_POS 0
-#define IWL_tb1_addr_LEN 32
-#define IWL_tb1_addr_SYM val0
+	__le32 tb1_addr;
 
 	__le32 val1;
 	/* __le32 ptb1_32_35:4; */

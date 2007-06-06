@@ -961,7 +961,7 @@ int iwl_hw_tx_queue_free_tfd(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 
 		else if (i > 0)
 			pci_unmap_single(dev,
-					 IWL_GET_BITS(bd->pa[index], tb1_addr),
+					 le32_to_cpu(bd->pa[index].tb1_addr),
 					 IWL_GET_BITS(bd->pa[index], tb1_len),
 					 PCI_DMA_TODEVICE);
 
@@ -2036,7 +2036,7 @@ int iwl_hw_tx_queue_attach_buffer_to_tfd(struct iwl_priv *priv,
 	is_odd = num_tbs % 2;
 
 	if (!is_odd) {
-		IWL_SET_BITS(tfd->pa[index], tb1_addr,
+		tfd->pa[index].tb1_addr = cpu_to_le32(
 			     iwl4965_get_dma_lo_address(addr));
 		IWL_SET_BITS(tfd->pa[index], tb1_addr_hi,
 			     iwl4965_get_dma_hi_address(addr));
