@@ -4243,7 +4243,13 @@ static const char *desc_lookup(int i)
 
 static void iwl_dump_nic_error_log(struct iwl_priv *priv)
 {
-	u32 desc, time, blnk, blink2, ilnk, ilink2, idata, i, count, base;
+#if IWL == 3945
+	u32 i;
+#else /* IWL == 4965 */
+	u32 data2, line;
+#endif
+	u32 desc, time, count, base, data1;
+	u32 blink1, blink2, ilink1, ilink2;
 	int rc;
 
 	base = priv->card_alive.error_event_table_ptr;
@@ -4262,35 +4268,57 @@ static void iwl_dump_nic_error_log(struct iwl_priv *priv)
 	count = iwl_read_restricted_mem(priv, base);
 
 	if (ERROR_START_OFFSET <= count * ERROR_ELEM_SIZE) {
-		IWL_ERROR("Start IPW Error Log Dump:\n");
+		IWL_ERROR("Start IWL Error Log Dump:\n");
 		IWL_ERROR("Status: 0x%08X, Config: %08X count: %d\n",
 			  priv->status, priv->config, count);
 	}
 
-	IWL_ERROR("Desc       Time       asrtPC     const      "
-		  "ilink1     nmiPC      Line\n");
+#if IWL == 3945
+	IWL_ERROR("Desc       Time       asrtPC  blink2 "
+		  "ilink1  nmiPC   Line\n");
 	for (i = ERROR_START_OFFSET;
 	     i < (count * ERROR_ELEM_SIZE) + ERROR_START_OFFSET;
 	     i += ERROR_ELEM_SIZE) {
 		desc = iwl_read_restricted_mem(priv, base + i);
 		time =
 		    iwl_read_restricted_mem(priv, base + i + 1 * sizeof(u32));
-		blnk =
+		blink1 =
 		    iwl_read_restricted_mem(priv, base + i + 2 * sizeof(u32));
 		blink2 =
 		    iwl_read_restricted_mem(priv, base + i + 3 * sizeof(u32));
-		ilnk =
+		ilink1 =
 		    iwl_read_restricted_mem(priv, base + i + 4 * sizeof(u32));
 		ilink2 =
 		    iwl_read_restricted_mem(priv, base + i + 5 * sizeof(u32));
-		idata =
+		data1 =
 		    iwl_read_restricted_mem(priv, base + i + 6 * sizeof(u32));
 
 		IWL_ERROR
-		    ("%-8s (#%d) 0x%08X 0x%08X 0x%08X 0x%08X 0x%08X %u\n",
-		     desc_lookup(desc), desc, time, blnk, blink2,
-		     ilnk, ilink2, idata);
+		    ("%-13s (#%d) %010u 0x%05X 0x%05X 0x%05X 0x%05X %u\n\n",
+		     desc_lookup(desc), desc, time, blink1, blink2,
+		     ilink1, ilink2, data1);
 	}
+#else  /* 4965 Error format */
+	desc = iwl_read_restricted_mem(priv, base + 1 * sizeof(u32));
+	blink1 = iwl_read_restricted_mem(priv, base + 3 * sizeof(u32));
+	blink2 = iwl_read_restricted_mem(priv, base + 4 * sizeof(u32));
+	ilink1 = iwl_read_restricted_mem(priv, base + 5 * sizeof(u32));
+	ilink2 = iwl_read_restricted_mem(priv, base + 6 * sizeof(u32));
+	data1 = iwl_read_restricted_mem(priv, base + 7 * sizeof(u32));
+	data2 = iwl_read_restricted_mem(priv, base + 8 * sizeof(u32));
+	line = iwl_read_restricted_mem(priv, base + 9 * sizeof(u32));
+	time = iwl_read_restricted_mem(priv, base + 11 * sizeof(u32));
+
+	IWL_ERROR("Desc               Time       "
+		  "data1      data2      line\n");
+	IWL_ERROR
+	    ("%-13s (#%d) %010u 0x%08X 0x%08X %u\n",
+	     desc_lookup(desc), desc, time, data1, data2, line);
+	IWL_ERROR("blink1  blink2  ilink1  ilink2\n");
+	IWL_ERROR
+	    ("0x%05X 0x%05X 0x%05X 0x%05X\n", blink1, blink2, ilink1, ilink2);
+
+#endif  /* IWL 3945 */
 
 	iwl_release_restricted_access(priv);
 
