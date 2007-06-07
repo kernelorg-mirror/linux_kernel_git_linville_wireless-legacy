@@ -464,9 +464,9 @@ static inline u32 iwl_dma_addr2rbd_ptr(struct iwl_priv *priv,
 				       dma_addr_t dma_addr)
 {
 #if IWL == 3945
-	return (u32) dma_addr;
+	return cpu_to_le32((u32)dma_addr);
 #elif IWL == 4965
-	return (u32) (dma_addr >> 8);
+	return cpu_to_le32((u32)(dma_addr >> 8));
 #endif
 }
 
