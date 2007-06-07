@@ -511,11 +511,11 @@ static inline int iwl_is_ready_rf(struct iwl_priv *priv)
 /*************** HOST COMMAND QUEUE FUNCTIONS   *****/
 
 #define IWL_RX_HDR(x) ((struct iwl_rx_frame_hdr *)(\
-	               x->u.rx_frame.stats.payload + \
-	               x->u.rx_frame.stats.mib_count))
+		       x->u.rx_frame.stats.payload + \
+		       x->u.rx_frame.stats.mib_count))
 #define IWL_RX_END(x) ((struct iwl_rx_frame_end *)(\
-	               IWL_RX_HDR(x)->payload + \
-	               le16_to_cpu(IWL_RX_HDR(x)->len)))
+		       IWL_RX_HDR(x)->payload + \
+		       le16_to_cpu(IWL_RX_HDR(x)->len)))
 #define IWL_RX_STATS(x) (&x->u.rx_frame.stats)
 #define IWL_RX_DATA(x) (IWL_RX_HDR(x)->payload)
 
@@ -3596,7 +3596,7 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
 			    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
 
 		if (!iwl_grab_restricted_access(priv)){
-	                iwl_write_restricted(
+			iwl_write_restricted(
 				priv, HBUS_TARG_MBX_C,
 				HBUS_TARG_MBX_C_REG_BIT_CMD_BLOCKED);
 
@@ -4726,7 +4726,7 @@ const struct iwl_channel_info *iwl_get_channel_info(const struct iwl_priv *priv,
 }
 
 #define CHECK_AND_PRINT(x) ((eeprom_ch_info[ch].flags & EEPROM_CHANNEL_##x) \
-	                    ? # x " " : "")
+			    ? # x " " : "")
 
 static int iwl_init_channel_map(struct iwl_priv *priv)
 {
@@ -5121,7 +5121,7 @@ static int iwl_get_channels_for_scan(struct iwl_priv *priv, int phymode,
 
 		/* Set power levels to defaults */
 		scan_ch->tpc.dsp_atten = 110;
-	        /* scan_pwr_info->tpc.dsp_atten; */
+		/* scan_pwr_info->tpc.dsp_atten; */
 
 		/*scan_pwr_info->tpc.tx_gain; */
 		if (phymode == MODE_IEEE80211A) {

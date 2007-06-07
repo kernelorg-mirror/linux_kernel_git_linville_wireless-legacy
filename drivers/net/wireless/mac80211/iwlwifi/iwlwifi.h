@@ -301,7 +301,7 @@ struct iwl_host_cmd {
 };
 
 #define TFD_MAX_PAYLOAD_SIZE (sizeof(struct iwl_cmd) - \
-	                      sizeof(struct iwl_cmd_meta))
+			      sizeof(struct iwl_cmd_meta))
 
 /*
  * RX related structures and functions
@@ -514,11 +514,11 @@ struct iwl_driver_hw_info {
 #include "iwl-io.h"
 
 #define IWL_RX_HDR(x) ((struct iwl_rx_frame_hdr *)(\
-	               x->u.rx_frame.stats.payload + \
-	               x->u.rx_frame.stats.mib_count))
+		       x->u.rx_frame.stats.payload + \
+		       x->u.rx_frame.stats.mib_count))
 #define IWL_RX_END(x) ((struct iwl_rx_frame_end *)(\
-	               IWL_RX_HDR(x)->payload + \
-	               le16_to_cpu(IWL_RX_HDR(x)->len)))
+		       IWL_RX_HDR(x)->payload + \
+		       le16_to_cpu(IWL_RX_HDR(x)->len)))
 #define IWL_RX_STATS(x) (&x->u.rx_frame.stats)
 #define IWL_RX_DATA(x) (IWL_RX_HDR(x)->payload)
 
