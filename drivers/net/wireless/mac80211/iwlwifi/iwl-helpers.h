@@ -176,11 +176,12 @@ static inline const struct ieee80211_hw_mode *iwl_get_hw_mode(struct iwl_priv
 
 #define QOS_CONTROL_LEN 2
 
-static inline u16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr)
+static inline __le16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr)
 {
-	int hdr_len = ieee80211_get_hdrlen(hdr->frame_control);
-	if (hdr->frame_control & IEEE80211_STYPE_QOS_DATA)
-		return (u16 *) ((u8 *) hdr + (hdr_len) - QOS_CONTROL_LEN);
+	u16 fc = le16_to_cpu(hdr->frame_control);
+	int hdr_len = ieee80211_get_hdrlen(fc);
+	if ( (fc & 0x00cc) == (IEEE80211_STYPE_QOS_DATA|IEEE80211_FTYPE_DATA))
+		return (u16 *) ((u8 *) hdr + hdr_len - QOS_CONTROL_LEN);
 	return NULL;
 }
 
