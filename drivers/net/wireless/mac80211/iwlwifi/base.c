@@ -511,11 +511,11 @@ static inline int iwl_is_ready_rf(struct iwl_priv *priv)
 /*************** HOST COMMAND QUEUE FUNCTIONS   *****/
 
 #define IWL_RX_HDR(x) ((struct iwl_rx_frame_hdr *)(\
-                       x->u.rx_frame.stats.payload + \
-                       x->u.rx_frame.stats.mib_count))
+	               x->u.rx_frame.stats.payload + \
+	               x->u.rx_frame.stats.mib_count))
 #define IWL_RX_END(x) ((struct iwl_rx_frame_end *)(\
-                       IWL_RX_HDR(x)->payload + \
-                       le16_to_cpu(IWL_RX_HDR(x)->len)))
+	               IWL_RX_HDR(x)->payload + \
+	               le16_to_cpu(IWL_RX_HDR(x)->len)))
 #define IWL_RX_STATS(x) (&x->u.rx_frame.stats)
 #define IWL_RX_DATA(x) (IWL_RX_HDR(x)->payload)
 
@@ -1712,7 +1712,7 @@ void iwl_report_frame(struct iwl_priv *priv,
 			hundred = 1;
 		}
 	} else {
-               /* print summary for all other frames */
+		/* print summary for all other frames */
 		print_summary = 1;
 	}
 
@@ -2683,14 +2683,14 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	IWL_DEBUG_RATE("station Id %d\n", sta_id);
 
 	qc = ieee80211_get_qos_ctrl(hdr);
-        if (qc) {
+	if (qc) {
 		u8 tid = (u8)(*qc & 0xf);
 		seq_number = priv->stations[sta_id].tid[tid].seq_number &
 			IEEE80211_SCTL_SEQ;
 		hdr->seq_ctrl = cpu_to_le16(seq_number) |
 			(hdr->seq_ctrl & IEEE80211_SCTL_FRAG);
 		seq_number += 0x10;
-        }
+	}
 
 	spin_lock_irqsave(&priv->lock, flags);
 	tfd = (u8 *) (&txq->bd[q->first_empty * q->element_size]);
@@ -2986,7 +2986,7 @@ void iwl_handle_data_packet_monitor(struct iwl_priv *priv,
 	iwl_rt->rt_hdr.it_version = PKTHDR_RADIOTAP_VERSION;
 	iwl_rt->rt_hdr.it_pad = 0; /* always good to zero */
 
-        /* total header + data */
+	/* total header + data */
 	iwl_rt->rt_hdr.it_len = cpu_to_le16(sizeof(*iwl_rt));
 
 	/* Set the size of the skb to the size of the frame */
@@ -3596,7 +3596,7 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
 			    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
 
 		if (!iwl_grab_restricted_access(priv)){
-                        iwl_write_restricted(
+	                iwl_write_restricted(
 				priv, HBUS_TARG_MBX_C,
 				HBUS_TARG_MBX_C_REG_BIT_CMD_BLOCKED);
 
@@ -4726,7 +4726,7 @@ const struct iwl_channel_info *iwl_get_channel_info(const struct iwl_priv *priv,
 }
 
 #define CHECK_AND_PRINT(x) ((eeprom_ch_info[ch].flags & EEPROM_CHANNEL_##x) \
-                            ? # x " " : "")
+	                    ? # x " " : "")
 
 static int iwl_init_channel_map(struct iwl_priv *priv)
 {
@@ -5121,7 +5121,7 @@ static int iwl_get_channels_for_scan(struct iwl_priv *priv, int phymode,
 
 		/* Set power levels to defaults */
 		scan_ch->tpc.dsp_atten = 110;
-                /* scan_pwr_info->tpc.dsp_atten; */
+	        /* scan_pwr_info->tpc.dsp_atten; */
 
 		/*scan_pwr_info->tpc.tx_gain; */
 		if (phymode == MODE_IEEE80211A) {
@@ -7825,7 +7825,7 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 		priv->is_abg = 0;
 		break;
 
-        /*
+	/*
 	 * Rest are assumed ABG SKU -- if this is not the
 	 * case then the card will get the wrong 'Detected'
 	 * line in the kernel log however the code that

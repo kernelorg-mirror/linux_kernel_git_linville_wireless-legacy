@@ -121,7 +121,7 @@ static inline int __iwl_poll_bit(const char *f, u32 l,
 
 #ifdef CONFIG_IWLWIFI_DEBUG
 #define iwl_poll_bit(ipw, addr, bits, mask, timeout) \
-        __iwl_poll_bit(__FILE__, __LINE__, ipw, addr, bits, mask, timeout)
+	__iwl_poll_bit(__FILE__, __LINE__, ipw, addr, bits, mask, timeout)
 #else
 #define iwl_poll_bit(p, a, b, m, t) _iwl_poll_bit(p, a, b, m, t)
 #endif
@@ -262,7 +262,7 @@ static inline u32 __iwl_read_restricted(const char *f, u32 l,
 
 #ifdef CONFIG_IWLWIFI_DEBUG
 #define iwl_read_restricted(priv, reg) \
-        __iwl_read_restricted(__FILE__, __LINE__, priv, reg)
+	__iwl_read_restricted(__FILE__, __LINE__, priv, reg)
 #else
 #define iwl_read_restricted(p, r) _iwl_read_restricted(p, r)
 #endif
@@ -325,7 +325,7 @@ static inline int __iwl_poll_restricted_bit(const char *f, u32 l,
 
 #ifdef CONFIG_IWLWIFI_DEBUG
 #define iwl_poll_restricted_bit(ipw, addr, mask, timeout) \
-        __iwl_poll_restricted_bit(__FILE__, __LINE__, ipw, addr, mask, timeout)
+	__iwl_poll_restricted_bit(__FILE__, __LINE__, ipw, addr, mask, timeout)
 #else
 #define iwl_poll_restricted_bit(p, a, m, t) _iwl_poll_restricted_bit(p, a, m, t)
 #endif
@@ -380,8 +380,8 @@ static inline void __iwl_set_bits_restricted_reg(u32 line, struct iwl_priv
 	__iwl_set_bits_restricted_reg(__LINE__, priv, reg, mask)
 
 #define _iwl_set_bits_mask_restricted_reg(priv, reg, bits, mask) \
-        _iwl_write_restricted_reg( \
-            priv, reg, ((_iwl_read_restricted_reg(priv, reg) & mask) | bits))
+	_iwl_write_restricted_reg( \
+	    priv, reg, ((_iwl_read_restricted_reg(priv, reg) & mask) | bits))
 static void inline __iwl_set_bits_mask_restricted_reg(u32 line, struct iwl_priv
 						      *priv, u32 reg,
 						      u32 bits, u32 mask)

@@ -44,13 +44,13 @@
 #include "iwl-helpers.h"
 
 #define IWL_DECLARE_RATE_INFO(r, ip, in, rp, rn, pp, np)    \
-        [IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
-                                    IWL_RATE_##r##M_IEEE,   \
-                                    IWL_RATE_##ip##M_INDEX, \
-                                    IWL_RATE_##in##M_INDEX, \
-                                    IWL_RATE_##rp##M_INDEX, \
-                                    IWL_RATE_##rn##M_INDEX, \
-                                    IWL_RATE_##pp##M_INDEX, \
+	[IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
+	                            IWL_RATE_##r##M_IEEE,   \
+	                            IWL_RATE_##ip##M_INDEX, \
+	                            IWL_RATE_##in##M_INDEX, \
+	                            IWL_RATE_##rp##M_INDEX, \
+	                            IWL_RATE_##rn##M_INDEX, \
+	                            IWL_RATE_##pp##M_INDEX, \
 				    IWL_RATE_##np##M_INDEX }
 
 /*

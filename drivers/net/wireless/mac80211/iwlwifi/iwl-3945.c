@@ -46,13 +46,13 @@
 #include "iwl-3945-rs.h"
 
 #define IWL_DECLARE_RATE_INFO(r, ip, in, rp, rn, pp, np)    \
-        [IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
-                                    IWL_RATE_##r##M_IEEE,   \
-                                    IWL_RATE_##ip##M_INDEX, \
-                                    IWL_RATE_##in##M_INDEX, \
-                                    IWL_RATE_##rp##M_INDEX, \
-                                    IWL_RATE_##rn##M_INDEX, \
-                                    IWL_RATE_##pp##M_INDEX, \
+	[IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
+	                            IWL_RATE_##r##M_IEEE,   \
+	                            IWL_RATE_##ip##M_INDEX, \
+	                            IWL_RATE_##in##M_INDEX, \
+	                            IWL_RATE_##rp##M_INDEX, \
+	                            IWL_RATE_##rn##M_INDEX, \
+	                            IWL_RATE_##pp##M_INDEX, \
 				    IWL_RATE_##np##M_INDEX }
 
 /*
@@ -728,13 +728,13 @@ static int iwl3945_tx_reset(struct iwl_priv *priv)
 		return rc;
 	}
 
-        /* bypass mode */
+	/* bypass mode */
 	iwl_write_restricted_reg(priv, SCD_MODE_REG, 0x2);
 
 	/* RA 0 is active */
 	iwl_write_restricted_reg(priv, SCD_ARASTAT_REG, 0x01);
 
-        /* all 6 fifo are active */
+	/* all 6 fifo are active */
 	iwl_write_restricted_reg(priv, SCD_TXFACT_REG, 0x3f);
 
 	iwl_write_restricted_reg(priv, SCD_SBYP_MODE_1_REG, 0x010000);

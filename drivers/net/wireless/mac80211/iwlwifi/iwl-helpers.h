@@ -109,16 +109,16 @@
  *
  */
 #define _IWL_SET_BITS(s, d, o, l, v) \
-        iwl_set_bits(&s.d, o, l, v)
+	iwl_set_bits(&s.d, o, l, v)
 
 #define IWL_SET_BITS(s, sym, v) \
-        _IWL_SET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN, (v))
+	_IWL_SET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN, (v))
 
 #define _IWL_GET_BITS(s, v, o, l) \
-        iwl_get_bits(s.v, o, l)
+	iwl_get_bits(s.v, o, l)
 
 #define IWL_GET_BITS(s, sym) \
-        _IWL_GET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN)
+	_IWL_GET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN)
 
 /*
  * make C=2 CF=-Wall will complain if you use ARRAY_SIZE on global data

@@ -523,7 +523,7 @@ struct iwl_tx_beacon_cmd {
 				 RXON_FILTER_CTL2HOST_MSK |\
 				 RXON_FILTER_ACCEPT_GRP_MSK |\
 				 RXON_FILTER_DIS_DECRYPT_MSK |\
-                                 RXON_FILTER_DIS_GRP_DECRYPT_MSK |\
+	                         RXON_FILTER_DIS_GRP_DECRYPT_MSK |\
 				 RXON_FILTER_ASSOC_MSK |\
 				 RXON_FILTER_BCON_AWARE_MSK)
 
@@ -913,11 +913,11 @@ struct statistics {
 #define BIT_INT_ALIVE        (1<<0)
 
 #define CSR_INI_SET_MASK      ( BIT_INT_RX      |  \
-                                BIT_INT_SWERROR |  \
-                                BIT_INT_ERR     |  \
-                                BIT_INT_TX      |  \
-                                BIT_INT_ALIVE   |  \
-                                BIT_INT_WAKEUP )
+	                        BIT_INT_SWERROR |  \
+	                        BIT_INT_ERR     |  \
+	                        BIT_INT_TX      |  \
+	                        BIT_INT_ALIVE   |  \
+	                        BIT_INT_WAKEUP )
 
 /* RESET */
 #define CSR_RESET_REG_FLAG_NEVO_RESET                (0x00000001)
@@ -1014,7 +1014,7 @@ struct statistics {
 #define ALM_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_channel)        ((1LU << _channel) << 16)
 
 #define ALM_FH_TSSR_TX_STATUS_REG_MSK_CHNL_IDLE(_channel)          (ALM_FH_TSSR_TX_STATUS_REG_BIT_BUFS_EMPTY(_channel) | \
-                                                                 ALM_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_channel))
+	                                                         ALM_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_channel))
 #define PCI_CFG_REV_ID_BIT_BASIC_SKU                (0x40)	/* bit 6    */
 #define PCI_CFG_REV_ID_BIT_RTP                      (0x80)	/* bit 7    */
 
@@ -1195,7 +1195,7 @@ struct statistics {
 #define TFD_CMD_SLOTS 32
 
 #define TFD_MAX_PAYLOAD_SIZE (sizeof(struct iwl_cmd) - \
-                              sizeof(struct iwl_cmd_meta))
+	                      sizeof(struct iwl_cmd_meta))
 
 /*
  * RX related structures and functions
