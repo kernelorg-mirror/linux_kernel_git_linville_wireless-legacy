@@ -353,9 +353,9 @@ static int iwl4965_txq_ctx_reset(struct iwl_priv *priv)
 
  error:
 	iwl_hw_txq_ctx_free(priv);
-      error_reset:
+ error_reset:
 	iwl4965_kw_free(priv);
-      error_kw:
+ error_kw:
 	return rc;
 }
 
@@ -2583,7 +2583,7 @@ static void iwl_init_alive_start(struct iwl_priv *priv)
 	}
 	return;
 
-restart:
+ restart:
 	queue_work(priv->workqueue, &priv->restart);
 }
 

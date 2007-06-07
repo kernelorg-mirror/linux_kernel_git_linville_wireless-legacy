@@ -1892,7 +1892,7 @@ static int iwl_fill_probe_req(struct iwl_priv *priv,
 	iwl_supported_rate_to_ie(pos, ret_rates, priv->active_rate_basic, left);
 	if (*pos > 0)
 		len += 2 + *pos;
-      fill_end:
+ fill_end:
 	return len;
 }
 
@@ -5753,12 +5753,12 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	release_firmware(ucode_raw);
 	return 0;
 
-      err_pci_alloc:
+ err_pci_alloc:
 	IWL_ERROR("failed to allocate pci memory\n");
 	rc = -ENOMEM;
 	iwl_dealloc_ucode_pci(priv);
 
-      err_release:
+ err_release:
 	release_firmware(ucode_raw);
 
  error:
@@ -5894,7 +5894,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 
 	return;
 
-restart:
+ restart:
 	queue_work(priv->workqueue, &priv->restart);
 }
 
@@ -6734,7 +6734,7 @@ static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 
 	IWL_DEBUG_MAC80211("leave\n");
 
-      out_unlock:
+ out_unlock:
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	return rc;
@@ -7888,27 +7888,27 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 
 	return 0;
 
-      out_pci_alloc:
+ out_pci_alloc:
 	iwl_dealloc_ucode_pci(priv);
 
 	sysfs_remove_group(&pdev->dev.kobj, &iwl_attribute_group);
 
-      out_release_irq:
+ out_release_irq:
 	free_irq(pdev->irq, priv);
 
-      out_destroy_workqueue:
+ out_destroy_workqueue:
 	destroy_workqueue(priv->workqueue);
 	priv->workqueue = NULL;
 	iwl_unset_hw_setting(priv);
 
-      out_iounmap:
+ out_iounmap:
 	iounmap(priv->hw_base);
-      out_pci_release_regions:
+ out_pci_release_regions:
 	pci_release_regions(pdev);
-      out_pci_disable_device:
+ out_pci_disable_device:
 	pci_disable_device(pdev);
 	pci_set_drvdata(pdev, NULL);
-      out_ieee80211_free_hw:
+ out_ieee80211_free_hw:
 	ieee80211_free_hw(priv->hw);
  out:
 	return err;
