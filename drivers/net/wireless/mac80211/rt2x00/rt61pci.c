@@ -551,8 +551,7 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Set TXpower.
 	 */
-	rt2x00_set_field32(&rf3, RF3_TXPOWER, (txpower == 0xff) ?
-		rt2x00dev->tx_power : TXPOWER_TO_DEV(txpower));
+	rt2x00_set_field32(&rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
 
 	/*
 	 * Set Frequency offset.
