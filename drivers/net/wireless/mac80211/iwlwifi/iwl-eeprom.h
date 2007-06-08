@@ -98,21 +98,21 @@ enum {
 
 #if IWL == 3945
 #define EEPROM_REGULATORY_CHANNELS_LENGTH ( \
-	EEPROM_REGULATORY_BAND1_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND2_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND3_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND4_CHANNELS_LENGTH +\
+	EEPROM_REGULATORY_BAND1_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND2_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND3_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND4_CHANNELS_LENGTH + \
 	EEPROM_REGULATORY_BAND5_CHANNELS_LENGTH)
 #elif IWL == 4965
 #define EEPROM_REGULATORY_BAND_24_FAT_CHANNELS_LENGTH 7
 #define EEPROM_REGULATORY_BAND_52_FAT_CHANNELS_LENGTH 11
 #define EEPROM_REGULATORY_CHANNELS_LENGTH ( \
-	EEPROM_REGULATORY_BAND1_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND2_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND3_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND4_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND5_CHANNELS_LENGTH +\
-	EEPROM_REGULATORY_BAND_24_FAT_CHANNELS_LENGTH +\
+	EEPROM_REGULATORY_BAND1_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND2_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND3_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND4_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND5_CHANNELS_LENGTH + \
+	EEPROM_REGULATORY_BAND_24_FAT_CHANNELS_LENGTH + \
 	EEPROM_REGULATORY_BAND_52_FAT_CHANNELS_LENGTH)
 #endif
 
@@ -134,8 +134,9 @@ struct iwl_eeprom_channel {
  *   to a radio/DSP gain table index.
  * One for each of 5 "sample" power levels in each band.
  * v_det is measured at the factory, using the 3945's built-in power amplifier
- *   (PA) output voltage detector.  This same detector is used during Tx of long
- *   packets in normal operation to provide feedback as to proper output level.
+ *   (PA) output voltage detector.  This same detector is used during Tx of
+ *   long packets in normal operation to provide feedback as to proper output
+ *   level.
  * Data copied from EEPROM.
  */
 struct iwl_eeprom_txpower_sample {
@@ -154,11 +155,15 @@ struct iwl_eeprom_txpower_sample {
  */
 struct iwl_eeprom_txpower_group {
 	struct iwl_eeprom_txpower_sample samples[5];	/* 5 power levels */
-	__le32 a, b, c, d, e;	/* coefficients for voltage->power formula (signed) */
-	__le32 Fa, Fb, Fc, Fd, Fe;	/* these modify coeffs based on frequency (signed) */
-	s8 saturation_power;	/* highest power possible by h/w in this band */
+	__le32 a, b, c, d, e;	/* coefficients for voltage->power
+				 * formula (signed) */
+	__le32 Fa, Fb, Fc, Fd, Fe;	/* these modify coeffs based on
+					 * frequency (signed) */
+	s8 saturation_power;	/* highest power possible by h/w in this
+				 * band */
 	u8 group_channel;	/* "representative" channel # in this band */
-	__le16 temperature;	/* h/w temperature at factory calib this band (signed) */
+	__le16 temperature;	/* h/w temperature at factory calib this band
+				 * (signed) */
 } __attribute__ ((packed));
 
 /*
@@ -294,7 +299,8 @@ struct iwl_eeprom {
 #define EEPROM_TXPOWER_CALIB_GROUP3 0x2c0
 #define EEPROM_TXPOWER_CALIB_GROUP4 0x300
 #define IWL_NUM_TX_CALIB_GROUPS 5
-	struct iwl_eeprom_txpower_group groups[IWL_NUM_TX_CALIB_GROUPS];	/* abs.ofs: 512 */
+	struct iwl_eeprom_txpower_group groups[IWL_NUM_TX_CALIB_GROUPS];
+/* abs.ofs: 512 */
 #define EEPROM_CALIB_TEMPERATURE_CORRECT 0x340
 	struct iwl_eeprom_temperature_corr corrections;	/* abs.ofs: 832 */
 	u8 reserved16[172];	/* fill out to full 1024 byte block */

@@ -2133,11 +2133,9 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 		/* calculate power index *adjustment* value according to
 		 *  diff between current temperature and factory temperature */
-		delta_index = reg_adjust_power_by_temp(temperature,
-						       priv->eeprom.
-						       groups[ch_info->
-							      group_index].
-						       temperature);
+		delta_index = reg_adjust_power_by_temp(
+			temperature,
+			priv->eeprom.groups[ch_info->group_index].temperature);
 		IWL_DEBUG_POWER("Delta index for channel %d: %d [%d]\n",
 				ch_info->channel, delta_index, temperature +
 				IWL_TEMP_CONVERT);

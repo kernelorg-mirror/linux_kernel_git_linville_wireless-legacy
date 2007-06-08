@@ -112,13 +112,15 @@
 	iwl_set_bits(&s.d, o, l, v)
 
 #define IWL_SET_BITS(s, sym, v) \
-	_IWL_SET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN, (v))
+	_IWL_SET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, \
+		      IWL_ ## sym ## _LEN, (v))
 
 #define _IWL_GET_BITS(s, v, o, l) \
 	iwl_get_bits(s.v, o, l)
 
 #define IWL_GET_BITS(s, sym) \
-	_IWL_GET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN)
+	_IWL_GET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, \
+		      IWL_ ## sym ## _LEN)
 
 /*
  * make C=2 CF=-Wall will complain if you use ARRAY_SIZE on global data
@@ -130,35 +132,35 @@
 #define BIT_FMT16 BIT_FMT8 ":" BIT_FMT8
 #define BIT_FMT32 BIT_FMT16 " " BIT_FMT16
 
-#define BITC(x,y) (((x>>y)&1)?'1':'0')
+#define BITC(x, y) (((x>>y) & 1) ? '1' : '0')
 #define BIT_ARG8(x) \
-BITC(x,7),BITC(x,6),BITC(x,5),BITC(x,4),\
-BITC(x,3),BITC(x,2),BITC(x,1),BITC(x,0)
+BITC(x, 7), BITC(x, 6), BITC(x, 5), BITC(x, 4), \
+BITC(x, 3), BITC(x, 2), BITC(x, 1), BITC(x, 0)
 
 #define BIT_ARG16(x) \
-BITC(x,15),BITC(x,14),BITC(x,13),BITC(x,12),\
-BITC(x,11),BITC(x,10),BITC(x,9),BITC(x,8),\
+BITC(x, 15), BITC(x, 14), BITC(x, 13), BITC(x, 12), \
+BITC(x, 11), BITC(x, 10), BITC(x, 9), BITC(x, 8), \
 BIT_ARG8(x)
 
 #define BIT_ARG32(x) \
-BITC(x,31),BITC(x,30),BITC(x,29),BITC(x,28),\
-BITC(x,27),BITC(x,26),BITC(x,25),BITC(x,24),\
-BITC(x,23),BITC(x,22),BITC(x,21),BITC(x,20),\
-BITC(x,19),BITC(x,18),BITC(x,17),BITC(x,16),\
+BITC(x, 31), BITC(x, 30), BITC(x, 29), BITC(x, 28), \
+BITC(x, 27), BITC(x, 26), BITC(x, 25), BITC(x, 24), \
+BITC(x, 23), BITC(x, 22), BITC(x, 21), BITC(x, 20), \
+BITC(x, 19), BITC(x, 18), BITC(x, 17), BITC(x, 16), \
 BIT_ARG16(x)
 
 #define KELVIN_TO_CELSIUS(x) ((x)-273)
 
 #define IEEE80211_CHAN_W_RADAR_DETECT 0x00000010
 
-static inline struct ieee80211_conf *ieee80211_get_hw_conf(struct ieee80211_hw
-							   *hw)
+static inline struct ieee80211_conf *ieee80211_get_hw_conf(
+	struct ieee80211_hw *hw)
 {
 	return &hw->conf;
 }
 
-static inline const struct ieee80211_hw_mode *iwl_get_hw_mode(struct iwl_priv
-							      *priv, int mode)
+static inline const struct ieee80211_hw_mode *iwl_get_hw_mode(
+	struct iwl_priv *priv, int mode)
 {
 	int i;
 
@@ -198,15 +200,15 @@ static inline __le16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr)
 
 #define ieee80211_is_probe_request(fc) \
    ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) ==IEEE80211_STYPE_PROBE_REQ ))
+    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_PROBE_REQ ))
 
 #define ieee80211_is_beacon(fc) \
    ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) ==IEEE80211_STYPE_BEACON ))
+    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_BEACON ))
 
 #define ieee80211_is_atim(fc) \
    ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) ==IEEE80211_STYPE_ATIM ))
+    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ATIM ))
 
 #define ieee80211_is_management(fc) \
    (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT)

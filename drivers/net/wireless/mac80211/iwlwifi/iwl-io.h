@@ -29,7 +29,7 @@
 #ifndef __iwl_io_h__
 #define __iwl_io_h__
 
-#include <asm/io.h>
+#include <linux/io.h>
 
 #include "iwl-debug.h"
 
@@ -70,7 +70,8 @@ static inline void __iwl_write32(const char *f, u32 l, struct iwl_priv *ipw,
 }
 
 #ifdef CONFIG_IWLWIFI_DEBUG
-#define iwl_write32(ipw, ofs, val) __iwl_write32(__FILE__, __LINE__, ipw, ofs, val)
+#define iwl_write32(ipw, ofs, val) \
+	__iwl_write32(__FILE__, __LINE__, ipw, ofs, val)
 #else
 #define iwl_write32(ipw, ofs, val) _iwl_write32(ipw, ofs, val)
 #endif
@@ -167,7 +168,7 @@ static inline int _iwl_grab_restricted_access(struct iwl_priv *priv)
 	int rc;
 	u32 gp_ctl;
 
-	if(priv->status & STATUS_RF_KILL_MASK) {
+	if (priv->status & STATUS_RF_KILL_MASK) {
 		IWL_WARNING("WARNING: Requesting MAC access during RFKILL "
 			"wakes up NIC");
 

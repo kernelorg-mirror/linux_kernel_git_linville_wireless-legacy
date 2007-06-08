@@ -2614,7 +2614,8 @@ static int iwl4965_get_temperature(const struct iwl_priv *priv)
 	if (!(priv->status & STATUS_TEMPERATURE))
 		vt = iwl4965_sign_extend(R4, 23);
 	else
-		vt = iwl4965_sign_extend(priv->statistics.general.temperature, 23);
+		vt = iwl4965_sign_extend(priv->statistics.general.temperature,
+					 23);
 
 	IWL_DEBUG_TEMP("Calib values R[1-3]: %d %d %d R4: %d\n",
 		       R1, R2, R3, vt);
@@ -3048,10 +3049,12 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 #endif				/*CONFIG_IWLWIFI_HT */
 				struct ieee80211_mgmt *mgnt =
 					(struct ieee80211_mgmt *)header;
+
 				priv->assoc_id = (~((1 << 15) | (1 << 14))
 						  & mgnt->u.assoc_resp.aid);
 				priv->assoc_capability =
-					le16_to_cpu(mgnt->u.assoc_resp.capab_info);
+					le16_to_cpu(
+						mgnt->u.assoc_resp.capab_info);
 #ifdef CONFIG_IWLWIFI_HT
 				pos = mgnt->u.assoc_resp.variable;
 				if (!parse_elems(pos,

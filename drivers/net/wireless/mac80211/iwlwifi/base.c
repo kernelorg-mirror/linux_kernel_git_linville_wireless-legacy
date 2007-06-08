@@ -750,10 +750,8 @@ int iwl_send_cmd(struct iwl_priv *priv, struct iwl_host_cmd *cmd)
 		spin_unlock_irqrestore(&priv->lock, flags);
 
 	if (is_cmd_sync(cmd)) {
-		rc = wait_event_interruptible_timeout(priv->
-						      wait_command_queue,
-						      !(priv->
-							status &
+		rc = wait_event_interruptible_timeout(priv->wait_command_queue,
+						      !(priv->status &
 							STATUS_HCMD_ACTIVE),
 						      HOST_COMPLETE_TIMEOUT);
 		if (rc == 0) {
@@ -774,8 +772,8 @@ int iwl_send_cmd(struct iwl_priv *priv, struct iwl_host_cmd *cmd)
 				}
 
 				if (cmd_needs_lock(cmd))
-					spin_unlock_irqrestore(&priv->
-							       lock, flags);
+					spin_unlock_irqrestore(
+						&priv->lock, flags);
 				cmd->meta.magic = 0;
 				return -ETIMEDOUT;
 			}
@@ -947,10 +945,9 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 	if (error)
 		IWL_WARNING("check assoc id %d | %d\n", counter++, error);
 
-	error |=
-	    ((rxon->
-	      flags & (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK)) ==
-	     (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK));
+	error |= ((rxon->flags &
+		   (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK)) ==
+		  (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK));
 
 	if (error)
 		IWL_WARNING("check CCK and short slot %d | %d\n",
@@ -961,17 +958,15 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 	if (error)
 		IWL_WARNING("check CCK & auto detect %d | %d\n",
 			    counter++, error);
-	error |=
-	    ((rxon->
-	      flags & (RXON_FLG_AUTO_DETECT_MSK |
-		       RXON_FLG_TGG_PROTECT_MSK)) == RXON_FLG_TGG_PROTECT_MSK);
+	error |= ((rxon->flags &
+		   (RXON_FLG_AUTO_DETECT_MSK | RXON_FLG_TGG_PROTECT_MSK)) ==
+		  RXON_FLG_TGG_PROTECT_MSK);
 
 	if (error)
 		IWL_WARNING("check TGG %d | %d\n", counter++, error);
 	if ((rxon->flags & RXON_FLG_DIS_DIV_MSK))
-		error |=
-		    ((rxon->
-		      flags & (RXON_FLG_ANT_B_MSK | RXON_FLG_ANT_A_MSK)) == 0);
+		error |= ((rxon->flags &
+			   (RXON_FLG_ANT_B_MSK | RXON_FLG_ANT_A_MSK)) == 0);
 
 	if (error)
 		IWL_WARNING("check antenna %d %d\n", counter++, error);
@@ -2255,9 +2250,8 @@ static void iwl_setup_rxon_timing(struct iwl_priv *priv)
 		} else {
 			priv->rxon_timing.beacon_interval = conf->beacon_int;
 			priv->rxon_timing.beacon_interval =
-			    iwl_adjust_beacon_interval(priv->
-						       rxon_timing.
-						       beacon_interval);
+			    iwl_adjust_beacon_interval(
+				    priv->rxon_timing.beacon_interval);
 		}
 
 		priv->rxon_timing.atim_window = 0;
@@ -2760,8 +2754,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	len = skb->len - hdr_len;
 	if (len) {
 		phys_addr = cpu_to_le32(pci_map_single(priv->pci_dev,
-						       skb->
-						       data + hdr_len,
+						       skb->data + hdr_len,
 						       len, PCI_DMA_TODEVICE));
 		iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, phys_addr,
 						     cpu_to_le16(len));
@@ -2797,15 +2790,14 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	out_cmd->cmd.tx.tx_flags &= ~TX_CMD_FLG_ANT_B_MSK;
 #endif
 
-	if (!(ieee80211_get_morefrag(hdr))){
+	if (!(ieee80211_get_morefrag(hdr))) {
 		txq->need_update = 1;
 		if ( qc ) {
 			u8 tid = (u8)(*qc & 0xf);
 			priv->stations[sta_id].tid[tid].seq_number =
 				seq_number;
 		}
-	}
-	else {
+	} else {
 		wait_write_ptr = 1;
 		txq->need_update = 0;
 	}
@@ -3613,13 +3605,13 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
 			  (flags & HW_CARD_DISABLED) ? "Kill" : "On",
 			  (flags & SW_CARD_DISABLED) ? "Kill" : "On");
 #if IWL == 4965
-	if (flags & (SW_CARD_DISABLED | HW_CARD_DISABLED|
+	if (flags & (SW_CARD_DISABLED | HW_CARD_DISABLED |
 		     RF_CARD_DISABLED)) {
 
 		iwl_write32(priv, CSR_UCODE_DRV_GP1_SET,
 			    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
 
-		if (!iwl_grab_restricted_access(priv)){
+		if (!iwl_grab_restricted_access(priv)) {
 			iwl_write_restricted(
 				priv, HBUS_TARG_MBX_C,
 				HBUS_TARG_MBX_C_REG_BIT_CMD_BLOCKED);
@@ -3630,7 +3622,7 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
 		if (!(flags & RXON_CARD_DISABLED)) {
 			iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
 				    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
-			if (!iwl_grab_restricted_access(priv)){
+			if (!iwl_grab_restricted_access(priv)) {
 				iwl_write_restricted(
 					priv, HBUS_TARG_MBX_C,
 					HBUS_TARG_MBX_C_REG_BIT_CMD_BLOCKED);
@@ -4691,7 +4683,7 @@ static void iwl_init_band_reference(const struct iwl_priv *priv, int band,
 				    int *eeprom_ch_count,
 				    const struct iwl_eeprom_channel
 				    **eeprom_ch_info,
-				    const u8 ** eeprom_ch_index)
+				    const u8 **eeprom_ch_index)
 {
 	switch (band) {
 	case 1:		/* 2.4GHz band */
@@ -4962,11 +4954,13 @@ static int iwl_up(struct iwl_priv *priv)
 	}
 
 	if (priv->status & STATUS_RF_KILL_SW) {
-		IWL_WARNING("Radio disabled by SW RF kill (module parameter)\n");
+		IWL_WARNING("Radio disabled by SW RF kill (module "
+			    "parameter)\n");
 		return 0;
 	}
 
-	if(!(iwl_read32(priv, CSR_GP_CNTRL) & CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+	if (!(iwl_read32(priv, CSR_GP_CNTRL) &
+	     CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
 		hw_rf_kill = 1;
 
 	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
@@ -5161,8 +5155,8 @@ static int iwl_get_channels_for_scan(struct iwl_priv *priv, int phymode,
 		IWL_DEBUG_SCAN("Scanning %d [%s %d]\n",
 			       scan_ch->channel,
 			       (scan_ch->type & 1) ? "ACTIVE" : "PASSIVE",
-			       (scan_ch->
-				type & 1) ? active_dwell : passive_dwell);
+			       (scan_ch->type & 1) ?
+			       active_dwell : passive_dwell);
 
 		scan_ch++;
 		added++;
@@ -6153,11 +6147,9 @@ static void iwl_bg_request_scan(struct work_struct *data)
 			 */
 
 			extra = (scan->suspend_time / interval) << 24;
-			scan->suspend_time = 0xFF0FFFFF & (extra |
-							   ((scan->
-							     suspend_time
-							     % interval)
-							    * 1024));
+			scan->suspend_time = 0xFF0FFFFF &
+				(extra | ((scan->suspend_time % interval)
+					  * 1024));
 		}
 	}
 
@@ -7113,8 +7105,9 @@ static void d_get_ht_capab(struct ieee80211_hw *hw,
 
 #ifdef CONFIG_IWLWIFI_HT_AGG
 
-static int kdrn_txq_ctx_activate_free(struct iwl_priv* priv);
-static int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da, u16 tid, u16 *start_seq_num)
+static int kdrn_txq_ctx_activate_free(struct iwl_priv *priv);
+static int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da, u16 tid,
+			     u16 *start_seq_num)
 {
 
 	struct iwl_priv *priv = hw->priv;
@@ -7131,9 +7124,9 @@ static int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da, u16 tid, u16 *star
 		return -EINVAL;
 
 	IWL_DEBUG_MAC80211("iwl-AGG d_ht_tx_agg_start on da=" MAC_FMT " tid="
-			   "%d\n",MAC_ARG(da),tid);
+			   "%d\n", MAC_ARG(da), tid);
 
-	sta_id = ipw_find_station(priv,da);
+	sta_id = ipw_find_station(priv, da);
 	if (sta_id == IPW_INVALID_STATION)
 		return -ENXIO;
 
@@ -7144,11 +7137,12 @@ static int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da, u16 tid, u16 *star
 	spin_lock_irqsave(&priv->sta_lock, flags);
 	tid_data = &priv->stations[sta_id].tid[tid];
 	ssn = SEQ_TO_SN(tid_data->seq_number);
-	tid_data->txq_id=txq_id;
+	tid_data->txq_id = txq_id;
 	spin_unlock_irqrestore(&priv->sta_lock, flags);
 
 	*start_seq_num = ssn;
-	return kdrn_tx_queue_agg_enable(priv, txq_id, tx_fifo, sta_id, tid, ssn);
+	return kdrn_tx_queue_agg_enable(priv, txq_id, tx_fifo, sta_id, tid,
+					ssn);
 }
 
 
@@ -7158,8 +7152,7 @@ static int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
 
 	struct iwl_priv *priv = hw->priv;
 	int tx_fifo_id, sta_id, ssn = -1;
-	if (!da)
-	{
+	if (!da) {
 		IWL_ERROR("%s: da = NULL\n", __func__);
 		return -EINVAL;
 	}
@@ -7169,7 +7162,7 @@ static int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
 	else
 		return -EINVAL;
 
-	sta_id = ipw_find_station(priv,da);
+	sta_id = ipw_find_station(priv, da);
 
 	if (sta_id == IPW_INVALID_STATION)
 		return -ENXIO;
@@ -7179,7 +7172,7 @@ static int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
 
 	kdrn_tx_queue_agg_disable(priv, 7, ssn, tx_fifo_id);
 	IWL_DEBUG_MAC80211("iwl-AGG d_ht_tx_agg_stop on da=" MAC_FMT " tid="
-			   "%d\n",MAC_ARG(da),tid);
+			   "%d\n", MAC_ARG(da), tid);
 
 	return 0;
 }

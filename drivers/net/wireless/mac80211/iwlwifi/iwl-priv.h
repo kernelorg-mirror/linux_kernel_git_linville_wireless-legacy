@@ -52,7 +52,8 @@ struct iwl_priv {
 	u8 phymode;
 	int alloc_rxb_skb;
 
-	rx_handler rx_handlers[REPLY_MAX];
+	void (*rx_handlers[REPLY_MAX])(struct iwl_priv * priv,
+				       struct iwl_rx_mem_buffer * rxb);
 
 	const struct ieee80211_hw_mode *modes;
 
@@ -125,7 +126,7 @@ struct iwl_priv {
 
 #if IWL == 4965
 	/* 1st responses from initialize and runtime uCode images */
-	struct iwl_init_alive_resp card_alive_init;	/* includes calib info */
+	struct iwl_init_alive_resp card_alive_init; /* includes calib info */
 #endif
 	struct iwl_alive_resp card_alive;
 

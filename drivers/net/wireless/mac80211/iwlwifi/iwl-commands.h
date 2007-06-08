@@ -381,7 +381,7 @@ struct iwl_tx_resp {
 	__le32 pa_power1;
 	__le32 pa_power2;
 #endif
-	__le32 status;		/* TX status (for aggregation status of 1st frame) */
+	__le32 status;	/* TX status (for aggregation status of 1st frame) */
 } __attribute__ ((packed));
 
 /* TX command response is sent after *all* transmission attempts.
@@ -404,12 +404,12 @@ struct iwl_tx_resp {
  * This status is only possible if the ABORT ON MGMT RX parameter was
  * set to true with the TX command.
  *
- * If the MSB of the status parameter is set then an abort sequence is required.
- * This sequence consists of the host activating the TX Abort control line, and then
- * waiting for the TX Abort command response.  This indicates that a the device
- * is no longer in a transmit state, and that the command FIFO has been cleared.
- * The host must then deactivate the TX Abort control line.  Receiving is still
- * allowed in this case.
+ * If the MSB of the status parameter is set then an abort sequence is
+ * required.  This sequence consists of the host activating the TX Abort
+ * control line, and then waiting for the TX Abort command response.  This
+ * indicates that a the device is no longer in a transmit state, and that the
+ * command FIFO has been cleared.  The host must then deactivate the TX Abort
+ * control line.  Receiving is still allowed in this case.
  */
 
 struct iwl_tx_power {
@@ -448,16 +448,19 @@ struct iwl_scan_cmd {
 	__le16 len;
 	u8 reserved0;
 	u8 channel_count;
-	__le16 quiet_time;	/* dwell only this long on quiet chnl (active scan) */
-	__le16 quiet_plcp_th;	/* quiet chnl is < this # pkts (typ. 1) */
-	__le16 good_CRC_th;	/* passive -> active promotion threshold */
+	__le16 quiet_time;     /* dwell only this long on quiet chnl
+				* (active scan) */
+	__le16 quiet_plcp_th;  /* quiet chnl is < this # pkts (typ. 1) */
+	__le16 good_CRC_th;    /* passive -> active promotion threshold */
 #if IWL == 3945
 	__le16 reserved1;
 #elif IWL == 4965
 	__le16 rx_chain;
 #endif
-	__le32 max_out_time;	/* max msec to be out of associated (service) chnl */
-	__le32 suspend_time;	/* pause scan this long when returning to svc chnl */
+	__le32 max_out_time;   /* max msec to be out of associated (service)
+				* chnl */
+	__le32 suspend_time;   /* pause scan this long when returning to svc
+				* chnl */
 
 	__le32 flags;
 	__le32 filter_flags;

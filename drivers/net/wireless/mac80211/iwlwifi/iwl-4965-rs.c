@@ -1233,9 +1233,8 @@ static void rs_stay_in_table(struct iwl_rate_scale_priv *lq_data)
 
 				IWL_DEBUG_HT("LQ: stay in table clear win\n");
 				for (i = 0; i < IWL_RATE_COUNT; i++)
-					rs_rate_scale_clear_window(&
-								    (tbl->
-								     win[i]));
+					rs_rate_scale_clear_window(
+						&(tbl->win[i]));
 			}
 		}
 
@@ -1691,7 +1690,7 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 			 struct ieee80211_local *local,
 			 struct sta_info *sta)
 {
-	int i,j;
+	int i, j;
 	struct ieee80211_hw_mode *mode = local->oper_hw_mode;
 	struct iwl_priv *priv = (struct iwl_priv *)priv_rate;
 	struct iwl_rate_scale_priv *crl = priv_sta;

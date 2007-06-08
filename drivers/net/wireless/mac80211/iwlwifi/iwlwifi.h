@@ -98,9 +98,6 @@ struct iwl_rx_mem_buffer {
 	struct list_head list;
 };
 
-typedef void (*rx_handler) (struct iwl_priv * priv,
-			    struct iwl_rx_mem_buffer * rxb);
-
 struct iwl_rt_rx_hdr {
 	struct ieee80211_radiotap_header rt_hdr;
 	__le64 rt_tsf;		/* TSF */
@@ -250,16 +247,14 @@ enum {
 struct iwl_cmd;
 struct iwl_priv;
 
-typedef int (*IWL_CALLBACK_FUNC) (struct iwl_priv * priv,
-				  struct iwl_cmd * cmd, struct sk_buff * skb);
-
 #define CMD_VAR_MAGIC 0xA987
 
 struct iwl_cmd_meta {
 	struct iwl_cmd_meta *source;
 	union {
 		struct sk_buff *skb;
-		IWL_CALLBACK_FUNC callback;
+		int (*callback)(struct iwl_priv * priv,
+				struct iwl_cmd * cmd, struct sk_buff * skb);
 	} __attribute__ ((packed)) u;
 
 	u16 len;

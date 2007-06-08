@@ -274,7 +274,8 @@ extern void iwl_rate_control_register(void);
  */
 extern void iwl_rate_control_unregister(void);
 #else
-static inline int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf, u8 sta_id)
+static inline int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf,
+				   u8 sta_id)
 { return -ENOTSUPP; }
 static inline void iwl_rate_scale_init(struct ieee80211_hw *hw, s32 sta_id) {}
 static inline void iwl_rate_control_register(void) {}
