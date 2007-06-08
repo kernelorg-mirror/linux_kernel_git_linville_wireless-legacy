@@ -200,7 +200,7 @@ static void rt2x00usb_interrupt_txdone(struct urb *urb)
 	int tx_status;
 
 	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
-	    !__test_and_clear_bit(ENTRY_OWNER_NIC, &rt2x00dev->flags))
+	    !__test_and_clear_bit(ENTRY_OWNER_NIC, &entry->flags))
 		return;
 
 	rt2x00_desc_read(txd, 0, &word);
@@ -547,7 +547,7 @@ void rt2x00usb_disconnect(struct usb_interface *usb_intf)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
-	 * Uninitialize and free the rt73usb driver data.
+	 * Uninitialize and free the rt2x00usb driver data.
 	 */
 	rt2x00lib_disable_radio(rt2x00dev);
 	rt2x00usb_uninitialize(rt2x00dev);

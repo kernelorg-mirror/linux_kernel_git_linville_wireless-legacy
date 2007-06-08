@@ -1455,7 +1455,7 @@ static void rt73usb_interrupt_rxdone(struct urb *urb)
 
 skip_entry:
 	if (test_bit(DEVICE_ENABLED_RADIO, &ring->rt2x00dev->flags)) {
-		__set_bit(ENTRY_OWNER_NIC, &rt2x00dev->flags);
+		__set_bit(ENTRY_OWNER_NIC, &entry->flags);
 		usb_submit_urb(urb, GFP_ATOMIC);
 	}
 
