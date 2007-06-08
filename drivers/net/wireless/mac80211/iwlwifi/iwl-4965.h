@@ -27,6 +27,7 @@
 #define __iwl_4965_h__
 
 struct iwl_priv;
+struct sta_ht_info;
 
 #if IWL != 4965
 /*
@@ -35,6 +36,9 @@ struct iwl_priv;
  */
 static inline void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr,
 				       int is_ap) {}
+static inline void iwl4965_set_rxon_ht(struct iwl_priv *priv,
+				       struct sta_ht_info *ht_info) {}
+
 static inline void iwl4965_set_rxon_chain(struct iwl_priv *priv) {}
 static inline int iwl4965_tx_cmd(struct iwl_priv *priv,
 				 struct iwl_cmd *out_cmd,
@@ -62,6 +66,9 @@ extern int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
 					  u16 byte_cnt);
 extern void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr,
 				int is_ap);
+extern void iwl4965_set_rxon_ht(struct iwl_priv *priv,
+				struct sta_ht_info *ht_info);
+
 extern void iwl4965_set_rxon_chain(struct iwl_priv *priv);
 extern int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 			  u8 sta_id, dma_addr_t txcmd_phys,

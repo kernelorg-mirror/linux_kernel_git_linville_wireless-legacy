@@ -116,6 +116,8 @@ MODULE_VERSION(DRV_VERSION);
 MODULE_AUTHOR(DRV_COPYRIGHT);
 MODULE_LICENSE("GPL");
 
+void d_get_ht_capab (struct ieee80211_hw *hw,
+		     struct ieee80211_ht_capability *ht_cap_param);
 /*************** DMA-QUEUE-GENERAL-FUNCTIONS  *****
  * DMA services
  *
@@ -438,7 +440,14 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	 */
 
 	station->sta.station_flags |= STA_MODIFY_TX_RATE_MSK;
-
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	if (is_ap) {
+		iwl4965_set_ht_add_station(priv, i, 0);
+		iwl4965_set_rxon_chain(priv);
+	}
+#endif /*CONFIG_IWLWIFI_HT*/
+#endif
 	station->current_rate.rate_n_flags = station->sta.tx_rate.rate_n_flags;
 
 	priv->num_stations++;
@@ -1892,6 +1901,18 @@ static int iwl_fill_probe_req(struct iwl_priv *priv,
 	iwl_supported_rate_to_ie(pos, ret_rates, priv->active_rate_basic, left);
 	if (*pos > 0)
 		len += 2 + *pos;
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	if (is_direct && priv->is_ht_enabled) {
+		pos += (*pos) + 1;
+		*pos++ = WLAN_EID_HT_CAPABILITY;
+		*pos++ = sizeof(struct ieee80211_ht_capability);
+		d_get_ht_capab(NULL, (struct ieee80211_ht_capability *)pos);
+		len += 2 + sizeof(struct ieee80211_ht_capability);
+	}
+#endif  /*CONFIG_IWLWIFI_HT */
+#endif
+
  fill_end:
 	return len;
 }
@@ -6311,6 +6332,14 @@ static void iwl_bg_post_associate(struct work_struct *data)
 	priv->staging_rxon.filter_flags |= RXON_FILTER_ASSOC_MSK;
 
 #if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	if (priv->is_ht_enabled && priv->current_assoc_ht.is_ht)
+		iwl4965_set_rxon_ht(priv, &priv->current_assoc_ht);
+	else {
+		priv->active_rate_ht[0] = 0;
+		priv->active_rate_ht[1] = 0;
+	}
+#endif /* CONFIG_IWLWIFI_HT*/
 	iwl4965_set_rxon_chain(priv);
 #endif
 	priv->staging_rxon.assoc_id = priv->assoc_id;
@@ -6952,6 +6981,208 @@ static int d_beacon_update(struct ieee80211_hw *hw,
 	return 0;
 }
 
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+union ht_cap_info {
+	struct {
+		u16 advanced_coding_cap		:1;
+		u16 supported_chan_width_set	:1;
+		u16 mimo_power_save_mode	:2;
+		u16 green_field			:1;
+		u16 short_GI20			:1;
+		u16 short_GI40			:1;
+		u16 tx_stbc			:1;
+		u16 rx_stbc			:1;
+		u16 beam_forming		:1;
+		u16 delayed_ba			:1;
+		u16 maximal_amsdu_size		:1;
+		u16 cck_mode_at_40MHz		:1;
+		u16 psmp_support		:1;
+		u16 stbc_ctrl_frame_support	:1;
+		u16 sig_txop_protection_support	:1;
+	};
+	u16 val;
+}__attribute__ ((packed));
+
+union ht_param_info{
+	struct {
+		u8 max_rx_ampdu_factor	:2;
+		u8 mpdu_density		:3;
+		u8 reserved		:3;
+	};
+	u8 val;
+}__attribute__ ((packed));
+
+union ht_exra_param_info{
+	struct {
+		u8 ext_chan_offset		:2;
+		u8 tx_chan_width		:1;
+		u8 rifs_mode			:1;
+		u8 controlled_access_only	:1;
+		u8 service_interval_granularity	:3;
+	};
+	u8 val;
+}__attribute__ ((packed));
+
+union ht_operation_mode{
+	struct {
+		u16 op_mode	:2;
+		u16 non_GF	:1;
+		u16 reserved	:13;
+	};
+	u16 val;
+}__attribute__ ((packed));
+
+static int d_conf_ht(struct ieee80211_hw *hw,
+		     struct ieee80211_ht_capability *ht_cap_param,
+		     struct ieee80211_ht_additional_info *ht_extra_param)
+{
+	struct iwl_priv *priv = hw->priv;
+	struct sta_ht_info *ht_info = &priv->current_assoc_ht;
+	union ht_cap_info cap;
+	union ht_operation_mode op_mode;
+	union ht_param_info param_info;
+	union ht_exra_param_info extra_param_info;
+
+
+	IWL_DEBUG_MAC80211("enter: \n");
+	cap.val = (u16) le16_to_cpu(ht_cap_param->capabilities_info);
+	op_mode.val = (u16) le16_to_cpu(ht_extra_param->operation_mode);
+	param_info.val = ht_cap_param->mac_ht_params_info;
+	extra_param_info.val = ht_extra_param->ht_param;
+
+	ht_info->is_ht = 1;
+	ht_info->ampdu_factor = param_info.max_rx_ampdu_factor;
+	ht_info->control_chan = ht_extra_param->control_chan;
+	ht_info->is_green_field = cap.green_field;
+	if (cap.short_GI20)
+		ht_info->sgf |= 0x1;
+	if (cap.short_GI40)
+		ht_info->sgf |= 0x2;
+	ht_info->operating_mode = op_mode.op_mode;
+	ht_info->mpdu_density = param_info.mpdu_density;
+	ht_info->max_amsdu_size = cap.maximal_amsdu_size;
+	ht_info->supported_chan_width = cap.supported_chan_width_set;
+	ht_info->extension_chan_offset = extra_param_info.ext_chan_offset;
+	ht_info->tx_mimo_ps_mode = cap.mimo_power_save_mode;
+
+	memcpy(ht_info->supp_rates, ht_cap_param->supported_mcs_set, 16);
+
+	iwl4965_set_rxon_chain(priv);
+
+	if (priv && (priv->iw_mode == IEEE80211_IF_TYPE_STA))
+		iwl_bg_post_associate(&priv->post_associate);
+	IWL_DEBUG_MAC80211("leave: control channel %d\n",
+			    ht_extra_param->control_chan);
+	return 0;
+}
+
+void d_get_ht_capab(struct ieee80211_hw *hw,
+		    struct ieee80211_ht_capability *ht_cap_param)
+{
+	union ht_cap_info cap;
+	union ht_param_info param_info;
+
+	IWL_DEBUG_MAC80211("enter: \n");
+	cap.maximal_amsdu_size = HT_IE_MAX_AMSDU_SIZE_4K;
+	cap.green_field = 1;
+	cap.short_GI20 = 1;
+	cap.short_GI40 = 1;
+	cap.supported_chan_width_set = 1;
+	cap.mimo_power_save_mode = 0x3;
+
+	param_info.max_rx_ampdu_factor = CFG_HT_RX_AMPDU_FACTOR_DEF;
+	param_info.mpdu_density = CFG_HT_MPDU_DENSITY_DEF;
+	ht_cap_param->capabilities_info = (__le16) cpu_to_le16(cap.val);
+	ht_cap_param->mac_ht_params_info = (u8) param_info.val;
+
+	ht_cap_param->supported_mcs_set[0] = 0xff;
+	ht_cap_param->supported_mcs_set[1] = 0xff;
+	ht_cap_param->supported_mcs_set[4] =
+				(cap.supported_chan_width_set) ? 0x1: 0x0;
+
+	IWL_DEBUG_MAC80211("leave: \n");
+}
+
+
+
+#endif /*CONFIG_IWLWIFI_HT*/
+
+#ifdef CONFIG_IWLWIFI_HT_AGG
+
+static int kdrn_txq_ctx_activate_free(struct iwl_priv* priv);
+static int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da, u16 tid, u16 *start_seq_num)
+{
+
+	struct iwl_priv *priv = hw->priv;
+	int sta_id;
+	int tx_fifo;
+	int txq_id;
+	int ssn = -1;
+	unsigned long flags;
+	struct ipw_tid_data *tid_data;
+
+	if (likely(tid < ARRAY_SIZE(default_tid_to_ac)))
+		tx_fifo = default_tid_to_ac[tid];
+	else
+		return -EINVAL;
+
+	IWL_DEBUG_MAC80211("iwl-AGG d_ht_tx_agg_start on da=" MAC_FMT " tid="
+			   "%d\n",MAC_ARG(da),tid);
+
+	sta_id = ipw_find_station(priv,da);
+	if (sta_id == IPW_INVALID_STATION)
+		return -ENXIO;
+
+	txq_id = kdrn_txq_ctx_activate_free(priv);
+	if (txq_id == -1)
+		return -ENXIO;
+
+	spin_lock_irqsave(&priv->sta_lock, flags);
+	tid_data = &priv->stations[sta_id].tid[tid];
+	ssn = SEQ_TO_SN(tid_data->seq_number);
+	tid_data->txq_id=txq_id;
+	spin_unlock_irqrestore(&priv->sta_lock, flags);
+
+	*start_seq_num = ssn;
+	return kdrn_tx_queue_agg_enable(priv, txq_id, tx_fifo, sta_id, tid, ssn);
+}
+
+
+static int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
+				u8 *da, u16 tid, int generator)
+{
+
+	struct iwl_priv *priv = hw->priv;
+	int tx_fifo_id, sta_id, ssn = -1;
+	if (!da)
+	{
+		IWL_ERROR("%s: da = NULL\n", __func__);
+		return -EINVAL;
+	}
+
+	if (likely(tid < ARRAY_SIZE(default_tid_to_ac)))
+		tx_fifo_id = default_tid_to_ac[tid];
+	else
+		return -EINVAL;
+
+	sta_id = ipw_find_station(priv,da);
+
+	if (sta_id == IPW_INVALID_STATION)
+		return -ENXIO;
+
+	ssn = (priv->stations[sta_id].tid[tid].seq_number &
+	       IEEE80211_SCTL_SEQ) >> 4;
+
+	kdrn_tx_queue_agg_disable(priv, 7, ssn, tx_fifo_id);
+	IWL_DEBUG_MAC80211("iwl-AGG d_ht_tx_agg_stop on da=" MAC_FMT " tid="
+			   "%d\n",MAC_ARG(da),tid);
+
+	return 0;
+}
+
+#endif /*CONFIG_IWLWIFI_HT_AGG*/
+#endif /*IWL == 4965*/
 /*****************************************************************************
  *
  * sysfs attributes
@@ -7689,7 +7920,18 @@ static struct ieee80211_ops iwl_hw_ops = {
 	.get_tsf = d_get_tsf,
 	.reset_tsf = d_reset_tsf,
 	.beacon_update = d_beacon_update,
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	.conf_ht = d_conf_ht,
+	.get_ht_capab = d_get_ht_capab,
+#ifdef CONFIG_IWLWIFI_HT_AGG
+	.ht_tx_agg_start = d_ht_tx_agg_start,
+	.ht_tx_agg_stop = d_ht_tx_agg_stop,
+#endif  /* CONFIG_IWLWIFI_HT_AGG */
+#endif  /* CONFIG_IWLWIFI_HT */
+#endif
 	.hw_scan = d_hw_scan
+
 };
 
 static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)

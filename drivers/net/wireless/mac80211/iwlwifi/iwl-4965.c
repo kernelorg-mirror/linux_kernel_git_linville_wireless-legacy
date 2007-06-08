@@ -3238,6 +3238,25 @@ void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr, int is_ap)
 
 #ifdef CONFIG_IWLWIFI_HT
 
+static u8 iwl_is_channel_extension(struct iwl_priv *priv, int phymode,
+				   int channel, u8 extension_chan_offset)
+{
+	const struct iwl_channel_info *ch_info;
+
+	ch_info = iwl_get_channel_info(priv, phymode, channel);
+	if (!is_channel_valid(ch_info))
+		return 0;
+
+	if (extension_chan_offset == IWL_EXT_CHANNEL_OFFSET_AUTO)
+		return 0;
+
+	if ((ch_info->fat_extension_channel == extension_chan_offset) ||
+	    (ch_info->fat_extension_channel == HT_IE_EXT_CHANNEL_MAX))
+		return 1;
+
+	return 0;
+}
+
 static u8 iwl_is_fat_tx_allowed(struct iwl_priv *priv,
 				const struct sta_ht_info *ht_info)
 {
@@ -3254,27 +3273,78 @@ static u8 iwl_is_fat_tx_allowed(struct iwl_priv *priv,
 	/* no fat tx allowed on 2.4GHZ */
 	if (priv->phymode != MODE_IEEE80211A)
 		return 0;
-	/* TODO we need to implement this iwl_is_channel_extension
-	 * iwl_is_channel_extension(priv, ht_info->controlChannel,
-	 *                          ht_info->extensionChannelOffset);
-	 */
-
-	return 1;
+	return (iwl_is_channel_extension(priv, priv->phymode,
+					 ht_info->control_chan,
+					 ht_info->extension_chan_offset));
 }
 
+void iwl4965_set_rxon_ht(struct iwl_priv *priv,
+			 struct sta_ht_info *ht_info)
+{
+	struct iwl_rxon_cmd *rxon = &priv->staging_rxon;
+	u32 val;
+
+	if (!ht_info->is_ht)
+		return;
+
+	if (iwl_is_fat_tx_allowed(priv, ht_info))
+		rxon->flags |= RXON_FLG_CHANNEL_MODE_MIXED_MSK;
+	else
+		rxon->flags |= RXON_FLG_CHANNEL_MODE_LEGACY_MSK;
+
+	if (rxon->channel != ht_info->control_chan) {
+		IWL_DEBUG_ASSOC("control diff than current %d %d\n",
+				rxon->channel, ht_info->control_chan);
+		rxon->channel = ht_info->control_chan;
+		return;
+	}
+
+	rxon->flags &= ~RXON_FLG_CONTROL_CHANNEL_LOCATION_MSK;
+
+	switch (ht_info->extension_chan_offset) {
+	case IWL_EXT_CHANNEL_OFFSET_ABOVE:
+		rxon->flags |= RXON_FLG_CONTROL_CHANNEL_LOC_LOW_MSK;
+		break;
+	case IWL_EXT_CHANNEL_OFFSET_BELOW:
+		rxon->flags |= RXON_FLG_CONTROL_CHANNEL_LOC_HIGH_MSK;
+		break;
+	case IWL_EXT_CHANNEL_OFFSET_AUTO:
+		rxon->flags &= ~RXON_FLG_CHANNEL_MODE_MIXED_MSK;
+		break;
+	default:
+		break;
+	}
+
+	val = ht_info->operating_mode;
+
+	rxon->flags |= val << RXON_FLG_HT_OPERATING_MODE_POS;
+
+	priv->operation_mode = ht_info->operating_mode;
+
+	priv->active_rate_ht[0] = ht_info->supp_rates[0];
+	priv->active_rate_ht[1] = ht_info->supp_rates[1];
+	iwl4965_set_rxon_chain(priv);
+
+	IWL_DEBUG_ASSOC("supported HT rate 0x%X %X "
+			"falgs 0x%X operation 0x%X\n",
+			priv->active_rate_ht[0], priv->active_rate_ht[1],
+			rxon->flags, priv->operation_mode);
+	return;
+}
 void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 				u8 index, u8 need_to_lock)
 {
 	u32 val;
 	u32 sta_rate;
 	u32 sta_flag;
-	unsigned long flags;
+	unsigned long flags = 0;
 	u8 i = index;
 	struct sta_ht_info *ht_info = &priv->current_assoc_ht;
 
 	if (need_to_lock)
 		spin_lock_irqsave(&priv->sta_lock, flags);
 
+	priv->current_channel_width = IWL_CHANNEL_WIDTH_20MHZ;
 	if (!ht_info->is_ht)
 		goto done;
 
@@ -3328,7 +3398,9 @@ void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 
 	return;
 }
+#endif /* CONFIG_IWLWIFI_HT */
 
+#ifdef CONFIG_IWLWIFI_HT_AGG
 static void iwl_sta_modify_enable_tid_tx(struct iwl_priv *priv, int sta_id,
 					 int tid)
 {
@@ -3341,7 +3413,7 @@ static void iwl_sta_modify_enable_tid_tx(struct iwl_priv *priv, int sta_id,
 	iwl_send_add_station(priv, &priv->stations[sta_id].sta, CMD_ASYNC);
 }
 
-#endif /* CONFIG_IWLWIFI_HT */
+#endif /* CONFIG_IWLWIFI_HT_AGG */
 
 void iwl_hw_rx_handler_setup(struct iwl_priv *priv)
 {
