@@ -116,8 +116,6 @@ MODULE_VERSION(DRV_VERSION);
 MODULE_AUTHOR(DRV_COPYRIGHT);
 MODULE_LICENSE("GPL");
 
-void d_get_ht_capab (struct ieee80211_hw *hw,
-		     struct ieee80211_ht_capability *ht_cap_param);
 /*************** DMA-QUEUE-GENERAL-FUNCTIONS  *****
  * DMA services
  *
@@ -1820,6 +1818,11 @@ static u16 iwl_supported_rate_to_ie(u8 * ie, u16 supported_rate,
 
 	return ret_rates;
 }
+
+#ifdef CONFIG_IWLWIFI_HT
+void d_get_ht_capab (struct ieee80211_hw *hw,
+		     struct ieee80211_ht_capability *ht_cap_param);
+#endif
 
 /**
  * iwl_fill_probe_req - fill in all required fields and IE for probe request
@@ -7077,8 +7080,8 @@ static int d_conf_ht(struct ieee80211_hw *hw,
 	return 0;
 }
 
-void d_get_ht_capab(struct ieee80211_hw *hw,
-		    struct ieee80211_ht_capability *ht_cap_param)
+static void d_get_ht_capab(struct ieee80211_hw *hw,
+			   struct ieee80211_ht_capability *ht_cap_param)
 {
 	union ht_cap_info cap;
 	union ht_param_info param_info;
