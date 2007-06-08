@@ -34,11 +34,6 @@
 
 #include "rt2x00.h"
 
-struct fw_entry {
-	u32	chip;
-	char	*name;
-};
-
 static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	void *context)
 {
