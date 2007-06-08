@@ -38,6 +38,7 @@
 #include <linux/etherdevice.h>
 
 #include "rt2x00.h"
+#include "rt2x00dev.h"
 
 /*
  * Radio control handlers.
@@ -164,7 +165,6 @@ void rt2x00lib_config_type(struct rt2x00_dev *rt2x00dev, const int type)
 				&rt2x00dev->flags);
 	}
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config_type);
 
 void rt2x00lib_config_phymode(struct rt2x00_dev *rt2x00dev, const int phymode)
 {
@@ -175,7 +175,6 @@ void rt2x00lib_config_phymode(struct rt2x00_dev *rt2x00dev, const int phymode)
 
 	rt2x00dev->rx_status.phymode = phymode;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config_phymode);
 
 void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
 	const int channel, const int freq, const int txpower)
@@ -193,7 +192,6 @@ void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
 	rt2x00dev->rx_status.freq = freq;
 	rt2x00dev->rx_status.channel = channel;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config_channel);
 
 void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, const int promisc)
 {
@@ -212,7 +210,6 @@ void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, const int promisc)
 		__change_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	}
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config_promisc);
 
 void rt2x00lib_config_txpower(struct rt2x00_dev *rt2x00dev, const int txpower)
 {
@@ -223,7 +220,6 @@ void rt2x00lib_config_txpower(struct rt2x00_dev *rt2x00dev, const int txpower)
 
 	rt2x00dev->tx_power = txpower;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config_txpower);
 
 void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
 	const int antenna_tx, const int antenna_rx)
@@ -235,7 +231,6 @@ void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00dev->rx_status.antenna = antenna_rx;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config_antenna);
 
 /*
  * Driver initialization handlers.

@@ -73,18 +73,6 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev);
 void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable);
 
 /*
- * Config handlers.
- */
-void rt2x00lib_config_type(struct rt2x00_dev *rt2x00dev, const int type);
-void rt2x00lib_config_phymode(struct rt2x00_dev *rt2x00dev, const int phymode);
-void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
-	const int channel, const int freq, const int txpower);
-void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, const int promisc);
-void rt2x00lib_config_txpower(struct rt2x00_dev *rt2x00dev, const int txpower);
-void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
-	const int antenna_tx, const int antenna_rx);
-
-/*
  * Driver allocation handlers.
  */
 int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev);
