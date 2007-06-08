@@ -5240,12 +5240,12 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	/* 5.2GHz channels start after the 2.4GHz channels */
 	modes[A].mode = MODE_IEEE80211A;
 	modes[A].channels = &channels[GLOBAL_ARRAY_SIZE(iwl_eeprom_band_1)];
-#if IWL == 3945
 	modes[A].rates = rates;
-#elif IWL == 4965
-	modes[A].rates = &rates[4];
-#endif
+#if IWL == 3945
 	modes[A].num_rates = 8;	/* just OFDM */
+#elif IWL == 4965
+	modes[A].num_rates = 9; /* just OFDM */
+#endif
 	modes[A].num_channels = 0;
 
 	modes[B].mode = MODE_IEEE80211B;
@@ -5253,7 +5253,7 @@ static int iwl_init_geos(struct iwl_priv *priv)
 #if IWL == 3945
 	modes[B].rates = &rates[8];
 #elif IWL == 4965
-	modes[B].rates = rates;
+	modes[B].rates = &rates[9];
 #endif
 	modes[B].num_rates = 4;	/* just CCK */
 	modes[B].num_channels = 0;
@@ -5261,7 +5261,11 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	modes[G].mode = MODE_IEEE80211G;
 	modes[G].channels = channels;
 	modes[G].rates = rates;
+#if IWL == 3945
 	modes[G].num_rates = 12;	/* OFDM & CCK */
+#elif IWL == 4965
+	 modes[G].num_rates = 13;        /* OFDM & CCK */
+#endif
 	modes[G].num_channels = 0;
 
 	priv->ieee_channels = channels;

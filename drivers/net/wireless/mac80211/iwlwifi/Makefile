@@ -19,8 +19,9 @@ $(obj)/base-3945.o: $(src)/base.c FORCE
 	$(call if_changed_rule,cc_o_c)
 
 obj-$(CONFIG_IWL4965)	+= iwl4965.o
-iwl4965-objs		= base-4965.o iwl-4965.o
+iwl4965-objs		= base-4965.o iwl-4965.o iwl-4965-rs.o
 CFLAGS_iwl-4965.o	= -DIWL=4965
+CFLAGS_iwl-4965-rs.o	= -DIWL=4965
 CFLAGS_base-4965.o	= -DIWL=4965 -D"KBUILD_MODNAME=KBUILD_STR(iwl4965)"
 $(obj)/base-4965.o: $(src)/base.c FORCE
 	$(call cmd,force_checksrc)

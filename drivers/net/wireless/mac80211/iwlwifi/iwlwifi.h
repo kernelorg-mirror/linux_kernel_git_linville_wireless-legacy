@@ -170,8 +170,11 @@ struct iwl_tx_queue {
 
 #include "iwl-channel.h"
 
-/* NOTE:  Both built drivers use the same rate definitions for now */
+#if IWL == 3945
 #include "iwl-3945-rs.h"
+#else
+#include "iwl-4965-rs.h"
+#endif
 
 #define IWL_TX_QUEUE_AC0	0
 #define IWL_TX_QUEUE_AC1	1
@@ -482,13 +485,6 @@ struct iwl_driver_hw_info {
 	dma_addr_t shared_phys;
 };
 
-#define IWL_CHANNEL_WIDTH_20MHZ   0
-#define IWL_CHANNEL_WIDTH_40MHZ   1
-
-#define IWL_MIMO_PS_STATIC        0
-#define IWL_MIMO_PS_NONE          3
-#define IWL_MIMO_PS_DYNAMIC       1
-#define IWL_MIMO_PS_INVALID       2
 
 #define STA_FLG_RTS_MIMO_PROT_POS	(17)
 #define STA_FLG_RTS_MIMO_PROT_MSK	(1 << STA_FLG_RTS_MIMO_PROT_POS)

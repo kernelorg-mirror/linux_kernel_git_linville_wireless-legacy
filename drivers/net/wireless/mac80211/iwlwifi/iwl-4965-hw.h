@@ -234,43 +234,6 @@ struct iwl_tx_power_table_cmd {
 #define RXON_RX_CHAIN_MIMO_FORCE_MSK		(0x1<<14)
 #define RXON_RX_CHAIN_MIMO_FORCE_POS		(14)
 
-/* HT rate index */
-#define MCS_6M_INDEX  12
-#define MCS_12M_INDEX 13
-#define MCS_18M_INDEX 14
-#define MCS_24M_INDEX 15
-#define MCS_36M_INDEX 16
-#define MCS_48M_INDEX 17
-#define MCS_54M_INDEX 18
-#define MCS_60M_INDEX 19
-
-#define MCS_DUAL_12M_INDEX 20
-#define MCS_DUAL_24M_INDEX 21
-#define MCS_DUAL_36M_INDEX 22
-#define MCS_DUAL_48M_INDEX 23
-#define MCS_DUAL_72M_INDEX 24
-#define MCS_DUAL_96M_INDEX 25
-#define MCS_DUAL_108M_INDEX 26
-#define MCS_DUAL_120M_INDEX 27
-
-/* OFDM HT rate plcp */
-#define MCS_6M_PLCP 0
-#define MCS_12M_PLCP 1
-#define MCS_18M_PLCP 2
-#define MCS_24M_PLCP 3
-#define MCS_36M_PLCP 4
-#define MCS_48M_PLCP 5
-#define MCS_54M_PLCP 6
-#define MCS_60M_PLCP 7
-
-#define MCS_MIMO_6M_PLCP  0x8
-#define MCS_MIMO_12M_PLCP 0x9
-#define MCS_MIMO_18M_PLCP 0xa
-#define MCS_MIMO_24M_PLCP 0xb
-#define MCS_MIMO_36M_PLCP 0xc
-#define MCS_MIMO_48M_PLCP 0xd
-#define MCS_MIMO_54M_PLCP 0xe
-#define MCS_MIMO_60M_PLCP 0xf
 
 #define MCS_DUP_6M_PLCP 0x20
 

@@ -43,37 +43,40 @@
 #include "iwl-4965.h"
 #include "iwl-helpers.h"
 
-#define IWL_DECLARE_RATE_INFO(r, ip, in, rp, rn, pp, np)    \
-	[IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
-				    IWL_RATE_##r##M_IEEE,   \
-				    IWL_RATE_##ip##M_INDEX, \
-				    IWL_RATE_##in##M_INDEX, \
-				    IWL_RATE_##rp##M_INDEX, \
-				    IWL_RATE_##rn##M_INDEX, \
-				    IWL_RATE_##pp##M_INDEX, \
+#define IWL_DECLARE_RATE_INFO(r, s, ip, in, rp, rn, pp, np)    \
+	[IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,      \
+				    IWL_RATE_SISO_##s##M_PLCP, \
+				    IWL_RATE_MIMO_##s##M_PLCP, \
+				    IWL_RATE_##r##M_IEEE,      \
+				    IWL_RATE_##ip##M_INDEX,    \
+				    IWL_RATE_##in##M_INDEX,    \
+				    IWL_RATE_##rp##M_INDEX,    \
+				    IWL_RATE_##rn##M_INDEX,    \
+				    IWL_RATE_##pp##M_INDEX,    \
 				    IWL_RATE_##np##M_INDEX }
 
 /*
  * Parameter order:
- *   rate, prev rate, next rate, prev tgg rate, next tgg rate
+ *   rate, ht rate, prev rate, next rate, prev tgg rate, next tgg rate
  *
  * If there isn't a valid next or previous rate then INV is used which
  * maps to IWL_RATE_INVALID
  *
  */
 const struct iwl_rate_info iwl_rates[IWL_RATE_COUNT] = {
-	IWL_DECLARE_RATE_INFO(6, 5, 9, 5, 11, 5, 11),        /*  6mbps */
-	IWL_DECLARE_RATE_INFO(9, 6, 11, 5, 11, 5, 11),       /*  9mbps */
-	IWL_DECLARE_RATE_INFO(12, 11, 18, 11, 18, 11, 18),   /* 12mbps */
-	IWL_DECLARE_RATE_INFO(18, 12, 24, 12, 24, 11, 24),   /* 18mbps */
-	IWL_DECLARE_RATE_INFO(24, 18, 36, 18, 36, 18, 36),   /* 24mbps */
-	IWL_DECLARE_RATE_INFO(36, 24, 48, 24, 48, 24, 48),   /* 36mbps */
-	IWL_DECLARE_RATE_INFO(48, 36, 54, 36, 54, 36, 54),   /* 48mbps */
-	IWL_DECLARE_RATE_INFO(54, 48, INV, 48, INV, 48, INV),/* 54mbps */
-	IWL_DECLARE_RATE_INFO(1, INV, 2, INV, 2, INV, 2),    /*  1mbps */
-	IWL_DECLARE_RATE_INFO(2, 1, 5, 1, 5, 1, 5),          /*  2mbps */
-	IWL_DECLARE_RATE_INFO(5, 2, 6, 2, 11, 2, 11),        /*5.5mbps */
-	IWL_DECLARE_RATE_INFO(11, 9, 12, 5, 12, 5, 18),      /* 11mbps */
+	IWL_DECLARE_RATE_INFO(6, 6, 5, 9, 5, 11, 5, 11),        /*  6mbps */
+	IWL_DECLARE_RATE_INFO(9, 6, 6, 11, 5, 11, 5, 11),       /*  9mbps */
+	IWL_DECLARE_RATE_INFO(12, 12, 11, 18, 11, 18, 11, 18),   /* 12mbps */
+	IWL_DECLARE_RATE_INFO(18, 18, 12, 24, 12, 24, 11, 24),   /* 18mbps */
+	IWL_DECLARE_RATE_INFO(24, 24, 18, 36, 18, 36, 18, 36),   /* 24mbps */
+	IWL_DECLARE_RATE_INFO(36, 36, 24, 48, 24, 48, 24, 48),   /* 36mbps */
+	IWL_DECLARE_RATE_INFO(48, 48, 36, 54, 36, 54, 36, 54),   /* 48mbps */
+	IWL_DECLARE_RATE_INFO(54, 54, 48, INV, 48, INV, 48, INV),/* 54mbps */
+	IWL_DECLARE_RATE_INFO(60, 60, 48, INV, 48, INV, 48, INV),/* 60mbps */
+	IWL_DECLARE_RATE_INFO(1, INV, INV, 2, INV, 2, INV, 2),    /*  1mbps */
+	IWL_DECLARE_RATE_INFO(2, INV, 1, 5, 1, 5, 1, 5),          /*  2mbps */
+	IWL_DECLARE_RATE_INFO(5, INV, 2, 6, 2, 11, 2, 11),        /*5.5mbps */
+	IWL_DECLARE_RATE_INFO(11, INV, 9, 12, 5, 12, 5, 18),      /* 11mbps */
 };
 
 static int is_fat_channel(struct iwl_priv *priv)
@@ -175,14 +178,6 @@ u8 iwl_hw_find_station(struct iwl_priv * priv, const u8 * bssid)
 	spin_unlock_irqrestore(&priv->sta_lock, flags);
 	return ret;
 }
-
-#define IWL_RATE_MAX_WINDOW          62
-#define IWL_RATE_FLUSH        (3*HZ/10)
-#define IWL_RATE_WIN_FLUSH       (HZ/2)
-#define IWL_RATE_HIGH_TH          11520
-#define IWL_RATE_MIN_FAILURE_TH       8
-#define IWL_RATE_MIN_SUCCESS_TH       8
-#define IWL_RATE_DECREASE_TH       1920
 
 static int iwl4965_nic_set_pwr_src(struct iwl_priv *priv, int pwr_max)
 {
@@ -1736,92 +1731,6 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 	return rc;
 }
 
-#define LQ_SIZE				2
-
-enum iwl_table_type {
-	LQ_NONE,
-	LQ_G,
-	LQ_A,
-	LQ_SISO,
-	LQ_MIMO,
-	LQ_MAX,
-};
-
-enum iwl_antenna_type {
-	ANT_NONE,
-	ANT_MAIN,
-	ANT_AUX,
-	ANT_BOTH,
-};
-
-struct iwl4965_rate_scale_data {
-	u64 data;
-	s32 success_counter;
-	s32 success_ratio;
-	s32 counter;
-	s32 average_tpt;
-	unsigned long stamp;
-};
-
-struct iwl4965_scale_info {
-	enum iwl_table_type lq_type;
-	enum iwl_antenna_type antenna_type;
-	u8 is_SGI;
-	u8 is_fat;
-	s32 *expected_tpt;
-	struct iwl_rate current_rate;
-	struct iwl4965_rate_scale_data win[IWL_CCK_RATES + IWL_OFDM_RATES];
-};
-
-struct iwl4965_rate_scale {
-	u8 active_tbl;
-	u8 enable_counter;
-	u8 stay_in_tbl;
-	u8 search_better_tbl;
-	s32 last_tpt;
-	u8 action;
-	u32 table_count_limit;
-	u32 max_failure_limit;
-	u32 max_success_limit;
-	u32 table_count;
-	u32 total_failed;
-	u32 total_success;
-	u8 action_counter;
-	u32 flush_timer;
-	struct iwl_link_quality_cmd lq;
-	struct iwl4965_scale_info lq_info[LQ_SIZE];
-};
-
-/**
- * iwl4965_get_supported_rates - get the available rates
- *
- * if management frame or broadcast frame only return
- * basic available rates.
- *
- */
-static void iwl4965_get_supported_rates(struct iwl_priv *priv,
-					struct ieee80211_hdr *hdr,
-					enum iwl_table_type rate_type,
-					u16 * data_rate, u16 * ctrl_rate)
-{
-	if (is_legacy(rate_type)) {
-		*data_rate = priv->active_rate;
-		*ctrl_rate = priv->active_rate;
-	} else {
-		*ctrl_rate = priv->active_rate;
-		if (is_siso(rate_type))
-			*data_rate = priv->active_rate_ht[0];
-		else
-			*data_rate = priv->active_rate_ht[1];
-	}
-
-	if (hdr && (is_multicast_ether_addr(hdr->addr1))
-	    && (priv->active_rate_basic)) {
-		*data_rate = priv->active_rate_basic;
-		*ctrl_rate = priv->active_rate_basic;
-	}
-}
-
 #define RTS_HCCA_RETRY_LIMIT		3
 #define RTS_DFAULT_RETRY_LIMIT		60
 
@@ -1831,7 +1740,6 @@ void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 			      struct ieee80211_hdr *hdr, int sta_id,
 			      int is_hcca)
 {
-	u16 rate_mask, ctrl_rate;
 	unsigned long flags;
 	int rate = ctrl->tx_rate;
 	u8 rts_retry_limit = 0;
@@ -1840,13 +1748,7 @@ void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 
 	tx_flags = cmd->cmd.tx.tx_flags;
 
-	iwl4965_get_supported_rates(priv, hdr, LQ_G, &rate_mask, &ctrl_rate);
-	rate = ctrl->tx_rate;
-
-	IWL_DEBUG_RATE
-	    ("Tx sta %d ew plcp rate %X old %d rate mask %x\n",
-	     sta_id, rate,
-	     priv->stations[sta_id].current_rate.rate_n_flags, rate_mask);
+	rate = iwl_rates[ctrl->tx_rate].plcp;
 
 	spin_lock_irqsave(&priv->sta_lock, flags);
 
@@ -2491,7 +2393,17 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 	tx->initial_rate_index = LINK_QUAL_MAX_RETRY_NUM - 1;
 	tx->rate.s.rate = iwl_rates[rate_index].plcp;
 
-	tx->tx_flags |= TX_CMD_FLG_STA_RATE_MSK;
+	tx->rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
+	tx->rate.rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
+
+	tx->initial_rate_index = 0;
+	if (!unicast || !is_data ) {
+		if ((rate_index >= IWL_FIRST_CCK_RATE) &&
+		    (rate_index <= IWL_LAST_CCK_RATE))
+			tx->rate.rate_n_flags |= RATE_MCS_CCK_MSK;
+
+	} else
+		tx->tx_flags |= TX_CMD_FLG_STA_RATE_MSK;
 
 	if (ieee80211_is_probe_request(fc))
 		tx->tx_flags |= TX_CMD_FLG_TSF_MSK;
@@ -3265,184 +3177,11 @@ static void iwl4965_rx_reply_compressed_ba(struct iwl_priv *priv,
 /*
  * RATE SCALE CODE
  */
-#define IWL_LQ_NUM_RATES  ( 28 )
-#define IWL_LQ_HT_NUM_RATES  ( 16 )
-#define NUM_TRY_BEFORE_ANTENNA_TOGGLE 1
-#define IWL_NUMBER_TRY      1
-#define IWL_HT_NUMBER_TRY   1
-
-static u32 ht_plcp2rate_index[IWL_LQ_HT_NUM_RATES];
-static u32 rate_idx2plcp[IWL_LQ_NUM_RATES];
-static u32 rate_idx2index[IWL_LQ_NUM_RATES];
-static u32 index2ht_lq_index[9];
-
-static int iwl4965_init_rate_scale_data(struct iwl_priv *priv)
-{
-	ht_plcp2rate_index[MCS_6M_PLCP] = MCS_6M_INDEX;
-	ht_plcp2rate_index[MCS_12M_PLCP] = MCS_12M_INDEX;
-	ht_plcp2rate_index[MCS_18M_PLCP] = MCS_18M_INDEX;
-	ht_plcp2rate_index[MCS_24M_PLCP] = MCS_24M_INDEX;
-	ht_plcp2rate_index[MCS_36M_PLCP] = MCS_36M_INDEX;
-	ht_plcp2rate_index[MCS_48M_PLCP] = MCS_48M_INDEX;
-	ht_plcp2rate_index[MCS_54M_PLCP] = MCS_54M_INDEX;
-	ht_plcp2rate_index[MCS_60M_PLCP] = MCS_60M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_6M_PLCP] = MCS_DUAL_12M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_12M_PLCP] = MCS_DUAL_24M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_18M_PLCP] = MCS_DUAL_36M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_24M_PLCP] = MCS_DUAL_48M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_36M_PLCP] = MCS_DUAL_72M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_48M_PLCP] = MCS_DUAL_96M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_54M_PLCP] = MCS_DUAL_108M_INDEX;
-	ht_plcp2rate_index[MCS_MIMO_60M_PLCP] = MCS_DUAL_120M_INDEX;
-
-	rate_idx2plcp[IWL_RATE_1M_INDEX] = IWL_RATE_1M_PLCP | RATE_MCS_CCK_MSK;
-	rate_idx2plcp[IWL_RATE_2M_INDEX] = IWL_RATE_2M_PLCP | RATE_MCS_CCK_MSK;
-	rate_idx2plcp[IWL_RATE_5M_INDEX] = IWL_RATE_5M_PLCP | RATE_MCS_CCK_MSK;
-	rate_idx2plcp[IWL_RATE_11M_INDEX] =
-	    IWL_RATE_11M_PLCP | RATE_MCS_CCK_MSK;
-
-	rate_idx2plcp[IWL_RATE_6M_INDEX] = IWL_RATE_6M_PLCP;
-	rate_idx2plcp[IWL_RATE_9M_INDEX] = IWL_RATE_9M_PLCP;
-	rate_idx2plcp[IWL_RATE_12M_INDEX] = IWL_RATE_12M_PLCP;
-	rate_idx2plcp[IWL_RATE_18M_INDEX] = IWL_RATE_18M_PLCP;
-	rate_idx2plcp[IWL_RATE_24M_INDEX] = IWL_RATE_24M_PLCP;
-	rate_idx2plcp[IWL_RATE_36M_INDEX] = IWL_RATE_36M_PLCP;
-	rate_idx2plcp[IWL_RATE_48M_INDEX] = IWL_RATE_48M_PLCP;
-	rate_idx2plcp[IWL_RATE_54M_INDEX] = IWL_RATE_54M_PLCP;
-
-	rate_idx2plcp[MCS_6M_INDEX] = (MCS_6M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_12M_INDEX] = (MCS_12M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_18M_INDEX] = (MCS_18M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_24M_INDEX] = (MCS_24M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_36M_INDEX] = (MCS_36M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_48M_INDEX] = (MCS_48M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_54M_INDEX] = (MCS_54M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_60M_INDEX] = (MCS_60M_PLCP | RATE_MCS_HT_MSK);
-
-	rate_idx2plcp[MCS_DUAL_12M_INDEX] =
-	    (MCS_MIMO_6M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_DUAL_24M_INDEX] =
-	    (MCS_MIMO_12M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_DUAL_36M_INDEX] =
-	    (MCS_MIMO_18M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_DUAL_48M_INDEX] =
-	    (MCS_MIMO_24M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_DUAL_72M_INDEX] =
-	    (MCS_MIMO_36M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_DUAL_96M_INDEX] =
-	    (MCS_MIMO_48M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_DUAL_108M_INDEX] =
-	    (MCS_MIMO_54M_PLCP | RATE_MCS_HT_MSK);
-	rate_idx2plcp[MCS_DUAL_120M_INDEX] =
-	    (MCS_MIMO_60M_PLCP | RATE_MCS_HT_MSK);
-
-	rate_idx2index[IWL_RATE_1M_INDEX] = 0;
-	rate_idx2index[IWL_RATE_2M_INDEX] = 1;
-	rate_idx2index[IWL_RATE_5M_INDEX] = 2;
-	rate_idx2index[IWL_RATE_11M_INDEX] = 3;
-
-	rate_idx2index[IWL_RATE_6M_INDEX] = 4;
-	rate_idx2index[IWL_RATE_9M_INDEX] = 5;
-	rate_idx2index[IWL_RATE_12M_INDEX] = 6;
-	rate_idx2index[IWL_RATE_18M_INDEX] = 7;
-	rate_idx2index[IWL_RATE_24M_INDEX] = 8;
-	rate_idx2index[IWL_RATE_36M_INDEX] = 9;
-	rate_idx2index[IWL_RATE_48M_INDEX] = 10;
-	rate_idx2index[IWL_RATE_54M_INDEX] = 11;
-
-	rate_idx2index[MCS_6M_INDEX] = 4;
-	rate_idx2index[MCS_12M_INDEX] = 6;
-	rate_idx2index[MCS_18M_INDEX] = 7;
-	rate_idx2index[MCS_24M_INDEX] = 8;
-	rate_idx2index[MCS_36M_INDEX] = 9;
-	rate_idx2index[MCS_48M_INDEX] = 10;
-	rate_idx2index[MCS_54M_INDEX] = 11;
-	rate_idx2index[MCS_60M_INDEX] = 12;
-
-	rate_idx2index[MCS_DUAL_12M_INDEX] = 4;
-	rate_idx2index[MCS_DUAL_24M_INDEX] = 6;
-	rate_idx2index[MCS_DUAL_36M_INDEX] = 7;
-	rate_idx2index[MCS_DUAL_48M_INDEX] = 8;
-	rate_idx2index[MCS_DUAL_72M_INDEX] = 9;
-	rate_idx2index[MCS_DUAL_96M_INDEX] = 10;
-	rate_idx2index[MCS_DUAL_108M_INDEX] = 11;
-	rate_idx2index[MCS_DUAL_120M_INDEX] = 12;
-
-	index2ht_lq_index[0] = MCS_6M_INDEX;
-	index2ht_lq_index[1] = MCS_6M_INDEX;
-	index2ht_lq_index[2] = MCS_12M_INDEX;
-	index2ht_lq_index[3] = MCS_18M_INDEX;
-	index2ht_lq_index[4] = MCS_24M_INDEX;
-	index2ht_lq_index[5] = MCS_36M_INDEX;
-	index2ht_lq_index[6] = MCS_48M_INDEX;
-	index2ht_lq_index[7] = MCS_54M_INDEX;
-	index2ht_lq_index[8] = MCS_60M_INDEX;
-
-	return 0;
-}
-
 int iwl4965_init_hw_rates(struct iwl_priv *priv, struct ieee80211_rate *rates)
 {
-	rates[0].val = IWL_RATE_1M_PLCP | RATE_MCS_CCK_MSK;
-	rates[0].val2 = IWL_RATE_1M_PLCP | RATE_MCS_CCK_MSK;
-
-	rates[1].val = IWL_RATE_2M_PLCP | RATE_MCS_CCK_MSK;
-	rates[1].val2 = IWL_RATE_2M_PLCP | RATE_MCS_CCK_MSK;
-
-	rates[2].val = IWL_RATE_5M_PLCP | RATE_MCS_CCK_MSK;
-	rates[2].val2 = IWL_RATE_5M_PLCP | RATE_MCS_CCK_MSK;
-
-	rates[3].val = IWL_RATE_11M_PLCP | RATE_MCS_CCK_MSK;
-	rates[3].val2 = IWL_RATE_11M_PLCP | RATE_MCS_CCK_MSK;
-
-	iwl4965_init_rate_scale_data(priv);
-
 	return 0;
 }
 
-#ifdef CONFIG_IWLWIFI_HT
-
-static s32 iwl4965_get_best_rate(struct iwl_priv *priv,
-				 struct iwl4965_rate_scale *lq_data,
-				 struct iwl4965_scale_info *tbl,
-				 u16 rate_mask, s8 index, s8 rate)
-{
-	struct iwl4965_scale_info *active_tbl =
-	    &(lq_data->lq_info[lq_data->active_tbl]);
-	s32 new_rate, high, low;
-	s32 active_sr = active_tbl->win[index].success_ratio;
-	s32 *tpt_tbl = tbl->expected_tpt;
-	s32 active_tpt = active_tbl->expected_tpt[index];
-
-	new_rate = high = low = IWL_INVALID_RATE;
-
-	for (;;) {
-		iwl4965_get_adjuscent_rate(priv, tbl->lq_type,
-					   rate, rate_mask, &low, &high);
-
-		if ((((100 * tpt_tbl[rate]) > lq_data->last_tpt) &&
-		     ((active_sr > IWL_RATE_SCALE_DECREASE_TH) &&
-		      (active_sr <= IWL_RATE_SCALE_HIGH_TH) &&
-		      (tpt_tbl[rate] <= active_tpt))) ||
-		    ((active_sr >= IWL4965_RATE_SCALE_SWITCH) &&
-		     (tpt_tbl[rate] > active_tpt))) {
-			new_rate = rate;
-			if (low != IWL_INVALID_RATE)
-				rate = low;
-			else
-				break;
-		} else {
-			if (new_rate != IWL_INVALID_RATE)
-				break;
-			else if (high != IWL_INVALID_RATE)
-				rate = high;
-			else
-				break;
-		}
-	}
-	return new_rate;
-}
-#endif	/* CONFIG_IWLWIFI_HT */
 
 /**
  * iwl4965_add_station - Initialize a station's hardware rate table
@@ -3467,7 +3206,14 @@ void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr, int is_ap)
 	/* Set up the rate scaling to start at 54M and fallback
 	 * all the way to 1M in IEEE order and then spin on IEEE */
 	i = LINK_QUAL_MAX_RETRY_NUM;
-	r = IWL_RATE_54M_INDEX;
+	if (is_ap)
+		r = IWL_RATE_54M_INDEX;
+	else if ((priv->phymode == MODE_IEEE80211A) ||
+		 (priv->phymode == MODE_ATHEROS_TURBO))
+		r = IWL_RATE_6M_INDEX;
+	else
+		r = IWL_RATE_1M_INDEX;
+
 	while (i--) {
 		if (i >= IWL_FIRST_CCK_RATE && i <= IWL_LAST_CCK_RATE) {
 			table[i].rate_n_flags |= RATE_MCS_CCK_MSK;
@@ -3478,7 +3224,7 @@ void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr, int is_ap)
 		r = iwl_get_prev_ieee_rate(r);
 	}
 
-	link_cmd.general_params.single_stream_ant_msk = 1;
+	link_cmd.general_params.single_stream_ant_msk = 2;
 	link_cmd.general_params.dual_stream_ant_msk = 3;
 	link_cmd.agg_params.agg_dis_start_th = 3;
 	link_cmd.agg_params.agg_time_limit = 4000;
