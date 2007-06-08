@@ -975,6 +975,9 @@ struct hw_pairwise_ta_entry {
 /*
  * 8051 firmware image.
  */
+#define FIRMWARE_RT2561			"rt2561.bin"
+#define FIRMWARE_RT2561s		"rt2561s.bin"
+#define FIRMWARE_RT2661			"rt2661.bin"
 #define FIRMWARE_IMAGE_BASE		0x4000
 
 /*
@@ -1326,23 +1329,17 @@ enum ring_index {
 #define MAX_TXPOWER	31
 #define DEFAULT_TXPOWER	24
 
-#define TXPOWER_FROM_DEV(__txpower) \
-	({ \
-		((__txpower) > MAX_TXPOWER) ? DEFAULT_TXPOWER : (__txpower); \
-	})
+#define TXPOWER_FROM_DEV(__txpower)		\
+({						\
+	((__txpower) > MAX_TXPOWER) ?		\
+		DEFAULT_TXPOWER : (__txpower);	\
+})
 
-#define TXPOWER_TO_DEV(__txpower) \
-	({ \
-		((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER : \
-		(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER : \
-		(__txpower)); \
-	})
-
-/*
- * LED control functions.
- */
-static void rt61pci_enable_led(struct rt2x00_dev *rt2x00dev);
-static void rt61pci_disable_led(struct rt2x00_dev *rt2x00dev);
-static void rt61pci_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
+#define TXPOWER_TO_DEV(__txpower)			\
+({							\
+	((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER :	\
+	(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER :	\
+	(__txpower));					\
+})
 
 #endif /* RT61PCI_H */

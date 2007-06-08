@@ -20,7 +20,7 @@
 
 /*
 	Module: rt2x00debug
-	Abstract: Data structures for the rt2x00debug module.
+	Abstract: Data structures for the rt2x00debug.
 	Supported chipsets: RT2460, RT2560, RT2570,
 	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
@@ -29,9 +29,6 @@
 #define RT2X00DEBUG_H
 
 #include <net/wireless.h>
-
-struct rt2x00_dev;
-struct rt2x00debug_intf;
 
 typedef void (debug_access_t)(struct rt2x00_dev *rt2x00dev,
 	const unsigned long word, void *data);
@@ -51,12 +48,6 @@ struct rt2x00debug {
 	struct module *owner;
 
 	/*
-	 * Driver module information
-	 */
-	char *mod_name;
-	char *mod_version;
-
-	/*
 	 * Register access information.
 	 */
 	struct rt2x00debug_reg reg_csr;
@@ -64,9 +55,12 @@ struct rt2x00debug {
 	struct rt2x00debug_reg reg_bbp;
 };
 
-const struct rt2x00debug_intf* rt2x00debug_register(
-	const struct rt2x00debug *debug, struct wiphy *wiphy,
-	struct rt2x00_dev *rt2x00dev);
-void rt2x00debug_deregister(const struct rt2x00debug_intf *intf);
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
+void rt2x00debug_register(struct rt2x00_dev *rt2x00dev);
+void rt2x00debug_deregister(struct rt2x00_dev *rt2x00dev);
+#else /* CONFIG_RT2X00_LIB_DEBUGFS */
+static inline void rt2x00debug_register(struct rt2x00_dev *rt2x00dev){}
+static inline void rt2x00debug_deregister(struct rt2x00_dev *rt2x00dev){}
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 
 #endif /* RT2X00DEBUG_H */

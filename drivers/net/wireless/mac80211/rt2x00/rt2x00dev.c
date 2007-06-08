@@ -50,16 +50,19 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 	 * Don't enable the radio twice.
 	 * or if the hardware button has been disabled.
 	 */
-	if (GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
+	    (test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags) &&
+	     !test_bit(DEVICE_ENABLED_RADIO_HW, &rt2x00dev->flags)))
 		return 0;
 
-	status = rt2x00dev->ops->lib->enable_radio(rt2x00dev);
+	status = rt2x00dev->ops->lib->set_device_state(
+		rt2x00dev, STATE_RADIO_ON);
 	if (status)
 		return status;
 
-	SET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
+	__set_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags);
 
-	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 1);
+	rt2x00lib_toggle_rx(rt2x00dev, 1);
 
 	ieee80211_start_queues(rt2x00dev->hw);
 
@@ -69,18 +72,75 @@ EXPORT_SYMBOL_GPL(rt2x00lib_enable_radio);
 
 void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (!__test_and_clear_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		return;
 
 	ieee80211_stop_queues(rt2x00dev->hw);
 
-	rt2x00dev->ops->lib->toggle_rx(rt2x00dev, 0);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO);
-
-	rt2x00dev->ops->lib->disable_radio(rt2x00dev);
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_RX_OFF);
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_OFF);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
+
+void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
+{
+	/*
+	 * When we are disabling the rx, we should also stop the link tuner.
+	 */
+	if (!enable && work_pending(&rt2x00dev->link.work.work))
+		rt2x00_stop_link_tune(rt2x00dev);
+
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev,
+		enable ? STATE_RADIO_RX_ON : STATE_RADIO_RX_OFF);
+
+	/*
+	 * When we are enabling the rx, we should also start the link tuner.
+	 */
+	if (enable)
+		rt2x00_start_link_tune(rt2x00dev);
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_toggle_rx);
+
+static void rt2x00lib_link_tuner(struct work_struct *work)
+{
+	struct rt2x00_dev *rt2x00dev =
+		container_of(work, struct rt2x00_dev, link.work.work);
+	int rssi;
+
+	/*
+	 * Check if we should update promisc mode.
+	 * This is only needed when we are not working with
+	 * monitor mode, since promisc mode is forced on in that case.
+	 */
+	if (!is_monitor_present(&rt2x00dev->interface) &&
+	    (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) !=
+	     rt2x00dev->interface.promisc))
+		rt2x00dev->ops->lib->config_promisc(rt2x00dev,
+			rt2x00dev->interface.promisc);
+
+	/*
+	 * Cancel all link tuning if the eeprom has indicated
+	 * it is not required.
+	 */
+	if (test_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags))
+		return;
+
+	/*
+	 * Retrieve link quality.
+	 * Also convert rssi to dBm using the max_rssi value.
+	 */
+	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
+	rssi -= rt2x00dev->hw->max_rssi;
+
+	rt2x00dev->ops->lib->link_tuner(rt2x00dev, rssi);
+
+	/*
+	 * Increase tuner counter, and reschedule the next link tuner run.
+	 */
+	rt2x00dev->link.count++;
+	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
+		LINK_TUNE_INTERVAL);
+}
 
 /*
  * Driver initialization handlers.
@@ -259,13 +319,13 @@ exit_free_modes:
 	kfree(hwmodes);
 
 exit:
-	ERROR("Allocation ieee80211 modes failed.\n");
+	ERROR(rt2x00dev, "Allocation ieee80211 modes failed.\n");
 	return -ENOMEM;
 }
 
 static void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
 {
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
+	if (test_bit(DEVICE_INITIALIZED_HW, &rt2x00dev->flags))
 		ieee80211_unregister_hw(rt2x00dev->hw);
 
 	if (likely(rt2x00dev->hwmodes)) {
@@ -290,7 +350,8 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	 * Initialize MAC address.
 	 */
 	if (!is_valid_ether_addr(spec->mac_addr)) {
-		ERROR("Invalid MAC addr: " MAC_FMT ".\n", MAC_ARG(spec->mac_addr));
+		ERROR(rt2x00dev, "Invalid MAC addr: " MAC_FMT ".\n",
+			MAC_ARG(spec->mac_addr));
 		return -EINVAL;
 	}
 	rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, spec->mac_addr);
@@ -312,120 +373,10 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 		return status;
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW);
+	__set_bit(DEVICE_INITIALIZED_HW, &rt2x00dev->flags);
 
 	return 0;
 }
-
-#ifdef CONFIG_RT2X00_DEBUGFS
-static void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00dev->debugfs_intf = rt2x00debug_register(
-		rt2x00dev->ops->debugfs, rt2x00dev->hw->wiphy, rt2x00dev);
-	if (!rt2x00dev->debugfs_intf)
-		ERROR("Failed to register debug handler.\n");
-}
-
-static void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00debug_deregister(rt2x00dev->debugfs_intf);
-}
-#else /* CONFIG_RT2X00_DEBUGFS */
-static inline void rt2x00lib_open_debugfs(struct rt2x00_dev *rt2x00dev){}
-static inline void rt2x00lib_close_debugfs(struct rt2x00_dev *rt2x00dev){}
-#endif /* CONFIG_RT2X00_DEBUGFS */
-
-#ifdef CONFIG_RT2X00_LIB_FIRMWARE
-struct fw_entry {
-	u32	chip;
-	char	*name;
-};
-
-static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
-	void *context)
-{
-	struct rt2x00_dev *rt2x00dev = context;
-
-	if (!fw || !fw->size || !fw->data) {
-		ERROR("Failed to read Firmware.\n");
-		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
-		return;
-	}
-
-	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw)) {
-		SET_FLAG(rt2x00dev, FIRMWARE_FAILED);
-		return;
-	}
-
-	/*
-	 * Initialize ieee80211 structure.
-	 */
-	if (rt2x00lib_init_hw(rt2x00dev)) {
-		ERROR("Failed to initialize hw.\n");
-		rt2x00lib_free_dev(rt2x00dev);
-		return;
-	}
-
-	/*
-	 * Open the debugfs entry.
-	 */
-	rt2x00lib_open_debugfs(rt2x00dev);
-
-	SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
-}
-
-static int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-	int status = -EINVAL;
-	static const struct fw_entry fw_list[] = {
-		{ RT2561,	"rt2561.bin" },
-		{ RT2561s,	"rt2561s.bin" },
-		{ RT2661,	"rt2661.bin" },
-		{ RT2571,	"rt73.bin" },
-	};
-
-	/*
-	 * Read correct firmware from harddisk.
-	 */
-	for (i = 0; i < ARRAY_SIZE(fw_list); i++) {
-		if (!rt2x00_rt(&rt2x00dev->chip, fw_list[i].chip))
-			continue;
-		status = request_firmware_nowait(THIS_MODULE,
-			FW_ACTION_HOTPLUG, fw_list[i].name, rt2x00dev->device,
-			rt2x00dev, &rt2x00lib_load_firmware_continued);
-	}
-
-	if (status)
-		ERROR("Failed to request Firmware.\n");
-
-	return status;
-
-}
-
-int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-
-	for (i = 0; i < 150; i++) {
-		if (GET_FLAG(rt2x00dev, FIRMWARE_FAILED))
-			return -EIO;
-		if (GET_FLAG(rt2x00dev, FIRMWARE_LOADED))
-			return 0;
-		msleep(20);
-	}
-
-	ERROR("Firmware loading timed out.\n");
-	return -ETIMEDOUT;
-}
-EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);
-#else /* CONFIG_RT2X00_LIB_FIRMWARE */
-int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev) 
-{
-	ERROR("Firmware loading requested by non-firmware driver.\n");
-	return -EINVAL;
-}
-#endif /* CONFIG_RT2X00_LIB_FIRMWARE */
 
 /*
  * driver allocation handlers.
@@ -441,12 +392,12 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	 * if the driver has raised that flag.
 	 */
 	ring_num = 2 + rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	rt2x00dev->ring = kzalloc(
 		sizeof(struct data_ring) * ring_num, GFP_KERNEL);
 	if (!rt2x00dev->ring) {
-		ERROR("Ring allocation failed.\n");
+		ERROR(rt2x00dev, "Ring allocation failed.\n");
 		return -ENOMEM;
 	}
 
@@ -478,8 +429,7 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize configuration work.
 	 */
-	INIT_DELAYED_WORK(&rt2x00dev->link.work,
-		rt2x00dev->ops->lib->link_tuner);
+	INIT_DELAYED_WORK(&rt2x00dev->link.work, rt2x00lib_link_tuner);
 
 	/*
 	 * Reset current working type.
@@ -493,9 +443,22 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		goto exit;
 
 	/*
+	 * Initialize ieee80211 structure.
+	 */
+	if (rt2x00lib_init_hw(rt2x00dev)) {
+		ERROR(rt2x00dev, "Failed to initialize hw.\n");
+		goto exit;
+	}
+
+	/*
+	 * Open the debugfs entry.
+	 */
+	rt2x00debug_register(rt2x00dev);
+
+	/*
 	 * Check if we need to load the firmware.
 	 */
-	if (rt2x00dev->ops->lib->load_firmware) {
+	if (test_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags)) {
 		/*
 		 * Request firmware and wait with further
 		 * initializing of the card until the firmware
@@ -503,25 +466,6 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		 */
 		if (rt2x00lib_load_firmware(rt2x00dev))
 			goto exit;
-	} else {
-		/*
-		 * No firmware needed, just set the flag
-		 * as if it has been set correctly.
-		 */
-		SET_FLAG(rt2x00dev, FIRMWARE_LOADED);
-
-		/*
-		 * Initialize ieee80211 structure.
-		 */
-		if (rt2x00lib_init_hw(rt2x00dev)) {
-			ERROR("Failed to initialize hw.\n");
-			goto exit;
-		}
-
-		/*
-		 * Open the debugfs entry.
-		 */
-		rt2x00lib_open_debugfs(rt2x00dev);
 	}
 
 	return 0;
@@ -538,7 +482,7 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Close debugfs entry.
 	 */
-	rt2x00lib_close_debugfs(rt2x00dev);
+	rt2x00debug_deregister(rt2x00dev);
 
 	/*
 	 * Free workqueue.
@@ -653,7 +597,7 @@ void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 
 	rx_status->rate = val;
 	rx_status->ssi = rssi;
-	rx_status->noise = rt2x00_get_link_noise(&rt2x00dev->link);
+	rx_status->noise = rt2x00dev->link.curr_noise;
 	rt2x00_update_link_rssi(&rt2x00dev->link, rssi);
 
 	/*
@@ -716,7 +660,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * Check if this is a rts frame
 	 */
 	if (is_rts_frame(frame_control)) {
-		entry->reg |= ENTRY_TXD_RTS_FRAME;
+		__set_bit(ENTRY_TXD_RTS_FRAME, &entry->flags);
 		if (control->rts_cts_rate)
 			tx_rate = control->rts_cts_rate;
 	}
@@ -725,19 +669,19 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * Check for OFDM
 	 */
 	if (DEVICE_GET_RATE_FIELD(tx_rate, RATEMASK) & DEV_OFDM_RATE)
-		entry->reg |= ENTRY_TXD_OFDM_RATE;
+		__set_bit(ENTRY_TXD_OFDM_RATE, &entry->flags);
 
 	/*
 	 * Check if more fragments are pending
 	 */
 	if (ieee80211_get_morefrag(ieee80211hdr))
-		entry->reg |= ENTRY_TXD_MORE_FRAG;
+		__set_bit(ENTRY_TXD_MORE_FRAG, &entry->flags);
 
 	/*
 	 * Check if this is a new sequence
 	 */
 	if ((seq_ctrl & IEEE80211_SCTL_FRAG) == 0)
-		entry->reg |= ENTRY_TXD_NEW_SEQ;
+		__set_bit(ENTRY_TXD_NEW_SEQ, &entry->flags);
 
 	/*
 	 * Beacons and probe responses require the tsf timestamp
@@ -745,13 +689,13 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 */
 	if (control->queue == IEEE80211_TX_QUEUE_BEACON ||
 	    is_probe_resp(frame_control))
-		entry->reg |= ENTRY_TXD_REQ_TIMESTAMP;
+		__set_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags);
 
 	/*
 	 * Check if ACK is required
 	 */
 	if (!(control->flags & IEEE80211_TXCTL_NO_ACK))
-		entry->reg |= ENTRY_TXD_REQ_ACK;
+		__set_bit(ENTRY_TXD_REQ_ACK, &entry->flags);
 
 	/*
 	 * Determine with what IFS priority this frame should be send.
@@ -759,7 +703,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * or this fragment came after RTS/CTS.
 	 */
 	if ((seq_ctrl & IEEE80211_SCTL_FRAG) > 0 ||
-	    entry->reg & ENTRY_TXD_RTS_FRAME)
+	    test_bit(ENTRY_TXD_RTS_FRAME, &entry->flags))
 		desc.ifs = IFS_SIFS;
 	else
 		desc.ifs = IFS_BACKOFF;
@@ -768,7 +712,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 	 * How the length should be processed depends
 	 * on if we are working with OFDM rates or not.
 	 */
-	if (entry->reg & ENTRY_TXD_OFDM_RATE) {
+	if (test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags)) {
 		residual = 0;
 		desc.length_high = ((length + FCS_LEN) >> 6) & 0x3f;
 		desc.length_low = ((length + FCS_LEN) & 0x3f);
@@ -812,3 +756,9 @@ MODULE_AUTHOR(DRV_PROJECT);
 MODULE_VERSION(DRV_VERSION);
 MODULE_DESCRIPTION("rt2x00 library");
 MODULE_LICENSE("GPL");
+
+#ifdef CONFIG_RT2X00_DEBUG
+int rt2x00_debug_level = 0;
+module_param_named(debug, rt2x00_debug_level, bool, S_IWUSR | S_IRUGO);
+MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
+#endif /* CONFIG_RT2X00_DEBUG */
