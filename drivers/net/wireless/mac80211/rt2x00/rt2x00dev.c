@@ -576,6 +576,11 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
 	rt2x00debug_deregister(rt2x00dev);
 
 	/*
+	 * Free ieee80211_hw memory.
+	 */
+	rt2x00lib_deinit_hw(rt2x00dev);
+
+	/*
 	 * Free workqueue.
 	 */
 	if (likely(rt2x00dev->workqueue)) {
@@ -594,11 +599,6 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
 	 */
 	kfree(rt2x00dev->eeprom);
 	rt2x00dev->eeprom = NULL;
-
-	/*
-	 * Free ieee80211_hw memory.
-	 */
-	rt2x00lib_deinit_hw(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_free_dev);
 
