@@ -81,7 +81,8 @@ static void rt2500pci_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2x00_get_field32(rt2500pci_bbp_check(rt2x00dev), BBPCSR_BUSY)) {
+	reg = rt2500pci_bbp_check(rt2x00dev);
+	if (rt2x00_get_field32(reg, BBPCSR_BUSY)) {
 		ERROR(rt2x00dev, "BBPCSR register busy. Write failed.\n");
 		return;
 	}
@@ -106,7 +107,8 @@ static void rt2500pci_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2x00_get_field32(rt2500pci_bbp_check(rt2x00dev), BBPCSR_BUSY)) {
+	reg = rt2500pci_bbp_check(rt2x00dev);
+	if (rt2x00_get_field32(reg, BBPCSR_BUSY)) {
 		ERROR(rt2x00dev, "BBPCSR register busy. Read failed.\n");
 		return;
 	}
@@ -124,7 +126,8 @@ static void rt2500pci_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2x00_get_field32(rt2500pci_bbp_check(rt2x00dev), BBPCSR_BUSY)) {
+	reg = rt2500pci_bbp_check(rt2x00dev);
+	if (rt2x00_get_field32(reg, BBPCSR_BUSY)) {
 		ERROR(rt2x00dev, "BBPCSR register busy. Read failed.\n");
 		*value = 0xff;
 		return;

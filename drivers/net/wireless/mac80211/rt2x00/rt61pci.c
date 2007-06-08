@@ -79,7 +79,8 @@ static void rt61pci_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2x00_get_field32(rt61pci_bbp_check(rt2x00dev), PHY_CSR3_BUSY)) {
+	reg = rt61pci_bbp_check(rt2x00dev);
+	if (rt2x00_get_field32(reg, PHY_CSR3_BUSY)) {
 		ERROR(rt2x00dev, "PHY_CSR3 register busy. Write failed.\n");
 		return;
 	}
@@ -104,7 +105,8 @@ static void rt61pci_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2x00_get_field32(rt61pci_bbp_check(rt2x00dev), PHY_CSR3_BUSY)) {
+	reg = rt61pci_bbp_check(rt2x00dev);
+	if (rt2x00_get_field32(reg, PHY_CSR3_BUSY)) {
 		ERROR(rt2x00dev, "PHY_CSR3 register busy. Read failed.\n");
 		return;
 	}
@@ -122,7 +124,8 @@ static void rt61pci_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 *  Wait until the BBP becomes ready.
 	 */
-	if (rt2x00_get_field32(rt61pci_bbp_check(rt2x00dev), PHY_CSR3_BUSY)) {
+	reg = rt61pci_bbp_check(rt2x00dev);
+	if (rt2x00_get_field32(reg, PHY_CSR3_BUSY)) {
 		ERROR(rt2x00dev, "PHY_CSR3 register busy. Read failed.\n");
 		*value = 0xff;
 		return;
