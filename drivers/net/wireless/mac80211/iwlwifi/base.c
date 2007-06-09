@@ -6637,7 +6637,11 @@ static int d_config_interface(struct ieee80211_hw *hw,
 		mutex_unlock(&priv->mutex);
 		return 0;
 	}
-
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
+#endif
+#endif
 	if (priv->iw_mode == IEEE80211_IF_TYPE_AP) {
 		if (!conf->bssid) {
 			conf->bssid = priv->mac_addr;
@@ -6918,7 +6922,11 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 		priv->timestamp1 = 0;
 		priv->timestamp0 = 0;
 	}
-
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
+#endif
+#endif
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	if (!iwl_is_ready_rf(priv)) {
