@@ -7969,7 +7969,8 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	priv->ibss_beacon = NULL;
 
 	hw->flags = IEEE80211_HW_WEP_INCLUDE_IV |
-	    IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE;
+	    IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
+	    IEEE80211_HW_NO_PROBE_FILTERING;
 	hw->queues = 4;
 
 	spin_lock_init(&priv->lock);

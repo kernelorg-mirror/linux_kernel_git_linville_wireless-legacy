@@ -2396,14 +2396,15 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 	tx->rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
 	tx->rate.rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
 
-	tx->initial_rate_index = 0;
 	if (!unicast || !is_data ) {
 		if ((rate_index >= IWL_FIRST_CCK_RATE) &&
 		    (rate_index <= IWL_LAST_CCK_RATE))
 			tx->rate.rate_n_flags |= RATE_MCS_CCK_MSK;
 
-	} else
+	} else {
+		tx->initial_rate_index = 0;
 		tx->tx_flags |= TX_CMD_FLG_STA_RATE_MSK;
+	}
 
 	if (ieee80211_is_probe_request(fc))
 		tx->tx_flags |= TX_CMD_FLG_TSF_MSK;
@@ -3208,7 +3209,7 @@ void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr, int is_ap)
 
 	/* Set up the rate scaling to start at 54M and fallback
 	 * all the way to 1M in IEEE order and then spin on IEEE */
-	i = LINK_QUAL_MAX_RETRY_NUM;
+	i = 0;
 	if (is_ap)
 		r = IWL_RATE_54M_INDEX;
 	else if ((priv->phymode == MODE_IEEE80211A) ||
@@ -3217,14 +3218,15 @@ void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr, int is_ap)
 	else
 		r = IWL_RATE_1M_INDEX;
 
-	while (i--) {
-		if (i >= IWL_FIRST_CCK_RATE && i <= IWL_LAST_CCK_RATE) {
+	while (i < LINK_QUAL_MAX_RETRY_NUM) {
+		if (r >= IWL_FIRST_CCK_RATE && r <= IWL_LAST_CCK_RATE) {
 			table[i].rate_n_flags |= RATE_MCS_CCK_MSK;
 		}
 		table[i].s.rate = iwl_rates[r].plcp;
 		table[i].rate_n_flags |= RATE_MCS_ANT_B_MSK;
 		table[i].rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
 		r = iwl_get_prev_ieee_rate(r);
+		i++;
 	}
 
 	link_cmd.general_params.single_stream_ant_msk = 2;

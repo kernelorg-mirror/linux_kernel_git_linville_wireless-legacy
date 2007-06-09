@@ -107,6 +107,7 @@ struct iwl_rate_scale_priv {
 	u8 is_green;
 	u8 is_dup;
 	u8 phymode;
+	u8 ready;
 	u16 active_rate;
 	u16 active_siso_rate;
 	u16 active_mimo_rate;
@@ -206,7 +207,6 @@ static int rs_send_lq_cmd(struct iwl_priv *priv,
 
 	if (flags & CMD_ASYNC)
 		cmd.meta.u.callback = iwl_lq_sync_callback;
-
 	rc = iwl_send_cmd(priv, &cmd);
 
 	return rc;
@@ -1286,6 +1286,9 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 		return;
 
 	lq_data = (struct iwl_rate_scale_priv *)sta->rate_ctrl_priv;
+	if (!lq_data->ready)
+		return;
+
 	if (!lq_data->search_better_tbl)
 		active_tbl = lq_data->active_tbl;
 	else
@@ -1348,8 +1351,8 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 		if (update_lq) {
 			rs_mcs_from_tbl(&mcs_rate, tbl, index, is_green);
 			rs_fill_link_cmd(lq_data, &mcs_rate, &(lq_data->lq));
-			rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC);
-			lq_data->commit_lq = 0;
+			if (!rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC))
+				lq_data->commit_lq = 0;
 		}
 		goto out;
 
@@ -1472,8 +1475,8 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 	if (update_lq) {
 		rs_mcs_from_tbl(&mcs_rate, tbl, index, is_green);
 		rs_fill_link_cmd(lq_data, &mcs_rate, &(lq_data->lq));
-		rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC);
-		lq_data->commit_lq = 0;
+		if (!rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC))
+			lq_data->commit_lq = 0;
 	}
 	rs_stay_in_table(lq_data);
 	if (!update_lq
@@ -1498,8 +1501,8 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 				     tbl->current_rate.rate_n_flags, index);
 			rs_fill_link_cmd(lq_data, &tbl->current_rate,
 					   &(lq_data->lq));
-			rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC);
-			lq_data->commit_lq = 0;
+			if (!rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC))
+				lq_data->commit_lq = 0;
 		}
 		tbl1 = &(lq_data->lq_info[lq_data->active_tbl]);
 		if (is_legacy(tbl1->lq_type) &&
@@ -1652,7 +1655,7 @@ static struct ieee80211_rate *rs_get_rate(void *priv_rate,
 	i = sta->last_txrate;
 
 	lq = (struct iwl_rate_scale_priv *)sta->rate_ctrl_priv;
-	if (lq->commit_lq) {
+	if (lq->commit_lq && lq->ready) {
 		lq->commit_lq = 0;
 		rs_send_lq_cmd(priv, &lq->lq, CMD_ASYNC);
 	}
@@ -1699,6 +1702,7 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 	crl->lq.sta_id = 0xff;
 	crl->flush_timer = 0;
 	sta->txrate = 3;
+	crl->ready = 1;
 	for (j = 0; j < LQ_SIZE; j++)
 		for (i = 0; i < IWL_RATE_COUNT; i++)
 			rs_rate_scale_clear_window(&(crl->lq_info[j].win[i]));
@@ -1726,7 +1730,9 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 			crl->lq.sta_id = sta_id;
 			crl->lq.rate_scale_table[0].rate_n_flags = 0;
 		}
-	}
+	} else
+		crl->ready = 0;
+
 
 	for (i = 0; i < mode->num_rates; i++) {
 		if ((sta->supp_rates & BIT(i)) &&
@@ -1975,6 +1981,24 @@ int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf, u8 sta_id)
 
 void iwl_rate_scale_init(struct ieee80211_hw *hw, s32 sta_id)
 {
+	struct ieee80211_local *local = hw_to_local(hw);
+	struct iwl_priv *priv = hw->priv;
+	struct iwl_rate_scale_priv *rs_priv;
+	struct sta_info *sta;
+
+	sta = sta_info_get(local, priv->stations[sta_id].sta.sta.addr);
+	if (!sta || !sta->rate_ctrl_priv) {
+		if (sta) {
+			sta_info_put(sta);
+			IWL_DEBUG_RATE("leave - no private rate data!\n");
+		} else
+			IWL_DEBUG_RATE("leave - no station!\n");
+		return;
+	}
+
+	rs_priv = (void *)sta->rate_ctrl_priv;
+	rs_priv->ready = 1;
+	sta_info_put(sta);
 }
 
 void iwl_rate_control_register(void)
