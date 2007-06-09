@@ -2358,7 +2358,8 @@ static void iwl_connection_init_rx_config(struct iwl_priv *priv)
 	case IEEE80211_IF_TYPE_IBSS:
 		priv->staging_rxon.dev_type = RXON_DEV_TYPE_IBSS;
 		priv->staging_rxon.flags = RXON_FLG_SHORT_PREAMBLE_MSK;
-		priv->staging_rxon.filter_flags = 0;
+		priv->staging_rxon.filter_flags = RXON_FILTER_BCON_AWARE_MSK |
+						  RXON_FILTER_ACCEPT_GRP_MSK;
 		break;
 
 	case IEEE80211_IF_TYPE_MNTR:
@@ -6981,10 +6982,12 @@ static int d_beacon_update(struct ieee80211_hw *hw,
 
 	priv->ibss_beacon = skb;
 
-	priv->assoc_id = 0xFFFD;
+	priv->assoc_id = 0;
 
 	IWL_DEBUG_MAC80211("leave\n");
 	spin_unlock_irqrestore(&priv->lock, flags);
+
+	queue_work(priv->workqueue, &priv->post_associate);
 
 	mutex_unlock(&priv->mutex);
 
