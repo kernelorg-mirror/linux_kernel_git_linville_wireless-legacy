@@ -150,6 +150,9 @@ struct iwl_priv {
 	u8 ext_channel_offset;
 	u8 current_channel_width;
 	u8 valid_antenna;
+	struct iwl_sensitivity_data sensitivity_data;
+	struct iwl_chain_noise_data chain_noise_data;
+
 #ifdef CONFIG_IWLWIFI_HT
 	struct sta_ht_info current_assoc_ht;
 #endif
@@ -284,6 +287,7 @@ struct iwl_priv {
 
 #if IWL == 4965
 	struct work_struct txpower_work;
+	struct work_struct sensitivity_work;
 	struct work_struct statistics_work;
 	struct delayed_work init_alive_start;
 

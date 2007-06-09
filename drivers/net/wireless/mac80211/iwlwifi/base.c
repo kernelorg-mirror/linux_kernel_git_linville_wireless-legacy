@@ -6399,6 +6399,10 @@ static void iwl_bg_post_associate(struct work_struct *data)
 	if (priv->iw_mode != IEEE80211_IF_TYPE_AP)
 		iwl_sequence_reset(priv);
 
+#if IWL == 4965
+	iwl4965_chain_noise_calibrate(priv);
+#endif
+
 	mutex_unlock(&priv->mutex);
 }
 
@@ -6602,6 +6606,9 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	else
 		IWL_DEBUG_INFO("No re-sending same RXON configuration.\n");
 
+#if IWL == 4965
+	iwl4965_init_sensitivity(priv);
+#endif
 	IWL_DEBUG_MAC80211("leave\n");
 
 	mutex_unlock(&priv->mutex);
