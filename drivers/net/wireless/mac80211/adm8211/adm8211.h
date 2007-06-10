@@ -544,8 +544,6 @@ struct adm8211_priv {
 
 	u32 msg_enable;
 
-	int (*eth_header_parse)(struct sk_buff *skb, unsigned char *haddr);
-
 	u8 soft_rx_crc;
 	u8 retry_limit;
 
