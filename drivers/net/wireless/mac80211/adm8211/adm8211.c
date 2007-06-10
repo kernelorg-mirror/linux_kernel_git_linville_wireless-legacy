@@ -418,30 +418,25 @@ static void adm8211_interrupt_tci(struct ieee80211_hw *dev)
 		    !(status & TDES0_CONTROL_DONE))
 			break;
 
-		if (status & TDES0_STATUS_ES) {
-		//	stats->tx_errors++;
-			priv->tx_buffers[entry].tx_status.flags &=
-						~IEEE80211_TX_STATUS_ACK;
-
 		/*	if (status & (TDES0_STATUS_TUF | TDES0_STATUS_TRO))
 				stats->tx_fifo_errors++;*/
-		} else
-			priv->tx_buffers[entry].tx_status.flags |=
-						IEEE80211_TX_STATUS_ACK;
 
 		pci_unmap_single(priv->pdev, priv->tx_buffers[entry].mapping,
 				 priv->tx_buffers[entry].skb->len, PCI_DMA_TODEVICE);
 
-		if ((priv->tx_buffers[entry].tx_status.control.flags &
-		     IEEE80211_TXCTL_REQ_TX_STATUS) ||
-		    !is_multicast_ether_addr(ieee80211_get_DA(&priv->tx_buffers[entry].hdr))) {
+		if (priv->tx_buffers[entry].tx_control.flags &
+		    IEEE80211_TXCTL_REQ_TX_STATUS) {
+			struct ieee80211_tx_status tx_status = {{0}};
 			struct ieee80211_hdr *hdr;
 			size_t hdrlen = ieee80211_get_hdrlen(le16_to_cpu(priv->tx_buffers[entry].hdr.frame_control));
 			hdr = (struct ieee80211_hdr *) skb_pull(priv->tx_buffers[entry].skb,
 								sizeof(struct adm8211_tx_hdr) - hdrlen);
 			memcpy(hdr, &priv->tx_buffers[entry].hdr, hdrlen);
+			memcpy(&tx_status.control, &priv->tx_buffers[entry].tx_control, sizeof(tx_status.control));
+			if (!(status & TDES0_STATUS_ES))
+				tx_status.flags |= IEEE80211_TX_STATUS_ACK;
 			ieee80211_tx_status_irqsafe(dev, priv->tx_buffers[entry].skb,
-						    &priv->tx_buffers[entry].tx_status);
+						    &tx_status);
 		} else
 			dev_kfree_skb_irq(priv->tx_buffers[entry].skb);
 		priv->tx_buffers[entry].skb = NULL;
@@ -1768,7 +1763,7 @@ static void adm8211_tx_raw(struct ieee80211_hw *dev, struct sk_buff *skb,
 
 	priv->tx_buffers[entry].skb = skb;
 	priv->tx_buffers[entry].mapping = mapping;
-	memcpy(&priv->tx_buffers[entry].tx_status.control, control, sizeof(*control));
+	memcpy(&priv->tx_buffers[entry].tx_control, control, sizeof(*control));
 	memcpy(&priv->tx_buffers[entry].hdr, hdr, sizeof(*hdr));
 	priv->tx_ring[entry].buffer1 = cpu_to_le32(mapping);
 
