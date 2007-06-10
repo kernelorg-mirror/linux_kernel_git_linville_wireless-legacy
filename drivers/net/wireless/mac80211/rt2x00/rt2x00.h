@@ -28,7 +28,7 @@
 #ifndef RT2X00_H
 #define RT2X00_H
 
-#include <linux/firmware.h>
+#include <linux/bitops.h>
 #include <linux/skbuff.h>
 #include <linux/workqueue.h>
 
@@ -36,6 +36,8 @@
 
 #include "rt2x00lib.h"
 #include "rt2x00debug.h"
+#include "rt2x00rfkill.h"
+#include "rt2x00firmware.h"
 
 /*
  * Module information.
@@ -43,7 +45,7 @@
 #ifndef DRV_NAME
 #define DRV_NAME	"rt2x00"
 #endif /* DRV_NAME */
-#define DRV_VERSION	"2.0.0"
+#define DRV_VERSION	"2.0.1"
 #define DRV_PROJECT	"http://rt2x00.serialmonkey.com"
 
 /*
@@ -51,43 +53,55 @@
  * Debug output has to be enabled during compile time,
  * and should be switched on using the module parameter.
  */
+#define DEBUG_PRINTK_MSG(__dev, __kernlvl, __lvl, __msg, __args...)	\
+	printk(__kernlvl "%s -> %s: %s - " __msg,			\
+		wiphy_name(rt2x00dev->hw->wiphy),			\
+		__FUNCTION__, __lvl, ##__args)
+
+#define DEBUG_PRINTK_PROBE(__kernlvl, __lvl, __msg, __args...)		\
+	printk(__kernlvl "%s -> %s: %s - " __msg,			\
+		DRV_NAME, __FUNCTION__, __lvl, 	##__args)
+
 #ifdef CONFIG_RT2X00_DEBUG
 /*
  * Module parameter.
  */
-static int rt2x00_debug_level = 0;
+extern int rt2x00_debug_level;
 
-#define DEBUG_PRINTK(__message...) \
-	do { if (rt2x00_debug_level) printk(__message); } while (0)
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
+	do {								\
+		if (rt2x00_debug_level)					\
+			DEBUG_PRINTK_MSG(__dev,				\
+				__kernlvl, __lvl, __msg, ##__args);	\
+	} while (0)
 #else /* CONFIG_RT2X00_DEBUG */
-#define DEBUG_PRINTK(__message...) \
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
 	do { } while (0)
-
 #endif /* CONFIG_RT2X00_DEBUG */
 
 /*
  * Various debug levels.
  * The debug levels PANIC and ERROR both indicate serious problems,
  * for this reason they should never be ignored.
+ * The special ERROR_PROBE message is for messages that are generated
+ * when the rt2x00_dev is not yet initialized.
  */
-#define PANIC(__message, __args...) \
-	printk(KERN_PANIC DRV_NAME "->%s: Panic - " __message, \
-		__FUNCTION__, ##__args);
-#define ERROR(__message, __args...) \
-	printk(KERN_ERR DRV_NAME "->%s: Error - " __message, \
-		__FUNCTION__, ##__args);
-#define WARNING(__message, __args...) \
-	DEBUG_PRINTK(KERN_WARNING DRV_NAME "->%s: Warning - " __message, \
-		__FUNCTION__, ##__args);
-#define NOTICE(__message, __args...) \
-	DEBUG_PRINTK(KERN_NOTICE DRV_NAME "->%s: Notice - " __message, \
-		__FUNCTION__, ##__args);
-#define INFO(__message, __args...) \
-	DEBUG_PRINTK(KERN_INFO DRV_NAME "->%s: Info - " __message, \
-		__FUNCTION__, ##__args);
-#define DEBUG(__message, __args...) \
-	DEBUG_PRINTK(KERN_DEBUG DRV_NAME "->%s: Debug - " __message, \
-		__FUNCTION__, ##__args);
+#define PANIC(__dev, __msg, __args...) \
+	DEBUG_PRINTK_MSG(__dev, KERN_CRIT, "Panic", __msg, ##__args)
+#define ERROR(__dev, __msg, __args...)	\
+	DEBUG_PRINTK_MSG(__dev, KERN_ERR, "Error", __msg, ##__args)
+#define ERROR_PROBE(__msg, __args...) \
+	DEBUG_PRINTK_PROBE(KERN_ERR, "Error", __msg, ##__args)
+#define WARNING(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_WARNING, "Warning", __msg, ##__args)
+#define NOTICE(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_NOTICE, "Notice", __msg, ##__args)
+#define INFO(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_INFO, "Info", __msg, ##__args)
+#define DEBUG(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_DEBUG, "Debug", __msg, ##__args)
+#define EEPROM(__dev, __msg, __args...) \
+	DEBUG_PRINTK(__dev, KERN_DEBUG, "EEPROM recovery", __msg, ##__args)
 
 /*
  * Ring sizes.
@@ -105,14 +119,6 @@ static int rt2x00_debug_level = 0;
 #define TX_ENTRIES	12
 #define ATIM_ENTRIES	1
 #define BEACON_ENTRIES	1
-
-/*
- * Flag handlers
- */
-#define SET_FLAG(__dev, __flag)		( (__dev)->flags |= (__flag) )
-#define GET_FLAG(__dev, __flag)		( !!((__dev)->flags & (__flag)) )
-#define CLEAR_FLAG(__dev, __flag)	( (__dev)->flags &= ~(__flag) )
-#define CLEAR_FLAGS(__dev)		( (__dev)->flags = 0 )
 
 /*
  * Standard timing and size defines.
@@ -146,9 +152,10 @@ static int rt2x00_debug_level = 0;
 	     (((__fc) & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_PROBE_RESP)) )
 
 /*
- * Link tuning at 1 second intervals
+ * Interval defines
  */
 #define LINK_TUNE_INTERVAL	( 1 * HZ )
+#define RFKILL_POLL_INTERVAL	( HZ / 4 )
 
 /*
  * TX result flags.
@@ -180,6 +187,16 @@ enum dev_state {
 	STATE_SLEEP = 1,
 	STATE_STANDBY = 2,
 	STATE_AWAKE = 3,
+
+/*
+ * Additional device states, these values are
+ * not strict since they are not directly passed
+ * into the device.
+ */
+	STATE_RADIO_ON,
+	STATE_RADIO_OFF,
+	STATE_RADIO_RX_ON,
+	STATE_RADIO_RX_OFF,
 };
 
 /*
@@ -215,6 +232,11 @@ enum cipher {
  * This will simplify the process of setting and reading a certain field
  * inside the register while making sure the process remains byte order safe.
  */
+struct rt2x00_field8 {
+	u8 bit_offset;
+	u8 bit_mask;
+};
+
 struct rt2x00_field16 {
 	u16 bit_offset;
 	u16 bit_mask;
@@ -233,6 +255,16 @@ struct rt2x00_field32 {
 #define is_power_of_two(x)	( !((x) & ((x)-1)) )
 #define low_bit_mask(x)		( ((x)-1) & ~(x) )
 #define is_valid_mask(x)	is_power_of_two(1 + (x) + low_bit_mask(x))
+
+#define FIELD8(__mask)				\
+({						\
+	BUILD_BUG_ON(!(__mask) ||		\
+		     !is_valid_mask(__mask) ||	\
+		     (__mask) != (u8)(__mask));	\
+	(struct rt2x00_field8) {		\
+		__ffs(__mask), (__mask)		\
+	};					\
+})
 
 #define FIELD16(__mask)				\
 ({						\
@@ -280,6 +312,19 @@ static inline u16 rt2x00_get_field16(const u16 reg,
 	return (reg & field.bit_mask) >> field.bit_offset;
 }
 
+static inline void rt2x00_set_field8(u8 *reg,
+	const struct rt2x00_field16 field, const u8 value)
+{
+	*reg &= ~(field.bit_mask);
+	*reg |= (value << field.bit_offset) & field.bit_mask;
+}
+
+static inline u8 rt2x00_get_field8(const u8 reg,
+	const struct rt2x00_field8 field)
+{
+	return (reg & field.bit_mask) >> field.bit_offset;
+}
+
 /*
  * Chipset identification
  * The chipset on the device is composed of a RT and RF chip.
@@ -297,52 +342,7 @@ struct rt2x00_chip {
 
 	u16 rf;
 	u32 rev;
-	u8 fw_h;
-	u8 fw_l;
 };
-
-/*
- * Set chipset data.
- */
-static inline void rt2x00_set_chip(struct rt2x00_chip *chipset,
-	const u16 rt, const u16 rf, const u32 rev)
-{
-	INFO("Chipset detected - rt: %04x, rf: %04x, rev: %08x.\n",
-		rt, rf, rev);
-
-	chipset->rt = rt;
-	chipset->rf = rf;
-	chipset->rev = rev;
-}
-
-static inline void rt2x00_set_chip_fw(struct rt2x00_chip *chipset,
-	const u8 fw_h, const u8 fw_l)
-{
-	INFO("Firmware detected - version: %d.%d.\n", fw_h, fw_l);
-
-	chipset->fw_h = fw_h;
-	chipset->fw_l = fw_l;
-}
-
-static inline char rt2x00_rt(const struct rt2x00_chip *chipset, const u16 chip)
-{
-	return (chipset->rt == chip);
-}
-
-static inline char rt2x00_rf(const struct rt2x00_chip *chipset, const u16 chip)
-{
-	return (chipset->rf == chip);
-}
-
-static inline u16 rt2x00_rev(const struct rt2x00_chip *chipset)
-{
-	return chipset->rev;
-}
-
-static inline char* rt2x00_fw(const struct rt2x00_chip *chipset)
-{
-	return chipset->fw_h + "." + chipset->fw_l;
-}
 
 /*
  * data_desc
@@ -387,20 +387,15 @@ struct data_entry {
 	/*
 	 * Status flags
 	 */
-	unsigned int flags;
-#define ENTRY_OWNER_NIC		0x00000001
-#define ENTRY_TXDONE		0x00000002
-
-	/*
-	 * extra register field (Used for txdesc information)
-	 */
-	unsigned int reg;
-#define ENTRY_TXD_RTS_FRAME	0x00000001
-#define ENTRY_TXD_OFDM_RATE	0x00000002
-#define ENTRY_TXD_MORE_FRAG	0x00000004
-#define ENTRY_TXD_REQ_TIMESTAMP	0x00000008
-#define ENTRY_TXD_REQ_ACK	0x00000010
-#define ENTRY_TXD_NEW_SEQ	0x00000020
+	unsigned long flags;
+#define ENTRY_OWNER_NIC		1
+#define ENTRY_TXDONE		2
+#define ENTRY_TXD_RTS_FRAME	3
+#define ENTRY_TXD_OFDM_RATE	4
+#define ENTRY_TXD_MORE_FRAG	5
+#define ENTRY_TXD_REQ_TIMESTAMP	6
+#define ENTRY_TXD_REQ_ACK	7
+#define ENTRY_TXD_NEW_SEQ	8
 
 	/*
 	 * Ring we belong to.
@@ -576,57 +571,29 @@ static inline void rt2x00_desc_write(struct data_desc *desc,
  */
 struct link {
 	/*
+	 * Link tuner counter
+	 * The number of times the link has been tuned
+	 * since the radio has been switched on.
+	 */
+	u32 count;
+
+	/*
 	 * RSSI statistics.
 	 */
 	u32 count_rssi;
 	u32 total_rssi;
 
 	/*
-	 * Noise statistics.
+	 * Misc statistics.
 	 */
 	u32 curr_noise;
+	u32 false_cca;
 
 	/*
 	 * Work structure for scheduling periodic link tuning.
 	 */
 	struct delayed_work work;
 };
-
-static inline void rt2x00_start_link_tune(struct link *link)
-{
-	link->count_rssi = 0;
-	link->total_rssi = 0;
-	link->curr_noise = 0;
-}
-
-static inline void rt2x00_update_link_rssi(struct link *link, u32 rssi)
-{
-	link->count_rssi++;
-	link->total_rssi += rssi;
-}
-
-static inline void rt2x00_update_link_noise(struct link *link, u32 noise)
-{
-	link->curr_noise = noise;
-}
-
-static inline u32 rt2x00_get_link_rssi(struct link *link)
-{
-	u32 average = 0;
-
-	if (link->count_rssi && link->total_rssi)
-		average = link->total_rssi / link->count_rssi;
-
-	link->count_rssi = 0;
-	link->total_rssi = 0;
-
-	return average;
-}
-
-static inline u32 rt2x00_get_link_noise(struct link *link)
-{
-	return link->curr_noise;
-}
 
 /*
  * Interface structure
@@ -667,6 +634,16 @@ struct interface {
 	short monitor_count;
 };
 
+static inline int is_interface_present(struct interface *intf)
+{
+	return !!intf->id;
+}
+
+static inline int is_monitor_present(struct interface *intf)
+{
+	return !!intf->monitor_count;
+}
+
 /*
  * rt2x00lib callback functions.
  */
@@ -675,14 +652,14 @@ struct rt2x00lib_ops {
 	 * Interrupt handlers.
 	 */
 	irq_handler_t irq_handler;
-	work_func_t link_tuner;
 
 	/*
 	 * Device init handlers.
 	 */
 	int (*init_hw)(struct rt2x00_dev *rt2x00dev);
-	int (*load_firmware)(struct rt2x00_dev *rt2x00dev,
-		const struct firmware *fw);
+	char* (*get_fw_name)(struct rt2x00_dev *rt2x00dev);
+	int (*load_firmware)(struct rt2x00_dev *rt2x00dev, void *data,
+		const size_t len);
 
 	/*
 	 * Device initialization/deinitialization handlers.
@@ -693,10 +670,10 @@ struct rt2x00lib_ops {
 	/*
 	 * Radio control handlers.
 	 */
-	int (*enable_radio)(struct rt2x00_dev *rt2x00dev);
-	void (*disable_radio)(struct rt2x00_dev *rt2x00dev);
-	int (*set_state)(struct rt2x00_dev *rt2x00dev, enum dev_state state);
-	void (*toggle_rx)(struct rt2x00_dev *rt2x00dev, int enable);
+	int (*set_device_state)(struct rt2x00_dev *rt2x00dev,
+		enum dev_state state);
+	int (*rfkill_poll)(struct rt2x00_dev *rt2x00dev);
+	void (*link_tuner)(struct rt2x00_dev *rt2x00dev, int rssi);
 
 	/*
 	 * TX control handlers
@@ -710,7 +687,6 @@ struct rt2x00lib_ops {
 		struct data_ring *ring, struct sk_buff *skb,
 		struct ieee80211_tx_control *control);
 	void (*kick_tx_queue)(struct rt2x00_dev *rt2x00dev, int queue);
-	void (*kick_beacon_gen)(struct rt2x00_dev *rt2x00dev);
 
 	/*
 	 * Configuration handlers.
@@ -733,6 +709,9 @@ struct rt2x00lib_ops {
  * rt2x00 driver callback operation structure.
  */
 struct rt2x00_ops {
+	const char *name;
+	unsigned int rxd_size;
+	unsigned int txd_size;
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
 	const struct rt2x00debug *debugfs;
@@ -770,32 +749,39 @@ struct rt2x00_dev {
 #define HWMODE_A	2
 
 	/*
+	 * rfkill structure for RF state switching support.
+	 * This will only be compiled in when required.
+	 */
+#ifdef CONFIG_RT2X00_LIB_RFKILL
+	struct rfkill *rfkill;
+	struct delayed_work rfkill_work;
+#endif /* CONFIG_RT2X00_LIB_RFKILL */
+
+	/*
 	 * Device flags.
 	 * In these flags the current status and some
 	 * of the device capabilities are stored.
 	 */
-	unsigned int flags;
-#define DEVICE_ENABLED_RADIO		0x00000001
-
-#define DEVICE_INITIALIZED		0x00000004
-#define DEVICE_INITIALIZED_HW		0x00000008
-
-#define FIRMWARE_LOADED			0x00000020
-#define FIRMWARE_FAILED			0x00000040
-#define INTERFACE_INITIALIZED		0x00000080
-#define INTERFACE_INITIALIZED_MONITOR	0x00000100
-#define INTERFACE_ENABLED		0x00000200
-#define INTERFACE_ENABLED_MONITOR	0x00000400
-#define INTERFACE_ENABLED_PROMISC	0x00000800
-#define DEVICE_SUPPORT_ATIM		0x00001000
-#define DEVICE_SUPPORT_HW_BUTTON	0x00002000
-#define CONFIG_FRAME_TYPE		0x00004000
-#define CONFIG_RF_SEQUENCE		0x00008000
-#define CONFIG_EXTERNAL_LNA		0x00010000
-#define CONFIG_EXTERNAL_LNA_A		0x00020000
-#define CONFIG_EXTERNAL_LNA_BG		0x00040000
-#define CONFIG_DOUBLE_ANTENNA		0x00080000
-#define CONFIG_DISABLE_LINK_TUNING	0x00100000
+	unsigned long flags;
+#define DEVICE_ENABLED_RADIO		1
+#define DEVICE_ENABLED_RADIO_HW		2
+#define DEVICE_INITIALIZED		3
+#define DEVICE_INITIALIZED_HW		4
+#define FIRMWARE_REQUIRED		5
+#define FIRMWARE_LOADED			6
+#define FIRMWARE_FAILED			7
+#define INTERFACE_ENABLED		8
+#define INTERFACE_ENABLED_MONITOR	9
+#define INTERFACE_ENABLED_PROMISC	10
+#define DEVICE_SUPPORT_ATIM		11
+#define DEVICE_SUPPORT_HW_BUTTON	12
+#define CONFIG_FRAME_TYPE		13
+#define CONFIG_RF_SEQUENCE		14
+#define CONFIG_EXTERNAL_LNA		15
+#define CONFIG_EXTERNAL_LNA_A		16
+#define CONFIG_EXTERNAL_LNA_BG		17
+#define CONFIG_DOUBLE_ANTENNA		18
+#define CONFIG_DISABLE_LINK_TUNING	19
 
 	/*
 	 * Chipset identification.
@@ -869,11 +855,6 @@ struct rt2x00_dev {
 	u8 eeprom_width;
 
 	/*
-	 * False CCA counter. (for rt2400pci).
-	 */
-	u8 false_cca;
-
-	/*
 	 * Frequency offset (for rt61pci & rt73usb).
 	 */
 	u8 freq_offset;
@@ -897,12 +878,6 @@ struct rt2x00_dev {
 	 * after that the beacon and RX ring follow.
 	 */
 	struct data_ring *ring;
-
-	/*
-	 * Descriptor size for each ring type.
-	 */
-	unsigned int rxd_size;
-	unsigned int txd_size;
 };
 
 static inline struct data_ring* rt2x00_get_ring(
@@ -910,7 +885,7 @@ static inline struct data_ring* rt2x00_get_ring(
 {
 	int atim;
 
-	atim = GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+	atim = test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * Check if the rings have been allocated.
@@ -959,6 +934,76 @@ static inline void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
 	const u8 word, u16 data)
 {
 	rt2x00dev->eeprom[word] = cpu_to_le16(data);
+}
+
+/*
+ * Link tuning handlers
+ */
+static inline void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	rt2x00dev->link.count = 0;
+	rt2x00dev->link.count_rssi = 0;
+	rt2x00dev->link.total_rssi = 0;
+	rt2x00dev->link.curr_noise = 0;
+
+	queue_delayed_work(rt2x00dev->workqueue,
+		&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+}
+
+static inline void rt2x00_stop_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	if (work_pending(&rt2x00dev->link.work.work))
+		cancel_rearming_delayed_workqueue(
+			rt2x00dev->workqueue, &rt2x00dev->link.work);
+}
+
+static inline void rt2x00_update_link_rssi(struct link *link, u32 rssi)
+{
+	link->count_rssi++;
+	link->total_rssi += rssi;
+}
+
+static inline u32 rt2x00_get_link_rssi(struct link *link)
+{
+	u32 average = 0;
+
+	if (link->count_rssi && link->total_rssi)
+		average = link->total_rssi / link->count_rssi;
+
+	link->count_rssi = 0;
+	link->total_rssi = 0;
+
+	return average;
+}
+
+/*
+ * Chipset handlers
+ */
+static inline void rt2x00_set_chip(struct rt2x00_dev *rt2x00dev,
+	const u16 rt, const u16 rf, const u32 rev)
+{
+	INFO(rt2x00dev,
+		"Chipset detected - rt: %04x, rf: %04x, rev: %08x.\n",
+		rt, rf, rev);
+
+	rt2x00dev->chip.rt = rt;
+	rt2x00dev->chip.rf = rf;
+	rt2x00dev->chip.rev = rev;
+}
+
+static inline char rt2x00_rt(const struct rt2x00_chip *chipset, const u16 chip)
+{
+	return (chipset->rt == chip);
+}
+
+static inline char rt2x00_rf(const struct rt2x00_chip *chipset, const u16 chip)
+{
+	return (chipset->rf == chip);
+}
+
+static inline u16 rt2x00_rev(const struct rt2x00_chip *chipset)
+{
+	return chipset->rev;
 }
 
 /*
@@ -1036,21 +1081,5 @@ static inline u16 get_duration_res(const unsigned int size, const u8 rate)
 {
 	return ((size * 8 * 10) % rate);
 }
-
-/*
- * Helper define for accessing eeprom data that should be
- * validated before usage. When the eeprom is invalid the
- * default value will be returned.
- */
-#define eeprom_valid(__word, __def, __val)				\
-	({								\
-		u16 __retval;						\
-		if ((__word) == 0xffff || (__word) == 0x0000)		\
-			__retval = (__def);				\
-		else							\
-			__retval = rt2x00_get_field16(			\
-				(__word), (__val));			\
-		__retval;						\
-	})
 
 #endif /* RT2X00_H */

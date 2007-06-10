@@ -66,7 +66,7 @@ int rt2x00pci_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	/*
 	 * Enable beacon generation.
 	 */
-	rt2x00dev->ops->lib->kick_beacon_gen(rt2x00dev);
+	rt2x00dev->ops->lib->kick_tx_queue(rt2x00dev, control->queue);
 
 	return 0;
 }
@@ -110,9 +110,10 @@ int rt2x00pci_write_tx_data(struct rt2x00_dev *rt2x00dev,
 	rt2x00_desc_read(txd, 0, &word);
 
 	if (rt2x00_get_field32(word, TXD_ENTRY_AVAILABLE)) {
-		ERROR("Arrived at non-free entry in the non-full queue %d.\n"
-		      "Please file bug report to %s.\n",
-		      control->queue, DRV_PROJECT);
+		ERROR(rt2x00dev,
+			"Arrived at non-free entry in the non-full queue %d.\n"
+			"Please file bug report to %s.\n",
+			control->queue, DRV_PROJECT);
 		ieee80211_stop_queue(rt2x00dev->hw, control->queue);
 		return -EINVAL;
 	}
@@ -222,14 +223,14 @@ static int rt2x00pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 * plus the additional ATIM ring (if supported).
 	 */
 	rings = rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * First allocate the TX rings (minus BEACON).
 	 */
 	for (i = 0; i < rings; i++) {
 		if (rt2x00pci_alloc_dma_ring(rt2x00dev, i,
-			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->txd_size))
+			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
 			return -ENOMEM;
 	}
 
@@ -237,14 +238,14 @@ static int rt2x00pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 * Allocate the BEACON ring.
 	 */
 	if (rt2x00pci_alloc_dma_ring(rt2x00dev, rings,
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->txd_size))
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size))
 		return -ENOMEM;
 
 	/*
 	 * Allocate the RX ring.
 	 */
 	if (rt2x00pci_alloc_dma_ring(rt2x00dev, rings + 1,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->rxd_size))
+		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size))
 		return -ENOMEM;
 
 	return 0;
@@ -260,7 +261,7 @@ static void rt2x00pci_free_rings(struct rt2x00_dev *rt2x00dev)
 	 * and the additional ATIM ring (if supported).
 	 */
 	rings = 2 + rt2x00dev->hw->queues +
-		GET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	for (i = 0; i < rings; i++)
 		rt2x00pci_free_ring(rt2x00dev, i);
@@ -271,7 +272,7 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	struct pci_dev *pci_dev = rt2x00dev_pci(rt2x00dev);
 	int status;
 
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
+	if (test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
 		return 0;
 
 	/*
@@ -286,16 +287,15 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	 */
 	status = rt2x00pci_allocate_dma_rings(rt2x00dev);
 	if (status) {
-		ERROR("DMA allocation failed.\n");
+		ERROR(rt2x00dev, "DMA allocation failed.\n");
 		goto exit_fail;
 	}
 
 	/*
-	 * Reset the channel_change_time value
-	 * to make sure it will be correctly initialized
-	 * after the radio has been enabled.
+	 * Register the rfkill handler.
 	 */
-	rt2x00dev->hw->channel_change_time = 0;
+	if (rt2x00lib_register_rfkill(rt2x00dev))
+		goto exit_fail;
 
 	/*
 	 * Register interrupt handler.
@@ -303,14 +303,17 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	status = request_irq(pci_dev->irq, rt2x00dev->ops->lib->irq_handler,
 		IRQF_SHARED, pci_dev->driver->name, rt2x00dev);
 	if (status) {
-		ERROR("IRQ %d allocation failed (error %d).\n",
+		ERROR(rt2x00dev, "IRQ %d allocation failed (error %d).\n",
 			pci_dev->irq, status);
-		goto exit_fail;
+		goto exit_fail_rfkill;
 	}
 
-	SET_FLAG(rt2x00dev, DEVICE_INITIALIZED);
+	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
 
 	return 0;
+
+exit_fail_rfkill:
+	rt2x00lib_unregister_rfkill(rt2x00dev);
 
 exit_fail:
 	rt2x00pci_free_rings(rt2x00dev);
@@ -321,13 +324,18 @@ EXPORT_SYMBOL_GPL(rt2x00pci_initialize);
 
 void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (!GET_FLAG(rt2x00dev, DEVICE_INITIALIZED))
+	if (!__test_and_clear_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
 		return;
 
 	/*
 	 * Flush out all pending work.
 	 */
 	flush_workqueue(rt2x00dev->workqueue);
+
+	/*
+	 * Unregister rfkill.
+	 */
+	rt2x00lib_unregister_rfkill(rt2x00dev);
 
 	/*
 	 * Free DMA rings.
@@ -338,8 +346,6 @@ void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 	 * Free irq line.
 	 */
 	free_irq(rt2x00dev_pci(rt2x00dev)->irq, rt2x00dev);
-
-	CLEAR_FLAG(rt2x00dev, DEVICE_INITIALIZED);
 }
 EXPORT_SYMBOL_GPL(rt2x00pci_uninitialize);
 
@@ -348,6 +354,11 @@ EXPORT_SYMBOL_GPL(rt2x00pci_uninitialize);
  */
 static void rt2x00pci_remove_dev(struct rt2x00_dev *rt2x00dev)
 {
+	/*
+	 * Free rfkill
+	 */
+	rt2x00lib_free_rfkill(rt2x00dev);
+
 	/*
 	 * Release CSR memory.
 	 */
@@ -370,7 +381,7 @@ static int rt2x00pci_probe_dev(struct rt2x00_dev *rt2x00dev)
 		pci_resource_start(rt2x00dev_pci(rt2x00dev), 0),
 		pci_resource_len(rt2x00dev_pci(rt2x00dev), 0));
 	if (!rt2x00dev->csr_addr) {
-		ERROR("Ioremap failed.\n");
+		ERROR(rt2x00dev, "Ioremap failed.\n");
 		return -ENOMEM;
 	}
 
@@ -380,11 +391,22 @@ static int rt2x00pci_probe_dev(struct rt2x00_dev *rt2x00dev)
 	 */
 	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
 	if (retval) {
-		ERROR("Failed to allocate device.\n");
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		goto exit;
 	}
 
-	return rt2x00lib_alloc_dev(rt2x00dev);
+	/*
+	 * Allocatie rfkill.
+	 */
+	retval = rt2x00lib_allocate_rfkill(rt2x00dev);
+	if (retval)
+		goto exit;
+
+	retval = rt2x00lib_alloc_dev(rt2x00dev);
+	if (retval)
+		goto exit;
+
+	return 0;
 
 exit:
 	rt2x00pci_remove_dev(rt2x00dev);
@@ -401,31 +423,31 @@ int rt2x00pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
 
 	retval = pci_request_regions(pci_dev, pci_name(pci_dev));
 	if (retval) {
-		ERROR("PCI request regions failed.\n");
+		ERROR_PROBE("PCI request regions failed.\n");
 		return retval;
 	}
 
 	retval = pci_enable_device(pci_dev);
 	if (retval) {
-		ERROR("Enable device failed.\n");
+		ERROR_PROBE("Enable device failed.\n");
 		goto exit_release_regions;
 	}
 
 	pci_set_master(pci_dev);
 
 	if (pci_set_mwi(pci_dev))
-		NOTICE("MWI not available.\n");
+		ERROR_PROBE("MWI not available.\n");
 
 	if (pci_set_dma_mask(pci_dev, DMA_64BIT_MASK) &&
 	    pci_set_dma_mask(pci_dev, DMA_32BIT_MASK)) {
-		ERROR("PCI DMA not supported.\n");
+		ERROR_PROBE("PCI DMA not supported.\n");
 		retval = -EIO;
 		goto exit_disable_device;
 	}
 
 	hw = ieee80211_alloc_hw(sizeof(struct rt2x00_dev), ops->hw);
 	if (!hw) {
-		ERROR("Failed to allocate hardware.\n");
+		ERROR_PROBE("Failed to allocate hardware.\n");
 		retval = -ENOMEM;
 		goto exit_disable_device;
 	}
@@ -493,7 +515,7 @@ int rt2x00pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE("Going to sleep.\n");
+	NOTICE(rt2x00dev, "Going to sleep.\n");
 
 	/*
 	 * Disable the radio.
@@ -503,7 +525,7 @@ int rt2x00pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	/*
 	 * Set device mode to sleep for power management.
 	 */
-	retval = rt2x00dev->ops->lib->set_state(rt2x00dev, STATE_SLEEP);
+	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_SLEEP);
 	if (retval)
 		return retval;
 
@@ -528,7 +550,7 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE("Waking up.\n");
+	NOTICE(rt2x00dev, "Waking up.\n");
 
 	/*
 	 * Enable PCI.
@@ -536,7 +558,7 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	if (pci_set_power_state(pci_dev, PCI_D0) ||
 	    pci_enable_device(pci_dev) ||
 	    pci_restore_state(pci_dev)) {
-		ERROR("Failed to resume device.\n");
+		ERROR(rt2x00dev, "Failed to resume device.\n");
 		return -EIO;
 	}
 
@@ -545,14 +567,14 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	 */
 	retval = rt2x00pci_probe_dev(rt2x00dev);
 	if (retval) {
-		ERROR("Failed to allocate device.\n");
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		return retval;
 	}
 
 	/*
 	 * Set device mode to awake for power management.
 	 */
-	retval = rt2x00dev->ops->lib->set_state(rt2x00dev, STATE_AWAKE);
+	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE);
 	if (retval)
 		return retval;
 
@@ -568,3 +590,9 @@ MODULE_AUTHOR(DRV_PROJECT);
 MODULE_VERSION(DRV_VERSION);
 MODULE_DESCRIPTION("rt2x00 library");
 MODULE_LICENSE("GPL");
+
+#ifdef CONFIG_RT2X00_DEBUG
+int rt2x00_debug_level = 0;
+module_param_named(debug, rt2x00_debug_level, bool, S_IWUSR | S_IRUGO);
+MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
+#endif /* CONFIG_RT2X00_DEBUG */

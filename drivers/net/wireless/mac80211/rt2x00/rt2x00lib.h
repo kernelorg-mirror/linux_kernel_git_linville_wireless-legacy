@@ -70,18 +70,7 @@ struct hw_mode_spec {
  */
 int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev);
 void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev);
-
-/*
- * Firmware handlers.
- */
-#ifdef CONFIG_RT2X00_LIB_FIRMWARE
-int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev);
-#else /* CONFIG_RT2X00_LIB_FIRMWARE */
-static inline int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
-{
-	return 0;
-}
-#endif /* CONFIG_RT2X00_LIB_FIRMWARE */
+void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable);
 
 /*
  * Driver allocation handlers.
@@ -111,6 +100,8 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	struct ieee80211_tx_control *control);
 int rt2x00lib_reset(struct ieee80211_hw *hw);
+int rt2x00lib_open(struct ieee80211_hw *hw);
+int rt2x00lib_stop(struct ieee80211_hw *hw);
 int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	struct ieee80211_if_init_conf *conf);
 void rt2x00lib_remove_interface(struct ieee80211_hw *hw,

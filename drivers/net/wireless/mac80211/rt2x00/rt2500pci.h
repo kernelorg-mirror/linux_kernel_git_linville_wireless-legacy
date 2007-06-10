@@ -47,7 +47,7 @@
 /*
  * Max RSSI value, required for RSSI <-> dBm conversion.
  */
-#define MAX_RX_SSI			120
+#define MAX_RX_SSI			121
 #define MAX_RX_NOISE			-110
 
 /*
@@ -829,16 +829,36 @@
 #define TESTCSR				0x0138
 
 /*
- * ACK/CTS PLCP registers.
  * ARCSR2: 1 Mbps ACK/CTS PLCP.
- * ARCSR3: 2 Mbps ACK/CTS PLCP.
- * ARCSR4: 5.5 Mbps ACK/CTS PLCP.
- * ARCSR5: 11 Mbps ACK/CTS PLCP.
  */
 #define ARCSR2				0x013c
+#define ARCSR2_SIGNAL			FIELD32(0x000000ff)
+#define ARCSR2_SERVICE			FIELD32(0x0000ff00)
+#define ARCSR2_LENGTH			FIELD32(0xffff0000)
+
+/*
+ * ARCSR3: 2 Mbps ACK/CTS PLCP.
+ */
 #define ARCSR3				0x0140
+#define ARCSR3_SIGNAL			FIELD32(0x000000ff)
+#define ARCSR3_SERVICE			FIELD32(0x0000ff00)
+#define ARCSR3_LENGTH			FIELD32(0xffff0000)
+
+/*
+ * ARCSR4: 5.5 Mbps ACK/CTS PLCP.
+ */
 #define ARCSR4				0x0144
+#define ARCSR4_SIGNAL			FIELD32(0x000000ff)
+#define ARCSR4_SERVICE			FIELD32(0x0000ff00)
+#define ARCSR4_LENGTH			FIELD32(0xffff0000)
+
+/*
+ * ARCSR5: 11 Mbps ACK/CTS PLCP.
+ */
 #define ARCSR5				0x0148
+#define ARCSR5_SIGNAL			FIELD32(0x000000ff)
+#define ARCSR5_SERVICE			FIELD32(0x0000ff00)
+#define ARCSR5_LENGTH			FIELD32(0xffff0000)
 
 /*
  * ACK/CTS payload consumed time registers.
@@ -1162,24 +1182,17 @@ enum ring_index {
 #define MAX_TXPOWER	31
 #define DEFAULT_TXPOWER	24
 
-#define TXPOWER_FROM_DEV(__txpower) \
-	({ \
-		((__txpower) > MAX_TXPOWER) ? DEFAULT_TXPOWER : (__txpower); \
-	})
+#define TXPOWER_FROM_DEV(__txpower)		\
+({						\
+	((__txpower) > MAX_TXPOWER) ?		\
+		DEFAULT_TXPOWER : (__txpower);	\
+})
 
-#define TXPOWER_TO_DEV(__txpower) \
-	({ \
-		((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER : \
-		(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER : \
-		(__txpower)); \
-	})
-
-/*
- * LED control functions.
- */
-static void rt2500pci_enable_led(struct rt2x00_dev *rt2x00dev);
-static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev);
-static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev,
-	char activity);
+#define TXPOWER_TO_DEV(__txpower)			\
+({							\
+	((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER :	\
+	(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER :	\
+	(__txpower));					\
+})
 
 #endif /* RT2500PCI_H */

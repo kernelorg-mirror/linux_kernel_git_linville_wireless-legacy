@@ -110,7 +110,7 @@ static void rt2x00_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
-		ERROR("BBPCSR register busy. Write failed.\n");
+		ERROR(rt2x00dev, "BBPCSR register busy. Write failed.\n");
 		return;
 	}
 
@@ -135,7 +135,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 *  Wait until the BBP becomes ready.
 	 */
 	if (rt2x00_bbp_check(rt2x00dev) == 0xffff) {
-		ERROR("BBPCSR register busy. Read failed.\n");
+		ERROR(rt2x00dev, "BBPCSR register busy. Read failed.\n");
 		return;
 	}
 
@@ -154,7 +154,7 @@ static void rt2x00_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 */
 	reg = rt2x00_bbp_check(rt2x00dev);
 	if (reg == 0xffff)
-		ERROR("BBPCSR register busy. Read failed.\n");
+		ERROR(rt2x00dev, "BBPCSR register busy. Read failed.\n");
 
 	*value = rt2x00_get_field32(reg, BBPCSR_VALUE);
 }
@@ -172,7 +172,7 @@ static void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("RFCSR register busy. Write failed.\n");
+	ERROR(rt2x00dev, "RFCSR register busy. Write failed.\n");
 	return;
 
 rf_write:
@@ -219,7 +219,7 @@ static void rt2500pci_eepromregister_write(struct eeprom_93cx6 *eeprom)
 	rt2x00_register_write(rt2x00dev, CSR21, reg);
 }
 
-#ifdef CONFIG_RT2X00_DEBUGFS
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
 static void rt2500pci_read_csr(struct rt2x00_dev *rt2x00dev,
@@ -260,8 +260,6 @@ static void rt2500pci_write_bbp(struct rt2x00_dev *rt2x00dev,
 
 static const struct rt2x00debug rt2500pci_rt2x00debug = {
 	.owner 		= THIS_MODULE,
-	.mod_name	= DRV_NAME,
-	.mod_version	= DRV_VERSION,
 	.reg_csr	= {
 		.read		= rt2500pci_read_csr,
 		.write		= rt2500pci_write_csr,
@@ -281,7 +279,17 @@ static const struct rt2x00debug rt2500pci_rt2x00debug = {
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
 };
-#endif /* CONFIG_RT2X00_DEBUGFS */
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
+
+#ifdef CONFIG_RT2500PCI_RFKILL
+static int rt2500pci_rfkill_poll(struct rt2x00_dev *rt2x00dev)
+{
+	u32 reg;
+
+	rt2x00_register_read(rt2x00dev, GPIOCSR, &reg);
+	return rt2x00_get_field32(reg, GPIOCSR_BIT0);
+}
+#endif /* CONFIG_RT2400PCI_RFKILL */
 
 /*
  * Configuration handlers.
@@ -308,10 +316,10 @@ static void rt2500pci_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
 
 	if (promisc) {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 0);
-		SET_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	} else {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_NOT_TO_ME, 1);
-		CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_PROMISC);
+		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
 	}
 
 	rt2x00_register_write(rt2x00dev, RXCSR0, reg);
@@ -324,10 +332,10 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	/*
 	 * Only continue when there is something to be done.
 	 */
-	if (!(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED) ^
-	     GET_FLAG(rt2x00dev, INTERFACE_ENABLED)) &&
-	    !(GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) ^
-	      GET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR)))
+	if (!(is_interface_present(&rt2x00dev->interface) ^
+	     test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
+	    !(is_monitor_present(&rt2x00dev->interface) ^
+	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
 		return;
 
 	rt2x00_register_write(rt2x00dev, CSR14, 0);
@@ -337,14 +345,14 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 */
 	rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
 
-	if (!GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
+	if (!is_monitor_present(&rt2x00dev->interface) &&
 	    (type == IEEE80211_IF_TYPE_IBSS || type == IEEE80211_IF_TYPE_STA))
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 1);
 	else
 		rt2x00_set_field32(&reg, RXCSR0_DROP_TODS, 0);
 
 	rt2x00_set_field32(&reg, RXCSR0_DROP_CRC, 1);
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR)) {
+	if (is_monitor_present(&rt2x00dev->interface)) {
 		rt2x00_set_field32(&reg, RXCSR0_DROP_PHYSICAL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_CONTROL, 0);
 		rt2x00_set_field32(&reg, RXCSR0_DROP_VERSION_ERROR, 0);
@@ -358,12 +366,6 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	rt2x00_set_field32(&reg, RXCSR0_DROP_BCAST, 0);
 
 	rt2x00_register_write(rt2x00dev, RXCSR0, reg);
-
-	/*
-	 * Enable promisc mode when in monitor mode.
-	 */
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
-		rt2500pci_config_promisc(rt2x00dev, 1);
 
 	/*
 	 * Enable beacon config
@@ -384,7 +386,7 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	rt2x00_register_write(rt2x00dev, CSR12, reg);
 
 	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED)) {
+	if (is_interface_present(&rt2x00dev->interface)) {
 		rt2x00_set_field32(&reg, CSR14_TSF_COUNT, 1);
 		rt2x00_set_field32(&reg, CSR14_TBCN, 1);
 	}
@@ -394,8 +396,8 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 2);
 	else if (type == IEEE80211_IF_TYPE_STA)
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 1);
-	else if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR) &&
-		 !GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
+	else if (is_monitor_present(&rt2x00dev->interface) &&
+		 !is_interface_present(&rt2x00dev->interface))
 		rt2x00_set_field32(&reg, CSR14_TSF_SYNC, 0);
 
 	rt2x00_register_write(rt2x00dev, CSR14, reg);
@@ -404,15 +406,17 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev, int type)
 	 * Change flags of enabled interfaces.
 	 */
 	if (type != IEEE80211_IF_TYPE_MNTR) {
-		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED);
+		if (is_interface_present(&rt2x00dev->interface))
+			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED);
+			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
 	} else {
-		if (GET_FLAG(rt2x00dev, INTERFACE_INITIALIZED_MONITOR))
-			SET_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+		if (is_monitor_present(&rt2x00dev->interface))
+			__set_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 		else
-			CLEAR_FLAG(rt2x00dev, INTERFACE_ENABLED_MONITOR);
+			__clear_bit(INTERFACE_ENABLED_MONITOR,
+				&rt2x00dev->flags);
 	}
 }
 
@@ -474,8 +478,9 @@ static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&rf1, RF1_TUNER, 1);
 	rt2x00_set_field32(&rf3, RF3_TUNER, 1);
 
-	INFO("Switching channel. RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, "
-		"RF4: 0x%08x.\n", rf1, rf2, rf3, rf4);
+	INFO(rt2x00dev, "Switching channel. "
+		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, RF4: 0x%08x.\n",
+		rf1, rf2, rf3, rf4);
 
 	/*
 	 * For RT2525 we should first set the channel to half band higher.
@@ -670,8 +675,8 @@ static void rt2500pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 {
 	struct ieee80211_conf *conf = &rt2x00dev->hw->conf;
 	u32 reg;
-	u32 value;
 	u32 preamble;
+	u16 value;
 
 	preamble = DEVICE_GET_RATE_FIELD(rate, PREAMBLE)
 		? SHORT_PREAMBLE : PREAMBLE;
@@ -690,10 +695,29 @@ static void rt2500pci_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 
 	preamble = DEVICE_GET_RATE_FIELD(rate, PREAMBLE) ? 0x08 : 0x00;
 
-	rt2x00_register_write(rt2x00dev, ARCSR2, 0x00700400 | preamble);
-	rt2x00_register_write(rt2x00dev, ARCSR3, 0x00380401 | preamble);
-	rt2x00_register_write(rt2x00dev, ARCSR4, 0x00150402 | preamble);
-	rt2x00_register_write(rt2x00dev, ARCSR5, 0x000b8403 | preamble);
+	rt2x00_register_read(rt2x00dev, ARCSR2, &reg);
+	rt2x00_set_field32(&reg, ARCSR2_SIGNAL, 0x00 | preamble);
+	rt2x00_set_field32(&reg, ARCSR2_SERVICE, 0x04);
+	rt2x00_set_field32(&reg, ARCSR2_LENGTH, get_duration(ACK_SIZE, 10));
+	rt2x00_register_write(rt2x00dev, ARCSR2, reg);
+
+	rt2x00_register_read(rt2x00dev, ARCSR3, &reg);
+	rt2x00_set_field32(&reg, ARCSR3_SIGNAL, 0x01 | preamble);
+	rt2x00_set_field32(&reg, ARCSR3_SERVICE, 0x04);
+	rt2x00_set_field32(&reg, ARCSR2_LENGTH, get_duration(ACK_SIZE, 20));
+	rt2x00_register_write(rt2x00dev, ARCSR3, reg);
+
+	rt2x00_register_read(rt2x00dev, ARCSR4, &reg);
+	rt2x00_set_field32(&reg, ARCSR4_SIGNAL, 0x02 | preamble);
+	rt2x00_set_field32(&reg, ARCSR4_SERVICE, 0x04);
+	rt2x00_set_field32(&reg, ARCSR2_LENGTH, get_duration(ACK_SIZE, 55));
+	rt2x00_register_write(rt2x00dev, ARCSR4, reg);
+
+	rt2x00_register_read(rt2x00dev, ARCSR5, &reg);
+	rt2x00_set_field32(&reg, ARCSR5_SIGNAL, 0x03 | preamble);
+	rt2x00_set_field32(&reg, ARCSR5_SERVICE, 0x84);
+	rt2x00_set_field32(&reg, ARCSR2_LENGTH, get_duration(ACK_SIZE, 110));
+	rt2x00_register_write(rt2x00dev, ARCSR5, reg);
 }
 
 static void rt2500pci_config_phymode(struct rt2x00_dev *rt2x00dev,
@@ -741,71 +765,6 @@ static void rt2500pci_config_mac_addr(struct rt2x00_dev *rt2x00dev, u8 *addr)
 }
 
 /*
- * Link tuning
- */
-static void rt2500pci_link_tuner(struct work_struct *work)
-{
-	struct rt2x00_dev *rt2x00dev =
-		container_of(work, struct rt2x00_dev, link.work.work);
-	u32 reg;
-	u32 rssi;
-	u8 reg_r17;
-
-	/*
-	 * Don't perform any tuning when it is disabled
-	 * in the EEPROM.
-	 */
-	if (GET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING))
-		return;
-
-	/*
-	 * Retrieve link quality.
-	 */
-	rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
-	if (!rssi)
-		goto exit;
-
-	rt2x00_register_read(rt2x00dev, CSR0, &reg);
-	rt2x00_bbp_read(rt2x00dev, 17, &reg_r17);
-
-	if (reg < RT2560_VERSION_D)
-		goto dynamic_cca_tune;
-
-	if (rssi < 40) {
-		if (reg_r17 >= 0x41)
-			rt2x00_bbp_write(rt2x00dev, 17, reg_r17);
-		goto exit;
-	} else if (rssi >= 62) {
-		if (reg_r17 != 0x50)
-			rt2x00_bbp_write(rt2x00dev, 17, 0x50);
-		goto exit;
-	} else if (reg_r17 >= 0x41) {
-		rt2x00_bbp_write(rt2x00dev, 17, reg_r17);
-		goto exit;
-	}
-
-dynamic_cca_tune:
-	rt2x00_register_read(rt2x00dev, CNT3, &reg);
-
-	reg = rt2x00_get_field32(reg, CNT3_FALSE_CCA);
-
-	if (reg > 512 && reg_r17 < 0x40)
-		rt2x00_bbp_write(rt2x00dev, 17, ++reg_r17);
-	else if (reg < 100 && reg_r17 > 0x32)
-		rt2x00_bbp_write(rt2x00dev, 17, --reg_r17);
-
-exit:
-	/*
-	 * Update noise statistics.
-	 */
-	if (reg_r17)
-		rt2x00_update_link_noise(&rt2x00dev->link, reg_r17);
-
-	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->link.work,
-		LINK_TUNE_INTERVAL);
-}
-
-/*
  * LED functions.
  */
 static void rt2500pci_enable_led(struct rt2x00_dev *rt2x00dev)
@@ -841,59 +800,88 @@ static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_write(rt2x00dev, LEDCSR, reg);
 }
 
-static void rt2500pci_activity_led(struct rt2x00_dev *rt2x00dev, char activity)
-{
-	u32 reg;
-
-	if (rt2x00dev->led_mode != LED_MODE_TXRX_ACTIVITY)
-		return;
-
-	rt2x00_register_read(rt2x00dev, LEDCSR, &reg);
-	rt2x00_set_field32(&reg, LEDCSR_ACTIVITY, activity);
-	rt2x00_register_write(rt2x00dev, LEDCSR, reg);
-}
-
 /*
- * Device state switch.
- * This will put the device to sleep, or awake it.
+ * Link tuning
  */
-static int rt2500pci_set_state(struct rt2x00_dev *rt2x00dev,
-	enum dev_state state)
+static void rt2500pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 {
 	u32 reg;
-	unsigned int i;
-	char put_to_sleep;
-	char bbp_state;
-	char rf_state;
-
-	put_to_sleep = (state != STATE_AWAKE);
-
-	rt2x00_register_read(rt2x00dev, PWRCSR1, &reg);
-	rt2x00_set_field32(&reg, PWRCSR1_SET_STATE, 1);
-	rt2x00_set_field32(&reg, PWRCSR1_BBP_DESIRE_STATE, state);
-	rt2x00_set_field32(&reg, PWRCSR1_RF_DESIRE_STATE, state);
-	rt2x00_set_field32(&reg, PWRCSR1_PUT_TO_SLEEP, put_to_sleep);
-	rt2x00_register_write(rt2x00dev, PWRCSR1, reg);
+	u8 r17;
 
 	/*
-	 * Device is not guaranteed to be in the requested state yet.
-	 * We must wait until the register indicates that the
-	 * device has entered the correct state.
+	 * To prevent collisions with MAC ASIC on chipsets
+	 * up to version C the link tuning should halt after 20
+	 * seconds.
 	 */
-	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
-		rt2x00_register_read(rt2x00dev, PWRCSR1, &reg);
-		bbp_state = rt2x00_get_field32(reg, PWRCSR1_BBP_CURR_STATE);
-		rf_state = rt2x00_get_field32(reg, PWRCSR1_RF_CURR_STATE);
-		if (bbp_state == state && rf_state == state)
-			return 0;
-		msleep(10);
+	if (rt2x00_rev(&rt2x00dev->chip) < RT2560_VERSION_D &&
+	    rt2x00dev->link.count > 20)
+		return;
+
+	rt2x00_bbp_read(rt2x00dev, 17, &r17);
+
+	/*
+	 * Chipset versions C and lower should directly continue
+	 * to the dynamic CCA tuning.
+	 */
+	if (rt2x00_rev(&rt2x00dev->chip) < RT2560_VERSION_D)
+		goto dynamic_cca_tune;
+
+	/*
+	 * A too low RSSI will cause too much false CCA which will
+	 * then corrupt the R17 tuning. To remidy this the tuning should
+	 * be stopped (While making sure the R17 value will not exceed limits)
+	 */
+	if (rssi < -80 && rt2x00dev->link.count > 20) {
+		if (r17 >= 0x41) {
+			r17 = rt2x00dev->link.curr_noise;
+			rt2x00_bbp_write(rt2x00dev, 17, r17);
+		}
+		return;
 	}
 
-	NOTICE("Device failed to enter state %d, "
-		"current device state: bbp %d and rf %d.\n",
-		state, bbp_state, rf_state);
+	/*
+	 * Special big-R17 for short distance
+	 */
+	if (rssi >= -58) {
+		if (r17 != 0x50)
+			rt2x00_bbp_write(rt2x00dev, 17, 0x50);
+		return;
+	}
 
-	return -EBUSY;
+	/*
+	 * Special mid-R17 for middle distance
+	 */
+	if (rssi >= -74) {
+		if (r17 != 0x41)
+			rt2x00_bbp_write(rt2x00dev, 17, 0x41);
+		return;
+	}
+
+	/*
+	 * Leave short or middle distance condition, restore r17
+	 * to the dynamic tuning range.
+	 */
+	if (r17 >= 0x41) {
+		rt2x00_bbp_write(rt2x00dev, 17, rt2x00dev->link.curr_noise);
+		return;
+	}
+
+dynamic_cca_tune:
+
+	/*
+	 * R17 is inside the dynamic tuning range,
+	 * start tuning the link based on the false cca counter.
+	 */
+	rt2x00_register_read(rt2x00dev, CNT3, &reg);
+	rt2x00dev->link.false_cca = rt2x00_get_field32(reg, CNT3_FALSE_CCA);
+
+	if (rt2x00dev->link.false_cca > 512 && r17 < 0x40) {
+		rt2x00_bbp_write(rt2x00dev, 17, ++r17);
+		rt2x00dev->link.curr_noise = r17;
+	} else if (rt2x00dev->link.false_cca < 100 && r17 > 0x32) {
+		rt2x00_bbp_write(rt2x00dev, 17, --r17);
+		rt2x00dev->link.curr_noise = r17;
+	}
 }
 
 /*
@@ -1022,7 +1010,7 @@ static int rt2500pci_init_registers(struct rt2x00_dev *rt2x00dev)
 {
 	u32 reg;
 
-	if (rt2500pci_set_state(rt2x00dev, STATE_AWAKE))
+	if (rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE))
 		return -EBUSY;
 
 	rt2x00_register_write(rt2x00dev, PWRCSR0, 0x3f3b3100);
@@ -1136,11 +1124,11 @@ static int rt2500pci_init_bbp(struct rt2x00_dev *rt2x00dev)
 		rt2x00_bbp_read(rt2x00dev, 0, &value);
 		if ((value != 0xff) && (value != 0x00))
 			goto continue_csr_init;
-		NOTICE("Waiting for BBP register.\n");
+		NOTICE(rt2x00dev, "Waiting for BBP register.\n");
 		udelay(REGISTER_BUSY_DELAY);
 	}
 
-	ERROR("BBP register access failed, aborting.\n");
+	ERROR(rt2x00dev, "BBP register access failed, aborting.\n");
 	return -EACCES;
 
 continue_csr_init:
@@ -1176,31 +1164,34 @@ continue_csr_init:
 	rt2x00_bbp_write(rt2x00dev, 61, 0x6d);
 	rt2x00_bbp_write(rt2x00dev, 62, 0x10);
 
-	DEBUG("Start initialization from EEPROM...\n");
+	DEBUG(rt2x00dev, "Start initialization from EEPROM...\n");
 	for (i = 0; i < EEPROM_BBP_SIZE; i++) {
 		rt2x00_eeprom_read(rt2x00dev, EEPROM_BBP_START + i, &eeprom);
 
 		if (eeprom != 0xffff && eeprom != 0x0000) {
 			reg_id = rt2x00_get_field16(eeprom, EEPROM_BBP_REG_ID);
 			value = rt2x00_get_field16(eeprom, EEPROM_BBP_VALUE);
-			DEBUG("BBP: 0x%02x, value: 0x%02x.\n", reg_id, value);
+			DEBUG(rt2x00dev, "BBP: 0x%02x, value: 0x%02x.\n",
+				reg_id, value);
 			rt2x00_bbp_write(rt2x00dev, reg_id, value);
 		}
 	}
-	DEBUG("...End initialization from EEPROM.\n");
+	DEBUG(rt2x00dev, "...End initialization from EEPROM.\n");
 
 	return 0;
 }
 
 /*
- * Radio control functions.
+ * Device state switch handlers.
  */
-static void rt2500pci_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
+static void rt2500pci_toggle_rx(struct rt2x00_dev *rt2x00dev,
+	enum dev_state state)
 {
 	u32 reg;
 
 	rt2x00_register_read(rt2x00dev, RXCSR0, &reg);
-	rt2x00_set_field32(&reg, RXCSR0_DISABLE_RX, !enable);
+	rt2x00_set_field32(&reg, RXCSR0_DISABLE_RX,
+		state == STATE_RADIO_RX_OFF);
 	rt2x00_register_write(rt2x00dev, RXCSR0, reg);
 }
 
@@ -1214,7 +1205,7 @@ static int rt2500pci_enable_radio(struct rt2x00_dev *rt2x00dev)
 	if (rt2500pci_init_rings(rt2x00dev) ||
 	    rt2500pci_init_registers(rt2x00dev) ||
 	    rt2500pci_init_bbp(rt2x00dev)) {
-		ERROR("Register initialization failed.\n");
+		ERROR(rt2x00dev, "Register initialization failed.\n");
 		return -EIO;
 	}
 
@@ -1278,6 +1269,75 @@ static void rt2500pci_disable_radio(struct rt2x00_dev *rt2x00dev)
 	rt2x00_register_write(rt2x00dev, CSR8, reg);
 }
 
+static int rt2500pci_set_state(struct rt2x00_dev *rt2x00dev,
+	enum dev_state state)
+{
+	u32 reg;
+	unsigned int i;
+	char put_to_sleep;
+	char bbp_state;
+	char rf_state;
+
+	put_to_sleep = (state != STATE_AWAKE);
+
+	rt2x00_register_read(rt2x00dev, PWRCSR1, &reg);
+	rt2x00_set_field32(&reg, PWRCSR1_SET_STATE, 1);
+	rt2x00_set_field32(&reg, PWRCSR1_BBP_DESIRE_STATE, state);
+	rt2x00_set_field32(&reg, PWRCSR1_RF_DESIRE_STATE, state);
+	rt2x00_set_field32(&reg, PWRCSR1_PUT_TO_SLEEP, put_to_sleep);
+	rt2x00_register_write(rt2x00dev, PWRCSR1, reg);
+
+	/*
+	 * Device is not guaranteed to be in the requested state yet.
+	 * We must wait until the register indicates that the
+	 * device has entered the correct state.
+	 */
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
+		rt2x00_register_read(rt2x00dev, PWRCSR1, &reg);
+		bbp_state = rt2x00_get_field32(reg, PWRCSR1_BBP_CURR_STATE);
+		rf_state = rt2x00_get_field32(reg, PWRCSR1_RF_CURR_STATE);
+		if (bbp_state == state && rf_state == state)
+			return 0;
+		msleep(10);
+	}
+
+	NOTICE(rt2x00dev, "Device failed to enter state %d, "
+		"current device state: bbp %d and rf %d.\n",
+		state, bbp_state, rf_state);
+
+	return -EBUSY;
+}
+
+static int rt2500pci_set_device_state(struct rt2x00_dev *rt2x00dev,
+	enum dev_state state)
+{
+	int retval = 0;
+
+	switch (state) {
+		case STATE_RADIO_ON:
+			retval = rt2500pci_enable_radio(rt2x00dev);
+		break;
+		case STATE_RADIO_OFF:
+			rt2500pci_disable_radio(rt2x00dev);
+		break;
+		case STATE_RADIO_RX_ON:
+		case STATE_RADIO_RX_OFF:
+			rt2500pci_toggle_rx(rt2x00dev, state);
+		break;
+		case STATE_DEEP_SLEEP:
+		case STATE_SLEEP:
+		case STATE_STANDBY:
+		case STATE_AWAKE:
+			retval = rt2500pci_set_state(rt2x00dev, state);
+		break;
+		default:
+			retval = -ENOTSUPP;
+		break;
+	}
+
+	return retval;
+}
+
 /*
  * TX descriptor initialization
  */
@@ -1307,20 +1367,20 @@ static void rt2500pci_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_desc_read(txd, 10, &word);
 	rt2x00_set_field32(&word, TXD_W10_RTS,
-		!!(entry->reg & ENTRY_TXD_RTS_FRAME));
+		test_bit(ENTRY_TXD_RTS_FRAME, &entry->flags));
 	rt2x00_desc_write(txd, 10, word);
 
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_OWNER_NIC, 1);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
 	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
-		!!(entry->reg & ENTRY_TXD_MORE_FRAG));
+		test_bit(ENTRY_TXD_MORE_FRAG, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		!!(entry->reg & ENTRY_TXD_REQ_ACK));
+		test_bit(ENTRY_TXD_REQ_ACK, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
-		!!(entry->reg & ENTRY_TXD_REQ_TIMESTAMP));
+		test_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_OFDM,
-		!!(entry->reg & ENTRY_TXD_OFDM_RATE));
+		test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_CIPHER_OWNER, 1);
 	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
@@ -1336,6 +1396,15 @@ static void rt2500pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 {
 	u32 reg;
 
+	if (queue == IEEE80211_TX_QUEUE_BEACON) {
+		rt2x00_register_read(rt2x00dev, CSR14, &reg);
+		if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
+			rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
+			rt2x00_register_write(rt2x00dev, CSR14, reg);
+		}
+		return;
+	}
+
 	rt2x00_register_read(rt2x00dev, TXCSR0, &reg);
 	if (queue == IEEE80211_TX_QUEUE_DATA0)
 		rt2x00_set_field32(&reg, TXCSR0_KICK_PRIO, 1);
@@ -1344,17 +1413,6 @@ static void rt2500pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 	else if (queue == IEEE80211_TX_QUEUE_AFTER_BEACON)
 		rt2x00_set_field32(&reg, TXCSR0_KICK_ATIM, 1);
 	rt2x00_register_write(rt2x00dev, TXCSR0, reg);
-}
-
-static void rt2500pci_kick_beacon_gen(struct rt2x00_dev *rt2x00dev)
-{
-	u32 reg;
-
-	rt2x00_register_read(rt2x00dev, CSR14, &reg);
-	if (!rt2x00_get_field32(reg, CSR14_BEACON_GEN)) {
-		rt2x00_set_field32(&reg, CSR14_BEACON_GEN, 1);
-		rt2x00_register_write(rt2x00dev, CSR14, reg);
-	}
 }
 
 /*
@@ -1404,18 +1462,13 @@ static void rt2500pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
 			signal, rssi, ofdm);
 
 skip_entry:
-		if (GET_FLAG(ring->rt2x00dev, DEVICE_ENABLED_RADIO)) {
+		if (test_bit(DEVICE_ENABLED_RADIO, &ring->rt2x00dev->flags)) {
 			rt2x00_set_field32(&word0, RXD_W0_OWNER_NIC, 1);
 			rt2x00_desc_write(rxd, 0, word0);
 		}
 
 		rt2x00_ring_index_inc(ring);
 	}
-
-	/*
-	 * Update LED.
-	 */
-	rt2500pci_activity_led(rt2x00dev, 0);
 }
 
 static void rt2500pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
@@ -1447,7 +1500,7 @@ static void rt2500pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 		/*
 		 * Make this entry available for reuse.
 		 */
-		entry->reg = 0;
+		entry->flags = 0;
 		rt2x00_set_field32(&word, TXD_W0_VALID, 0);
 		rt2x00_desc_write(txd, 0, word);
 		rt2x00_ring_index_done_inc(ring);
@@ -1479,7 +1532,7 @@ static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance)
 	if (!reg)
 		return IRQ_NONE;
 
-	if (!GET_FLAG(rt2x00dev, DEVICE_ENABLED_RADIO))
+	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		return IRQ_HANDLED;
 
 	/*
@@ -1496,12 +1549,9 @@ static irqreturn_t rt2500pci_interrupt(int irq, void *dev_instance)
 
 	/*
 	 * 2 - Rx ring done interrupt.
-	 * Enable the TXRX activity led.
 	 */
-	if (rt2x00_get_field32(reg, CSR7_RXDONE)) {
+	if (rt2x00_get_field32(reg, CSR7_RXDONE))
 		rt2500pci_rxdone(rt2x00dev, RING_RX);
-		rt2500pci_activity_led(rt2x00dev, 1);
-	}
 
 	/*
 	 * 3 - Atim ring transmit done interrupt.
@@ -1531,6 +1581,7 @@ static int rt2500pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 {
 	struct eeprom_93cx6 eeprom;
 	u32 reg;
+	u16 word;
 
 	/*
 	 * Allocate the eeprom memory, check the eeprom width
@@ -1555,6 +1606,39 @@ static int rt2500pci_alloc_eeprom(struct rt2x00_dev *rt2x00dev)
 	eeprom_93cx6_multiread(&eeprom, EEPROM_BASE, rt2x00dev->eeprom,
 		EEPROM_SIZE / sizeof(u16));
 
+	/*
+	 * Start validation of the data that has been read.
+	 */
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_ANTENNA, &word);
+	if (word == 0xffff) {
+		rt2x00_set_field16(&word, EEPROM_ANTENNA_NUM, 2);
+		rt2x00_set_field16(&word, EEPROM_ANTENNA_TX_DEFAULT, 0);
+		rt2x00_set_field16(&word, EEPROM_ANTENNA_RX_DEFAULT, 0);
+		rt2x00_set_field16(&word, EEPROM_ANTENNA_LED_MODE, 0);
+		rt2x00_set_field16(&word, EEPROM_ANTENNA_DYN_TXAGC, 0);
+		rt2x00_set_field16(&word, EEPROM_ANTENNA_HARDWARE_RADIO, 0);
+		rt2x00_set_field16(&word, EEPROM_ANTENNA_RF_TYPE, RF2522);
+		rt2x00_eeprom_write(rt2x00dev, EEPROM_ANTENNA, word);
+		EEPROM(rt2x00dev, "Antenna: 0x%04x\n", word);
+	}
+
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &word);
+	if (word == 0xffff) {
+		rt2x00_set_field16(&word, EEPROM_NIC_CARDBUS_ACCEL, 0);
+		rt2x00_set_field16(&word, EEPROM_NIC_DYN_BBP_TUNE, 0);
+		rt2x00_set_field16(&word, EEPROM_NIC_CCK_TX_POWER, 0);
+		rt2x00_eeprom_write(rt2x00dev, EEPROM_NIC, word);
+		EEPROM(rt2x00dev, "NIC: 0x%04x\n", word);
+	}
+
+	rt2x00_eeprom_read(rt2x00dev, EEPROM_CALIBRATE_OFFSET, &word);
+	if (word == 0xffff) {
+		rt2x00_set_field16(&word, EEPROM_CALIBRATE_OFFSET_RSSI,
+			MAX_RX_SSI);
+		rt2x00_eeprom_write(rt2x00dev, EEPROM_CALIBRATE_OFFSET, word);
+		EEPROM(rt2x00dev, "Calibrate offset: 0x%04x\n", word);
+	}
+
 	return 0;
 }
 
@@ -1574,7 +1658,7 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 */
 	value = rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RF_TYPE);
 	rt2x00_register_read(rt2x00dev, CSR0, &reg);
-	rt2x00_set_chip(&rt2x00dev->chip, RT2560, value, reg);
+	rt2x00_set_chip(rt2x00dev, RT2560, value, reg);
 
 	if (!rt2x00_rf(&rt2x00dev->chip, RF2522) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2523) &&
@@ -1582,7 +1666,7 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF2525E) &&
 	    !rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		ERROR("Invalid RF chipset detected.\n");
+		ERROR(rt2x00dev, "Invalid RF chipset detected.\n");
 		return -ENODEV;
 	}
 
@@ -1604,16 +1688,15 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 * Detect if this device has an hardware controlled radio.
 	 */
 	if (rt2x00_get_field16(eeprom, EEPROM_ANTENNA_HARDWARE_RADIO))
-		SET_FLAG(rt2x00dev, DEVICE_SUPPORT_HW_BUTTON);
+		__set_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags);
 
 	/*
 	 * Check if the BBP tuning should be enabled.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_NIC, &eeprom);
-	if (eeprom == 0xffff)
-		eeprom = 0;
+
 	if (rt2x00_get_field16(eeprom, EEPROM_NIC_DYN_BBP_TUNE))
-		SET_FLAG(rt2x00dev, CONFIG_DISABLE_LINK_TUNING);
+		__set_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags);
 
 	/*
 	 * Read the RSSI <-> dBm offset information.
@@ -1621,8 +1704,6 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_CALIBRATE_OFFSET, &eeprom);
 	rt2x00dev->hw->max_rssi =
 		rt2x00_get_field16(eeprom, EEPROM_CALIBRATE_OFFSET_RSSI);
-	if (rt2x00dev->hw->max_rssi < 0 || rt2x00dev->hw->max_rssi == (s8)0xff)
-		rt2x00dev->hw->max_rssi = MAX_RX_SSI;
 
 	return 0;
 }
@@ -1687,9 +1768,6 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	u8 *txpower;
 	unsigned int i;
 
-	if (GET_FLAG(rt2x00dev, DEVICE_INITIALIZED_HW))
-		return;
-
 	/*
 	 * Initialize all hw fields.
 	 */
@@ -1707,7 +1785,7 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * This device supports ATIM
 	 */
-	SET_FLAG(rt2x00dev, DEVICE_SUPPORT_ATIM);
+	__set_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * Set device specific, but channel independent RF values.
@@ -1759,9 +1837,6 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 static int rt2500pci_init_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int retval;
-
-	rt2x00dev->rxd_size = RXD_DESC_SIZE;
-	rt2x00dev->txd_size = TXD_DESC_SIZE;
 
 	/*
 	 * Allocate eeprom data.
@@ -1853,6 +1928,8 @@ static int rt2500pci_tx_last_beacon(struct ieee80211_hw *hw)
 static const struct ieee80211_ops rt2500pci_mac80211_ops = {
 	.tx			= rt2x00lib_tx,
 	.reset			= rt2x00lib_reset,
+	.open			= rt2x00lib_open,
+	.stop			= rt2x00lib_stop,
 	.add_interface		= rt2x00lib_add_interface,
 	.remove_interface	= rt2x00lib_remove_interface,
 	.config			= rt2x00lib_config,
@@ -1870,18 +1947,17 @@ static const struct ieee80211_ops rt2500pci_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
 	.irq_handler		= rt2500pci_interrupt,
-	.link_tuner		= rt2500pci_link_tuner,
 	.init_hw		= rt2500pci_init_hw,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
-	.enable_radio		= rt2500pci_enable_radio,
-	.disable_radio		= rt2500pci_disable_radio,
-	.set_state		= rt2500pci_set_state,
-	.toggle_rx		= rt2500pci_toggle_rx,
+	.set_device_state	= rt2500pci_set_device_state,
+#ifdef CONFIG_RT2500PCI_RFKILL
+	.rfkill_poll		= rt2500pci_rfkill_poll,
+#endif /* CONFIG_RT2500PCI_RFKILL */
+	.link_tuner		= rt2500pci_link_tuner,
 	.write_tx_desc		= rt2500pci_write_tx_desc,
 	.write_tx_data		= rt2x00pci_write_tx_data,
 	.kick_tx_queue		= rt2500pci_kick_tx_queue,
-	.kick_beacon_gen	= rt2500pci_kick_beacon_gen,
 	.config_type		= rt2500pci_config_type,
 	.config_phymode		= rt2500pci_config_phymode,
 	.config_channel		= rt2500pci_config_channel,
@@ -1894,11 +1970,14 @@ static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
 };
 
 static const struct rt2x00_ops rt2500pci_ops = {
+	.name	= DRV_NAME,
+	.rxd_size = RXD_DESC_SIZE,
+	.txd_size = TXD_DESC_SIZE,
 	.lib	= &rt2500pci_rt2x00_ops,
 	.hw	= &rt2500pci_mac80211_ops,
-#ifdef CONFIG_RT2X00_DEBUGFS
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
 	.debugfs = &rt2500pci_rt2x00debug,
-#endif /* CONFIG_RT2X00_DEBUGFS */
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 };
 
 /*
@@ -1917,6 +1996,7 @@ MODULE_DEVICE_TABLE(pci, rt2500pci_device_table);
 MODULE_LICENSE("GPL");
 
 #ifdef CONFIG_RT2X00_DEBUG
+int rt2x00_debug_level = 0;
 module_param_named(debug, rt2x00_debug_level, bool, S_IWUSR | S_IRUGO);
 MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
 #endif /* CONFIG_RT2X00_DEBUG */

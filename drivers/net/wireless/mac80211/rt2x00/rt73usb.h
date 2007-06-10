@@ -73,6 +73,7 @@
 /*
  * 8051 firmware image.
  */
+#define FIRMWARE_RT2571			"rt73.bin"
 #define FIRMWARE_IMAGE_BASE		0x0800
 
 /*
@@ -399,6 +400,8 @@ struct hw_pairwise_ta_entry {
  * PHY_CSR1
  */
 #define PHY_CSR1			0x3084
+#define PHY_CSR1_RF_RPI			FIELD32(0x00010000)
+
 
 /*
  * PHY_CSR2: Pre-TX BBP control.
@@ -910,24 +913,18 @@ enum ring_index {
 #define MAX_TXPOWER	31
 #define DEFAULT_TXPOWER	24
 
-#define TXPOWER_FROM_DEV(__txpower) \
-	({ \
-		((__txpower) > MAX_TXPOWER) ? DEFAULT_TXPOWER : (__txpower); \
-	})
+#define TXPOWER_FROM_DEV(__txpower)		\
+({						\
+	((__txpower) > MAX_TXPOWER) ?		\
+		DEFAULT_TXPOWER : (__txpower);	\
+})
 
-#define TXPOWER_TO_DEV(__txpower) \
-	({ \
-		((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER : \
-		(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER : \
-		(__txpower)); \
-	})
-
-/*
- * LED control functions.
- */
-static void rt73usb_enable_led(struct rt2x00_dev *rt2x00dev);
-static void rt73usb_disable_led(struct rt2x00_dev *rt2x00dev);
-static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, char rssi);
+#define TXPOWER_TO_DEV(__txpower)			\
+({							\
+	((__txpower) <= MIN_TXPOWER) ? MIN_TXPOWER :	\
+	(((__txpower) >= MAX_TXPOWER) ? MAX_TXPOWER :	\
+	(__txpower));					\
+})
 
 /*
  * Interrupt functions.
