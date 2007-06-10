@@ -8,7 +8,7 @@
 #define ADM8211_SIG2		0x82111317 /* ADM8211B/ADM8211C */
 
 #define ADM8211_CSR_READ(r) ioread32(&priv->map->r)
-#define ADM8211_CSR_WRITE(r, val) iowrite32((__force u32)(val), &priv->map->r)
+#define ADM8211_CSR_WRITE(r, val) iowrite32((val), &priv->map->r)
 
 /* CSR (Host Control and Status Registers) */
 struct adm8211_csr {
