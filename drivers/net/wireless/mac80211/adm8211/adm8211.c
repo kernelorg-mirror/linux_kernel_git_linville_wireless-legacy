@@ -297,11 +297,11 @@ static inline void adm8211_write_sram(struct ieee80211_hw *dev, u32 addr, __le32
 			  (priv->revid < ADM8211_REV_BA ?
 			   0 : ADM8211_WEPCTL_SEL_WEPTABLE )) );
 	ADM8211_CSR_READ(WEPCTL);
-	mdelay(1);
+	msleep(1);
 
 	ADM8211_CSR_WRITE(WESK, data);
 	ADM8211_CSR_READ(WESK);
-	mdelay(1);
+	msleep(1);
 }
 
 static void adm8211_write_sram_bytes(struct ieee80211_hw *dev,
@@ -708,7 +708,7 @@ static int adm8211_write_bbp(struct ieee80211_hw *dev, u8 addr, u8 data)
 		if (!(reg & (ADM8211_BBPCTL_WR | ADM8211_BBPCTL_RD)))
 			break;
 		timeout--;
-		mdelay(2);
+		msleep(2);
 	}
 
 	if (timeout == 0) {
@@ -741,7 +741,7 @@ static int adm8211_write_bbp(struct ieee80211_hw *dev, u8 addr, u8 data)
 		if (!(reg & ADM8211_BBPCTL_WR))
 			break;
 		timeout--;
-		mdelay(2);
+		msleep(2);
 	}
 
 	if (timeout == 0) {
@@ -858,7 +858,7 @@ static int adm8211_rf_set_channel(struct ieee80211_hw *dev, unsigned int channel
 	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_SELRF |
 			  ADM8211_SYNRF_PE1 | ADM8211_SYNRF_PHYRST));
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(30);
+	msleep(30);
 
 	/* RF3000 BBP */
 	if (priv->transceiver_type != ADM8211_RFMD2958)
@@ -1042,7 +1042,7 @@ static int adm8211_hw_init_bbp(struct ieee80211_hw *dev)
 	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_SELRF |
 			  ADM8211_SYNRF_PE1 | ADM8211_SYNRF_PHYRST));
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(20);
+	msleep(20);
 
 	/* write BBP regs */
 	if (priv->bbp_type == ADM8211_TYPE_RFMD) {
@@ -1290,10 +1290,10 @@ static void adm8211_hw_init(struct ieee80211_hw *dev)
 	/* Reset RF */
 	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_RADIO));
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(10);
+	msleep(10);
 	ADM8211_CSR_WRITE(SYNRF, 0);
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(5);
+	msleep(5);
 
 	/* Set CFP Max Duration to 0x10 TU */
 	reg = le32_to_cpu(ADM8211_CSR_READ(CFPP));
@@ -1366,7 +1366,7 @@ static int adm8211_hw_reset(struct ieee80211_hw *dev)
 	ADM8211_CSR_WRITE(PAR, ADM8211_PAR_SWR);
 
 	while ((ADM8211_CSR_READ(PAR) & __constant_cpu_to_le32(ADM8211_PAR_SWR)) && timeout--)
-		mdelay(50);
+		msleep(50);
 
 	if (timeout <= 0)
 		return -ETIMEDOUT;
@@ -2026,7 +2026,7 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 		ADM8211_CSR_READ(FRCTL);
 		ADM8211_CSR_WRITE(FRCTL, 1);
 		ADM8211_CSR_READ(FRCTL);
-		mdelay(100);
+		msleep(100);
 	}
 
 	err = adm8211_read_eeprom(dev);
