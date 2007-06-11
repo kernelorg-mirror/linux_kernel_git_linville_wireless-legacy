@@ -59,6 +59,11 @@ static inline void iwl4965_set_ht_add_station(struct iwl_priv *priv, u8 index,
 					      u8 need_to_lock) {}
 static inline void iwl4965_chain_noise_calibrate(struct iwl_priv *priv) {}
 static inline void iwl4965_init_sensitivity(struct iwl_priv *priv) {}
+static inline int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
+				int channel,
+				const struct iwl_eeprom_channel *eeprom_ch,
+				u8 fat_extension_channel) { return 0; }
+
 #else				/* IWL == 4965 */
 /*
  * Forward declare iwl-4965.c functions for base.c
@@ -85,6 +90,11 @@ extern void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 
 extern void iwl4965_chain_noise_calibrate(struct iwl_priv *priv);
 extern void iwl4965_init_sensitivity(struct iwl_priv *priv);
+extern int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
+				int channel,
+				const struct iwl_eeprom_channel *eeprom_ch,
+				u8 fat_extension_channel);
+
 /* Structures, enum, and defines specific to the 4965 */
 
 #define IWL4965_KW_SIZE 0x1000	/*4k */

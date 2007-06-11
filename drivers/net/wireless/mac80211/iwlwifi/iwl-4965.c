@@ -287,6 +287,53 @@ static int iwl4965_kw_alloc(struct iwl_priv *priv)
 	return 0;
 }
 
+#define CHECK_AND_PRINT(x) ((eeprom_ch->flags & EEPROM_CHANNEL_##x) \
+			    ? # x " " : "")
+
+int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
+			      int channel,
+			      const struct iwl_eeprom_channel *eeprom_ch,
+			      u8 fat_extension_channel)
+{
+	struct iwl_channel_info *ch_info;
+
+	ch_info = (struct iwl_channel_info *)iwl_get_channel_info(priv,
+						phymode,
+						channel);
+	if (!is_channel_valid(ch_info))
+		return -1;
+
+		IWL_DEBUG_INFO("FAT Ch. %d [%sGHz] %s%s%s%s%s%s(" BIT_FMT8
+				" %ddBm): Ad-Hoc %ssupported\n",
+				ch_info->channel,
+				is_channel_a_band(ch_info) ?
+				"5.2" : "2.4",
+				CHECK_AND_PRINT(IBSS),
+				CHECK_AND_PRINT(ACTIVE),
+				CHECK_AND_PRINT(RADAR),
+				CHECK_AND_PRINT(WIDE),
+				CHECK_AND_PRINT(NARROW),
+				CHECK_AND_PRINT(DFS),
+				BIT_ARG8(eeprom_ch->flags),
+				eeprom_ch->
+				max_power_avg,
+				((eeprom_ch->
+				flags & EEPROM_CHANNEL_IBSS)
+				&& !(eeprom_ch->
+				flags & EEPROM_CHANNEL_RADAR))
+				? "" : "not ");
+
+	ch_info->fat_eeprom = *eeprom_ch;
+	ch_info->fat_max_power_avg = eeprom_ch->max_power_avg;
+	ch_info->fat_curr_txpow = eeprom_ch->max_power_avg;
+	ch_info->fat_min_power = 0;
+	ch_info->fat_scan_power = eeprom_ch->max_power_avg;
+	ch_info->fat_flags = eeprom_ch->flags;
+	ch_info->fat_extension_channel = fat_extension_channel;
+
+	return 0;
+}
+
 static void iwl4965_kw_free(struct iwl_priv *priv)
 {
 	struct pci_dev *dev = priv->pci_dev;
