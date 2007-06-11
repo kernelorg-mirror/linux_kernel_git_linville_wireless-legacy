@@ -134,15 +134,15 @@ struct ieee80211_ht_additional_info {
 #define IEEE80211_TSINFO_ACK(a)		((a.short1 & 0xC000) >> 14)
 #define IEEE80211_TSINFO_SCHEDULE(a)	((a.byte3 & 0x01) >> 0)
 
-#define SET_TSINFO_TYPE(i, d)		(i.short1 |= (d << 0) & 0x0001)
-#define SET_TSINFO_TSID(i, d)		(i.short1 |= (d << 1) & 0x001E)
-#define SET_TSINFO_DIR(i, d)		(i.short1 |= (d << 5) & 0x0060)
-#define SET_TSINFO_POLICY(i, d)		(i.short1 |= (d << 7) & 0x0180)
-#define SET_TSINFO_AGG(i, d)		(i.short1 |= (d << 9) & 0x0200)
-#define SET_TSINFO_APSD(i, d)		(i.short1 |= (d << 10) & 0x0400)
-#define SET_TSINFO_UP(i, d)		(i.short1 |= (d << 11) & 0x3800)
-#define SET_TSINFO_ACK(i, d)		(i.short1 |= (d << 14) & 0xC000)
-#define SET_TSINFO_SCHEDULE(i, d)	(i.byte3 |= (d << 0) & 0x01)
+#define IEEE80211_SET_TSINFO_TYPE(i, d)		(i.short1 |= (d << 0) & 0x0001)
+#define IEEE80211_SET_TSINFO_TSID(i, d)		(i.short1 |= (d << 1) & 0x001E)
+#define IEEE80211_SET_TSINFO_DIR(i, d)		(i.short1 |= (d << 5) & 0x0060)
+#define IEEE80211_SET_TSINFO_POLICY(i, d)	(i.short1 |= (d << 7) & 0x0180)
+#define IEEE80211_SET_TSINFO_AGG(i, d)		(i.short1 |= (d << 9) & 0x0200)
+#define IEEE80211_SET_TSINFO_APSD(i, d)		(i.short1 |= (d << 10) & 0x0400)
+#define IEEE80211_SET_TSINFO_UP(i, d)		(i.short1 |= (d << 11) & 0x3800)
+#define IEEE80211_SET_TSINFO_ACK(i, d)		(i.short1 |= (d << 14) & 0xC000)
+#define IEEE80211_SET_TSINFO_SCHEDULE(i, d)	(i.byte3 |= (d << 0) & 0x01)
 
 struct ieee80211_ts_info {
 	__le16 short1;
