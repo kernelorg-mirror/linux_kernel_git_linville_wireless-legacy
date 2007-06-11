@@ -709,8 +709,8 @@ struct rt2x00lib_ops {
  */
 struct rt2x00_ops {
 	const char *name;
-	unsigned int rxd_size;
-	unsigned int txd_size;
+	const unsigned int rxd_size;
+	const unsigned int txd_size;
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
 	const struct rt2x00debug *debugfs;
