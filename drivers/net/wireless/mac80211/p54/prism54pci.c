@@ -22,7 +22,6 @@
 
 #include "prism54.h"
 #include "prism54pci.h"
-#include "prism54magic.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_DESCRIPTION("Prism54 PCI wireless driver");
@@ -403,12 +402,7 @@ static void p54p_tx(struct ieee80211_hw *dev, struct p54_control_hdr *data,
 static int p54p_open(struct ieee80211_hw *dev)
 {
 	struct p54p_priv *priv = dev->priv;
-	struct p54_control_hdr *startup_packet;
 	int err;
-
-	startup_packet = kmalloc(sizeof(p54p_magic_packet), GFP_KERNEL);
-	if (!startup_packet)
-		return -ENOMEM;
 
 	init_completion(&priv->boot_comp);
 	err = request_irq(priv->pdev->irq, &p54p_interrupt,
@@ -416,7 +410,6 @@ static int p54p_open(struct ieee80211_hw *dev)
 	if (err) {
 		printk(KERN_ERR "%s: failed to register IRQ handler\n",
 		       wiphy_name(dev->wiphy));
-		kfree(startup_packet);
 		return err;
 	}
 
@@ -442,7 +435,6 @@ static int p54p_open(struct ieee80211_hw *dev)
 	if (!wait_for_completion_interruptible_timeout(&priv->boot_comp, HZ)) {
 		printk(KERN_ERR "%s: Cannot boot firmware!\n",
 		       wiphy_name(dev->wiphy));
-		kfree(startup_packet);
 		free_irq(priv->pdev->irq, dev);
 		return -ETIMEDOUT;
 	}
@@ -456,11 +448,6 @@ static int p54p_open(struct ieee80211_hw *dev)
 	P54P_READ(dev_int);
 	wmb();
 	udelay(10);
-
-	memcpy(startup_packet, p54p_magic_packet, sizeof(p54p_magic_packet));
-	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
-
-	p54p_tx(dev, startup_packet, sizeof(p54p_magic_packet), 1);
 
 	return 0;
 }
