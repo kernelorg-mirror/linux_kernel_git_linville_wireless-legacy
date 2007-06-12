@@ -233,46 +233,38 @@ void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
 /*
  * Driver initialization handlers.
  */
-#define create_channel_a(__entry, __channel, __tx_power, __value)	\
-({									\
-	(__entry)->chan = (__channel);					\
-	(__entry)->freq = ( 5000 + (5 * (__channel)));			\
-	(__entry)->val = __value;					\
-	(__entry)->flag =						\
-		IEEE80211_CHAN_W_IBSS |					\
-		IEEE80211_CHAN_W_ACTIVE_SCAN |				\
-		IEEE80211_CHAN_W_SCAN;					\
-	(__entry)->power_level = __tx_power;				\
-	(__entry)->antenna_max = 0xff;					\
-})
+static void rt2x00lib_channel(struct ieee80211_channel *entry,
+	const int channel, const int tx_power, const int value)
+{
+	entry->chan = channel;
+	if (channel <= 14)
+		entry->freq = 2407 + (5 * channel);
+	else
+		entry->freq = 5000 + (5 * channel);
+	entry->val = value;
+	entry->flag =
+		IEEE80211_CHAN_W_IBSS |
+		IEEE80211_CHAN_W_ACTIVE_SCAN |
+		IEEE80211_CHAN_W_SCAN;
+	entry->power_level = tx_power;
+	entry->antenna_max = 0xff;
+}
 
-#define create_channel_bg(__entry, __channel, __tx_power, __value)	\
-({									\
-	(__entry)->chan = (__channel);					\
-	(__entry)->freq = 2407 + (5 * (__channel));			\
-	(__entry)->val = __value;					\
-	(__entry)->flag =						\
-		IEEE80211_CHAN_W_IBSS |					\
-		IEEE80211_CHAN_W_ACTIVE_SCAN |				\
-		IEEE80211_CHAN_W_SCAN;					\
-	(__entry)->power_level = __tx_power;				\
-	(__entry)->antenna_max = 0xff;					\
-})
-
-#define create_rate(__entry, __rate, __mask, __plcp, __flags)		\
-({									\
-	(__entry)->rate = (__rate);					\
-	(__entry)->val =						\
-		DEVICE_SET_RATE_FIELD((__rate), RATE) |			\
-		DEVICE_SET_RATE_FIELD((__mask), RATEMASK) |		\
-		DEVICE_SET_RATE_FIELD((__plcp), PLCP);			\
-	(__entry)->flags = (__flags);					\
-	(__entry)->val2 = (__entry)->val;				\
-	if ((__entry)->flags & IEEE80211_RATE_PREAMBLE2)		\
-		(__entry)->val2 |= DEVICE_SET_RATE_FIELD(1, PREAMBLE);	\
-	(__entry)->min_rssi_ack = 0;					\
-	(__entry)->min_rssi_ack_delta = 0;				\
-})
+static void rt2x00lib_rate(struct ieee80211_rate *entry,
+	const int rate,const int mask, const int plcp, const int flags)
+{
+	entry->rate = rate;
+	entry->val =
+		DEVICE_SET_RATE_FIELD(rate, RATE) |
+		DEVICE_SET_RATE_FIELD(mask, RATEMASK) |
+		DEVICE_SET_RATE_FIELD(plcp, PLCP);
+	entry->flags = flags;
+	entry->val2 = entry->val;
+	if (entry->flags & IEEE80211_RATE_PREAMBLE2)
+		entry->val2 |= DEVICE_SET_RATE_FIELD(1, PREAMBLE);
+	entry->min_rssi_ack = 0;
+	entry->min_rssi_ack_delta = 0;
+}
 
 static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 	struct hw_mode_spec *spec)
@@ -299,27 +291,27 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Initialize Rate list.
 	 */
-	create_rate(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
-	create_rate(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
-	create_rate(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
-	create_rate(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
+	rt2x00lib_rate(&rates[0], 10, 0x001, 0x00, IEEE80211_RATE_CCK);
+	rt2x00lib_rate(&rates[1], 20, 0x003, 0x01, IEEE80211_RATE_CCK_2);
+	rt2x00lib_rate(&rates[2], 55, 0x007, 0x02, IEEE80211_RATE_CCK_2);
+	rt2x00lib_rate(&rates[3], 110, 0x00f, 0x03, IEEE80211_RATE_CCK_2);
 
 	if (spec->num_rates > 4) {
-		create_rate(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
-		create_rate(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
-		create_rate(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
-		create_rate(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
-		create_rate(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
-		create_rate(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
-		create_rate(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
-		create_rate(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
 	}
 
 	/*
 	 * Initialize Channel list.
 	 */
 	for (i = 0; i < 14; i++)
-		create_channel_bg(&channels[i], i + 1,
+		rt2x00lib_channel(&channels[i], i + 1,
 			spec->tx_power_bg[i], spec->chan_val_bg[i]);
 
 	if (spec->num_channels > 14) {
@@ -337,8 +329,9 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 			else
 				tx_power = spec->tx_power_default;
 
-			create_channel_a(&channels[i], channels[i].chan,
-				tx_power, spec->chan_val_a[i]);
+			rt2x00lib_channel(&channels[i],
+				channels[i].chan, tx_power,
+				spec->chan_val_a[i]);
 		}
 	}
 
