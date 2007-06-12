@@ -135,9 +135,17 @@ int rt2x00lib_open(struct ieee80211_hw *hw)
 	int status;
 
 	/*
+	 * We must wait on the firmware before
+	 * we can safely continue.
+	 */
+	status = rt2x00lib_load_firmware_wait(rt2x00dev);
+	if (status)
+		return status;
+
+	/*
 	 * Initialize the device.
 	 */
-	status = rt2x00dev->ops->lib->initialize(rt2x00dev);
+	status = rt2x00lib_initialize(rt2x00dev);
 	if (status)
 		return status;
 
@@ -146,7 +154,7 @@ int rt2x00lib_open(struct ieee80211_hw *hw)
 	 */
 	status = rt2x00lib_enable_radio(rt2x00dev);
 	if (status) {
-		rt2x00dev->ops->lib->uninitialize(rt2x00dev);
+		rt2x00lib_uninitialize(rt2x00dev);
 		return status;
 	}
 

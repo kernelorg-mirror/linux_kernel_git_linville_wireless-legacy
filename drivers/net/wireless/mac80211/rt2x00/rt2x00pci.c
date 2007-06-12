@@ -272,16 +272,6 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	struct pci_dev *pci_dev = rt2x00dev_pci(rt2x00dev);
 	int status;
 
-	if (test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
-		return 0;
-
-	/*
-	 * We must wait on the firmware before
-	 * we can safely continue.
-	 */
-	if (rt2x00lib_load_firmware_wait(rt2x00dev))
-		return -ENODEV;
-
 	/*
 	 * Allocate all data rings.
 	 */
@@ -292,12 +282,6 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	}
 
 	/*
-	 * Register the rfkill handler.
-	 */
-	if (rt2x00lib_register_rfkill(rt2x00dev))
-		goto exit_fail;
-
-	/*
 	 * Register interrupt handler.
 	 */
 	status = request_irq(pci_dev->irq, rt2x00dev->ops->lib->irq_handler,
@@ -305,15 +289,10 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	if (status) {
 		ERROR(rt2x00dev, "IRQ %d allocation failed (error %d).\n",
 			pci_dev->irq, status);
-		goto exit_fail_rfkill;
+		goto exit_fail;
 	}
 
-	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
-
 	return 0;
-
-exit_fail_rfkill:
-	rt2x00lib_unregister_rfkill(rt2x00dev);
 
 exit_fail:
 	rt2x00pci_free_rings(rt2x00dev);
@@ -324,19 +303,6 @@ EXPORT_SYMBOL_GPL(rt2x00pci_initialize);
 
 void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (!__test_and_clear_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
-		return;
-
-	/*
-	 * Flush out all pending work.
-	 */
-	flush_workqueue(rt2x00dev->workqueue);
-
-	/*
-	 * Unregister rfkill.
-	 */
-	rt2x00lib_unregister_rfkill(rt2x00dev);
-
 	/*
 	 * Free DMA rings.
 	 */
@@ -352,31 +318,8 @@ EXPORT_SYMBOL_GPL(rt2x00pci_uninitialize);
 /*
  * PCI driver handlers.
  */
-static void rt2x00pci_remove_dev(struct rt2x00_dev *rt2x00dev)
+static int rt2x00pci_alloc_csr(struct rt2x00_dev *rt2x00dev)
 {
-	/*
-	 * Free rfkill
-	 */
-	rt2x00lib_free_rfkill(rt2x00dev);
-
-	/*
-	 * Release CSR memory.
-	 */
-	if (rt2x00dev->csr_addr) {
-		iounmap(rt2x00dev->csr_addr);
-		rt2x00dev->csr_addr = NULL;
-	}
-
-	rt2x00lib_free_dev(rt2x00dev);
-}
-
-static int rt2x00pci_probe_dev(struct rt2x00_dev *rt2x00dev)
-{
-	int retval;
-
-	/*
-	 * Allocate the CSR memory.
-	 */
 	rt2x00dev->csr_addr = ioremap(
 		pci_resource_start(rt2x00dev_pci(rt2x00dev), 0),
 		pci_resource_len(rt2x00dev_pci(rt2x00dev), 0));
@@ -385,33 +328,15 @@ static int rt2x00pci_probe_dev(struct rt2x00_dev *rt2x00dev)
 		return -ENOMEM;
 	}
 
-	/*
-	 * Let the driver probe the device to
-	 * detect the capabilities.
-	 */
-	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
-	if (retval) {
-		ERROR(rt2x00dev, "Failed to allocate device.\n");
-		goto exit;
-	}
-
-	/*
-	 * Allocatie rfkill.
-	 */
-	retval = rt2x00lib_allocate_rfkill(rt2x00dev);
-	if (retval)
-		goto exit;
-
-	retval = rt2x00lib_alloc_dev(rt2x00dev);
-	if (retval)
-		goto exit;
-
 	return 0;
+}
 
-exit:
-	rt2x00pci_remove_dev(rt2x00dev);
-
-	return retval;
+static void rt2x00pci_free_csr(struct rt2x00_dev *rt2x00dev)
+{
+	if (rt2x00dev->csr_addr) {
+		iounmap(rt2x00dev->csr_addr);
+		rt2x00dev->csr_addr = NULL;
+	}
 }
 
 int rt2x00pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
@@ -460,11 +385,18 @@ int rt2x00pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
 	rt2x00dev->ops = ops;
 	rt2x00dev->hw = hw;
 
-	retval = rt2x00pci_probe_dev(rt2x00dev);
+	retval = rt2x00pci_alloc_csr(rt2x00dev);
 	if (retval)
 		goto exit_free_device;
 
+	retval = rt2x00lib_probe_dev(rt2x00dev);
+	if (retval)
+		goto exit_free_csr;
+
 	return 0;
+
+exit_free_csr:
+	rt2x00pci_free_csr(rt2x00dev);
 
 exit_free_device:
 	ieee80211_free_hw(hw);
@@ -488,15 +420,9 @@ void rt2x00pci_remove(struct pci_dev *pci_dev)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
-	 * Uninitialize and free the rt61pci driver data.
+	 * Free all allocated data.
 	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2x00pci_uninitialize(rt2x00dev);
-	rt2x00pci_remove_dev(rt2x00dev);
-
-	/*
-	 * Free the 80211 stack data.
-	 */
+	rt2x00lib_remove_dev(rt2x00dev);
 	ieee80211_free_hw(hw);
 
 	/*
@@ -515,29 +441,12 @@ int rt2x00pci_suspend(struct pci_dev *pci_dev, pm_message_t state)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE(rt2x00dev, "Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_SLEEP);
+	retval = rt2x00lib_suspend(rt2x00dev, state);
 	if (retval)
 		return retval;
 
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2x00pci_uninitialize(rt2x00dev);
-	rt2x00pci_remove_dev(rt2x00dev);
+	rt2x00pci_free_csr(rt2x00dev);
 
-	/*
-	 * Disable PCI.
-	 */
 	pci_save_state(pci_dev);
 	pci_disable_device(pci_dev);
 	return pci_set_power_state(pci_dev, pci_choose_state(pci_dev, state));
@@ -550,11 +459,6 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE(rt2x00dev, "Waking up.\n");
-
-	/*
-	 * Enable PCI.
-	 */
 	if (pci_set_power_state(pci_dev, PCI_D0) ||
 	    pci_enable_device(pci_dev) ||
 	    pci_restore_state(pci_dev)) {
@@ -562,23 +466,11 @@ int rt2x00pci_resume(struct pci_dev *pci_dev)
 		return -EIO;
 	}
 
-	/*
-	 * Initialize hardware.
-	 */
-	retval = rt2x00pci_probe_dev(rt2x00dev);
-	if (retval) {
-		ERROR(rt2x00dev, "Failed to allocate device.\n");
-		return retval;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE);
+	retval = rt2x00pci_alloc_csr(rt2x00dev);
 	if (retval)
 		return retval;
 
-	return 0;
+	return rt2x00lib_resume(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00pci_resume);
 #endif /* CONFIG_PM */

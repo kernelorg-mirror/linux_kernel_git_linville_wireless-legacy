@@ -36,8 +36,6 @@
 
 #include "rt2x00lib.h"
 #include "rt2x00debug.h"
-#include "rt2x00rfkill.h"
-#include "rt2x00firmware.h"
 
 /*
  * Module information.
@@ -708,7 +706,9 @@ struct rt2x00_ops {
 	const unsigned int txd_size;
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
 	const struct rt2x00debug *debugfs;
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 };
 
 /*

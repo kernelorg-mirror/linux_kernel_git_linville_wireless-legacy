@@ -469,16 +469,6 @@ static void rt2x00usb_free_rings(struct rt2x00_dev *rt2x00dev)
 
 int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
-		return 0;
-
-	/*
-	 * We must wait on the firmware before
-	 * we can safely continue.
-	 */
-	if (rt2x00lib_load_firmware_wait(rt2x00dev))
-		return -ENODEV;
-
 	/*
 	 * Allocate all data rings.
 	 */
@@ -486,8 +476,6 @@ int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
 		ERROR(rt2x00dev, "DMA allocation failed.\n");
 		goto exit_fail;
 	}
-
-	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
 
 	return 0;
 
@@ -500,14 +488,6 @@ EXPORT_SYMBOL_GPL(rt2x00usb_initialize);
 
 void rt2x00usb_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (!__test_and_clear_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
-		return;
-
-	/*
-	 * Flush out all pending work.
-	 */
-	flush_workqueue(rt2x00dev->workqueue);
-
 	/*
 	 * Free DMA rings.
 	 */
@@ -518,37 +498,6 @@ EXPORT_SYMBOL_GPL(rt2x00usb_uninitialize);
 /*
  * USB driver handlers.
  */
-static void rt2x00usb_remove_dev(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00lib_free_dev(rt2x00dev);
-}
-
-static int rt2x00usb_probe_dev(struct rt2x00_dev *rt2x00dev)
-{
-	int retval;
-
-	/*
-	 * Let the driver probe the device to
-	 * detect the capabilities.
-	 */
-	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
-	if (retval) {
-		ERROR(rt2x00dev, "Failed to allocate device.\n");
-		goto exit;
-	}
-
-	retval = rt2x00lib_alloc_dev(rt2x00dev);
-	if (retval)
-		goto exit;
-
-	return 0;
-
-exit:
-	rt2x00usb_remove_dev(rt2x00dev);
-
-	return retval;
-}
-
 int rt2x00usb_probe(struct usb_interface *usb_intf,
 	const struct usb_device_id *id)
 {
@@ -575,7 +524,7 @@ int rt2x00usb_probe(struct usb_interface *usb_intf,
 	rt2x00dev->ops = ops;
 	rt2x00dev->hw = hw;
 
-	retval = rt2x00usb_probe_dev(rt2x00dev);
+	retval = rt2x00lib_probe_dev(rt2x00dev);
 	if (retval)
 		goto exit_free_device;
 
@@ -599,15 +548,9 @@ void rt2x00usb_disconnect(struct usb_interface *usb_intf)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
-	 * Uninitialize and free the rt2x00usb driver data.
+	 * Free all allocated data.
 	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00usb_remove_dev(rt2x00dev);
-
-	/*
-	 * Free the 80211 stack data.
-	 */
+	rt2x00lib_remove_dev(rt2x00dev);
 	ieee80211_free_hw(hw);
 
 	/*
@@ -625,25 +568,9 @@ int rt2x00usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE(rt2x00dev, "Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_SLEEP);
+	retval = rt2x00lib_suspend(rt2x00dev, state);
 	if (retval)
 		return retval;
-
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00usb_remove_dev(rt2x00dev);
 
 	/*
 	 * Decrease usbdev refcount.
@@ -658,32 +585,10 @@ int rt2x00usb_resume(struct usb_interface *usb_intf)
 {
 	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int retval;
 
-	NOTICE(rt2x00dev, "Waking up.\n");
-
-	/*
-	 * Increase usbdev refcount.
-	 */
 	usb_get_dev(interface_to_usbdev(usb_intf));
 
-	/*
-	 * Initialize hardware.
-	 */
-	retval = rt2x00usb_probe_dev(rt2x00dev);
-	if (retval) {
-		ERROR(rt2x00dev, "Failed to allocate device.\n");
-		return retval;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE);
-	if (retval)
-		return retval;
-
-	return 0;
+	return rt2x00lib_resume(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_resume);
 #endif /* CONFIG_PM */

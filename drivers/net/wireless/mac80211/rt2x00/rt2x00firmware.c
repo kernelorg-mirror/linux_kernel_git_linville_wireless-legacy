@@ -121,4 +121,3 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 	ERROR(rt2x00dev, "Firmware loading timed out.\n");
 	return -ETIMEDOUT;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);

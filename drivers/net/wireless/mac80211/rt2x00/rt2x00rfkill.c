@@ -87,7 +87,6 @@ int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
 	return !schedule_delayed_work(&rt2x00dev->rfkill_work,
 		RFKILL_POLL_INTERVAL);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_register_rfkill);
 
 void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
 {
@@ -97,7 +96,6 @@ void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
 
 	rfkill_unregister(rt2x00dev->rfkill);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_unregister_rfkill);
 
 int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 {
@@ -121,7 +119,6 @@ int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_allocate_rfkill);
 
 void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev)
 {
@@ -130,4 +127,3 @@ void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev)
 
 	rfkill_free(rt2x00dev->rfkill);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_free_rfkill);

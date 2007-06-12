@@ -69,7 +69,6 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_enable_radio);
 
 void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
@@ -82,7 +81,6 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_OFF);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
 
 void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 {
@@ -101,7 +99,6 @@ void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 	if (enable)
 		rt2x00_start_link_tune(rt2x00dev);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_toggle_rx);
 
 static void rt2x00lib_link_tuner(struct work_struct *work)
 {
@@ -471,6 +468,55 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 }
 
 /*
+ * Initialization/uninitialization handlers.
+ */
+int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
+{
+	int status;
+
+	if (test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
+		return 0;
+
+	/*
+	 * Initialize the device.
+	 */
+	status = rt2x00dev->ops->lib->initialize(rt2x00dev);
+	if (status)
+		return status;
+
+	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
+
+	/*
+	 * Register the rfkill handler.
+	 */
+	status = rt2x00lib_register_rfkill(rt2x00dev);
+	if (status) {
+		rt2x00lib_uninitialize(rt2x00dev);
+		return status;
+	}
+
+	return 0;
+}
+
+void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
+{
+	if (!__test_and_clear_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
+		return;
+
+	/*
+	 * Flush out all pending work.
+	 */
+	flush_workqueue(rt2x00dev->workqueue);
+
+	/*
+	 * Unregister rfkill.
+	 */
+	rt2x00lib_unregister_rfkill(rt2x00dev);
+
+	rt2x00dev->ops->lib->uninitialize(rt2x00dev);
+}
+
+/*
  * driver allocation handlers.
  */
 static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
@@ -518,14 +564,25 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
+int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 {
+	int retval = -ENOMEM;
+
 	/*
 	 * Create workqueue.
 	 */
 	rt2x00dev->workqueue = create_singlethread_workqueue(DRV_NAME);
 	if (!rt2x00dev->workqueue)
 		goto exit;
+
+	/*
+	 * Let the driver probe the device to detect the capabilities.
+	 */
+	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
+	if (retval) {
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
+		goto exit;
+	}
 
 	/*
 	 * Initialize configuration work.
@@ -540,16 +597,25 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Allocate ring array.
 	 */
-	if (rt2x00lib_alloc_rings(rt2x00dev))
+	retval = rt2x00lib_alloc_rings(rt2x00dev);
+	if (retval)
 		goto exit;
 
 	/*
 	 * Initialize ieee80211 structure.
 	 */
-	if (rt2x00lib_init_hw(rt2x00dev)) {
+	retval = rt2x00lib_init_hw(rt2x00dev);
+	if (retval) {
 		ERROR(rt2x00dev, "Failed to initialize hw.\n");
 		goto exit;
 	}
+
+	/*
+	 * Allocatie rfkill.
+	 */
+	retval = rt2x00lib_allocate_rfkill(rt2x00dev);
+	if (retval)
+		goto exit;
 
 	/*
 	 * Open the debugfs entry.
@@ -565,25 +631,41 @@ int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev)
 		 * initializing of the card until the firmware
 		 * has been loaded.
 		 */
-		if (rt2x00lib_load_firmware(rt2x00dev))
+		retval = rt2x00lib_load_firmware(rt2x00dev);
+		if (retval)
 			goto exit;
 	}
 
 	return 0;
 
 exit:
-	rt2x00lib_free_dev(rt2x00dev);
+	rt2x00lib_remove_dev(rt2x00dev);
 
-	return -ENODEV;
+	return retval;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_alloc_dev);
+EXPORT_SYMBOL_GPL(rt2x00lib_probe_dev);
 
-void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
+void rt2x00lib_remove_dev(struct rt2x00_dev *rt2x00dev)
 {
+	/*
+	 * Disable radio.
+	 */
+	rt2x00lib_disable_radio(rt2x00dev);
+
+	/*
+	 * Uninitialize device.
+	 */
+	rt2x00lib_uninitialize(rt2x00dev);
+
 	/*
 	 * Close debugfs entry.
 	 */
 	rt2x00debug_deregister(rt2x00dev);
+
+	/*
+	 * Free rfkill
+	 */
+	rt2x00lib_free_rfkill(rt2x00dev);
 
 	/*
 	 * Free ieee80211_hw memory.
@@ -612,7 +694,55 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
 	kfree(rt2x00dev->eeprom);
 	rt2x00dev->eeprom = NULL;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_free_dev);
+EXPORT_SYMBOL_GPL(rt2x00lib_remove_dev);
+
+/*
+ * Device state handlers
+ */
+int rt2x00lib_suspend(struct rt2x00_dev *rt2x00dev,
+	pm_message_t state)
+{
+	int retval;
+
+	NOTICE(rt2x00dev, "Going to sleep.\n");
+
+	rt2x00lib_disable_radio(rt2x00dev);
+
+	/*
+	 * Set device mode to sleep for power management.
+	 */
+	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_SLEEP);
+	if (retval)
+		return retval;
+
+	rt2x00lib_remove_dev(rt2x00dev);
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_suspend);
+
+int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev)
+{
+	int retval;
+
+	NOTICE(rt2x00dev, "Waking up.\n");
+
+	retval = rt2x00lib_probe_dev(rt2x00dev);
+	if (retval) {
+		ERROR(rt2x00dev, "Failed to allocate device.\n");
+		return retval;
+	}
+
+	/*
+	 * Set device mode to awake for power management.
+	 */
+	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE);
+	if (retval)
+		return retval;
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_resume);
 
 /*
  * Interrupt context handlers.
