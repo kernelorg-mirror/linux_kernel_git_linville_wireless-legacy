@@ -473,7 +473,6 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 static int rt2x00lib_allocate_rings(struct rt2x00_dev *rt2x00dev)
 {
 	unsigned int i;
-	int rings;
 
 	/*
 	 * Allocate the RX ring.
@@ -483,16 +482,9 @@ static int rt2x00lib_allocate_rings(struct rt2x00_dev *rt2x00dev)
 		return -ENOMEM;
 
 	/*
-	 * The TX rings reported to mac80211,
-	 * plus the additional ATIM ring (if supported).
+	 * First allocate the TX rings.
 	 */
-	rings = rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
-
-	/*
-	 * First allocate the TX rings (minus BEACON).
-	 */
-	for (i = 0; i < rings; i++) {
+	for (i = 0; i < rt2x00dev->hw->queues; i++) {
 		if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev,
 			&rt2x00dev->tx[i], TX_ENTRIES, DATA_FRAME_SIZE,
 			rt2x00dev->ops->txd_size, 0))
@@ -502,9 +494,19 @@ static int rt2x00lib_allocate_rings(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Allocate the BEACON ring.
 	 */
-	if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev, &rt2x00dev->tx[rings],
+	if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev, &rt2x00dev->bcn[0],
 		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
 		return -ENOMEM;
+
+	/*
+	 * Allocate the Atim ring.
+	 */
+	if (test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)) {
+		if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev,
+			&rt2x00dev->bcn[1], TX_ENTRIES, DATA_FRAME_SIZE,
+			rt2x00dev->ops->txd_size, 0))
+			return -ENOMEM;
+	}
 
 	return 0;
 }
@@ -512,18 +514,16 @@ static int rt2x00lib_allocate_rings(struct rt2x00_dev *rt2x00dev)
 static void rt2x00lib_free_rings(struct rt2x00_dev *rt2x00dev)
 {
 	unsigned int i;
-	int rings;
-
-	/*
-	 * The BEACON ring plus TX rings reported to mac80211,
-	 * and the additional ATIM ring (if supported).
-	 */
-	rings = 1 + rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	rt2x00dev->ops->lib->free_ring(rt2x00dev, rt2x00dev->rx);
-	for (i = 0; i < rings; i++)
+
+	for (i = 0; i < rt2x00dev->hw->queues; i++)
 		rt2x00dev->ops->lib->free_ring(rt2x00dev, &rt2x00dev->tx[i]);
+
+	rt2x00dev->ops->lib->free_ring(rt2x00dev, &rt2x00dev->bcn[0]);
+
+	if (test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags))
+		rt2x00dev->ops->lib->free_ring(rt2x00dev, &rt2x00dev->bcn[1]);
 }
 
 int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
