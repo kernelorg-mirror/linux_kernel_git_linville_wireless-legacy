@@ -846,33 +846,33 @@ static int rt2500pci_init_rings(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2x00pci_register_read(rt2x00dev, TXCSR2, &reg);
 	rt2x00_set_field32(&reg, TXCSR2_TXD_SIZE,
-		rt2x00dev->tx[0].desc_size);
+		rt2x00dev->tx[IEEE80211_TX_QUEUE_DATA0].desc_size);
 	rt2x00_set_field32(&reg, TXCSR2_NUM_TXD,
-		rt2x00dev->tx[1].stats.limit);
+		rt2x00dev->tx[IEEE80211_TX_QUEUE_DATA1].stats.limit);
 	rt2x00_set_field32(&reg, TXCSR2_NUM_ATIM,
-		rt2x00dev->tx[2].stats.limit);
+		rt2x00dev->bcn[1].stats.limit);
 	rt2x00_set_field32(&reg, TXCSR2_NUM_PRIO,
-		rt2x00dev->tx[0].stats.limit);
+		rt2x00dev->tx[IEEE80211_TX_QUEUE_DATA0].stats.limit);
 	rt2x00pci_register_write(rt2x00dev, TXCSR2, reg);
 
 	rt2x00pci_register_read(rt2x00dev, TXCSR3, &reg);
 	rt2x00_set_field32(&reg, TXCSR3_TX_RING_REGISTER,
-		rt2x00dev->tx[1].data_dma);
+		rt2x00dev->tx[IEEE80211_TX_QUEUE_DATA1].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR3, reg);
 
 	rt2x00pci_register_read(rt2x00dev, TXCSR5, &reg);
 	rt2x00_set_field32(&reg, TXCSR5_PRIO_RING_REGISTER,
-		rt2x00dev->tx[0].data_dma);
+		rt2x00dev->tx[IEEE80211_TX_QUEUE_DATA0].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR5, reg);
 
 	rt2x00pci_register_read(rt2x00dev, TXCSR4, &reg);
 	rt2x00_set_field32(&reg, TXCSR4_ATIM_RING_REGISTER,
-		rt2x00dev->tx[2].data_dma);
+		rt2x00dev->bcn[1].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR4, reg);
 
 	rt2x00pci_register_read(rt2x00dev, TXCSR6, &reg);
 	rt2x00_set_field32(&reg, TXCSR6_BEACON_RING_REGISTER,
-		rt2x00dev->tx[3].data_dma);
+		rt2x00dev->bcn[0].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR6, reg);
 
 	rt2x00pci_register_read(rt2x00dev, RXCSR1, &reg);
@@ -1664,7 +1664,7 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->extra_tx_headroom = 0;
 	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
-	rt2x00dev->hw->queues = RING_NUM_TX;
+	rt2x00dev->hw->queues = 2;
 
 	/*
 	 * This device supports ATIM

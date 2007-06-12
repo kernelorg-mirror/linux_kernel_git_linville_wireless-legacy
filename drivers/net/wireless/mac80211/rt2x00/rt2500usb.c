@@ -1447,7 +1447,7 @@ static void rt2500usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->hw->extra_tx_headroom = TXD_DESC_SIZE;
 	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
 	rt2x00dev->hw->max_noise = MAX_RX_NOISE;
-	rt2x00dev->hw->queues = RING_NUM_TX;
+	rt2x00dev->hw->queues = 2;
 
 	/*
 	 * This device supports ATIM

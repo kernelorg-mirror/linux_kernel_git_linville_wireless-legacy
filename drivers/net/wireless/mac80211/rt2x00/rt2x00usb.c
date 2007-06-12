@@ -88,7 +88,6 @@ EXPORT_SYMBOL_GPL(rt2x00usb_enable_radio);
 
 void rt2x00usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	unsigned int rings;
 	unsigned int i;
 	unsigned int j;
 
@@ -102,14 +101,22 @@ void rt2x00usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 		usb_kill_urb(rt2x00dev->rx->entry[j].priv);
 
 	/*
-	 * Cancel TX (incl Beacon & Atim)
+	 * Cancel TX
 	 */
-	rings = 1 + rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
-
-	for (i = 0; i < rings; i++) {
+	for (i = 0; i < rt2x00dev->hw->queues; i++) {
 		for (j = 0; j < rt2x00dev->tx[i].stats.limit; j++)
 			usb_kill_urb(rt2x00dev->tx[i].entry[j].priv);
+	}
+
+	/*
+	 * Cancel Beacon and Atim.
+	 */
+	for (j = 0; j < rt2x00dev->bcn[0].stats.limit; j++)
+		usb_kill_urb(rt2x00dev->bcn[0].entry[j].priv);
+
+	if (test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)) {
+		for (j = 0; j < rt2x00dev->bcn[1].stats.limit; j++)
+			usb_kill_urb(rt2x00dev->bcn[1].entry[j].priv);
 	}
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_disable_radio);

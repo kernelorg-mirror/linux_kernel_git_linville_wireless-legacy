@@ -513,6 +513,7 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2x00dev->rx = &rings[0];
 	rt2x00dev->tx = &rings[1];
+	rt2x00dev->bcn = &rings[1 + rt2x00dev->hw->queues];
 
 	return 0;
 }
@@ -603,6 +604,7 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
 	kfree(rt2x00dev->rx);
 	rt2x00dev->rx = NULL;
 	rt2x00dev->tx = NULL;
+	rt2x00dev->bcn = NULL;
 
 	/*
 	 * Free EEPROM memory.
