@@ -470,6 +470,62 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 /*
  * Initialization/uninitialization handlers.
  */
+static int rt2x00lib_allocate_rings(struct rt2x00_dev *rt2x00dev)
+{
+	unsigned int i;
+	int rings;
+
+	/*
+	 * Allocate the RX ring.
+	 */
+	if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev, rt2x00dev->rx,
+		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size, 1))
+		return -ENOMEM;
+
+	/*
+	 * The TX rings reported to mac80211,
+	 * plus the additional ATIM ring (if supported).
+	 */
+	rings = rt2x00dev->hw->queues +
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+
+	/*
+	 * First allocate the TX rings (minus BEACON).
+	 */
+	for (i = 0; i < rings; i++) {
+		if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev,
+			&rt2x00dev->tx[i], TX_ENTRIES, DATA_FRAME_SIZE,
+			rt2x00dev->ops->txd_size, 0))
+			return -ENOMEM;
+	}
+
+	/*
+	 * Allocate the BEACON ring.
+	 */
+	if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev, &rt2x00dev->tx[rings],
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
+		return -ENOMEM;
+
+	return 0;
+}
+
+static void rt2x00lib_free_rings(struct rt2x00_dev *rt2x00dev)
+{
+	unsigned int i;
+	int rings;
+
+	/*
+	 * The BEACON ring plus TX rings reported to mac80211,
+	 * and the additional ATIM ring (if supported).
+	 */
+	rings = 1 + rt2x00dev->hw->queues +
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+
+	rt2x00dev->ops->lib->free_ring(rt2x00dev, rt2x00dev->rx);
+	for (i = 0; i < rings; i++)
+		rt2x00dev->ops->lib->free_ring(rt2x00dev, &rt2x00dev->tx[i]);
+}
+
 int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 {
 	int status;
@@ -478,11 +534,22 @@ int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 		return 0;
 
 	/*
+	 * Allocate all data rings.
+	 */
+	status = rt2x00lib_allocate_rings(rt2x00dev);
+	if (status) {
+		ERROR(rt2x00dev, "DMA allocation failed.\n");
+		return status;
+	}
+
+	/*
 	 * Initialize the device.
 	 */
-	status = rt2x00dev->ops->lib->initialize(rt2x00dev);
-	if (status)
-		return status;
+	if (rt2x00dev->ops->lib->initialize) {
+		status = rt2x00dev->ops->lib->initialize(rt2x00dev);
+		if (status)
+			goto exit;
+	}
 
 	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
 
@@ -490,12 +557,18 @@ int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 	 * Register the rfkill handler.
 	 */
 	status = rt2x00lib_register_rfkill(rt2x00dev);
-	if (status) {
-		rt2x00lib_uninitialize(rt2x00dev);
-		return status;
-	}
+	if (status)
+		goto exit_unitialize;
 
 	return 0;
+
+exit_unitialize:
+	rt2x00lib_uninitialize(rt2x00dev);
+
+exit:
+	rt2x00lib_free_rings(rt2x00dev);
+
+	return status;
 }
 
 void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
@@ -513,7 +586,13 @@ void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2x00lib_unregister_rfkill(rt2x00dev);
 
-	rt2x00dev->ops->lib->uninitialize(rt2x00dev);
+	/*
+	 * Free allocated datarings.
+	 */
+	rt2x00lib_free_rings(rt2x00dev);
+
+	if (rt2x00dev->ops->lib->uninitialize)
+		rt2x00dev->ops->lib->uninitialize(rt2x00dev);
 }
 
 /*

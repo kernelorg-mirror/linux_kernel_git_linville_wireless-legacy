@@ -155,9 +155,9 @@ EXPORT_SYMBOL_GPL(rt2x00pci_write_tx_data);
 		+ ((__i) * (__ring)->data_size);		\
 })
 
-static int rt2x00pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, const u16 max_entries,
-	const u16 data_size, const u16 desc_size)
+int rt2x00pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
+	struct data_ring *ring, const u16 max_entries, const u16 data_size,
+	const u16 desc_size, const int rx_ring)
 {
 	unsigned int i;
 
@@ -198,8 +198,9 @@ static int rt2x00pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 
 	return 0;
 }
+EXPORT_SYMBOL_GPL(rt2x00pci_alloc_ring);
 
-static void rt2x00pci_free_ring(struct rt2x00_dev *rt2x00dev,
+void rt2x00pci_free_ring(struct rt2x00_dev *rt2x00dev,
 	struct data_ring *ring)
 {
 	if (ring->data_addr)
@@ -211,75 +212,12 @@ static void rt2x00pci_free_ring(struct rt2x00_dev *rt2x00dev,
 	kfree(ring->entry);
 	ring->entry = NULL;
 }
-
-static int rt2x00pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-	int rings;
-
-	/*
-	 * Allocate the RX ring.
-	 */
-	if (rt2x00pci_alloc_dma_ring(rt2x00dev, rt2x00dev->rx,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size))
-		return -ENOMEM;
-
-	/*
-	 * The TX rings reported to mac80211,
-	 * plus the additional ATIM ring (if supported).
-	 */
-	rings = rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
-
-	/*
-	 * First allocate the TX rings (minus BEACON).
-	 */
-	for (i = 0; i < rings; i++) {
-		if (rt2x00pci_alloc_dma_ring(rt2x00dev, &rt2x00dev->tx[i],
-			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
-			return -ENOMEM;
-	}
-
-	/*
-	 * Allocate the BEACON ring.
-	 */
-	if (rt2x00pci_alloc_dma_ring(rt2x00dev, &rt2x00dev->tx[rings],
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size))
-		return -ENOMEM;
-
-	return 0;
-}
-
-static void rt2x00pci_free_rings(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-	int rings;
-
-	/*
-	 * The BEACON ring plus TX rings reported to mac80211,
-	 * and the additional ATIM ring (if supported).
-	 */
-	rings = 1 + rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
-
-	rt2x00pci_free_ring(rt2x00dev, rt2x00dev->rx);
-	for (i = 0; i < rings; i++)
-		rt2x00pci_free_ring(rt2x00dev, &rt2x00dev->tx[i]);
-}
+EXPORT_SYMBOL_GPL(rt2x00pci_free_ring);
 
 int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 {
 	struct pci_dev *pci_dev = rt2x00dev_pci(rt2x00dev);
 	int status;
-
-	/*
-	 * Allocate all data rings.
-	 */
-	status = rt2x00pci_allocate_dma_rings(rt2x00dev);
-	if (status) {
-		ERROR(rt2x00dev, "DMA allocation failed.\n");
-		goto exit_fail;
-	}
 
 	/*
 	 * Register interrupt handler.
@@ -289,25 +227,15 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	if (status) {
 		ERROR(rt2x00dev, "IRQ %d allocation failed (error %d).\n",
 			pci_dev->irq, status);
-		goto exit_fail;
+		return status;
 	}
 
 	return 0;
-
-exit_fail:
-	rt2x00pci_free_rings(rt2x00dev);
-
-	return status;
 }
 EXPORT_SYMBOL_GPL(rt2x00pci_initialize);
 
 void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
-	/*
-	 * Free DMA rings.
-	 */
-	rt2x00pci_free_rings(rt2x00dev);
-
 	/*
 	 * Free irq line.
 	 */

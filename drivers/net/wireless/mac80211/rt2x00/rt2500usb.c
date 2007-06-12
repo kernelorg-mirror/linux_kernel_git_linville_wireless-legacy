@@ -1566,8 +1566,8 @@ static const struct ieee80211_ops rt2500usb_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt2500usb_rt2x00_ops = {
 	.init_hw		= rt2500usb_init_hw,
-	.initialize		= rt2x00usb_initialize,
-	.uninitialize		= rt2x00usb_uninitialize,
+	.alloc_ring		= rt2x00usb_alloc_ring,
+	.free_ring		= rt2x00usb_free_ring,
 	.set_device_state	= rt2500usb_set_device_state,
 	.link_tuner		= rt2500usb_link_tuner,
 	.write_tx_desc		= rt2500usb_write_tx_desc,
