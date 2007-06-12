@@ -78,7 +78,8 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 
 	ieee80211_stop_queues(rt2x00dev->hw);
 
-	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_RX_OFF);
+	rt2x00lib_toggle_rx(rt2x00dev, 0);
+
 	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_OFF);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_disable_radio);
