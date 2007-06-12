@@ -70,6 +70,48 @@ int rt2x00usb_vendor_request(const struct rt2x00_dev *rt2x00dev,
 EXPORT_SYMBOL_GPL(rt2x00usb_vendor_request);
 
 /*
+ * Radio handlers
+ */
+void rt2x00usb_enable_radio(struct rt2x00_dev *rt2x00dev)
+{
+	struct data_ring *ring;
+	unsigned int i;
+
+	/*
+	 * Start the RX ring.
+	 */
+	ring = &rt2x00dev->ring[
+		rt2x00dev->hw->queues +
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)];
+	for (i = 0; i < ring->stats.limit; i++) {
+		__set_bit(ENTRY_OWNER_NIC, &ring->entry[i].flags);
+		usb_submit_urb(ring->entry[i].priv, GFP_ATOMIC);
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_enable_radio);
+
+void rt2x00usb_disable_radio(struct rt2x00_dev *rt2x00dev)
+{
+	struct data_ring *ring;
+	unsigned int rings;
+	unsigned int i;
+	unsigned int j;
+
+	rt2x00usb_vendor_request(rt2x00dev, USB_RX_CONTROL,
+		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0, REGISTER_TIMEOUT);
+
+	rings = 2 + rt2x00dev->hw->queues +
+		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+
+	for (i = 0; i < rings; i++) {
+		ring = &rt2x00dev->ring[i];
+		for (j = 0; j < ring->stats.limit; j++)
+			usb_kill_urb(ring->entry[j].priv);
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_disable_radio);
+
+/*
  * Beacon handlers.
  */
 int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,

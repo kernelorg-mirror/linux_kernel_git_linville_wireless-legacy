@@ -1167,9 +1167,6 @@ static void rt73usb_toggle_rx(struct rt2x00_dev *rt2x00dev,
 
 static int rt73usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring;
-	unsigned int i;
-
 	/*
 	 * Initialize all registers.
 	 */
@@ -1180,11 +1177,7 @@ static int rt73usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 		return -EIO;
 	}
 
-	ring = &rt2x00dev->ring[RING_RX];
-	for (i = 0; i < ring->stats.limit; i++) {
-		__set_bit(ENTRY_OWNER_NIC, &ring->entry[i].flags);
-		usb_submit_urb(ring->entry[i].priv, GFP_ATOMIC);
-	}
+	rt2x00usb_enable_radio(rt2x00dev);
 
 	/*
 	 * Enable LED
@@ -1196,9 +1189,6 @@ static int rt73usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring;
-	unsigned int i;
-
 	/*
 	 * Disable LED
 	 */
@@ -1211,39 +1201,7 @@ static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt73usb_register_write(rt2x00dev, TXRX_CSR9, 0);
 
-	/*
-	 * Cancel RX and TX.
-	 */
-	rt2x00usb_vendor_request(rt2x00dev, USB_RX_CONTROL,
-		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0, REGISTER_TIMEOUT);
-
-	ring = &rt2x00dev->ring[RING_RX];
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].priv);
-
-	ring = &rt2x00dev->ring[RING_AC_VO];
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].priv);
-
-	ring = &rt2x00dev->ring[RING_AC_VI];
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].priv);
-
-	ring = &rt2x00dev->ring[RING_AC_BE];
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].priv);
-
-	ring = &rt2x00dev->ring[RING_AC_BK];
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].priv);
-
-	ring = &rt2x00dev->ring[RING_PRIO];
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].priv);
-
-	ring = &rt2x00dev->ring[RING_BEACON];
-	for (i = 0; i < ring->stats.limit; i++)
-		usb_kill_urb(ring->entry[i].priv);
+	rt2x00usb_disable_radio(rt2x00dev);
 }
 
 static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
