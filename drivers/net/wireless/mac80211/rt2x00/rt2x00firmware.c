@@ -33,6 +33,7 @@
 #include <linux/firmware.h>
 
 #include "rt2x00.h"
+#include "rt2x00firmware.h"
 
 static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	void *context)
