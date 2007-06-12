@@ -665,8 +665,6 @@ static void rt2400pci_init_rxring(struct rt2x00_dev *rt2x00dev,
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
 
-	ring->type = ring_type;
-
 	for (i = 0; i < ring->stats.limit; i++) {
 		rxd = ring->entry[i].priv;
 
@@ -697,8 +695,6 @@ static void rt2400pci_init_txring(struct rt2x00_dev *rt2x00dev,
 	u32 word;
 
 	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
-
-	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++) {
 		txd = ring->entry[i].priv;

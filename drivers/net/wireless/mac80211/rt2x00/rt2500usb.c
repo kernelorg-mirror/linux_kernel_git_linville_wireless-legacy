@@ -755,8 +755,6 @@ static void rt2500usb_init_rxring(struct rt2x00_dev *rt2x00dev,
 		interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
 	unsigned int i;
 
-	ring->type = ring_type;
-
 	for (i = 0; i < ring->stats.limit; i++) {
 		usb_fill_bulk_urb(
 			ring->entry[i].priv,
@@ -776,8 +774,6 @@ static void rt2500usb_init_txring(struct rt2x00_dev *rt2x00dev,
 {
 	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	unsigned int i;
-
-	ring->type = ring_type;
 
 	for (i = 0; i < ring->stats.limit; i++)
 		ring->entry[i].flags = 0;

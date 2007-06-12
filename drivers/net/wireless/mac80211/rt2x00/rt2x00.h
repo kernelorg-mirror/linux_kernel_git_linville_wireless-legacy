@@ -464,13 +464,8 @@ struct data_ring {
 	/*
 	 * Index variables.
 	 */
-	u8 index;
-	u8 index_done;
-
-	/*
-	 * Ring type.
-	 */
-	u16 type;
+	u16 index;
+	u16 index_done;
 
 	/*
 	 * Size of packet and descriptor in bytes.
