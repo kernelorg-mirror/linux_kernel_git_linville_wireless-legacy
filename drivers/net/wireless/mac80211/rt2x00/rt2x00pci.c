@@ -74,7 +74,7 @@ EXPORT_SYMBOL_GPL(rt2x00pci_beacon_update);
 
 void rt2x00pci_beacondone(struct rt2x00_dev *rt2x00dev, const int queue)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
+	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
 	struct data_entry *entry = rt2x00_get_data_entry(ring);
 	struct sk_buff *skb;
 
@@ -156,10 +156,9 @@ EXPORT_SYMBOL_GPL(rt2x00pci_write_tx_data);
 })
 
 static int rt2x00pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	const int queue, const u16 max_entries,
+	struct data_ring *ring, const u16 max_entries,
 	const u16 data_size, const u16 desc_size)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
 	unsigned int i;
 
 	ring->stats.limit = max_entries;
@@ -200,9 +199,9 @@ static int rt2x00pci_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	return 0;
 }
 
-static void rt2x00pci_free_ring(struct rt2x00_dev *rt2x00dev, const int queue)
+static void rt2x00pci_free_ring(struct rt2x00_dev *rt2x00dev,
+	struct data_ring *ring)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
 	if (ring->data_addr)
 		pci_free_consistent(rt2x00dev_pci(rt2x00dev),
 			rt2x00_get_ring_size(ring),
@@ -219,6 +218,13 @@ static int rt2x00pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	int rings;
 
 	/*
+	 * Allocate the RX ring.
+	 */
+	if (rt2x00pci_alloc_dma_ring(rt2x00dev, rt2x00dev->rx,
+		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size))
+		return -ENOMEM;
+
+	/*
 	 * The TX rings reported to mac80211,
 	 * plus the additional ATIM ring (if supported).
 	 */
@@ -229,7 +235,7 @@ static int rt2x00pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 * First allocate the TX rings (minus BEACON).
 	 */
 	for (i = 0; i < rings; i++) {
-		if (rt2x00pci_alloc_dma_ring(rt2x00dev, i,
+		if (rt2x00pci_alloc_dma_ring(rt2x00dev, &rt2x00dev->tx[i],
 			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
 			return -ENOMEM;
 	}
@@ -237,15 +243,8 @@ static int rt2x00pci_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Allocate the BEACON ring.
 	 */
-	if (rt2x00pci_alloc_dma_ring(rt2x00dev, rings,
+	if (rt2x00pci_alloc_dma_ring(rt2x00dev, &rt2x00dev->tx[rings],
 		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size))
-		return -ENOMEM;
-
-	/*
-	 * Allocate the RX ring.
-	 */
-	if (rt2x00pci_alloc_dma_ring(rt2x00dev, rings + 1,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size))
 		return -ENOMEM;
 
 	return 0;
@@ -257,14 +256,15 @@ static void rt2x00pci_free_rings(struct rt2x00_dev *rt2x00dev)
 	int rings;
 
 	/*
-	 * The BEACON and RX ring, plus TX rings reported to mac80211,
+	 * The BEACON ring plus TX rings reported to mac80211,
 	 * and the additional ATIM ring (if supported).
 	 */
-	rings = 2 + rt2x00dev->hw->queues +
+	rings = 1 + rt2x00dev->hw->queues +
 		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
+	rt2x00pci_free_ring(rt2x00dev, rt2x00dev->rx);
 	for (i = 0; i < rings; i++)
-		rt2x00pci_free_ring(rt2x00dev, i);
+		rt2x00pci_free_ring(rt2x00dev, &rt2x00dev->tx[i]);
 }
 
 int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)

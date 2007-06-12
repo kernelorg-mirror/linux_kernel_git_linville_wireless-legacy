@@ -475,36 +475,44 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
  */
 static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 {
+	struct data_ring *rings;
 	unsigned int ring_num;
 	unsigned int i;
 
 	/*
-	 * We support 1 RX queue, 1 Beacon ring
-	 * and we could support 1 ATIM ring
-	 * if the driver has raised that flag.
+	 * We need the following rings:
+	 * RX: 1
+	 * TX: hw->queues
+	 * Beacon: 1
+	 * Atim: 1 (if supported)
 	 */
 	ring_num = 2 + rt2x00dev->hw->queues +
 		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
-	rt2x00dev->ring = kzalloc(
-		sizeof(struct data_ring) * ring_num, GFP_KERNEL);
-	if (!rt2x00dev->ring) {
+	rings = kzalloc(sizeof(*rings) * ring_num, GFP_KERNEL);
+	if (!rings) {
 		ERROR(rt2x00dev, "Ring allocation failed.\n");
 		return -ENOMEM;
 	}
 
 	for (i = 0; i < ring_num; i++) {
-		rt2x00dev->ring[i].rt2x00dev = rt2x00dev;
+		rings[i].rt2x00dev = rt2x00dev;
 
 		/*
 		 * Initialize ring parameters.
 		 * cw_min: 2^5 = 32.
 		 * cw_max: 2^10 = 1024.
 		 */
-		rt2x00dev->ring[i].tx_params.aifs = 2;
-		rt2x00dev->ring[i].tx_params.cw_min = 5;
-		rt2x00dev->ring[i].tx_params.cw_max = 10;
+		rings[i].tx_params.aifs = 2;
+		rings[i].tx_params.cw_min = 5;
+		rings[i].tx_params.cw_max = 10;
 	}
+
+	/*
+	 * Initialize pointers
+	 */
+	rt2x00dev->rx = &rings[0];
+	rt2x00dev->tx = &rings[1];
 
 	return 0;
 }
@@ -592,8 +600,9 @@ void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ring structures.
 	 */
-	kfree(rt2x00dev->ring);
-	rt2x00dev->ring = NULL;
+	kfree(rt2x00dev->rx);
+	rt2x00dev->rx = NULL;
+	rt2x00dev->tx = NULL;
 
 	/*
 	 * Free EEPROM memory.

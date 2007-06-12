@@ -952,32 +952,30 @@ static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, void *data,
 	return 0;
 }
 
-static void rt73usb_init_rxring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+static void rt73usb_init_rxring(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	struct usb_device *usb_dev =
 		interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
 	unsigned int i;
 
-	for (i = 0; i < ring->stats.limit; i++) {
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
 		usb_fill_bulk_urb(
-			ring->entry[i].priv,
+			rt2x00dev->rx->entry[i].priv,
 			usb_dev,
 			usb_rcvbulkpipe(usb_dev, 1),
-			ring->entry[i].skb->data,
-			ring->entry[i].skb->len,
+			rt2x00dev->rx->entry[i].skb->data,
+			rt2x00dev->rx->entry[i].skb->len,
 			rt73usb_interrupt_rxdone,
-			&ring->entry[i]);
+			&rt2x00dev->rx->entry[i]);
 	}
 
-	rt2x00_ring_index_clear(ring);
+	rt2x00_ring_index_clear(rt2x00dev->rx);
 }
 
 static void rt73usb_init_txring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+	const int queue)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
+	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
 	unsigned int i;
 
 	for (i = 0; i < ring->stats.limit; i++)
@@ -988,13 +986,14 @@ static void rt73usb_init_txring(struct rt2x00_dev *rt2x00dev,
 
 static int rt73usb_init_rings(struct rt2x00_dev *rt2x00dev)
 {
-	rt73usb_init_rxring(rt2x00dev, RING_RX);
-	rt73usb_init_txring(rt2x00dev, RING_AC_VO);
-	rt73usb_init_txring(rt2x00dev, RING_AC_VI);
-	rt73usb_init_txring(rt2x00dev, RING_AC_BE);
-	rt73usb_init_txring(rt2x00dev, RING_AC_BK);
-	rt73usb_init_txring(rt2x00dev, RING_PRIO);
-	rt73usb_init_txring(rt2x00dev, RING_BEACON);
+	rt73usb_init_rxring(rt2x00dev);
+	rt73usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA0);
+	rt73usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA1);
+	rt73usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA2);
+	rt73usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA3);
+	rt73usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA4);
+	rt73usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_AFTER_BEACON);
+	rt73usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 
 	return 0;
 }

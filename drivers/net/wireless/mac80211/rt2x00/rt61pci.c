@@ -1128,22 +1128,21 @@ static int rt61pci_load_firmware(struct rt2x00_dev *rt2x00dev, void *data,
 	return 0;
 }
 
-static void rt61pci_init_rxring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+static void rt61pci_init_rxring(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	struct data_desc *rxd;
 	unsigned int i;
 	u32 word;
 
-	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
+	memset(rt2x00dev->rx->data_addr, 0x00,
+		rt2x00_get_ring_size(rt2x00dev->rx));
 
-	for (i = 0; i < ring->stats.limit; i++) {
-		rxd = ring->entry[i].priv;
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
+		rxd = rt2x00dev->rx->entry[i].priv;
 
 		rt2x00_desc_read(rxd, 5, &word);
 		rt2x00_set_field32(&word, RXD_W5_BUFFER_PHYSICAL_ADDRESS,
-			ring->entry[i].data_dma);
+			rt2x00dev->rx->entry[i].data_dma);
 		rt2x00_desc_write(rxd, 5, word);
 
 		rt2x00_desc_read(rxd, 0, &word);
@@ -1151,13 +1150,13 @@ static void rt61pci_init_rxring(struct rt2x00_dev *rt2x00dev,
 		rt2x00_desc_write(rxd, 0, word);
 	}
 
-	rt2x00_ring_index_clear(ring);
+	rt2x00_ring_index_clear(rt2x00dev->rx);
 }
 
 static void rt61pci_init_txring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+	const int queue)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
+	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
 	struct data_desc *txd;
 	unsigned int i;
 	u32 word;
@@ -1172,7 +1171,7 @@ static void rt61pci_init_txring(struct rt2x00_dev *rt2x00dev,
 		rt2x00_desc_write(txd, 1, word);
 
 		rt2x00_desc_read(txd, 5, &word);
-		rt2x00_set_field32(&word, TXD_W5_PID_TYPE, ring_type);
+		rt2x00_set_field32(&word, TXD_W5_PID_TYPE, queue);
 		rt2x00_set_field32(&word, TXD_W5_PID_SUBTYPE, i);
 		rt2x00_desc_write(txd, 5, word);
 
@@ -1197,71 +1196,72 @@ static int rt61pci_init_rings(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize rings.
 	 */
-	rt61pci_init_rxring(rt2x00dev, RING_RX);
-	rt61pci_init_txring(rt2x00dev, RING_AC_VO);
-	rt61pci_init_txring(rt2x00dev, RING_AC_VI);
-	rt61pci_init_txring(rt2x00dev, RING_AC_BE);
-	rt61pci_init_txring(rt2x00dev, RING_AC_BK);
-	rt61pci_init_txring(rt2x00dev, RING_PRIO);
-	rt61pci_init_txring(rt2x00dev, RING_BEACON);
+	rt61pci_init_rxring(rt2x00dev);
+	rt61pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA0);
+	rt61pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA1);
+	rt61pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA2);
+	rt61pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA3);
+	rt61pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA4);
+	rt61pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_AFTER_BEACON);
+	rt61pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 
 	/*
 	 * Initialize registers.
 	 */
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, TX_RING_CSR0, &reg);
 	rt2x00_set_field32(&reg, TX_RING_CSR0_AC0_RING_SIZE,
-		rt2x00dev->ring[RING_AC_VO].stats.limit);
+		rt2x00dev->tx[0].stats.limit);
 	rt2x00_set_field32(&reg, TX_RING_CSR0_AC1_RING_SIZE,
-		rt2x00dev->ring[RING_AC_VI].stats.limit);
+		rt2x00dev->tx[1].stats.limit);
 	rt2x00_set_field32(&reg, TX_RING_CSR0_AC2_RING_SIZE,
-		rt2x00dev->ring[RING_AC_BE].stats.limit);
+		rt2x00dev->tx[2].stats.limit);
 	rt2x00_set_field32(&reg, TX_RING_CSR0_AC3_RING_SIZE,
-		rt2x00dev->ring[RING_AC_BK].stats.limit);
+		rt2x00dev->tx[3].stats.limit);
 	rt2x00pci_register_write(rt2x00dev, TX_RING_CSR0, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, TX_RING_CSR1, &reg);
 	rt2x00_set_field32(&reg, TX_RING_CSR1_MGMT_RING_SIZE,
-		rt2x00dev->ring[RING_PRIO].stats.limit);
+		rt2x00dev->tx[4].stats.limit);
 	rt2x00_set_field32(&reg, TX_RING_CSR1_TXD_SIZE,
-		rt2x00dev->ring[RING_AC_VO].desc_size / 4);
+		rt2x00dev->tx[0].desc_size / 4);
 	rt2x00pci_register_write(rt2x00dev, TX_RING_CSR1, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, AC0_BASE_CSR, &reg);
 	rt2x00_set_field32(&reg, AC0_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_VO].data_dma);
+		rt2x00dev->tx[0].data_dma);
 	rt2x00pci_register_write(rt2x00dev, AC0_BASE_CSR, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, AC1_BASE_CSR, &reg);
 	rt2x00_set_field32(&reg, AC1_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_VI].data_dma);
+		rt2x00dev->tx[1].data_dma);
 	rt2x00pci_register_write(rt2x00dev, AC1_BASE_CSR, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, AC2_BASE_CSR, &reg);
 	rt2x00_set_field32(&reg, AC2_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_BE].data_dma);
+		rt2x00dev->tx[2].data_dma);
 	rt2x00pci_register_write(rt2x00dev, AC2_BASE_CSR, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, AC3_BASE_CSR, &reg);
 	rt2x00_set_field32(&reg, AC3_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_AC_BK].data_dma);
+		rt2x00dev->tx[3].data_dma);
 	rt2x00pci_register_write(rt2x00dev, AC3_BASE_CSR, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, MGMT_BASE_CSR, &reg);
 	rt2x00_set_field32(&reg, MGMT_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_PRIO].data_dma);
+		rt2x00dev->tx[4].data_dma);
 	rt2x00pci_register_write(rt2x00dev, MGMT_BASE_CSR, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, RX_RING_CSR, &reg);
 	rt2x00_set_field32(&reg, RX_RING_CSR_RING_SIZE,
-		rt2x00dev->ring[RING_RX].stats.limit);
+		rt2x00dev->rx->stats.limit);
 	rt2x00_set_field32(&reg, RX_RING_CSR_RXD_SIZE,
-		rt2x00dev->ring[RING_RX].desc_size / 4);
+		rt2x00dev->rx->desc_size / 4);
 	rt2x00_set_field32(&reg, RX_RING_CSR_RXD_WRITEBACK_SIZE, 4);
 	rt2x00pci_register_write(rt2x00dev, RX_RING_CSR, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, RX_BASE_CSR, &reg);
 	rt2x00_set_field32(&reg, RX_BASE_CSR_RING_REGISTER,
-		rt2x00dev->ring[RING_RX].data_dma);
+		rt2x00dev->rx->data_dma);
 	rt2x00pci_register_write(rt2x00dev, RX_BASE_CSR, reg);
 
 	rt2x00pci_register_write(rt2x00dev, TX_DMA_DST_CSR, 0x000000aa);
@@ -1684,9 +1684,9 @@ static void rt61pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 /*
  * Interrupt functions.
  */
-static void rt61pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
+static void rt61pci_rxdone(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
+	struct data_ring *ring = rt2x00dev->rx;
 	struct data_entry *entry;
 	struct data_desc *rxd;
 	u32 word0;
@@ -1835,13 +1835,13 @@ static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 	 * 1 - Beacon timer expired interrupt.
 	 */
 	if (rt2x00_get_field32(reg, INT_SOURCE_CSR_BEACON_DONE))
-		rt2x00pci_beacondone(rt2x00dev, RING_BEACON);
+		rt2x00pci_beacondone(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 
 	/*
 	 * 2 - Rx ring done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, INT_SOURCE_CSR_RXDONE))
-		rt61pci_rxdone(rt2x00dev, RING_RX);
+		rt61pci_rxdone(rt2x00dev);
 
 	/*
 	 * 3 - Tx ring done interrupt.

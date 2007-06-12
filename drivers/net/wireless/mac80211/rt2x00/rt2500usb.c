@@ -747,32 +747,30 @@ static void rt2500usb_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 /*
  * Initialization functions.
  */
-static void rt2500usb_init_rxring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+static void rt2500usb_init_rxring(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	struct usb_device *usb_dev =
 		interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
 	unsigned int i;
 
-	for (i = 0; i < ring->stats.limit; i++) {
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
 		usb_fill_bulk_urb(
-			ring->entry[i].priv,
+			rt2x00dev->rx->entry[i].priv,
 			usb_dev,
 			usb_rcvbulkpipe(usb_dev, 1),
-			ring->entry[i].skb->data,
-			ring->entry[i].skb->len,
+			rt2x00dev->rx->entry[i].skb->data,
+			rt2x00dev->rx->entry[i].skb->len,
 			rt2500usb_interrupt_rxdone,
-			&ring->entry[i]);
+			&rt2x00dev->rx->entry[i]);
 	}
 
-	rt2x00_ring_index_clear(ring);
+	rt2x00_ring_index_clear(rt2x00dev->rx);
 }
 
 static void rt2500usb_init_txring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+	const int queue)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
+	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
 	unsigned int i;
 
 	for (i = 0; i < ring->stats.limit; i++)
@@ -783,11 +781,11 @@ static void rt2500usb_init_txring(struct rt2x00_dev *rt2x00dev,
 
 static int rt2500usb_init_rings(struct rt2x00_dev *rt2x00dev)
 {
-	rt2500usb_init_rxring(rt2x00dev, RING_RX);
-	rt2500usb_init_txring(rt2x00dev, RING_TX);
-	rt2500usb_init_txring(rt2x00dev, RING_ATIM);
-	rt2500usb_init_txring(rt2x00dev, RING_PRIO);
-	rt2500usb_init_txring(rt2x00dev, RING_BEACON);
+	rt2500usb_init_rxring(rt2x00dev);
+	rt2500usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA0);
+	rt2500usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA1);
+	rt2500usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_AFTER_BEACON);
+	rt2500usb_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 
 	return 0;
 }
@@ -843,7 +841,7 @@ static int rt2500usb_init_registers(struct rt2x00_dev *rt2x00dev)
 
 	rt2500usb_register_read(rt2x00dev, MAC_CSR8, &reg);
 	rt2x00_set_field16(&reg, MAC_CSR8_MAX_FRAME_UNIT,
-		rt2x00dev->ring[RING_RX].data_size);
+		rt2x00dev->rx->data_size);
 	rt2500usb_register_write(rt2x00dev, MAC_CSR8, reg);
 
 	rt2500usb_register_read(rt2x00dev, MAC_CSR18, &reg);

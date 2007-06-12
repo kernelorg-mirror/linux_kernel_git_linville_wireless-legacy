@@ -655,27 +655,26 @@ static void rt2400pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
 /*
  * Initialization functions.
  */
-static void rt2400pci_init_rxring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+static void rt2400pci_init_rxring(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
 	struct data_desc *rxd;
 	unsigned int i;
 	u32 word;
 
-	memset(ring->data_addr, 0x00, rt2x00_get_ring_size(ring));
+	memset(rt2x00dev->rx->data_addr, 0x00,
+		rt2x00_get_ring_size(rt2x00dev->rx));
 
-	for (i = 0; i < ring->stats.limit; i++) {
-		rxd = ring->entry[i].priv;
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
+		rxd = rt2x00dev->rx->entry[i].priv;
 
 		rt2x00_desc_read(rxd, 2, &word);
 		rt2x00_set_field32(&word, RXD_W2_BUFFER_LENGTH,
-			ring->data_size);
+			rt2x00dev->rx->data_size);
 		rt2x00_desc_write(rxd, 2, word);
 
 		rt2x00_desc_read(rxd, 1, &word);
 		rt2x00_set_field32(&word, RXD_W1_BUFFER_ADDRESS,
-			ring->entry[i].data_dma);
+			rt2x00dev->rx->entry[i].data_dma);
 		rt2x00_desc_write(rxd, 1, word);
 
 		rt2x00_desc_read(rxd, 0, &word);
@@ -683,13 +682,13 @@ static void rt2400pci_init_rxring(struct rt2x00_dev *rt2x00dev,
 		rt2x00_desc_write(rxd, 0, word);
 	}
 
-	rt2x00_ring_index_clear(ring);
+	rt2x00_ring_index_clear(rt2x00dev->rx);
 }
 
 static void rt2400pci_init_txring(struct rt2x00_dev *rt2x00dev,
-	enum ring_index ring_type)
+	const int queue)
 {
-	struct data_ring *ring = &rt2x00dev->ring[ring_type];
+	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
 	struct data_desc *txd;
 	unsigned int i;
 	u32 word;
@@ -725,56 +724,56 @@ static int rt2400pci_init_rings(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize rings.
 	 */
-	rt2400pci_init_rxring(rt2x00dev, RING_RX);
-	rt2400pci_init_txring(rt2x00dev, RING_TX);
-	rt2400pci_init_txring(rt2x00dev, RING_ATIM);
-	rt2400pci_init_txring(rt2x00dev, RING_PRIO);
-	rt2400pci_init_txring(rt2x00dev, RING_BEACON);
+	rt2400pci_init_rxring(rt2x00dev);
+	rt2400pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA0);
+	rt2400pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_DATA1);
+	rt2400pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_AFTER_BEACON);
+	rt2400pci_init_txring(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 
 	/*
 	 * Initialize registers.
 	 */
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, TXCSR2, &reg);
 	rt2x00_set_field32(&reg, TXCSR2_TXD_SIZE,
-		rt2x00dev->ring[RING_TX].desc_size);
+		rt2x00dev->tx[0].desc_size);
 	rt2x00_set_field32(&reg, TXCSR2_NUM_TXD,
-		rt2x00dev->ring[RING_TX].stats.limit);
+		rt2x00dev->tx[1].stats.limit);
 	rt2x00_set_field32(&reg, TXCSR2_NUM_ATIM,
-		rt2x00dev->ring[RING_ATIM].stats.limit);
+		rt2x00dev->tx[2].stats.limit);
 	rt2x00_set_field32(&reg, TXCSR2_NUM_PRIO,
-		rt2x00dev->ring[RING_PRIO].stats.limit);
+		rt2x00dev->tx[0].stats.limit);
 	rt2x00pci_register_write(rt2x00dev, TXCSR2, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, TXCSR3, &reg);
 	rt2x00_set_field32(&reg, TXCSR3_TX_RING_REGISTER,
-		rt2x00dev->ring[RING_TX].data_dma);
+		rt2x00dev->tx[1].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR3, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, TXCSR5, &reg);
 	rt2x00_set_field32(&reg, TXCSR5_PRIO_RING_REGISTER,
-		rt2x00dev->ring[RING_PRIO].data_dma);
+		rt2x00dev->tx[0].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR5, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, TXCSR4, &reg);
 	rt2x00_set_field32(&reg, TXCSR4_ATIM_RING_REGISTER,
-		rt2x00dev->ring[RING_ATIM].data_dma);
+		rt2x00dev->tx[2].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR4, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, TXCSR6, &reg);
 	rt2x00_set_field32(&reg, TXCSR6_BEACON_RING_REGISTER,
-		rt2x00dev->ring[RING_BEACON].data_dma);
+		rt2x00dev->tx[3].data_dma);
 	rt2x00pci_register_write(rt2x00dev, TXCSR6, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, RXCSR1, &reg);
 	rt2x00_set_field32(&reg, RXCSR1_RXD_SIZE,
-		rt2x00dev->ring[RING_RX].desc_size);
+		rt2x00dev->rx->desc_size);
 	rt2x00_set_field32(&reg, RXCSR1_NUM_RXD,
-		rt2x00dev->ring[RING_RX].stats.limit);
+		rt2x00dev->rx->stats.limit);
 	rt2x00pci_register_write(rt2x00dev, RXCSR1, reg);
 
-	reg = 0;
+	rt2x00pci_register_read(rt2x00dev, RXCSR2, &reg);
 	rt2x00_set_field32(&reg, RXCSR2_RX_RING_REGISTER,
-		rt2x00dev->ring[RING_RX].data_dma);
+		rt2x00dev->rx->data_dma);
 	rt2x00pci_register_write(rt2x00dev, RXCSR2, reg);
 
 	return 0;
@@ -802,7 +801,7 @@ static int rt2400pci_init_registers(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00pci_register_read(rt2x00dev, CSR9, &reg);
 	rt2x00_set_field32(&reg, CSR9_MAX_FRAME_UNIT,
-		(rt2x00dev->ring[RING_RX].data_size / 128));
+		(rt2x00dev->rx->data_size / 128));
 	rt2x00pci_register_write(rt2x00dev, CSR9, reg);
 
 	rt2x00pci_register_write(rt2x00dev, CNT3, 0x3f080000);
@@ -1166,9 +1165,9 @@ static void rt2400pci_kick_tx_queue(struct rt2x00_dev *rt2x00dev, int queue)
 /*
  * Interrupt functions.
  */
-static void rt2400pci_rxdone(struct rt2x00_dev *rt2x00dev, int queue)
+static void rt2400pci_rxdone(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
+	struct data_ring *ring = rt2x00dev->rx;
 	struct data_entry *entry;
 	struct data_desc *rxd;
 	u32 word0;
@@ -1219,7 +1218,7 @@ skip_entry:
 
 static void rt2400pci_txdone(struct rt2x00_dev *rt2x00dev, const int queue)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
+	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
 	struct data_entry *entry;
 	struct data_desc *txd;
 	u32 word;
@@ -1291,31 +1290,31 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 	 * 1 - Beacon timer expired interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TBCN_EXPIRE))
-		rt2x00pci_beacondone(rt2x00dev, RING_BEACON);
+		rt2x00pci_beacondone(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 
 	/*
 	 * 2 - Rx ring done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_RXDONE))
-		rt2400pci_rxdone(rt2x00dev, RING_RX);
+		rt2400pci_rxdone(rt2x00dev);
 
 	/*
 	 * 3 - Atim ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_ATIMRING))
-		rt2400pci_txdone(rt2x00dev, RING_ATIM);
+		rt2400pci_txdone(rt2x00dev, IEEE80211_TX_QUEUE_AFTER_BEACON);
 
 	/*
 	 * 4 - Priority ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_PRIORING))
-		rt2400pci_txdone(rt2x00dev, RING_PRIO);
+		rt2400pci_txdone(rt2x00dev, IEEE80211_TX_QUEUE_DATA0);
 
 	/*
 	 * 5 - Tx ring transmit done interrupt.
 	 */
 	if (rt2x00_get_field32(reg, CSR7_TXDONE_TXRING))
-		rt2400pci_txdone(rt2x00dev, RING_TX);
+		rt2400pci_txdone(rt2x00dev, IEEE80211_TX_QUEUE_DATA1);
 
 	return IRQ_HANDLED;
 }
@@ -1546,7 +1545,6 @@ static int rt2400pci_conf_tx(struct ieee80211_hw *hw,
 	int queue, const struct ieee80211_tx_queue_params *params)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-	struct data_ring *ring = &rt2x00dev->ring[RING_PRIO];
 
 	/*
 	 * We don't support variating cw_min and cw_max variables
@@ -1562,7 +1560,7 @@ static int rt2400pci_conf_tx(struct ieee80211_hw *hw,
 	/*
 	 * Write configuration to register.
 	 */
-	rt2400pci_config_cw(rt2x00dev, &ring->tx_params);
+	rt2400pci_config_cw(rt2x00dev, &rt2x00dev->tx->tx_params);
 
 	return 0;
 }

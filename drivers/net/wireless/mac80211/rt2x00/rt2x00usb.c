@@ -74,25 +74,20 @@ EXPORT_SYMBOL_GPL(rt2x00usb_vendor_request);
  */
 void rt2x00usb_enable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring;
 	unsigned int i;
 
 	/*
 	 * Start the RX ring.
 	 */
-	ring = &rt2x00dev->ring[
-		rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)];
-	for (i = 0; i < ring->stats.limit; i++) {
-		__set_bit(ENTRY_OWNER_NIC, &ring->entry[i].flags);
-		usb_submit_urb(ring->entry[i].priv, GFP_ATOMIC);
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
+		__set_bit(ENTRY_OWNER_NIC, &rt2x00dev->rx->entry[i].flags);
+		usb_submit_urb(rt2x00dev->rx->entry[i].priv, GFP_ATOMIC);
 	}
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_enable_radio);
 
 void rt2x00usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *ring;
 	unsigned int rings;
 	unsigned int i;
 	unsigned int j;
@@ -100,13 +95,21 @@ void rt2x00usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 	rt2x00usb_vendor_request(rt2x00dev, USB_RX_CONTROL,
 		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0, REGISTER_TIMEOUT);
 
-	rings = 2 + rt2x00dev->hw->queues +
+	/*
+	 * Cancel RX.
+	 */
+	for (j = 0; j < rt2x00dev->rx->stats.limit; j++)
+		usb_kill_urb(rt2x00dev->rx->entry[j].priv);
+
+	/*
+	 * Cancel TX (incl Beacon & Atim)
+	 */
+	rings = 1 + rt2x00dev->hw->queues +
 		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	for (i = 0; i < rings; i++) {
-		ring = &rt2x00dev->ring[i];
-		for (j = 0; j < ring->stats.limit; j++)
-			usb_kill_urb(ring->entry[j].priv);
+		for (j = 0; j < rt2x00dev->tx[i].stats.limit; j++)
+			usb_kill_urb(rt2x00dev->tx[i].entry[j].priv);
 	}
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_disable_radio);
@@ -339,10 +342,9 @@ EXPORT_SYMBOL_GPL(rt2x00usb_write_tx_data);
  * Device initialization handlers.
  */
 static int rt2x00usb_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	const int queue, const u16 max_entries, const u16 data_size,
+	struct data_ring *ring, const u16 max_entries, const u16 data_size,
 	const u16 desc_size, const int rx_ring)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
 	unsigned int entry_size;
 	unsigned int i;
 
@@ -384,9 +386,9 @@ static int rt2x00usb_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
 	return 0;
 }
 
-static void rt2x00usb_free_ring(struct rt2x00_dev *rt2x00dev, const int queue)
+static void rt2x00usb_free_ring(struct rt2x00_dev *rt2x00dev,
+	struct data_ring *ring)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
 	unsigned int i;
 
 	if (!ring->entry)
@@ -409,6 +411,13 @@ static int rt2x00usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	int rings;
 
 	/*
+	 * Allocate the RX ring.
+	 */
+	if (rt2x00usb_alloc_dma_ring(rt2x00dev, rt2x00dev->rx,
+		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size, 1))
+		return -ENOMEM;
+
+	/*
 	 * The TX rings reported to mac80211,
 	 * plus the additional ATIM ring (if supported).
 	 */
@@ -419,7 +428,7 @@ static int rt2x00usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	 * First allocate the TX rings (minus BEACON).
 	 */
 	for (i = 0; i < rings; i++) {
-		if (rt2x00usb_alloc_dma_ring(rt2x00dev, i,
+		if (rt2x00usb_alloc_dma_ring(rt2x00dev, &rt2x00dev->tx[i],
 			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
 			return -ENOMEM;
 	}
@@ -427,15 +436,8 @@ static int rt2x00usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Allocate the BEACON ring.
 	 */
-	if (rt2x00usb_alloc_dma_ring(rt2x00dev, rings,
+	if (rt2x00usb_alloc_dma_ring(rt2x00dev, &rt2x00dev->tx[rings],
 		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
-		return -ENOMEM;
-
-	/*
-	 * Allocate the RX ring.
-	 */
-	if (rt2x00usb_alloc_dma_ring(rt2x00dev, rings + 1,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size, 1))
 		return -ENOMEM;
 
 	return 0;
@@ -447,14 +449,15 @@ static void rt2x00usb_free_rings(struct rt2x00_dev *rt2x00dev)
 	int rings;
 
 	/*
-	 * The BEACON and RX ring, plus TX rings reported to mac80211,
+	 * The BEACON ring plus TX rings reported to mac80211,
 	 * and the additional ATIM ring (if supported).
 	 */
-	rings = 2 + rt2x00dev->hw->queues +
+	rings = 1 + rt2x00dev->hw->queues +
 		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
+	rt2x00usb_free_ring(rt2x00dev, rt2x00dev->rx);
 	for (i = 0; i < rings; i++)
-		rt2x00usb_free_ring(rt2x00dev, i);
+		rt2x00usb_free_ring(rt2x00dev, &rt2x00dev->tx[i]);
 }
 
 int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)

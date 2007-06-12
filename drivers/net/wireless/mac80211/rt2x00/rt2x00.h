@@ -865,13 +865,13 @@ struct rt2x00_dev {
 	struct ieee80211_rx_status rx_status;
 
 	/*
-	 * Data rings for both RX and TX.
-	 * The first entries must be the normal TX
-	 * rings, followed by a possible ATIM ring
-	 * (when atim is used atim_available must be set)
-	 * after that the beacon and RX ring follow.
+	 * Data ring arrays for both RX and TX.
+	 * The TX ring array contains both regular
+	 * TX rings but ends with the (if supported)
+	 * Atim ring followed by the Beacon ring.
 	 */
-	struct data_ring *ring;
+	struct data_ring *rx;
+	struct data_ring *tx;
 };
 
 static inline struct data_ring* rt2x00_get_ring(
@@ -884,7 +884,7 @@ static inline struct data_ring* rt2x00_get_ring(
 	/*
 	 * Check if the rings have been allocated.
 	 */
-	if (!rt2x00dev->ring)
+	if (!rt2x00dev->tx)
 		return NULL;
 
 	/*
@@ -893,17 +893,17 @@ static inline struct data_ring* rt2x00_get_ring(
 	 * the atim ring.
 	 */
 	if (ring == IEEE80211_TX_QUEUE_BEACON)
-		return &rt2x00dev->ring[rt2x00dev->hw->queues + atim];
+		return &rt2x00dev->tx[rt2x00dev->hw->queues + atim];
 
 	if (ring == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
-		return &rt2x00dev->ring[rt2x00dev->hw->queues];
+		return &rt2x00dev->tx[rt2x00dev->hw->queues];
 
 	/*
 	 * Make sure the requested ring does not exceed
 	 * the maximum number of rings.
 	 */
 	if (ring < rt2x00dev->hw->queues)
-		return &rt2x00dev->ring[ring];
+		return &rt2x00dev->tx[ring];
 
 	return NULL;
 }
