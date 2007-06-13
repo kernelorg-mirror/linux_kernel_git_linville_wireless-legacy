@@ -1621,8 +1621,6 @@ static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
 	.init_hw		= rt2400pci_init_hw,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
-	.alloc_ring		= rt2x00pci_alloc_ring,
-	.free_ring		= rt2x00pci_free_ring,
 	.set_device_state	= rt2400pci_set_device_state,
 #ifdef CONFIG_RT2400PCI_RFKILL
 	.rfkill_poll		= rt2400pci_rfkill_poll,

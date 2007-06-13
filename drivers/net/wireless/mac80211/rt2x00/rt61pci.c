@@ -2243,8 +2243,6 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 	.load_firmware		= rt61pci_load_firmware,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
-	.alloc_ring		= rt2x00pci_alloc_ring,
-	.free_ring		= rt2x00pci_free_ring,
 	.set_device_state	= rt61pci_set_device_state,
 #ifdef CONFIG_RT61PCI_RFKILL
 	.rfkill_poll		= rt61pci_rfkill_poll,

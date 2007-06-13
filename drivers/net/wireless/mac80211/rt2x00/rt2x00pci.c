@@ -155,42 +155,24 @@ EXPORT_SYMBOL_GPL(rt2x00pci_write_tx_data);
 		+ ((__i) * (__ring)->data_size);		\
 })
 
-int rt2x00pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, const u16 max_entries, const u16 data_size,
-	const u16 desc_size, const int rx_ring)
+static int rt2x00pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
+	struct data_ring *ring)
 {
 	unsigned int i;
-
-	ring->stats.limit = max_entries;
-	ring->data_size = data_size;
-	ring->desc_size = desc_size;
-
-	/*
-	 * Allocate all ring entries.
-	 */
-	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
-		GFP_KERNEL);
-	if (!ring->entry)
-		return -ENOMEM;
 
 	/*
 	 * Allocate DMA memory for descriptor and buffer.
 	 */
 	ring->data_addr = pci_alloc_consistent(rt2x00dev_pci(rt2x00dev),
 		rt2x00_get_ring_size(ring), &ring->data_dma);
-	if (!ring->data_addr) {
-		kfree(ring->entry);
+	if (!ring->data_addr)
 		return -ENOMEM;
-	}
 
 	/*
 	 * Initialize all ring entries to contain valid
 	 * addresses.
 	 */
 	for (i = 0; i < ring->stats.limit; i++) {
-		ring->entry[i].flags = 0;
-		ring->entry[i].ring = ring;
-		ring->entry[i].skb = NULL;
 		ring->entry[i].priv = priv_offset(ring, i);
 		ring->entry[i].data_addr = data_addr_offset(ring, i);
 		ring->entry[i].data_dma = data_dma_offset(ring, i);
@@ -198,26 +180,21 @@ int rt2x00pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00pci_alloc_ring);
-
-void rt2x00pci_free_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring)
-{
-	if (ring->data_addr)
-		pci_free_consistent(rt2x00dev_pci(rt2x00dev),
-			rt2x00_get_ring_size(ring),
-			ring->data_addr, ring->data_dma);
-	ring->data_addr = NULL;
-
-	kfree(ring->entry);
-	ring->entry = NULL;
-}
-EXPORT_SYMBOL_GPL(rt2x00pci_free_ring);
 
 int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 {
 	struct pci_dev *pci_dev = rt2x00dev_pci(rt2x00dev);
+	struct data_ring *ring;
 	int status;
+
+	/*
+	 * Allocate DMA
+	 */
+	ring_for_each(rt2x00dev, ring) {
+		status = rt2x00pci_alloc_ring(rt2x00dev, ring);
+		if (status)
+			goto exit;
+	}
 
 	/*
 	 * Register interrupt handler.
@@ -231,15 +208,33 @@ int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev)
 	}
 
 	return 0;
+
+exit:
+	rt2x00pci_uninitialize(rt2x00dev);
+
+	return status;
 }
 EXPORT_SYMBOL_GPL(rt2x00pci_initialize);
 
 void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
+	struct data_ring *ring;
+
 	/*
 	 * Free irq line.
 	 */
 	free_irq(rt2x00dev_pci(rt2x00dev)->irq, rt2x00dev);
+
+	/*
+	 * Free DMA
+	 */
+	ring_for_each(rt2x00dev, ring) {
+		if (ring->data_addr)
+			pci_free_consistent(rt2x00dev_pci(rt2x00dev),
+				rt2x00_get_ring_size(ring),
+				ring->data_addr, ring->data_dma);
+		ring->data_addr = NULL;
+	}
 }
 EXPORT_SYMBOL_GPL(rt2x00pci_uninitialize);
 

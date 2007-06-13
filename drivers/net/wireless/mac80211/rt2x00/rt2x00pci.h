@@ -98,11 +98,6 @@ int rt2x00pci_write_tx_data(struct rt2x00_dev *rt2x00dev,
  */
 int rt2x00pci_initialize(struct rt2x00_dev *rt2x00dev);
 void rt2x00pci_uninitialize(struct rt2x00_dev *rt2x00dev);
-int rt2x00pci_alloc_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, const u16 max_entries, const u16 data_size,
-	const u16 desc_size, const int rx_ring);
-void rt2x00pci_free_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring);
 
 /*
  * PCI driver handlers.

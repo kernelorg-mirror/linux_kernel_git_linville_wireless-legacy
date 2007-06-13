@@ -463,41 +463,67 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 /*
  * Initialization/uninitialization handlers.
  */
+static int rt2x00lib_alloc_ring(struct data_ring *ring,
+	const u16 max_entries, const u16 data_size, const u16 desc_size)
+{
+	struct data_entry *entry;
+	unsigned int i;
+
+	ring->stats.limit = max_entries;
+	ring->data_size = data_size;
+	ring->desc_size = desc_size;
+
+	/*
+	 * Allocate all ring entries.
+	 */
+	entry = kzalloc(ring->stats.limit * sizeof(*entry), GFP_KERNEL);
+	if (!entry)
+		return -ENOMEM;
+
+	for (i = 0; i < ring->stats.limit; i++) {
+		entry[i].flags = 0;
+		entry[i].ring = ring;
+		entry[i].skb = NULL;
+	}
+
+	ring->entry = entry;
+
+	return 0;
+}
+
 static int rt2x00lib_allocate_rings(struct rt2x00_dev *rt2x00dev)
 {
-	unsigned int i;
+	struct data_ring *ring;
 
 	/*
 	 * Allocate the RX ring.
 	 */
-	if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev, rt2x00dev->rx,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size, 1))
+	if (rt2x00lib_alloc_ring(rt2x00dev->rx,
+		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size))
 		return -ENOMEM;
 
 	/*
 	 * First allocate the TX rings.
 	 */
-	for (i = 0; i < rt2x00dev->hw->queues; i++) {
-		if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev,
-			&rt2x00dev->tx[i], TX_ENTRIES, DATA_FRAME_SIZE,
-			rt2x00dev->ops->txd_size, 0))
+	txring_for_each(rt2x00dev, ring) {
+		if (rt2x00lib_alloc_ring(ring,
+			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
 			return -ENOMEM;
 	}
 
 	/*
 	 * Allocate the BEACON ring.
 	 */
-	if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev, &rt2x00dev->bcn[0],
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
+	if (rt2x00lib_alloc_ring(&rt2x00dev->bcn[0],
+		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size))
 		return -ENOMEM;
 
 	/*
 	 * Allocate the Atim ring.
 	 */
 	if (test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)) {
-		if (rt2x00dev->ops->lib->alloc_ring(rt2x00dev,
-			&rt2x00dev->bcn[1], TX_ENTRIES, DATA_FRAME_SIZE,
-			rt2x00dev->ops->txd_size, 0))
+		if (rt2x00lib_alloc_ring(&rt2x00dev->bcn[1],
+			ATIM_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
 			return -ENOMEM;
 	}
 
@@ -506,17 +532,12 @@ static int rt2x00lib_allocate_rings(struct rt2x00_dev *rt2x00dev)
 
 static void rt2x00lib_free_rings(struct rt2x00_dev *rt2x00dev)
 {
-	unsigned int i;
+	struct data_ring *ring;
 
-	rt2x00dev->ops->lib->free_ring(rt2x00dev, rt2x00dev->rx);
-
-	for (i = 0; i < rt2x00dev->hw->queues; i++)
-		rt2x00dev->ops->lib->free_ring(rt2x00dev, &rt2x00dev->tx[i]);
-
-	rt2x00dev->ops->lib->free_ring(rt2x00dev, &rt2x00dev->bcn[0]);
-
-	if (test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags))
-		rt2x00dev->ops->lib->free_ring(rt2x00dev, &rt2x00dev->bcn[1]);
+	ring_for_each(rt2x00dev, ring) {
+		kfree(ring->entry);
+		ring->entry = NULL;
+	}
 }
 
 int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
@@ -538,11 +559,9 @@ int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize the device.
 	 */
-	if (rt2x00dev->ops->lib->initialize) {
-		status = rt2x00dev->ops->lib->initialize(rt2x00dev);
-		if (status)
-			goto exit;
-	}
+	status = rt2x00dev->ops->lib->initialize(rt2x00dev);
+	if (status)
+		goto exit;
 
 	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
 
@@ -580,12 +599,14 @@ void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
 	rt2x00lib_unregister_rfkill(rt2x00dev);
 
 	/*
+	 * Allow the HW to uninitialize.
+	 */
+	rt2x00dev->ops->lib->uninitialize(rt2x00dev);
+
+	/*
 	 * Free allocated datarings.
 	 */
 	rt2x00lib_free_rings(rt2x00dev);
-
-	if (rt2x00dev->ops->lib->uninitialize)
-		rt2x00dev->ops->lib->uninitialize(rt2x00dev);
 }
 
 /*
@@ -593,9 +614,8 @@ void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
  */
 static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 {
-	struct data_ring *rings;
+	struct data_ring *ring;
 	unsigned int ring_num;
-	unsigned int i;
 
 	/*
 	 * We need the following rings:
@@ -607,31 +627,30 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	ring_num = 2 + rt2x00dev->hw->queues +
 		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
-	rings = kzalloc(sizeof(*rings) * ring_num, GFP_KERNEL);
-	if (!rings) {
+	ring = kzalloc(sizeof(*ring) * ring_num, GFP_KERNEL);
+	if (!ring) {
 		ERROR(rt2x00dev, "Ring allocation failed.\n");
 		return -ENOMEM;
-	}
-
-	for (i = 0; i < ring_num; i++) {
-		rings[i].rt2x00dev = rt2x00dev;
-
-		/*
-		 * Initialize ring parameters.
-		 * cw_min: 2^5 = 32.
-		 * cw_max: 2^10 = 1024.
-		 */
-		rings[i].tx_params.aifs = 2;
-		rings[i].tx_params.cw_min = 5;
-		rings[i].tx_params.cw_max = 10;
 	}
 
 	/*
 	 * Initialize pointers
 	 */
-	rt2x00dev->rx = &rings[0];
-	rt2x00dev->tx = &rings[1];
-	rt2x00dev->bcn = &rings[1 + rt2x00dev->hw->queues];
+	rt2x00dev->rx = &ring[0];
+	rt2x00dev->tx = &ring[1];
+	rt2x00dev->bcn = &ring[1 + rt2x00dev->hw->queues];
+
+	/*
+	 * Initialize ring parameters.
+	 * cw_min: 2^5 = 32.
+	 * cw_max: 2^10 = 1024.
+	 */
+	ring_for_each(rt2x00dev, ring) {
+		ring->rt2x00dev = rt2x00dev;
+		ring->tx_params.aifs = 2;
+		ring->tx_params.cw_min = 5;
+		ring->tx_params.cw_max = 10;
+	}
 
 	return 0;
 }

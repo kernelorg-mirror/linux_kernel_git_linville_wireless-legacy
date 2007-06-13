@@ -115,11 +115,8 @@ int rt2x00usb_write_tx_data(struct rt2x00_dev *rt2x00dev,
 /*
  * Device initialization handlers.
  */
-int rt2x00usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, const u16 max_entries, const u16 data_size,
-	const u16 desc_size, const int rx_ring);
-void rt2x00usb_free_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring);
+int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev);
+void rt2x00usb_uninitialize(struct rt2x00_dev *rt2x00dev);
 
 /*
  * USB driver handlers.

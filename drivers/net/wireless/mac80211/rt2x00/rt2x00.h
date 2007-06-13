@@ -906,6 +906,22 @@ static inline struct data_ring* rt2x00_get_ring(
 }
 
 /*
+ * For-each loop for the ring array.
+ * Since the all rings are allocated as a single array,
+ * we can start at the rx pointer and move forward to the tx rings.
+ * The 1 + Atim check will assure that the address directly after
+ * the ring array is obtained and the for-each loop exits correctly.
+ */
+#define ring_for_each(__dev, __entry)		\
+	for ((__entry) = (__dev)->rx;		\
+		(__entry) != &(__dev)->bcn[1 +	\
+			test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)]; \
+		(__entry)++)
+
+#define txring_for_each(__dev, __entry)		\
+	for ((__entry) = (__dev)->tx; (__entry) != (__dev)->bcn; (__entry)++)
+
+/*
  * EEPROM access.
  * The EEPROM is being accessed by word index.
  */

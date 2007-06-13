@@ -88,35 +88,18 @@ EXPORT_SYMBOL_GPL(rt2x00usb_enable_radio);
 
 void rt2x00usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 {
+	struct data_ring *ring;
 	unsigned int i;
-	unsigned int j;
 
 	rt2x00usb_vendor_request(rt2x00dev, USB_RX_CONTROL,
 		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0, REGISTER_TIMEOUT);
 
 	/*
-	 * Cancel RX.
+	 * Cancel all rings.
 	 */
-	for (j = 0; j < rt2x00dev->rx->stats.limit; j++)
-		usb_kill_urb(rt2x00dev->rx->entry[j].priv);
-
-	/*
-	 * Cancel TX
-	 */
-	for (i = 0; i < rt2x00dev->hw->queues; i++) {
-		for (j = 0; j < rt2x00dev->tx[i].stats.limit; j++)
-			usb_kill_urb(rt2x00dev->tx[i].entry[j].priv);
-	}
-
-	/*
-	 * Cancel Beacon and Atim.
-	 */
-	for (j = 0; j < rt2x00dev->bcn[0].stats.limit; j++)
-		usb_kill_urb(rt2x00dev->bcn[0].entry[j].priv);
-
-	if (test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)) {
-		for (j = 0; j < rt2x00dev->bcn[1].stats.limit; j++)
-			usb_kill_urb(rt2x00dev->bcn[1].entry[j].priv);
+	ring_for_each(rt2x00dev, ring) {
+		for (i = 0; i < ring->stats.limit; i++)
+			usb_kill_urb(ring->entry[i].priv);
 	}
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_disable_radio);
@@ -348,71 +331,82 @@ EXPORT_SYMBOL_GPL(rt2x00usb_write_tx_data);
 /*
  * Device initialization handlers.
  */
-int rt2x00usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, const u16 max_entries, const u16 data_size,
-	const u16 desc_size, const int rx_ring)
-{
-	unsigned int entry_size;
-	unsigned int i;
-
-	ring->stats.limit = max_entries;
-	ring->data_size = data_size;
-	ring->desc_size = desc_size;
-
-	/*
-	 * Allocate all ring entries.
-	 */
-	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
-		GFP_KERNEL);
-	if (!ring->entry)
-		return -ENOMEM;
-
-	/*
-	 * Initialize all ring entries to contain valid
-	 * addresses.
-	 */
-	entry_size = ring->data_size + ring->desc_size;
-	for (i = 0; i < ring->stats.limit; i++) {
-		ring->entry[i].flags = 0;
-		ring->entry[i].ring = ring;
-		ring->entry[i].priv = usb_alloc_urb(0, GFP_KERNEL);
-		if (!ring->entry[i].priv)
-			return -ENOMEM;
-
-		if (rx_ring) {
-			ring->entry[i].skb =
-				dev_alloc_skb(NET_IP_ALIGN + entry_size);
-			if (!ring->entry[i].skb)
-				return -ENOMEM;
-
-			skb_reserve(ring->entry[i].skb, NET_IP_ALIGN);
-			skb_put(ring->entry[i].skb, entry_size);
-		}
-	}
-
-	return 0;
-}
-EXPORT_SYMBOL_GPL(rt2x00usb_alloc_ring);
-
-void rt2x00usb_free_ring(struct rt2x00_dev *rt2x00dev,
+static int rt2x00usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
 	struct data_ring *ring)
 {
 	unsigned int i;
 
-	if (!ring->entry)
-		return;
-
+	/*
+	 * Allocate the URB's
+	 */
 	for (i = 0; i < ring->stats.limit; i++) {
-		usb_kill_urb(ring->entry[i].priv);
-		usb_free_urb(ring->entry[i].priv);
-		if (ring->entry[i].skb)
-			kfree_skb(ring->entry[i].skb);
+		ring->entry[i].priv = usb_alloc_urb(0, GFP_KERNEL);
+		if (!ring->entry[i].priv)
+			return -ENOMEM;
 	}
 
-	kfree(ring->entry);
-	ring->entry = NULL;
+	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00usb_free_ring);
+
+int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
+{
+	struct data_ring *ring;
+	struct sk_buff *skb;
+	unsigned int entry_size;
+	unsigned int i;
+	int status;
+
+	/*
+	 * Allocate DMA
+	 */
+	ring_for_each(rt2x00dev, ring) {
+		status = rt2x00usb_alloc_ring(rt2x00dev, ring);
+		if (status)
+			goto exit;
+	}
+
+	/*
+	 * For the RX ring, skb's should be allocated.
+	 */
+	entry_size = ring->data_size + ring->desc_size;
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
+		skb = dev_alloc_skb(NET_IP_ALIGN + entry_size);
+		if (!skb)
+			goto exit;
+
+		skb_reserve(skb, NET_IP_ALIGN);
+		skb_put(skb, entry_size);
+
+		rt2x00dev->rx->entry[i].skb = skb;
+	}
+
+	return 0;
+
+exit:
+	rt2x00usb_uninitialize(rt2x00dev);
+
+	return status;
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_initialize);
+
+void rt2x00usb_uninitialize(struct rt2x00_dev *rt2x00dev)
+{
+	struct data_ring *ring;
+	unsigned int i;
+
+	ring_for_each(rt2x00dev, ring) {
+		if (!ring->entry)
+			continue;
+
+		for (i = 0; i < ring->stats.limit; i++) {
+			usb_kill_urb(ring->entry[i].priv);
+			usb_free_urb(ring->entry[i].priv);
+			if (ring->entry[i].skb)
+				kfree_skb(ring->entry[i].skb);
+		}
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_uninitialize);
 
 /*
  * USB driver handlers.
