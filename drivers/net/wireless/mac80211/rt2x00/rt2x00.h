@@ -658,11 +658,6 @@ struct rt2x00lib_ops {
 	 */
 	int (*initialize)(struct rt2x00_dev *rt2x00dev);
 	void (*uninitialize)(struct rt2x00_dev *rt2x00dev);
-	int (*alloc_ring)(struct rt2x00_dev *rt2x00dev,
-		struct data_ring *ring, const u16 max_entries,
-		const u16 data_size, const u16 desc_size, const int rx_ring);
-	void (*free_ring)(struct rt2x00_dev *rt2x00dev,
-		struct data_ring *ring);
 
 	/*
 	 * Radio control handlers.
