@@ -763,13 +763,13 @@ struct statistics {
 /*=== CSR (control and status registers) ===*/
 
 #define CSR_SW_VER              (CSR_BASE+0x000)
-#define CSR_HW_IF_CONFIG_REG    (CSR_BASE+0x000)
-#define CSR_INT_COALESCING      (CSR_BASE+0x004)
-#define CSR_INT                 (CSR_BASE+0x008)
-#define CSR_INT_MASK            (CSR_BASE+0x00c)
-#define CSR_FH_INT_STATUS       (CSR_BASE+0x010)
-#define CSR_GPIO_IN             (CSR_BASE+0x018)
-#define CSR_RESET               (CSR_BASE+0x020)
+#define CSR_HW_IF_CONFIG_REG    (CSR_BASE+0x000) /* hardware interface config */
+#define CSR_INT_COALESCING      (CSR_BASE+0x004) /* accum ints, 32-usec units */
+#define CSR_INT                 (CSR_BASE+0x008) /* host interrupt status/ack */
+#define CSR_INT_MASK            (CSR_BASE+0x00c) /* host interrupt enable */
+#define CSR_FH_INT_STATUS       (CSR_BASE+0x010) /* busmaster int status/ack*/
+#define CSR_GPIO_IN             (CSR_BASE+0x018) /* read external chip pins */
+#define CSR_RESET               (CSR_BASE+0x020) /* busmaster enable, NMI, etc*/
 #define CSR_GP_CNTRL            (CSR_BASE+0x024)
 /* 0x028 - reserved */
 #define CSR_EEPROM_REG          (CSR_BASE+0x02c)
@@ -886,7 +886,6 @@ struct statistics {
 #define VALID_RTC_DATA_ADDR(addr)               \
     ( ((addr) >= RTC_DATA_LOWER_BOUND) && ((addr) < ALM_RTC_DATA_UPPER_BOUND) )
 
-/*=== Periphery ===*/
 
 /* HW I/F configuration */
 #define CSR_HW_IF_CONFIG_REG_BIT_ALMAGOR_MB         (0x00000100)
@@ -908,20 +907,46 @@ struct statistics {
 #define CSR_GPIO_IN_VAL_VMAIN_PWR_SRC               CSR_GPIO_IN_BIT_AUX_POWER
 
 #define PCI_CFG_PMC_PME_FROM_D3COLD_SUPPORT         (0x80000000)
-/*   interrupt flags */
-#define BIT_INT_RX           (1<<31)
-#define BIT_INT_SWERROR      (1<<25)
-#define BIT_INT_ERR          (1<<29)
-#define BIT_INT_TX           (1<<27)
-#define BIT_INT_WAKEUP       (1<<1)
-#define BIT_INT_ALIVE        (1<<0)
 
-#define CSR_INI_SET_MASK      ( BIT_INT_RX      |  \
-				BIT_INT_SWERROR |  \
+
+/* interrupt flags in INTA, set by uCode or hardware (e.g. dma),
+ * acknowledged (reset) by host writing "1" to flagged bits. */
+#define BIT_INT_FH_RX        (1<<31) /* Rx DMA, cmd responses, FH_INT[17:16] */
+#define BIT_INT_ERR          (1<<29) /* DMA hardware error FH_INT[31] */
+#define BIT_INT_FH_TX        (1<<27) /* Tx DMA FH_INT[1:0] */
+#define BIT_INT_MAC_CLK_ACTV (1<<26) /* NIC controller's clock toggled on/off */
+#define BIT_INT_SWERROR      (1<<25) /* uCode error */
+#define BIT_INT_RF_KILL      (1<<7)  /* HW RFKILL switch GP_CNTRL[27] toggled */
+#define BIT_INT_CT_KILL      (1<<6)  /* Critical temp (chip too hot) rfkill */
+#define BIT_INT_SW_RX        (1<<3)  /* Rx, command responses, 3945 */
+#define BIT_INT_WAKEUP       (1<<1)  /* NIC controller waking up (pwr mgmt) */
+#define BIT_INT_ALIVE        (1<<0)  /* uCode interrupts once it initializes */
+
+#define CSR_INI_SET_MASK      ( BIT_INT_FH_RX   |  \
 				BIT_INT_ERR     |  \
-				BIT_INT_TX      |  \
-				BIT_INT_ALIVE   |  \
-				BIT_INT_WAKEUP )
+				BIT_INT_FH_TX   |  \
+				BIT_INT_SWERROR |  \
+				BIT_INT_WAKEUP  |  \
+				BIT_INT_ALIVE )
+
+/* interrupt flags in FH (flow handler) (PCI busmaster DMA) */
+#define BIT_FH_INT_ERR       (1<<31) /* Error */
+#define BIT_FH_INT_HI_PRIOR  (1<<30) /* High priority Rx, bypass coalescing */
+#define BIT_FH_INT_RX_CHNL2  (1<<18) /* Rx channel 2 (3945 only) */
+#define BIT_FH_INT_RX_CHNL1  (1<<17) /* Rx channel 1 */
+#define BIT_FH_INT_RX_CHNL0  (1<<16) /* Rx channel 0 */
+#define BIT_FH_INT_TX_CHNL6  (1<<6)  /* Tx channel 6 (3945 only) */
+#define BIT_FH_INT_TX_CHNL1  (1<<1)  /* Tx channel 1 */
+#define BIT_FH_INT_TX_CHNL0  (1<<0)  /* Tx channel 0 */
+
+#define FH_INT_RX_MASK        ( BIT_FH_INT_HI_PRIOR |  \
+				BIT_FH_INT_RX_CHNL2 |  \
+				BIT_FH_INT_RX_CHNL1 |  \
+				BIT_FH_INT_RX_CHNL0 )
+
+#define FH_INT_TX_MASK        ( BIT_FH_INT_TX_CHNL6 |  \
+				BIT_FH_INT_TX_CHNL1 |  \
+				BIT_FH_INT_TX_CHNL0 )
 
 /* RESET */
 #define CSR_RESET_REG_FLAG_NEVO_RESET                (0x00000001)

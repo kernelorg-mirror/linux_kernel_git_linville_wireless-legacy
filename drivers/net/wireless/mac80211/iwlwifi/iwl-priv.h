@@ -277,9 +277,6 @@ struct iwl_priv {
 	u32 pm_state[16];
 #endif
 
-	/* Used to pass the current INTA value from ISR to Tasklet */
-	u32 isr_inta;
-
 	/* debugging info */
 	u32 framecnt_to_us;
 

@@ -557,6 +557,7 @@ static const char *get_cmd_string(u8 cmd)
 #if IWL == 3945
 		IWL_CMD(REPLY_3945_RX);
 #elif IWL == 4965
+		IWL_CMD(SENSITIVITY_CMD);
 		IWL_CMD(REPLY_RX_MPDU_CMD);
 		IWL_CMD(REPLY_RX_PHY_CMD);
 		IWL_CMD(REPLY_4965_RX);
@@ -4092,7 +4093,7 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 		rxb = rxq->queue[i];
 
 		/* If an RXB doesn't have a queue slot associated with it
-		 * then a bug has been introduce in the queue refilling
+		 * then a bug has been introduced in the queue refilling
 		 * routines -- catch it here */
 		BUG_ON(rxb == NULL);
 
@@ -4110,12 +4111,16 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 #endif
 			(pkt->hdr.cmd != REPLY_TX);
 
-		if (priv->rx_handlers[pkt->hdr.cmd])
+		if (priv->rx_handlers[pkt->hdr.cmd]) {
 			priv->rx_handlers[pkt->hdr.cmd] (priv, rxb);
-		else
+			IWL_DEBUG(IWL_DL_RX | IWL_DL_ISR,
+				"r = %d, i = %d, rx_handler %s\n", r, i,
+				get_cmd_string(pkt->hdr.cmd));
+		} else {
 			IWL_DEBUG_HC("UNHANDLED - #0x%02x %s\n",
 				     pkt->hdr.cmd,
 				     get_cmd_string(pkt->hdr.cmd));
+		}
 
 		if (reclaim) {
 			/* Invoke any callbacks, transfer the skb to
@@ -4219,21 +4224,23 @@ static void iwl_print_rx_config_cmd(struct iwl_rxon_cmd *rxon)
 
 static void iwl_enable_interrupts(struct iwl_priv *priv)
 {
-	if (priv->status & STATUS_INT_ENABLED)
-		return;
+	IWL_DEBUG_ISR("Enabling interrupts\n");
 	priv->status |= STATUS_INT_ENABLED;
 	iwl_write32(priv, CSR_INT_MASK, CSR_INI_SET_MASK);
 }
 
 static inline void iwl_disable_interrupts(struct iwl_priv *priv)
 {
-	if (!(priv->status & STATUS_INT_ENABLED))
-		return;
 	priv->status &= ~STATUS_INT_ENABLED;
+
+	/* disable interrupts from uCode/NIC to host */
 	iwl_write32(priv, CSR_INT_MASK, 0x00000000);
-	iwl_write32(priv, CSR_INT, CSR_INI_SET_MASK);
-	iwl_write32(priv, CSR_FH_INT_STATUS, 0xff);
-	iwl_write32(priv, CSR_FH_INT_STATUS, 0x00070000);
+
+	/* acknowledge/clear/reset any interrupts still pending
+	 * from uCode or flow handler (Rx/Tx DMA) */
+	iwl_write32(priv, CSR_INT, 0xffffffff);
+	iwl_write32(priv, CSR_FH_INT_STATUS, 0xffffffff);
+	IWL_DEBUG_ISR("Disabled interrupts\n");
 }
 
 static const char *desc_lookup(int i)
@@ -4497,22 +4504,42 @@ static void iwl_error_recovery(struct iwl_priv *priv)
 static void iwl_irq_tasklet(struct iwl_priv *priv)
 {
 	u32 inta, inta_mask, handled = 0;
+	u32 inta_fh;
 	unsigned long flags;
 
 	spin_lock_irqsave(&priv->lock, flags);
 
+	/* Ack/clear/reset pending uCode interrupts.
+	 * Note:  Some bits in CSR_INT are "OR" of bits in CSR_FH_INT_STATUS,
+	 *  and will clear only when CSR_FH_INT_STATUS gets cleared. */
 	inta = iwl_read32(priv, CSR_INT);
-	inta_mask = iwl_read32(priv, CSR_INT_MASK);
 	iwl_write32(priv, CSR_INT, inta);
-	inta &= (CSR_INI_SET_MASK & inta_mask);
 
-	/* Add any cached INTA values that need to be handled */
-	inta |= priv->isr_inta;
+	/* Ack/clear/reset pending flow-handler (DMA) interrupts.
+	 * Any new interrupts that happen after this, either while we're
+	 * in this tasklet, or later, will show up in next ISR/tasklet. */
+	inta_fh = iwl_read32(priv, CSR_FH_INT_STATUS);
+	iwl_write32(priv, CSR_FH_INT_STATUS, inta_fh);
 
+	inta_mask = iwl_read32(priv, CSR_INT_MASK); /* just for debug */
+	IWL_DEBUG_ISR
+	    ("inta 0x%08x, enabled 0x%08x, fh 0x%08x\n",
+	     inta, inta_mask, inta_fh);
+
+	/* Since CSR_INT and CSR_FH_INT_STATUS reads and clears are not
+	 * atomic, make sure that inta covers all the interrupts that
+	 * we've discovered, even if FH interrupt came in just after
+	 * reading CSR_INT. */
+	if (inta_fh & FH_INT_RX_MASK)
+		inta |= BIT_INT_FH_RX;
+	if (inta_fh & FH_INT_TX_MASK)
+		inta |= BIT_INT_FH_TX;
+
+	/* Now service all interrupt bits discovered above. */
 	if (inta & BIT_INT_ERR) {
 		IWL_ERROR("Microcode HW error detected.  Restarting.\n");
 
-		/* tell the device to stop sending interrupts */
+		/* Tell the device to stop sending interrupts */
 		iwl_disable_interrupts(priv);
 
 		iwl_irq_handle_error(priv);
@@ -4544,19 +4571,21 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 		handled |= BIT_INT_WAKEUP;
 	}
 
+	/* Alive notification via Rx interrupt will do the real work */
 	if (inta & BIT_INT_ALIVE) {
 		IWL_DEBUG_ISR("Alive interrupt\n");
 		handled |= BIT_INT_ALIVE;
 	}
 
-	/* handle all the justifications for the interrupt */
-	if (inta & BIT_INT_RX) {
+	if (inta & BIT_INT_FH_RX) {
 		iwl_rx_handle(priv);
-		handled |= BIT_INT_RX;
+		handled |= BIT_INT_FH_RX;
 	}
 
-	if (inta & BIT_INT_TX) {
+	if (inta & BIT_INT_FH_TX) {
 		IWL_DEBUG_ISR("Command completed.\n");
+
+#if IWL == 3945
 		iwl_write32(priv, CSR_FH_INT_STATUS, (1 << 6));
 		if (!iwl_grab_restricted_access(priv)) {
 			iwl_write_restricted(priv,
@@ -4564,16 +4593,29 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 					     (ALM_FH_SRVC_CHNL), 0x0);
 			iwl_release_restricted_access(priv);
 		}
-
-		handled |= BIT_INT_TX;
+#endif /* IWL == 3945 */
+		handled |= BIT_INT_FH_TX;
 	}
 
 	if (handled != inta)
 		IWL_ERROR("Unhandled INTA bits 0x%08x\n", inta & ~handled);
 
-	/* enable all interrupts */
+	if (inta & ~CSR_INI_SET_MASK) {
+		IWL_WARNING("Disabled INTA bits 0x%08x were pending\n",
+			 inta & ~CSR_INI_SET_MASK);
+		IWL_WARNING("   with FH_INT = 0x%08x\n", inta_fh);
+	}
+
+	/* Re-enable all interrupts */
 	iwl_enable_interrupts(priv);
 
+	if (iwl_debug_level & (IWL_DL_ISR)) {
+		inta = iwl_read32(priv, CSR_INT);
+		inta_mask = iwl_read32(priv, CSR_INT_MASK);
+		inta_fh = iwl_read32(priv, CSR_FH_INT_STATUS);
+		IWL_DEBUG_ISR("End inta 0x%08x, enabled 0x%08x, fh 0x%08x, "
+			"flags 0x%08lx\n", inta, inta_mask, inta_fh, flags);
+	}
 	spin_unlock_irqrestore(&priv->lock, flags);
 }
 
@@ -4581,49 +4623,50 @@ static irqreturn_t iwl_isr(int irq, void *data)
 {
 	struct iwl_priv *priv = data;
 	u32 inta, inta_mask;
+	u32 inta_fh;
 	if (!priv)
 		return IRQ_NONE;
 
 	spin_lock(&priv->lock);
-	if (!(priv->status & STATUS_INT_ENABLED)) {
-		/* Shared IRQ */
-		goto none;
-	}
 
-	inta = iwl_read32(priv, CSR_INT);
-	inta_mask = iwl_read32(priv, CSR_INT_MASK);
-	if (inta == 0xFFFFFFFF) {
-		/* Hardware disappeared */
-		IWL_WARNING("IRQ INTA == 0xFFFFFFFF\n");
-		goto none;
-	}
-
-	if (!(inta & (CSR_INI_SET_MASK & inta_mask))) {
-		if (inta)
-			iwl_write32(priv, CSR_INT, inta);
-		/* Shared interrupt */
-		goto none;
-	}
-
-	/* tell the device to stop sending interrupts */
-
-	IWL_DEBUG_ISR
-	    ("interrupt received 0x%08x masked 0x%08x card mask 0x%08x\n",
-	     inta, inta_mask, CSR_INI_SET_MASK);
-
-	priv->status &= ~STATUS_INT_ENABLED;
+	/* Disable (but don't clear!) interrupts here to avoid
+	 *    back-to-back ISRs and sporadic interrupts from our NIC.
+	 * If we have something to service, the tasklet will re-enable ints.
+	 * If we *don't* have something, we'll re-enable before leaving here. */
+	inta_mask = iwl_read32(priv, CSR_INT_MASK);  /* just for debug */
 	iwl_write32(priv, CSR_INT_MASK, 0x00000000);
-	/* ack current interrupts */
-	iwl_write32(priv, CSR_INT, inta);
-	inta &= (CSR_INI_SET_MASK & inta_mask);
-	/* Cache INTA value for our tasklet */
-	priv->isr_inta = inta;
+
+	/* Discover which interrupts are active/pending */
+	inta = iwl_read32(priv, CSR_INT);
+	inta_fh = iwl_read32(priv, CSR_FH_INT_STATUS);
+
+	/* Ignore interrupt if there's nothing in NIC to service.
+	 * This may be due to IRQ shared with another device,
+	 * or due to sporadic interrupts thrown from our NIC. */
+	if (!inta && !inta_fh) {
+		IWL_DEBUG_ISR("Ignore interrupt, inta == 0, inta_fh == 0\n");
+		goto none;
+	}
+
+	if ((inta == 0xFFFFFFFF) || (inta == 0xa5a5a5a5)
+	    || (inta == 0x5a5a5a5a)) {
+		/* Hardware disappeared */
+		IWL_WARNING("HARDWARE GONE?? INTA == 0x%080x\n", inta);
+		goto none;
+	}
+
+	IWL_DEBUG_ISR ("ISR inta 0x%08x, enabled 0x%08x, fh 0x%08x\n",
+	     inta, inta_mask, inta_fh);
+
+	/* iwl_irq_tasklet() will service interrupts and re-enable them */
 	tasklet_schedule(&priv->irq_tasklet);
 	spin_unlock(&priv->lock);
 
 	return IRQ_HANDLED;
 
  none:
+	/* re-enable interrupts here since we don't have anything to service. */
+	iwl_enable_interrupts(priv);
 	spin_unlock(&priv->lock);
 	return IRQ_NONE;
 }
