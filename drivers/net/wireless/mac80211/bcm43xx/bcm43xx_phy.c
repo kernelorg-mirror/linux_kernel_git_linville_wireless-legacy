@@ -288,10 +288,10 @@ void bcm43xx_phy_write(struct bcm43xx_wldev *dev, u16 offset, u16 val)
 static void bcm43xx_radio_set_txpower_a(struct bcm43xx_wldev *dev, u16 txpower);
 
 /* Adjust the transmission power output (G-PHY) */
-static void bcm43xx_set_txpower_g(struct bcm43xx_wldev *dev,
-				  const struct bcm43xx_bbatt *bbatt,
-				  const struct bcm43xx_rfatt *rfatt,
-				  u8 tx_control)
+void bcm43xx_set_txpower_g(struct bcm43xx_wldev *dev,
+			   const struct bcm43xx_bbatt *bbatt,
+			   const struct bcm43xx_rfatt *rfatt,
+			   u8 tx_control)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct bcm43xx_txpower_lo_control *lo = phy->lo_control;
@@ -1934,7 +1934,7 @@ static s8 bcm43xx_phy_estimate_power_out(struct bcm43xx_wldev *dev, s8 tssi)
 	return dbm;
 }
 
-static void put_attenuation_into_ranges(int *_bbatt, int *_rfatt)
+void bcm43xx_put_attenuation_into_ranges(int *_bbatt, int *_rfatt)
 {
 	int rfatt = *_rfatt;
 	int bbatt = *_bbatt;
@@ -2000,6 +2000,10 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 	if ((bus->board_vendor == SSB_BOARDVENDOR_BCM) &&
 	    (bus->board_type == SSB_BOARD_BU4306))
 		return;
+#ifdef CONFIG_BCM43XX_MAC80211_DEBUG
+	if (phy->manual_txpower_control)
+		return;
+#endif
 
 	switch (phy->type) {
 	case BCM43xx_PHYTYPE_A: {
@@ -2090,7 +2094,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 		bbatt += bbatt_delta;
 		rfatt = phy->rfatt.att;
 		rfatt += rfatt_delta;
-		put_attenuation_into_ranges(&bbatt, &rfatt);
+		bcm43xx_put_attenuation_into_ranges(&bbatt, &rfatt);
 
 		tx_control = phy->tx_control;
 		if ((phy->radio_ver == 0x2050) && (phy->radio_rev == 2)) {
