@@ -4577,13 +4577,13 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 		handled |= BIT_INT_ALIVE;
 	}
 
-	if (inta & BIT_INT_FH_RX) {
+	if (inta & (BIT_INT_FH_RX | BIT_INT_SW_RX)) {
 		iwl_rx_handle(priv);
-		handled |= BIT_INT_FH_RX;
+		handled |= (BIT_INT_FH_RX | BIT_INT_SW_RX);
 	}
 
 	if (inta & BIT_INT_FH_TX) {
-		IWL_DEBUG_ISR("Command completed.\n");
+		IWL_DEBUG_ISR("Tx interrupt\n");
 
 #if IWL == 3945
 		iwl_write32(priv, CSR_FH_INT_STATUS, (1 << 6));
