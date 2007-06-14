@@ -1530,9 +1530,9 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 	i = index;
 	sta->last_txrate = i;
 	/* sta->txrate is an index to cck rates which only 4 */
-	if (i >= IWL_FIRST_CCK_RATE && i <= IWL_LAST_CCK_RATE)
+	if ((lq_data->phymode == (u8) MODE_IEEE80211B) &&
+	    ((i >= IWL_FIRST_CCK_RATE) && (i <= IWL_LAST_CCK_RATE)))
 		sta->txrate = i - IWL_FIRST_CCK_RATE;
-
 	sta->antenna_sel_tx = tbl->lq_type;
 
 	return;
@@ -1740,6 +1740,11 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 			sta->txrate = i;
 	}
 	sta->last_txrate = sta->txrate;
+	/* For MODE_IEEE80211B mode cck rate are at end
+	 * rate table
+	 */
+	if (local->hw.conf.phymode == MODE_IEEE80211B)
+		sta->last_txrate +=IWL_FIRST_CCK_RATE;
 
 	crl->is_dup = priv->is_dup;
 	crl->valid_antenna = priv->valid_antenna;
