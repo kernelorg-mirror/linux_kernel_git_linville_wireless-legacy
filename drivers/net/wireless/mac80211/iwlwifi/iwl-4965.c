@@ -707,6 +707,45 @@ static void iwl4965_bg_statistics_work(struct work_struct *work)
 	mutex_unlock(&priv->mutex);
 }
 
+#define CT_LIMIT_CONST		259
+#define TM_CT_KILL_THRESHOLD	110
+
+void iwl4965_rf_kill_ct_config(struct iwl_priv *priv)
+{
+	struct iwl_ct_kill_config cmd;
+	u32 R1 = 0, R2 = 0, R3 = 0;
+	u32 temp_th = 0;
+	unsigned long flags;
+	int rc = 0;
+
+	spin_lock_irqsave(&priv->lock, flags);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
+		    CSR_UCODE_DRV_GP1_REG_BIT_CT_KILL_EXIT);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	if (priv->statistics.flag & STATISTICS_REPLY_FLG_FAT_MODE_MSK) {
+		R1 = priv->card_alive_init.therm_r1[1];
+		R2 = priv->card_alive_init.therm_r2[1];
+		R3 = priv->card_alive_init.therm_r3[1];
+	} else {
+		R1 = priv->card_alive_init.therm_r1[0];
+		R2 = priv->card_alive_init.therm_r2[0];
+		R3 = priv->card_alive_init.therm_r3[0];
+	}
+
+	temp_th = CELSIUS_TO_KELVIN(TM_CT_KILL_THRESHOLD);
+
+	cmd.critical_temperature_R = ((temp_th * (R3-R1))/CT_LIMIT_CONST) + R2;
+	rc = iwl_send_cmd_pdu(priv,
+			      REPLY_CT_KILL_CONFIG_CMD, sizeof(cmd), &cmd);
+	if (rc)
+		IWL_ERROR("REPLY_CT_KILL_CONFIG_CMD failed\n");
+	else
+		IWL_WARNING("REPLY_CT_KILL_CONFIG_CMD succeeded\n");
+
+	return;
+}
+
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
 #define INITIALIZATION_VALUE		0xFFFF
 #define CAL_NUM_OF_BEACONS		20
@@ -1172,6 +1211,7 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv)
 
 	data = &(priv->sensitivity_data);
 
+	IWL_DEBUG_CALIB("Start iwl4965_init_sensitivity\n");
 	memset(data, 0, sizeof(struct iwl_sensitivity_data));
 	data->max_fa_ofdm = MAX_FA_OFDM;
 	data->min_fa_ofdm = MIN_FA_OFDM;
@@ -1180,6 +1220,7 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv)
 
 	data->auto_corr_step_ofdm_x1 = AUTO_CORR_STEP_OFDM;
 	data->auto_corr_th_cck = AUTO_CORR_MAX_TH_CCK;
+
 	data->num_in_cck_no_fa = 0;
 
 	data->nrg_curr_state = 0;
@@ -1197,13 +1238,13 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv)
 
 	data->auto_corr_init_ofdm = 90;
 	data->auto_corr_init_ofdm_mrc = 170;
-	data->auto_corr_init_ofdm_x1 = 120;
-	data->auto_corr_init_ofdm_mrc_x1 = 240;
+	data->auto_corr_init_ofdm_x1 = 105;
+	data->auto_corr_init_ofdm_mrc_x1 = 220;
 	data->auto_corr_init_cck = AUTO_CORR_CCK_MIN_VAL_DEF;
-	data->auto_corr_init_cck_mrc = 170;
-	data->nrg_th_cck_init = 97;
-	data->nrg_th_ofdm_init = 97;
-	data->cca_th_init = 36;
+	data->auto_corr_init_cck_mrc = 200;
+	data->nrg_th_cck_init = 100;
+	data->nrg_th_ofdm_init = 100;
+	data->cca_th_init = 62;
 
 	data->auto_corr_ofdm = data->auto_corr_init_ofdm;
 	data->auto_corr_ofdm_mrc = data->auto_corr_init_ofdm_mrc;
@@ -4115,9 +4156,16 @@ static void iwl4965_rx_missed_beacon_notif (struct iwl_priv *priv,
 
 {
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-	priv->sensitivity_data.state = 1;
-	if (unlikely(!(priv->status & STATUS_SCANNING)))
-		queue_work(priv->workqueue, &priv->sensitivity_work);
+	struct iwl_rx_packet *pkt = (void *)rxb->skb->data;
+	struct iwl_missed_beacon_notif *missed_beacon;
+
+	missed_beacon = &pkt->u.missed_beacon;
+	if (missed_beacon->consequtive_missed_beacons > 5) {
+		IWL_DEBUG_CALIB("Need to init sensitivity\n");
+		priv->sensitivity_data.state = 1;
+		if (unlikely(!(priv->status & STATUS_SCANNING)))
+			queue_work(priv->workqueue, &priv->sensitivity_work);
+	}
 #endif
 }
 

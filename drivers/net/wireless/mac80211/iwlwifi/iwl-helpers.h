@@ -150,6 +150,7 @@ BITC(x, 19), BITC(x, 18), BITC(x, 17), BITC(x, 16), \
 BIT_ARG16(x)
 
 #define KELVIN_TO_CELSIUS(x) ((x)-273)
+#define CELSIUS_TO_KELVIN(x) ((x)+273)
 
 #define IEEE80211_CHAN_W_RADAR_DETECT 0x00000010
 

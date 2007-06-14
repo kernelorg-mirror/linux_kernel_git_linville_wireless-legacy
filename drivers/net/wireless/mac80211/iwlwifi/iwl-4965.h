@@ -63,7 +63,7 @@ static inline int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
 				int channel,
 				const struct iwl_eeprom_channel *eeprom_ch,
 				u8 fat_extension_channel) { return 0; }
-
+static inline void iwl4965_rf_kill_ct_config(struct iwl_priv *priv) {}
 #else				/* IWL == 4965 */
 /*
  * Forward declare iwl-4965.c functions for base.c
@@ -94,7 +94,7 @@ extern int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
 				int channel,
 				const struct iwl_eeprom_channel *eeprom_ch,
 				u8 fat_extension_channel);
-
+extern void iwl4965_rf_kill_ct_config(struct iwl_priv *priv);
 /* Structures, enum, and defines specific to the 4965 */
 
 #define IWL4965_KW_SIZE 0x1000	/*4k */

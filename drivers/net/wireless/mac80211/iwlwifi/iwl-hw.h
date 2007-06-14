@@ -1460,6 +1460,7 @@ struct iwl_rx_packet {
 		struct iwl_notif_statistics stats;
 #if IWL == 4965
 		struct iwl_compressed_ba_resp compressed_ba;
+		struct iwl_missed_beacon_notif missed_beacon;
 #endif
 		__le32 status;
 		u8 raw[0];

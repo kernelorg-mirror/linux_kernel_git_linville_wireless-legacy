@@ -146,6 +146,7 @@ enum {
 	MISSED_BEACONS_NOTIFICATION_TH_CMD = 0xa3,
 
 #if IWL == 4965
+	REPLY_CT_KILL_CONFIG_CMD = 0xa4,
 	SENSITIVITY_CMD = 0xa8,
 	REPLY_PHY_CALIBRATION_CMD = 0xb0,
 	REPLY_4965_RX = 0xc3,
@@ -567,6 +568,11 @@ struct iwl_missed_beacon_notif {
 	__le32 num_recvd_beacons;
 } __attribute__ ((packed));
 
+struct iwl_ct_kill_config {
+	u32   reserved;
+	u32   critical_temperature_M;
+	u32   critical_temperature_R;
+}  __attribute__ ((packed));
 /*
  * Add/Modify Station Command & Response
  */

@@ -557,6 +557,8 @@ static const char *get_cmd_string(u8 cmd)
 #if IWL == 3945
 		IWL_CMD(REPLY_3945_RX);
 #elif IWL == 4965
+		IWL_CMD(MISSED_BEACONS_NOTIFICATION_TH_CMD);
+		IWL_CMD(REPLY_CT_KILL_CONFIG_CMD);
 		IWL_CMD(SENSITIVITY_CMD);
 		IWL_CMD(REPLY_RX_MPDU_CMD);
 		IWL_CMD(REPLY_RX_PHY_CMD);
@@ -4551,6 +4553,11 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 		return;
 	}
 
+	if (inta & BIT_INT_CT_KILL) {
+		IWL_ERROR("Microcode CT kill error detected. \n");
+		handled |= BIT_INT_CT_KILL;
+	}
+
 	if (inta & BIT_INT_SWERROR) {
 		IWL_ERROR("Microcode SW error detected.  Restarting 0x%X.\n",
 			  inta);
@@ -6008,6 +6015,9 @@ static void iwl_alive_start(struct iwl_priv *priv)
 
 	iwl3945_reg_txpower_periodic(priv);
 
+#if IWL == 4965
+	iwl4965_rf_kill_ct_config(priv);
+#endif
 	IWL_DEBUG_INFO("ALIVE processing complete.\n");
 
 	if (priv->error_recovering)
@@ -6448,6 +6458,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
 	iwl4965_chain_noise_calibrate(priv);
+	rc = iwl_send_cmd_u32(priv, MISSED_BEACONS_NOTIFICATION_TH_CMD, 8);
 #endif
 #endif
 
