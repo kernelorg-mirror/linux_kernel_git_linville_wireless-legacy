@@ -1818,9 +1818,11 @@ static u16 iwl_supported_rate_to_ie(u8 * ie, u16 supported_rate,
 	return ret_rates;
 }
 
+#if IWL == 4965
 #ifdef CONFIG_IWLWIFI_HT
-void d_get_ht_capab (struct ieee80211_hw *hw,
+void static d_get_ht_capab (struct ieee80211_hw *hw,
 		     struct ieee80211_ht_capability *ht_cap_param);
+#endif
 #endif
 
 /**
