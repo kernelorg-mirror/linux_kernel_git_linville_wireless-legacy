@@ -707,6 +707,7 @@ static void iwl4965_bg_statistics_work(struct work_struct *work)
 	mutex_unlock(&priv->mutex);
 }
 
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 #define INITIALIZATION_VALUE		0xFFFF
 #define CAL_NUM_OF_BEACONS		20
 #define IN_BAND_FILTER			0xFF
@@ -1614,6 +1615,7 @@ static void iwl4965_bg_sensitivity_work(struct work_struct *work)
 	mutex_unlock(&priv->mutex);
 	return;
 }
+#endif /*CONFIG_IWLWIFI_SENSITIVITY*/
 
 static void iwl4965_bg_txpower_work(struct work_struct *work)
 {
@@ -1756,6 +1758,7 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 
 	spin_lock_irqsave(&priv->lock, flags);
 
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	memset(&(priv->sensitivity_data), 0,
 	       sizeof(struct iwl_sensitivity_data));
 	memset(&(priv->chain_noise_data), 0,
@@ -1763,7 +1766,7 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 	for (i = 0; i < NUM_RX_CHAINS; i++)
 		priv->chain_noise_data.delta_gain_code[i] =
 				CHAIN_NOISE_DELTA_GAIN_INIT_VAL;
-
+#endif /* CONFIG_IWLWIFI_SENSITIVITY*/
 	rc = iwl_grab_restricted_access(priv);
 	if (rc) {
 		spin_unlock_irqrestore(&priv->lock, flags);
@@ -3664,9 +3667,10 @@ void iwl_hw_rx_statistics(struct iwl_priv *priv, struct iwl_rx_mem_buffer *rxb)
 	mod_timer(&priv->statistics_periodic, jiffies +
 		  msecs_to_jiffies(REG_RECALIB_PERIOD * 1000));
 
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	if (unlikely(!(priv->status & STATUS_SCANNING)))
 		queue_work(priv->workqueue, &priv->sensitivity_work);
-
+#endif
 	/* If the hardware hasn't reported a change in
 	 * temperature then don't bother computing a
 	 * calibrated temperature value */
@@ -4110,9 +4114,11 @@ static void iwl4965_rx_missed_beacon_notif (struct iwl_priv *priv,
 					   struct iwl_rx_mem_buffer *rxb)
 
 {
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	priv->sensitivity_data.state = 1;
 	if (unlikely(!(priv->status & STATUS_SCANNING)))
 		queue_work(priv->workqueue, &priv->sensitivity_work);
+#endif
 }
 
 #ifdef CONFIG_IWLWIFI_HT_AGG
@@ -4408,8 +4414,9 @@ void iwl_hw_setup_deferred_work(struct iwl_priv *priv)
 {
 	INIT_WORK(&priv->txpower_work, iwl4965_bg_txpower_work);
 	INIT_WORK(&priv->statistics_work, iwl4965_bg_statistics_work);
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	INIT_WORK(&priv->sensitivity_work, iwl4965_bg_sensitivity_work);
-
+#endif
 #ifdef CONFIG_IWLWIFI_HT_AGG
 	INIT_WORK(&priv->agg_work, iwl4965_bg_agg_work);
 #endif

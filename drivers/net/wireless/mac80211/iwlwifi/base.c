@@ -6446,7 +6446,9 @@ static void iwl_bg_post_associate(struct work_struct *data)
 		iwl_sequence_reset(priv);
 
 #if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	iwl4965_chain_noise_calibrate(priv);
+#endif
 #endif
 
 	mutex_unlock(&priv->mutex);
@@ -6653,7 +6655,9 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 		IWL_DEBUG_INFO("No re-sending same RXON configuration.\n");
 
 #if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	iwl4965_init_sensitivity(priv);
+#endif
 #endif
 	IWL_DEBUG_MAC80211("leave\n");
 
