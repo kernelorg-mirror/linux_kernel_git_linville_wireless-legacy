@@ -206,12 +206,6 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, conf->mac_addr);
 
-	/*
-	 * Enable periodic link tuning if this is a non-monitor interface.
-	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
-		rt2x00_start_link_tune(rt2x00dev);
-
 	return 0;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_add_interface);
@@ -241,12 +235,6 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 		memset(&intf->bssid, 0x00, ETH_ALEN);
 		intf->promisc = 0;
 	}
-
-	/*
-	 * When this is a non-monitor mode, stop the periodic link tuning.
-	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
-		rt2x00_stop_link_tune(rt2x00dev);
 
 	/*
 	 * Check if we still have 1 non-monitor or a monitor
