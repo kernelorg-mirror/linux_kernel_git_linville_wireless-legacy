@@ -3063,11 +3063,11 @@ static int iwl4965_verify_initcode(struct iwl_priv *priv)
 		/* NOTE: Use the debugless read so we don't flood kernel log
 		 * if IWL_DL_IO is set */
 		val = _iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
-		if (val != *image) {
+		if (val != le32_to_cpu(*image)) {
 			IWL_ERROR("init uCode DATA section is invalid at "
 				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
 				  priv->ucode_init_data.len - len, val,
-				  *image);
+				  le32_to_cpu(*image));
 			rc2 = -EIO;
 			errcnt++;
 			if (errcnt >= 20)
@@ -3098,10 +3098,11 @@ static int iwl4965_verify_initcode(struct iwl_priv *priv)
 		/* NOTE: Use the debugless read so we don't flood kernel log
 		 * if IWL_DL_IO is set */
 		val = _iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
-		if (val != *image) {
+		if (val != le32_to_cpu(*image)) {
 			IWL_ERROR("init uCode INST section is invalid at "
 				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
-				  priv->ucode_init.len - len, val, *image);
+				  priv->ucode_init.len - len, val,
+				  le32_to_cpu(*image));
 			rc2 = -EIO;
 			errcnt++;
 			if (errcnt >= 20)
@@ -3546,6 +3547,7 @@ void iwl_hw_rx_reply_alive(struct iwl_priv *priv,
 	struct delayed_work *pwork;
 
 	palive = &pkt->u.alive_frame;
+	palive->is_valid = le32_to_cpu(palive->is_valid);
 
 	IWL_DEBUG_INFO("Alive ucode status 0x%08X revision "
 		       "0x%01X 0x%01X\n",

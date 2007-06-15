@@ -1628,7 +1628,7 @@ int iwl_eeprom_init(struct iwl_priv *priv)
 			return -ETIMEDOUT;
 		}
 
-		e[addr / 2] = r >> 16;
+		e[addr / 2] = le16_to_cpu(r >> 16);
 	}
 
 	return 0;
@@ -5638,10 +5638,11 @@ int iwl_verify_ucode(struct iwl_priv *priv)
 		/* NOTE: Use the debugless read so we don't flood kernel log
 		 * if IWL_DL_IO is set */
 		val = _iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
-		if (val != *image) {
+		if (val != le32_to_cpu(*image)) {
 			IWL_ERROR("uCode INST section is invalid at "
 				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
-				  priv->ucode_code.len - len, val, *image);
+				  priv->ucode_code.len - len, val,
+				  le32_to_cpu(*image));
 			rc = -EIO;
 			errcnt++;
 			if (errcnt >= 20)
