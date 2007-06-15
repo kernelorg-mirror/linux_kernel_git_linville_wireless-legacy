@@ -3709,7 +3709,8 @@ void iwl_hw_rx_statistics(struct iwl_priv *priv, struct iwl_rx_mem_buffer *rxb)
 		  msecs_to_jiffies(REG_RECALIB_PERIOD * 1000));
 
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-	if (unlikely(!(priv->status & STATUS_SCANNING)))
+	if (unlikely(!(priv->status & STATUS_SCANNING)) &&
+	    (pkt->hdr.cmd == STATISTICS_NOTIFICATION))
 		queue_work(priv->workqueue, &priv->sensitivity_work);
 #endif
 	/* If the hardware hasn't reported a change in
