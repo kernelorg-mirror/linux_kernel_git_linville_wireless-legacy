@@ -1135,11 +1135,24 @@ static int iwl4965_sens_auto_corr_ofdm(struct iwl_priv *priv,
 	return 0;
 }
 
-static int iwl4965_sensitivity_write(struct iwl_priv *priv)
+static int iwl_sensitivity_callback(struct iwl_priv *priv,
+				    struct iwl_cmd *cmd, struct sk_buff *skb)
+{
+	/* We didn't cache the SKB; let the caller free it */
+	return 1;
+}
+
+static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 {
 	int rc = 0;
 	struct iwl_sensitivity_cmd cmd ;
 	struct iwl_sensitivity_data *data = NULL;
+	struct iwl_host_cmd cmd_out = {
+		.id = SENSITIVITY_CMD,
+		.len = sizeof(struct iwl_sensitivity_cmd),
+		.meta.flags = flags,
+		.data = &cmd,
+	};
 
 	IWL_DEBUG_CALIB(">> \n");
 
@@ -1170,7 +1183,10 @@ static int iwl4965_sensitivity_write(struct iwl_priv *priv)
 
 	cmd.control = SENSITIVITY_CMD_CONTROL_WORK_TABLE;
 
-	rc = iwl_send_cmd_pdu(priv, SENSITIVITY_CMD, sizeof(cmd), &cmd);
+	if (flags & CMD_ASYNC)
+		cmd_out.meta.u.callback = iwl_sensitivity_callback;
+
+	rc = iwl_send_cmd(priv, &cmd_out);
 	if (!rc) {
 		IWL_DEBUG_CALIB("<< SENSITIVITY_CMD succeeded\n");
 		return rc;
@@ -1261,7 +1277,7 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv)
 	data->last_bad_plcp_cnt_cck = 0;
 	data->last_fa_cnt_cck = 0;
 
-	rc |= iwl4965_sensitivity_write(priv);
+	rc |= iwl4965_sensitivity_write(priv, CMD_ASYNC);
 	data->state = 0;
 	IWL_DEBUG_CALIB("<<return 0x%X\n", rc);
 
@@ -1629,7 +1645,7 @@ static void iwl4965_sensitivity_calibration(struct iwl_priv *priv,
 	}
 
 
-	rc |= iwl4965_sensitivity_write(priv);
+	rc |= iwl4965_sensitivity_write(priv, CMD_ASYNC);
 	return;
 }
 
@@ -4348,8 +4364,6 @@ void iwl4965_set_rxon_ht(struct iwl_priv *priv,
 
 	rxon->flags |= val << RXON_FLG_HT_OPERATING_MODE_POS;
 
-	priv->operation_mode = ht_info->operating_mode;
-
 	priv->active_rate_ht[0] = ht_info->supp_rates[0];
 	priv->active_rate_ht[1] = ht_info->supp_rates[1];
 	iwl4965_set_rxon_chain(priv);
@@ -4357,7 +4371,7 @@ void iwl4965_set_rxon_ht(struct iwl_priv *priv,
 	IWL_DEBUG_ASSOC("supported HT rate 0x%X %X "
 			"falgs 0x%X operation 0x%X\n",
 			priv->active_rate_ht[0], priv->active_rate_ht[1],
-			rxon->flags, priv->operation_mode);
+			rxon->flags, ht_info->operating_mode);
 	return;
 }
 void iwl4965_set_ht_add_station(struct iwl_priv *priv,

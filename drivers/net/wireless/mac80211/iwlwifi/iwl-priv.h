@@ -145,9 +145,6 @@ struct iwl_priv {
 	u8 is_dup;
 	u8 is_ht_enabled;
 	u8 channel_width;	/* 0=20MHZ, 1=40MHZ */
-	u8 operation_mode;
-	u8 mimo_ps_mode;
-	u8 ext_channel_offset;
 	u8 current_channel_width;
 	u8 valid_antenna;
 #ifdef CONFIG_IWLWIFI_SENSITIVITY

@@ -623,11 +623,15 @@ static void rs_tx_status(void *priv_rate,
 
 	rs_get_tbl_info_from_mcs(&tx_mcs, priv->phymode,
 				  &tbl_type, &scale_rate_index);
-	if ((scale_rate_index < 0) || (scale_rate_index >= IWL_RATE_COUNT))
+	if ((scale_rate_index < 0) || (scale_rate_index >= IWL_RATE_COUNT)) {
+		IWL_DEBUG_RATE("bad rate index at: %d\n", scale_rate_index);
 		return;
+	}
 
 	if (tx_mcs.rate_n_flags != table->rate_scale_table[0].rate_n_flags) {
-		IWL_DEBUG_RATE("initial rate does not match\n");
+		IWL_DEBUG_RATE("initial rate does not match 0x%x 0x%x\n",
+				tx_mcs.rate_n_flags,
+				table->rate_scale_table[0].rate_n_flags);
 		sta_info_put(sta);
 		return;
 	}
@@ -942,11 +946,15 @@ static int rs_switch_to_siso(struct iwl_priv *priv,
 	if ((rate == IWL_RATE_INVALID) || (rate == 1))
 		rate = 4;
 	IWL_DEBUG_HT("LQ: get best rate %d mask %X\n", rate, rate_mask);
-	if ((rate == IWL_RATE_INVALID) || !((1 << rate) & rate_mask))
+	if ((rate == IWL_RATE_INVALID) || !((1 << rate) & rate_mask)) {
+		IWL_DEBUG_HT("can not switch with index %d rate mask %x\n",
+			     rate, rate_mask);
 		return -1;
+	}
 	rs_mcs_from_tbl(&tbl->current_rate, tbl, rate, is_green);
 	IWL_DEBUG_HT("LQ: Switch to new mcs %X index is green %X\n",
 		     tbl->current_rate.rate_n_flags, is_green);
+
 #endif				/*CONFIG_IWLWIFI_HT */
 	return rc;
 }
@@ -1286,8 +1294,10 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 		return;
 
 	lq_data = (struct iwl_rate_scale_priv *)sta->rate_ctrl_priv;
-	if (!lq_data->ready)
+	if (!lq_data->ready) {
+		IWL_DEBUG_RATE("still rate scaling not ready\n");
 		return;
+	}
 
 	if (!lq_data->search_better_tbl)
 		active_tbl = lq_data->active_tbl;
@@ -1343,7 +1353,6 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 	if (((fail_count <= IWL_RATE_MIN_FAILURE_TH) &&
 	     (window->success_counter < IWL_RATE_MIN_SUCCESS_TH))
 	    || (tbl->expected_tpt == NULL)) {
-
 		IWL_DEBUG_RATE("LQ: still below TH succ %d total %d\n",
 			       window->success_counter, window->counter);
 		window->average_tpt = IWL_INVALID_VALUE;
@@ -1699,10 +1708,10 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 	struct iwl_rate_scale_priv *crl = priv_sta;
 
 	memset(crl, 0, sizeof(struct iwl_rate_scale_priv));
+
 	crl->lq.sta_id = 0xff;
 	crl->flush_timer = 0;
 	sta->txrate = 3;
-	crl->ready = 1;
 	for (j = 0; j < LQ_SIZE; j++)
 		for (i = 0; i < IWL_RATE_COUNT; i++)
 			rs_rate_scale_clear_window(&(crl->lq_info[j].win[i]));
@@ -1730,9 +1739,13 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 			crl->lq.sta_id = sta_id;
 			crl->lq.rate_scale_table[0].rate_n_flags = 0;
 		}
-	} else
-		crl->ready = 0;
-
+		crl->ready = 1;
+	} else {
+#ifdef CONFIG_IWLWIFI_HT
+		if (priv->is_ht_enabled && priv->current_assoc_ht.is_ht)
+			crl->ready = 1;
+#endif
+	}
 
 	for (i = 0; i < mode->num_rates; i++) {
 		if ((sta->supp_rates & BIT(i)) &&

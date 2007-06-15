@@ -6393,6 +6393,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 	else {
 		priv->active_rate_ht[0] = 0;
 		priv->active_rate_ht[1] = 0;
+		priv->current_channel_width = IWL_CHANNEL_WIDTH_20MHZ;
 	}
 #endif /* CONFIG_IWLWIFI_HT*/
 	iwl4965_set_rxon_chain(priv);
@@ -6422,7 +6423,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 		iwl_sync_station(priv, IWL_AP_ID,
 				 (priv->phymode == MODE_IEEE80211A) ?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
-				 CMD_ASYNC | CMD_NO_LOCK);
+				 CMD_ASYNC);
 		iwl_rate_scale_init(priv->hw, IWL_AP_ID);
 
 		break;
@@ -6438,7 +6439,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 		iwl_sync_station(priv, IWL_STA_ID,
 				 (priv->phymode == MODE_IEEE80211A) ?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
-				 CMD_ASYNC | CMD_NO_LOCK);
+				 CMD_ASYNC);
 		iwl_rate_scale_init(priv->hw, IWL_STA_ID);
 		iwl_send_beacon_cmd(priv);
 
@@ -6709,11 +6710,6 @@ static int d_config_interface(struct ieee80211_hw *hw,
 		mutex_unlock(&priv->mutex);
 		return 0;
 	}
-#if IWL == 4965
-#ifdef CONFIG_IWLWIFI_HT
-	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
-#endif
-#endif
 	if (priv->iw_mode == IEEE80211_IF_TYPE_AP) {
 		if (!conf->bssid) {
 			conf->bssid = priv->mac_addr;
@@ -7145,10 +7141,14 @@ static int d_conf_ht(struct ieee80211_hw *hw,
 
 	memcpy(ht_info->supp_rates, ht_cap_param->supported_mcs_set, 16);
 
+	priv->active_rate_ht[0] = ht_info->supp_rates[0];
+	priv->active_rate_ht[1] = ht_info->supp_rates[1];
+
 	iwl4965_set_rxon_chain(priv);
 
 	if (priv && (priv->iw_mode == IEEE80211_IF_TYPE_STA))
 		iwl_bg_post_associate(&priv->post_associate);
+
 	IWL_DEBUG_MAC80211("leave: control channel %d\n",
 			    ht_extra_param->control_chan);
 	return 0;
