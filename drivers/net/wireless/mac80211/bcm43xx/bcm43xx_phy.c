@@ -1934,19 +1934,21 @@ static s8 bcm43xx_phy_estimate_power_out(struct bcm43xx_wldev *dev, s8 tssi)
 	return dbm;
 }
 
-void bcm43xx_put_attenuation_into_ranges(int *_bbatt, int *_rfatt)
+void bcm43xx_put_attenuation_into_ranges(struct bcm43xx_wldev *dev,
+					 int *_bbatt, int *_rfatt)
 {
 	int rfatt = *_rfatt;
 	int bbatt = *_bbatt;
+	struct bcm43xx_txpower_lo_control *lo = dev->phy.lo_control;
 
 	/* Get baseband and radio attenuation values into their permitted ranges.
 	 * Radio attenuation affects power level 4 times as much as baseband. */
 
 	/* Range constants */
-	const int rf_min = 0;
-	const int rf_max = 9;
-	const int bb_min = 0;
-	const int bb_max = 11;
+	const int rf_min = lo->rfatt_list.min_val;
+	const int rf_max = lo->rfatt_list.max_val;
+	const int bb_min = lo->bbatt_list.min_val;
+	const int bb_max = lo->bbatt_list.max_val;
 
 	while (1) {
 		if (rfatt > rf_max &&
@@ -2094,8 +2096,8 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 		bbatt += bbatt_delta;
 		rfatt = phy->rfatt.att;
 		rfatt += rfatt_delta;
-		bcm43xx_put_attenuation_into_ranges(&bbatt, &rfatt);
 
+		bcm43xx_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
 		tx_control = phy->tx_control;
 		if ((phy->radio_ver == 0x2050) && (phy->radio_rev == 2)) {
 			if (rfatt <= 1) {
@@ -2119,8 +2121,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 			}
 		}
 		phy->tx_control = tx_control;
-		phy->rfatt.att = limit_value(rfatt, 0, 9);
-		phy->bbatt.att = limit_value(bbatt, 0, 11);
+		bcm43xx_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
 
 		bcm43xx_phy_lock(dev, phylock_flags);
 		bcm43xx_radio_lock(dev);

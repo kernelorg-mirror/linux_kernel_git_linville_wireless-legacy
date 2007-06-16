@@ -346,7 +346,7 @@ static ssize_t txpower_g_write_file(struct file *file, const char __user *user_b
 			res = -EINVAL;
 			goto out_unlock;
 		}
-		bcm43xx_put_attenuation_into_ranges(&bbatt, &rfatt);
+		bcm43xx_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
 		dev->phy.manual_txpower_control = 1;
 		dev->phy.bbatt.att = bbatt;
 		dev->phy.rfatt.att = rfatt;
