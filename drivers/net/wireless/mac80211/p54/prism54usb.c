@@ -23,7 +23,6 @@
 
 #include "prism54.h"
 #include "prism54usb.h"
-#include "prism54magic.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_DESCRIPTION("Prism54 USB wireless driver");
@@ -745,63 +744,16 @@ static int p54u_upload_firmware_net2280(struct ieee80211_hw *dev)
 	return err;
 }
 
-static int p54u_open_3887(struct ieee80211_hw *dev)
+static int p54u_open(struct ieee80211_hw *dev)
 {
 	struct p54u_priv *priv = dev->priv;
-	struct p54_control_hdr *startup_packet;
 	int err;
-
-	startup_packet = kmalloc(sizeof(p54u_3887_magic_packet), GFP_KERNEL);
-	if (!startup_packet) {
-		printk(KERN_ERR "%s: cannot alloc startup packet\n",
-		       wiphy_name(dev->wiphy));
-		return -ENOMEM;
-	}
 
 	err = p54u_init_urbs(dev);
 	if (err) {
-		kfree(startup_packet);
 		return err;
 	}
 
-	memcpy(startup_packet, p54u_3887_magic_packet,
-	       sizeof(p54u_3887_magic_packet));
-	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
-
-	p54u_tx_3887(dev, startup_packet, sizeof(p54u_3887_magic_packet), 1);
-	priv->common.open = p54u_init_urbs;
-
-	return 0;
-}
-
-static int p54u_open_net2280(struct ieee80211_hw *dev)
-{
-	struct p54u_priv *priv = dev->priv;
-	struct p54_control_hdr *startup_packet;
-	int err;
-
-	startup_packet = kmalloc(sizeof(p54u_net2280_magic_packet) +
-				 priv->common.tx_hdr_len, GFP_KERNEL);
-	if (!startup_packet) {
-		printk(KERN_ERR "%s: cannot alloc startup packet\n",
-		       wiphy_name(dev->wiphy));
-		return -ENOMEM;
-	}
-
-	err = p54u_init_urbs(dev);
-	if (err) {
-		kfree(startup_packet);
-		return err;
-	}
-
-	startup_packet = (void *)startup_packet + priv->common.tx_hdr_len;
-
-	memcpy(startup_packet, p54u_net2280_magic_packet,
-	       sizeof(p54u_net2280_magic_packet));
-	startup_packet->req_id = cpu_to_le32(priv->common.rx_start);
-
-	p54u_tx_net2280(dev, startup_packet,
-			sizeof(p54u_net2280_magic_packet), 1);
 	priv->common.open = p54u_init_urbs;
 
 	return 0;
@@ -857,14 +809,14 @@ static int __devinit p54u_probe(struct usb_interface *intf,
 			recognized_pipes++;
 		}
 	}
+	priv->common.open = p54u_open;
+
 	if (recognized_pipes < P54U_PIPE_NUMBER) {
 		priv->hw_type = P54U_3887;
-		priv->common.open = p54u_open_3887;
 		priv->common.tx = p54u_tx_3887;
 	} else {
 		dev->extra_tx_headroom += sizeof(struct net2280_tx_hdr);
 		priv->common.tx_hdr_len = sizeof(struct net2280_tx_hdr);
-		priv->common.open = p54u_open_net2280;
 		priv->common.tx = p54u_tx_net2280;
 	}
 	priv->common.stop = p54u_stop;

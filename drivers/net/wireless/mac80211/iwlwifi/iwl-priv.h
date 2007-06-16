@@ -52,7 +52,8 @@ struct iwl_priv {
 	u8 phymode;
 	int alloc_rxb_skb;
 
-	rx_handler rx_handlers[REPLY_MAX];
+	void (*rx_handlers[REPLY_MAX])(struct iwl_priv * priv,
+				       struct iwl_rx_mem_buffer * rxb);
 
 	const struct ieee80211_hw_mode *modes;
 
@@ -72,7 +73,7 @@ struct iwl_priv {
 	const struct iwl_clip_group clip_groups[5];
 
 	/* thermal calibration */
-	s32 temperature;
+	s32 temperature;	/* degrees Kelvin */
 	s32 last_temperature;
 
 	/* Scan related variables */
@@ -100,7 +101,8 @@ struct iwl_priv {
 
 	/* uCode images, save to reload in case of failure */
 	struct fw_image_desc ucode_code;	/* runtime inst */
-	struct fw_image_desc ucode_data;	/* runtime data */
+	struct fw_image_desc ucode_data;	/* runtime data original */
+	struct fw_image_desc ucode_data_backup;	/* runtime data save/restore */
 #if IWL == 4965
 	struct fw_image_desc ucode_init;	/* initialization inst */
 	struct fw_image_desc ucode_init_data;	/* initialization data */
@@ -124,7 +126,7 @@ struct iwl_priv {
 
 #if IWL == 4965
 	/* 1st responses from initialize and runtime uCode images */
-	struct iwl_init_alive_resp card_alive_init;	/* includes calib info */
+	struct iwl_init_alive_resp card_alive_init; /* includes calib info */
 #endif
 	struct iwl_alive_resp card_alive;
 
@@ -148,6 +150,9 @@ struct iwl_priv {
 	u8 ext_channel_offset;
 	u8 current_channel_width;
 	u8 valid_antenna;
+	struct iwl_sensitivity_data sensitivity_data;
+	struct iwl_chain_noise_data chain_noise_data;
+
 #ifdef CONFIG_IWLWIFI_HT
 	struct sta_ht_info current_assoc_ht;
 #endif
@@ -242,16 +247,13 @@ struct iwl_priv {
 	struct workqueue_struct *workqueue;
 
 	struct work_struct up;
-	struct work_struct down;
 	struct work_struct restart;
 	struct work_struct calibrated_work;
 	struct work_struct scan_completed;
 	struct work_struct rx_replenish;
 	struct work_struct rf_kill;
 	struct work_struct abort_scan;
-	struct work_struct link_up;
 	struct work_struct update_link_led;
-	struct work_struct link_down;
 	struct work_struct auth_work;
 	struct work_struct post_associate;
 	struct work_struct report_work;
@@ -285,6 +287,7 @@ struct iwl_priv {
 
 #if IWL == 4965
 	struct work_struct txpower_work;
+	struct work_struct sensitivity_work;
 	struct work_struct statistics_work;
 	struct delayed_work init_alive_start;
 

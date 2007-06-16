@@ -285,10 +285,10 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
 	/* setup card */
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 0);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, 0);
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 0);
 
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 4);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, (4 << 8));
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 1);
 	rtl818x_iowrite8(priv, &priv->map->GP_ENABLE, 0);
 
@@ -313,11 +313,11 @@ static int rtl8187_init_hw(struct ieee80211_hw *dev)
 	rtl818x_iowrite16(priv, &priv->map->BRSR, 0x01F3);
 
 	/* host_usb_init */
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 0);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, 0);
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 0);
 	reg = rtl818x_ioread8(priv, (u8 *)0xFE53);
 	rtl818x_iowrite8(priv, (u8 *)0xFE53, reg | (1 << 7));
-	rtl818x_iowrite8(priv, (u8 *)0xFF85, 4);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, (4 << 8));
 	rtl818x_iowrite8(priv, &priv->map->GPIO, 0x20);
 	rtl818x_iowrite8(priv, &priv->map->GP_ENABLE, 0);
 	rtl818x_iowrite16(priv, &priv->map->RFPinsOutput, 0x80);
@@ -485,25 +485,16 @@ static int rtl8187_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 
 	rtl818x_iowrite8(priv, &priv->map->SIFS, 0x22);
 
-	if (conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME)
+	if (conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME) {
 		rtl818x_iowrite8(priv, &priv->map->SLOT, 0x9);
-	else
-		rtl818x_iowrite8(priv, &priv->map->SLOT, 0x14);
-
-	switch (conf->phymode) {
-	case MODE_IEEE80211B:
-		rtl818x_iowrite8(priv, &priv->map->DIFS, 0x24);
-		rtl818x_iowrite8(priv, &priv->map->EIFS, 91 - 0x24);
-		rtl818x_iowrite8(priv, &priv->map->CW_VAL, 0xa5);
-		break;
-	case MODE_IEEE80211G:
 		rtl818x_iowrite8(priv, &priv->map->DIFS, 0x14);
 		rtl818x_iowrite8(priv, &priv->map->EIFS, 91 - 0x14);
 		rtl818x_iowrite8(priv, &priv->map->CW_VAL, 0x73);
-		break;
-	default:
-		BUG();
-		break;
+	} else {
+		rtl818x_iowrite8(priv, &priv->map->SLOT, 0x14);
+		rtl818x_iowrite8(priv, &priv->map->DIFS, 0x24);
+		rtl818x_iowrite8(priv, &priv->map->EIFS, 91 - 0x24);
+		rtl818x_iowrite8(priv, &priv->map->CW_VAL, 0xa5);
 	}
 
 	rtl818x_iowrite16(priv, &priv->map->ATIM_WND, 2);
@@ -540,7 +531,7 @@ static const struct ieee80211_ops rtl8187_ops = {
 	.config_interface	= rtl8187_config_interface,
 };
 
-static void rtl8187_register_read(struct eeprom_93cx6 *eeprom)
+static void rtl8187_eeprom_register_read(struct eeprom_93cx6 *eeprom)
 {
 	struct ieee80211_hw *dev = eeprom->data;
 	struct rtl8187_priv *priv = dev->priv;
@@ -552,7 +543,7 @@ static void rtl8187_register_read(struct eeprom_93cx6 *eeprom)
 	eeprom->reg_chip_select = reg & RTL818X_EEPROM_CMD_CS;
 }
 
-static void rtl8187_register_write(struct eeprom_93cx6 *eeprom)
+static void rtl8187_eeprom_register_write(struct eeprom_93cx6 *eeprom)
 {
 	struct ieee80211_hw *dev = eeprom->data;
 	struct rtl8187_priv *priv = dev->priv;
@@ -625,8 +616,8 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 			goto err_free_dev;
 
 	eeprom.data = dev;
-	eeprom.register_read = rtl8187_register_read;
-	eeprom.register_write = rtl8187_register_write;
+	eeprom.register_read = rtl8187_eeprom_register_read;
+	eeprom.register_write = rtl8187_eeprom_register_write;
 	if (rtl818x_ioread32(priv, &priv->map->RX_CONF) & (1 << 6))
 		eeprom.width = PCI_EEPROM_WIDTH_93C66;
 	else
@@ -635,31 +626,36 @@ static int __devinit rtl8187_probe(struct usb_interface *intf,
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	udelay(10);
 
-	eeprom_93cx6_multiread(&eeprom, 0x7,
+	eeprom_93cx6_multiread(&eeprom, RTL8187_EEPROM_MAC_ADDR,
 			       (__le16 __force *)dev->wiphy->perm_addr, 3);
 	if (!is_valid_ether_addr(dev->wiphy->perm_addr)) {
-		printk(KERN_WARNING "rtl8187: Invalid hwaddr! Using randomly generated MAC address\n");
+		printk(KERN_WARNING "rtl8187: Invalid hwaddr! Using randomly "
+		       "generated MAC address\n");
 		random_ether_addr(dev->wiphy->perm_addr);
 	}
 
 	channel = priv->channels;
 	for (i = 0; i < 3; i++) {
-		eeprom_93cx6_read(&eeprom, 0x16 + i, &txpwr);
+		eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_CHAN_1 + i,
+				  &txpwr);
 		(*channel++).val = txpwr & 0xFF;
 		(*channel++).val = txpwr >> 8;
 	}
 	for (i = 0; i < 2; i++) {
-		eeprom_93cx6_read(&eeprom, 0x3D + i, &txpwr);
+		eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_CHAN_4 + i,
+				  &txpwr);
 		(*channel++).val = txpwr & 0xFF;
 		(*channel++).val = txpwr >> 8;
 	}
 	for (i = 0; i < 2; i++) {
-		eeprom_93cx6_read(&eeprom, 0x1B + i, &txpwr);
+		eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_CHAN_6 + i,
+				  &txpwr);
 		(*channel++).val = txpwr & 0xFF;
 		(*channel++).val = txpwr >> 8;
 	}
 
-	eeprom_93cx6_read(&eeprom, 0x05, &priv->txpwr_base);
+	eeprom_93cx6_read(&eeprom, RTL8187_EEPROM_TXPWR_BASE,
+			  &priv->txpwr_base);
 
 	reg = rtl818x_ioread16(priv, &priv->map->PGSELECT) & ~1;
 	rtl818x_iowrite16(priv, &priv->map->PGSELECT, reg | 1);

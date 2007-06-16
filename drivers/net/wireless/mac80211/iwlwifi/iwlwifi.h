@@ -30,6 +30,7 @@
 #ifndef __iwlwifi_h__
 #define __iwlwifi_h__
 
+#include <linux/pci.h> /* for struct pci_device_id */
 #include <net/ieee80211_radiotap.h>
 
 struct iwl_priv;
@@ -96,9 +97,6 @@ struct iwl_rx_mem_buffer {
 	struct sk_buff *skb;
 	struct list_head list;
 };
-
-typedef void (*rx_handler) (struct iwl_priv * priv,
-			    struct iwl_rx_mem_buffer * rxb);
 
 struct iwl_rt_rx_hdr {
 	struct ieee80211_radiotap_header rt_hdr;
@@ -169,8 +167,11 @@ struct iwl_tx_queue {
 
 #include "iwl-channel.h"
 
-/* NOTE:  Both built drivers use the same rate definitions for now */
+#if IWL == 3945
 #include "iwl-3945-rs.h"
+#else
+#include "iwl-4965-rs.h"
+#endif
 
 #define IWL_TX_QUEUE_AC0	0
 #define IWL_TX_QUEUE_AC1	1
@@ -246,16 +247,14 @@ enum {
 struct iwl_cmd;
 struct iwl_priv;
 
-typedef int (*IWL_CALLBACK_FUNC) (struct iwl_priv * priv,
-				  struct iwl_cmd * cmd, struct sk_buff * skb);
-
 #define CMD_VAR_MAGIC 0xA987
 
 struct iwl_cmd_meta {
 	struct iwl_cmd_meta *source;
 	union {
 		struct sk_buff *skb;
-		IWL_CALLBACK_FUNC callback;
+		int (*callback)(struct iwl_priv * priv,
+				struct iwl_cmd * cmd, struct sk_buff * skb);
 	} __attribute__ ((packed)) u;
 
 	u16 len;
@@ -300,7 +299,7 @@ struct iwl_host_cmd {
 };
 
 #define TFD_MAX_PAYLOAD_SIZE (sizeof(struct iwl_cmd) - \
-                              sizeof(struct iwl_cmd_meta))
+			      sizeof(struct iwl_cmd_meta))
 
 /*
  * RX related structures and functions
@@ -481,13 +480,6 @@ struct iwl_driver_hw_info {
 	dma_addr_t shared_phys;
 };
 
-#define IWL_CHANNEL_WIDTH_20MHZ   0
-#define IWL_CHANNEL_WIDTH_40MHZ   1
-
-#define IWL_MIMO_PS_STATIC        0
-#define IWL_MIMO_PS_NONE          3
-#define IWL_MIMO_PS_DYNAMIC       1
-#define IWL_MIMO_PS_INVALID       2
 
 #define STA_FLG_RTS_MIMO_PROT_POS	(17)
 #define STA_FLG_RTS_MIMO_PROT_MSK	(1 << STA_FLG_RTS_MIMO_PROT_POS)
@@ -513,11 +505,11 @@ struct iwl_driver_hw_info {
 #include "iwl-io.h"
 
 #define IWL_RX_HDR(x) ((struct iwl_rx_frame_hdr *)(\
-                       x->u.rx_frame.stats.payload + \
-                       x->u.rx_frame.stats.mib_count))
+		       x->u.rx_frame.stats.payload + \
+		       x->u.rx_frame.stats.mib_count))
 #define IWL_RX_END(x) ((struct iwl_rx_frame_end *)(\
-                       IWL_RX_HDR(x)->payload + \
-                       le16_to_cpu(IWL_RX_HDR(x)->len)))
+		       IWL_RX_HDR(x)->payload + \
+		       le16_to_cpu(IWL_RX_HDR(x)->len)))
 #define IWL_RX_STATS(x) (&x->u.rx_frame.stats)
 #define IWL_RX_DATA(x) (IWL_RX_HDR(x)->payload)
 
@@ -567,9 +559,8 @@ extern void iwl_rx_replenish(void *data);
 extern void iwl_tx_queue_free(struct iwl_priv *priv, struct iwl_tx_queue *txq);
 extern int iwl_send_cmd_pdu(struct iwl_priv *priv, u8 id, u16 len,
 			    const void *data);
-extern int iwl_send_cmd(struct iwl_priv *priv, struct iwl_host_cmd *cmd)
-    __attribute__ ((warn_unused_result));
-
+extern int __must_check iwl_send_cmd(struct iwl_priv *priv,
+				     struct iwl_host_cmd *cmd);
 extern int iwl_fill_beacon_frame(struct iwl_priv *priv,
 				 struct ieee80211_hdr *hdr, const u8 * dest,
 				 int left);

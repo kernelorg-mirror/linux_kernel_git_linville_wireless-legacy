@@ -147,6 +147,7 @@ enum {
 
 #if IWL == 4965
 	SENSITIVITY_CMD = 0xa8,
+	REPLY_PHY_CALIBRATION_CMD = 0xb0,
 	REPLY_4965_RX = 0xc3,
 	REPLY_RX_PHY_CMD = 0xc0,
 	REPLY_RX_MPDU_CMD = 0xc1,
@@ -203,8 +204,6 @@ enum {
 /*
  * TX command Frame life time
  */
-
-#define MAX_REAL_TX_QUEUE_NUM 5
 
 #if IWL == 3945
 struct iwl_rate {
@@ -383,7 +382,7 @@ struct iwl_tx_resp {
 	__le32 pa_power1;
 	__le32 pa_power2;
 #endif
-	__le32 status;		/* TX status (for aggregation status of 1st frame) */
+	__le32 status;	/* TX status (for aggregation status of 1st frame) */
 } __attribute__ ((packed));
 
 /* TX command response is sent after *all* transmission attempts.
@@ -406,12 +405,12 @@ struct iwl_tx_resp {
  * This status is only possible if the ABORT ON MGMT RX parameter was
  * set to true with the TX command.
  *
- * If the MSB of the status parameter is set then an abort sequence is required.
- * This sequence consists of the host activating the TX Abort control line, and then
- * waiting for the TX Abort command response.  This indicates that a the device
- * is no longer in a transmit state, and that the command FIFO has been cleared.
- * The host must then deactivate the TX Abort control line.  Receiving is still
- * allowed in this case.
+ * If the MSB of the status parameter is set then an abort sequence is
+ * required.  This sequence consists of the host activating the TX Abort
+ * control line, and then waiting for the TX Abort command response.  This
+ * indicates that a the device is no longer in a transmit state, and that the
+ * command FIFO has been cleared.  The host must then deactivate the TX Abort
+ * control line.  Receiving is still allowed in this case.
  */
 
 struct iwl_tx_power {
@@ -450,16 +449,19 @@ struct iwl_scan_cmd {
 	__le16 len;
 	u8 reserved0;
 	u8 channel_count;
-	__le16 quiet_time;	/* dwell only this long on quiet chnl (active scan) */
-	__le16 quiet_plcp_th;	/* quiet chnl is < this # pkts (typ. 1) */
-	__le16 good_CRC_th;	/* passive -> active promotion threshold */
+	__le16 quiet_time;     /* dwell only this long on quiet chnl
+				* (active scan) */
+	__le16 quiet_plcp_th;  /* quiet chnl is < this # pkts (typ. 1) */
+	__le16 good_CRC_th;    /* passive -> active promotion threshold */
 #if IWL == 3945
 	__le16 reserved1;
 #elif IWL == 4965
 	__le16 rx_chain;
 #endif
-	__le32 max_out_time;	/* max msec to be out of associated (service) chnl */
-	__le32 suspend_time;	/* pause scan this long when returning to svc chnl */
+	__le32 max_out_time;   /* max msec to be out of associated (service)
+				* chnl */
+	__le32 suspend_time;   /* pause scan this long when returning to svc
+				* chnl */
 
 	__le32 flags;
 	__le32 filter_flags;
@@ -538,6 +540,31 @@ struct iwl_compressed_ba_resp {
 	__le32 ba_bitmap1;
 	__le16 scd_flow;
 	__le16 scd_ssn;
+} __attribute__ ((packed));
+
+#define PHY_CALIBRATE_DIFF_GAIN_CMD (7)
+#define HD_TABLE_SIZE  (11)
+
+struct iwl_sensitivity_cmd {
+	__le16 control;
+	__le16 table[HD_TABLE_SIZE];
+} __attribute__ ((packed));
+
+struct iwl_calibration_cmd {
+	u8 opCode;
+	u8 flags;
+	__le16 reserved;
+	s8 diff_gain_a;
+	s8 diff_gain_b;
+	s8 diff_gain_c;
+	u8 reserved1;
+} __attribute__ ((packed));
+
+struct iwl_missed_beacon_notif {
+	__le32 consequtive_missed_beacons;
+	__le32 total_missed_becons;
+	__le32 num_expected_beacons;
+	__le32 num_recvd_beacons;
 } __attribute__ ((packed));
 
 /*
