@@ -136,13 +136,15 @@ static inline int is_channel_radar(const struct iwl_channel_info *ch_info)
 
 static inline u8 is_channel_a_band(const struct iwl_channel_info *ch_info)
 {
-	return (ch_info->phymode == MODE_IEEE80211A) ? 1 : 0;
+	return ((ch_info->phymode == MODE_IEEE80211A) ||
+		(ch_info->phymode == MODE_ATHEROS_TURBO)) ? 1 : 0;
 }
 
 static inline u8 is_channel_bg_band(const struct iwl_channel_info *ch_info)
 {
-	return (ch_info->phymode == MODE_IEEE80211B ||
-		ch_info->phymode == MODE_IEEE80211G) ? 1 : 0;
+	return ((ch_info->phymode == MODE_IEEE80211B) ||
+		(ch_info->phymode == MODE_IEEE80211G) ||
+		(ch_info->phymode == MODE_ATHEROS_TURBOG)) ? 1 : 0;
 }
 
 static inline int is_channel_passive(const struct iwl_channel_info *ch)

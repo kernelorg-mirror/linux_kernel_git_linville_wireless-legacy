@@ -2043,7 +2043,8 @@ static const struct iwl_channel_info *iwl4965_get_current_txpower_info(
 	*ctrl_chan_high = 0;
 	*channel = priv->active_rxon.channel;
 	*band = ((priv->phymode == MODE_IEEE80211B) ||
-		 (priv->phymode == MODE_IEEE80211G)) ? 1 : 0;
+		 (priv->phymode == MODE_IEEE80211G) ||
+		 (priv->phymode == MODE_ATHEROS_TURBOG)) ? 1 : 0;
 
 	ch_info = iwl_get_channel_info(priv, priv->phymode,
 				       priv->active_rxon.channel);
@@ -4316,7 +4317,8 @@ static u8 iwl_is_fat_tx_allowed(struct iwl_priv *priv,
 		return 0;
 
 	/* no fat tx allowed on 2.4GHZ */
-	if (priv->phymode != MODE_IEEE80211A)
+	if ((priv->phymode != MODE_IEEE80211A) &&
+	    (priv->phymode != MODE_ATHEROS_TURBO))
 		return 0;
 	return (iwl_is_channel_extension(priv, priv->phymode,
 					 ht_info->control_chan,

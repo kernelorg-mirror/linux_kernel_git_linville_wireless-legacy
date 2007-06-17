@@ -423,7 +423,8 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	 * all TID's disabled
 	 *  priv->stations[i].sta.tid_disable_tx = 0xffff;
 	 */
-	if (priv->phymode == MODE_IEEE80211A)
+	if ((priv->phymode == MODE_IEEE80211A) ||
+	    (priv->phymode == MODE_ATHEROS_TURBO))
 		station->sta.tx_rate.rate_n_flags = IWL_RATE_6M_PLCP;
 	else
 		station->sta.tx_rate.rate_n_flags = IWL_RATE_1M_PLCP |
@@ -892,7 +893,8 @@ static int iwl_set_rxon_channel(struct iwl_priv *priv, u8 phymode, u8 channel)
 		return 0;
 
 	priv->staging_rxon.channel = channel;
-	if (phymode == MODE_IEEE80211A)
+	if ((phymode == MODE_IEEE80211A) ||
+	    (phymode == MODE_ATHEROS_TURBO))
 		priv->staging_rxon.flags &= ~RXON_FLG_BAND_24G_MSK;
 	else
 		priv->staging_rxon.flags |= RXON_FLG_BAND_24G_MSK;
@@ -2329,7 +2331,8 @@ static int iwl_set_rxon_hwcrypto(struct iwl_priv *priv, int hw_decrypt)
 
 static void iwl_set_flags_for_phymode(struct iwl_priv *priv, u8 phymode)
 {
-	if (phymode == MODE_IEEE80211A) {
+	if ((phymode == MODE_IEEE80211A) ||
+	    (phymode == MODE_ATHEROS_TURBO)) {
 		priv->staging_rxon.flags &=
 		    ~(RXON_FLG_BAND_24G_MSK | RXON_FLG_AUTO_DETECT_MSK
 		      | RXON_FLG_CCK_MSK);
@@ -2855,7 +2858,8 @@ static void iwl_set_rate(struct iwl_priv *priv)
 	priv->active_rate_basic = 0;
 
 	IWL_DEBUG_RATE("Setting rates for 802.11%c\n",
-		       (hw->mode == MODE_IEEE80211A) ?
+		       ((hw->mode == MODE_IEEE80211A) ||
+			(hw->mode == MODE_ATHEROS_TURBO)) ?
 		       'a' : ((hw->mode == MODE_IEEE80211B) ? 'b' : 'g'));
 
 	for (i = 0; i < hw->num_rates; i++) {
@@ -4804,6 +4808,7 @@ const struct iwl_channel_info *iwl_get_channel_info(const struct iwl_priv *priv,
 	int i;
 
 	switch (phymode) {
+	case MODE_ATHEROS_TURBO:
 	case MODE_IEEE80211A:
 		for (i = 14; i < priv->channel_count; i++) {
 			if (priv->channel_info[i].channel == channel)
@@ -4813,6 +4818,7 @@ const struct iwl_channel_info *iwl_get_channel_info(const struct iwl_priv *priv,
 
 	case MODE_IEEE80211B:
 	case MODE_IEEE80211G:
+	case MODE_ATHEROS_TURBOG:
 		if (channel >= 1 && channel <= 14)
 			return &priv->channel_info[channel - 1];
 		break;
@@ -5161,7 +5167,8 @@ static int iwl_up(struct iwl_priv *priv)
 
 static inline u16 iwl_get_active_dwell_time(struct iwl_priv *priv, int phymode)
 {
-	if (phymode == MODE_IEEE80211A)
+	if ((phymode == MODE_IEEE80211A) ||
+	    (phymode == MODE_ATHEROS_TURBO))
 		return IWL_ACTIVE_DWELL_TIME_52;
 	else
 		return IWL_ACTIVE_DWELL_TIME_24;
@@ -5170,7 +5177,8 @@ static inline u16 iwl_get_active_dwell_time(struct iwl_priv *priv, int phymode)
 static u16 iwl_get_passive_dwell_time(struct iwl_priv *priv, int phymode)
 {
 	u16 active = iwl_get_active_dwell_time(priv, phymode);
-	u16 passive = (phymode != MODE_IEEE80211A) ?
+	u16 passive = ((phymode != MODE_IEEE80211A) &&
+		       (phymode != MODE_ATHEROS_TURBO)) ?
 	    IWL_PASSIVE_DWELL_BASE + IWL_PASSIVE_DWELL_TIME_24 :
 	    IWL_PASSIVE_DWELL_BASE + IWL_PASSIVE_DWELL_TIME_52;
 
@@ -5255,7 +5263,8 @@ static int iwl_get_channels_for_scan(struct iwl_priv *priv, int phymode,
 		/* scan_pwr_info->tpc.dsp_atten; */
 
 		/*scan_pwr_info->tpc.tx_gain; */
-		if (phymode == MODE_IEEE80211A) {
+		if ((phymode == MODE_IEEE80211A) ||
+		    (phymode == MODE_ATHEROS_TURBO)) {
 			scan_ch->tpc.tx_gain = ((1 << 5) | (3 << 3)) | 3;
 		} else {
 			scan_ch->tpc.tx_gain = ((1 << 5) | (5 << 3));
@@ -6451,7 +6460,8 @@ static void iwl_bg_post_associate(struct work_struct *data)
 	switch (priv->iw_mode) {
 	case IEEE80211_IF_TYPE_STA:
 		iwl_sync_station(priv, IWL_AP_ID,
-				 (priv->phymode == MODE_IEEE80211A) ?
+				 ((priv->phymode == MODE_IEEE80211A) ||
+				  (priv->phymode == MODE_ATHEROS_TURBO)) ?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
 				 CMD_ASYNC);
 		iwl_rate_scale_init(priv->hw, IWL_AP_ID);
@@ -6467,7 +6477,8 @@ static void iwl_bg_post_associate(struct work_struct *data)
 		iwl_rxon_add_station(priv, priv->bssid, 0);
 
 		iwl_sync_station(priv, IWL_STA_ID,
-				 (priv->phymode == MODE_IEEE80211A) ?
+				 ((priv->phymode == MODE_IEEE80211A) ||
+				  (priv->phymode == MODE_ATHEROS_TURBO)) ?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
 				 CMD_ASYNC);
 		iwl_rate_scale_init(priv->hw, IWL_STA_ID);
