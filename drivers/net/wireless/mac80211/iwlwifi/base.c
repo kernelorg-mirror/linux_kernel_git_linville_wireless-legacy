@@ -7010,6 +7010,14 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 	mutex_lock(&priv->mutex);
 	IWL_DEBUG_MAC80211("enter\n");
 
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	spin_lock_irqsave(&priv->lock, flags);
+	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
+	spin_unlock_irqrestore(&priv->lock, flags);
+#endif
+#endif
+
 	/* Per mac80211.h: This is only used in IBSS mode... */
 	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {
 		IWL_DEBUG_MAC80211("leave - not in IBSS\n");
@@ -7031,11 +7039,6 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 		priv->timestamp1 = 0;
 		priv->timestamp0 = 0;
 	}
-#if IWL == 4965
-#ifdef CONFIG_IWLWIFI_HT
-	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
-#endif
-#endif
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	if (!iwl_is_ready_rf(priv)) {
