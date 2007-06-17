@@ -59,6 +59,8 @@
 #define IWL_RATE_SCALE_FLUSH_INTVL   (2*HZ)        /*2 seconds */
 
 static u8 rs_ht_to_legacy[] = {
+	IWL_RATE_6M_INDEX, IWL_RATE_6M_INDEX,
+	IWL_RATE_6M_INDEX, IWL_RATE_6M_INDEX,
 	IWL_RATE_6M_INDEX,
 	IWL_RATE_6M_INDEX, IWL_RATE_9M_INDEX,
 	IWL_RATE_12M_INDEX, IWL_RATE_18M_INDEX,
@@ -126,43 +128,43 @@ static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
 
 
 static s32 expected_tpt_A[IWL_RATE_COUNT] = {
-	40, 57, 72, 98, 121, 154, 177, 186, 186, 0, 0, 0, 0
+	0, 0, 0, 0, 40, 57, 72, 98, 121, 154, 177, 186, 186
 };
 
 static s32 expected_tpt_G[IWL_RATE_COUNT] = {
-	40, 57, 72, 98, 121, 154, 177, 186, 186, 7, 13, 35, 58
+	7, 13, 35, 58, 40, 57, 72, 98, 121, 154, 177, 186, 186
 };
 
 static s32 expected_tpt_siso20MHz[IWL_RATE_COUNT] = {
-	42, 42, 76, 102, 124, 159, 183, 193, 202, 0, 0, 0, 0
+	0, 0, 0, 0, 42, 42, 76, 102, 124, 159, 183, 193, 202
 };
 
 static s32 expected_tpt_siso20MHzSGI[IWL_RATE_COUNT] = {
-	46, 46, 82, 110, 132, 168, 192, 202, 211, 0, 0, 0, 0
+	0, 0, 0, 0, 46, 46, 82, 110, 132, 168, 192, 202, 211
 };
 
 static s32 expected_tpt_mimo20MHz[IWL_RATE_COUNT] = {
-	74, 74, 123, 155, 179, 214, 236, 244, 251, 0, 0, 0, 0
+	0, 0, 0, 0, 74, 74, 123, 155, 179, 214, 236, 244, 251
 };
 
 static s32 expected_tpt_mimo20MHzSGI[IWL_RATE_COUNT] = {
-	81, 81, 131, 164, 188, 222, 243, 251, 257, 0, 0, 0, 0
+	0, 0, 0, 0, 81, 81, 131, 164, 188, 222, 243, 251, 257
 };
 
 static s32 expected_tpt_siso40MHz[IWL_RATE_COUNT] = {
-	77, 77, 127, 160, 184, 220, 242, 250, 257, 0, 0, 0, 0
+	0, 0, 0, 0, 77, 77, 127, 160, 184, 220, 242, 250, 257
 };
 
 static s32 expected_tpt_siso40MHzSGI[IWL_RATE_COUNT] = {
-	83, 83, 135, 169, 193, 229, 250, 257, 264, 0, 0, 0, 0
+	0, 0, 0, 0, 83, 83, 135, 169, 193, 229, 250, 257, 264
 };
 
 static s32 expected_tpt_mimo40MHz[IWL_RATE_COUNT] = {
-	123, 123, 182, 214, 235, 264, 279, 285, 289, 0, 0, 0, 0
+	0, 0, 0, 0, 123, 123, 182, 214, 235, 264, 279, 285, 289
 };
 
 static s32 expected_tpt_mimo40MHzSGI[IWL_RATE_COUNT] = {
-	131, 131, 191, 222, 242, 270, 284, 289, 293, 0, 0, 0, 0
+	0, 0, 0, 0, 131, 131, 191, 222, 242, 270, 284, 289, 293
 };
 
 static int iwl_lq_sync_callback(struct iwl_priv *priv,
@@ -283,13 +285,13 @@ int static rs_mcs_from_tbl(struct iwl_rate *mcs_rate,
 			mcs_rate->rate_n_flags |= RATE_MCS_CCK_MSK;
 
 	} else if (is_siso(tbl->lq_type)) {
-		if (index > 8)
-			index = 8;
+		if (index > IWL_LAST_OFDM_RATE)
+			index = IWL_LAST_OFDM_RATE;
 		 mcs_rate->rate_n_flags = iwl_rates[index].plcp_siso |
 					  RATE_MCS_HT_MSK;
 	} else {
-		if (index > 8)
-			index = 8;
+		if (index > IWL_LAST_OFDM_RATE)
+			index = IWL_LAST_OFDM_RATE;
 		mcs_rate->rate_n_flags = iwl_rates[index].plcp_mimo |
 					 RATE_MCS_HT_MSK;
 	}
@@ -624,7 +626,8 @@ static void rs_tx_status(void *priv_rate,
 	rs_get_tbl_info_from_mcs(&tx_mcs, priv->phymode,
 				  &tbl_type, &scale_rate_index);
 	if ((scale_rate_index < 0) || (scale_rate_index >= IWL_RATE_COUNT)) {
-		IWL_DEBUG_RATE("bad rate index at: %d\n", scale_rate_index);
+		IWL_DEBUG_RATE("bad rate index at: %d rate 0x%X\n",
+			     scale_rate_index, tx_mcs.rate_n_flags);
 		return;
 	}
 
@@ -888,7 +891,7 @@ static int rs_switch_to_mimo(struct iwl_priv *priv,
 	rate = rs_get_best_rate(priv, lq_data, tbl, rate_mask, index, 4);
 
 	if ((rate == IWL_RATE_INVALID) || (rate == 1))
-		rate = 4;
+		rate = IWL_RATE_48M_INDEX;
 
 	IWL_DEBUG_HT("LQ: MIMO best rate %d mask %X\n", rate, rate_mask);
 	if ((rate == IWL_RATE_INVALID) || !((1 << rate) & rate_mask))
@@ -944,7 +947,7 @@ static int rs_switch_to_siso(struct iwl_priv *priv,
 	rs_get_expected_tpt_table(lq_data, tbl);
 	rate = rs_get_best_rate(priv, lq_data, tbl, rate_mask, index, 4);
 	if ((rate == IWL_RATE_INVALID) || (rate == 1))
-		rate = 4;
+		rate = IWL_RATE_48M_INDEX;
 	IWL_DEBUG_HT("LQ: get best rate %d mask %X\n", rate, rate_mask);
 	if ((rate == IWL_RATE_INVALID) || !((1 << rate) & rate_mask)) {
 		IWL_DEBUG_HT("can not switch with index %d rate mask %x\n",
@@ -1317,9 +1320,15 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 
 	IWL_DEBUG_RATE("mask 0x%04X \n", rate_mask);
 
-	/*mask with station rate restriction */
+	/* mask with station rate restriction */
 	if (is_legacy(tbl->lq_type)) {
-		rate_scale_index_msk = (u16) (rate_mask & sta->supp_rates);
+		if ((lq_data->phymode == (u8) MODE_IEEE80211A) ||
+		    (lq_data->phymode == (u8) MODE_ATHEROS_TURBO))
+			rate_scale_index_msk = (u16) (rate_mask &
+				(sta->supp_rates << IWL_FIRST_OFDM_RATE));
+		else
+			rate_scale_index_msk = (u16) (rate_mask &
+						      sta->supp_rates);
 
 	} else
 		rate_scale_index_msk = rate_mask;
@@ -1538,10 +1547,12 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 	rs_mcs_from_tbl(&tbl->current_rate, tbl, index, is_green);
 	i = index;
 	sta->last_txrate = i;
-	/* sta->txrate is an index to cck rates which only 4 */
-	if ((lq_data->phymode == (u8) MODE_IEEE80211B) &&
-	    ((i >= IWL_FIRST_CCK_RATE) && (i <= IWL_LAST_CCK_RATE)))
-		sta->txrate = i - IWL_FIRST_CCK_RATE;
+	/* sta->txrate is an index to A mode rates which start
+	*  at IWL_FIRST_OFDM_RATE  */
+	if ((lq_data->phymode == (u8) MODE_IEEE80211A) ||
+	    (lq_data->phymode == (u8) MODE_ATHEROS_TURBO))
+		sta->txrate = i - IWL_FIRST_OFDM_RATE;
+
 	sta->antenna_sel_tx = tbl->lq_type;
 
 	return;
@@ -1607,15 +1618,6 @@ static struct ieee80211_rate *rs_get_lowest_rate(struct ieee80211_local
 	struct ieee80211_hw_mode *mode = local->oper_hw_mode;
 	int i;
 
-	if ((local->hw.conf.phymode == MODE_IEEE80211G) ||
-	    (local->hw.conf.phymode == MODE_ATHEROS_TURBOG)) {
-		for (i = IWL_FIRST_CCK_RATE; i < mode->num_rates; i++) {
-			struct ieee80211_rate *rate = &mode->rates[i];
-
-			if (rate->flags & IEEE80211_RATE_SUPPORTED)
-				return rate;
-		}
-	}
 	for (i = 0; i < mode->num_rates; i++) {
 		struct ieee80211_rate *rate = &mode->rates[i];
 
@@ -1753,28 +1755,31 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 			sta->txrate = i;
 	}
 	sta->last_txrate = sta->txrate;
-	/* For MODE_IEEE80211B mode cck rate are at end
+	/* For MODE_IEEE80211A mode cck rate are at end
 	 * rate table
 	 */
-	if (local->hw.conf.phymode == MODE_IEEE80211B)
-		sta->last_txrate +=IWL_FIRST_CCK_RATE;
+	if ((local->hw.conf.phymode == MODE_IEEE80211A) ||
+	    (local->hw.conf.phymode == MODE_ATHEROS_TURBO))
+		sta->last_txrate += IWL_FIRST_OFDM_RATE;
 
 	crl->is_dup = priv->is_dup;
 	crl->valid_antenna = priv->valid_antenna;
 	crl->antenna = priv->antenna;
 	crl->is_green = rs_use_green(priv);
 	crl->active_rate = priv->active_rate;
-	crl->active_rate &= ~(0x100);
+	crl->active_rate &= ~(0x1000);
 	crl->active_rate_basic = priv->active_rate_basic;
 	crl->phymode = priv->phymode;
 #ifdef CONFIG_IWLWIFI_HT
 	crl->active_siso_rate = (priv->active_rate_ht[0] << 1);
 	crl->active_siso_rate |= (priv->active_rate_ht[0] & 0x1);
 	crl->active_siso_rate &= ~((u16)0x2);
+	crl->active_siso_rate = crl->active_siso_rate << IWL_FIRST_OFDM_RATE;
 
 	crl->active_mimo_rate = (priv->active_rate_ht[1] << 1);
 	crl->active_mimo_rate |= (priv->active_rate_ht[1] & 0x1);
 	crl->active_mimo_rate &= ~((u16)0x2);
+	crl->active_mimo_rate = crl->active_mimo_rate << IWL_FIRST_OFDM_RATE;
 #endif /*CONFIG_IWLWIFI_HT*/
 
 	if (priv && (priv->iw_mode != IEEE80211_IF_TYPE_IBSS)) {
@@ -1929,6 +1934,7 @@ int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf, u8 sta_id)
 	u32 samples = 0, success = 0, good = 0;
 	unsigned long now = jiffies;
 	u32 max_time = 0;
+	u8 lq_type, antenna;
 
 	sta = sta_info_get(local, priv->stations[sta_id].sta.sta.addr);
 	if (!sta || !sta->rate_ctrl_priv) {
@@ -1941,7 +1947,14 @@ int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf, u8 sta_id)
 	}
 
 	rs_priv = (void *)sta->rate_ctrl_priv;
-	i = IWL_RATE_60M_INDEX;
+
+	lq_type = rs_priv->lq_info[rs_priv->active_tbl].lq_type;
+	antenna = rs_priv->lq_info[rs_priv->active_tbl].antenna_type;
+
+	if (is_legacy(lq_type))
+		i = IWL_RATE_54M_INDEX;
+	else
+		i = IWL_RATE_60M_INDEX;
 	while (1) {
 		u64 mask;
 		int j;
@@ -1993,6 +2006,8 @@ int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf, u8 sta_id)
 			 max_time, good * 100 / samples, good, samples);
 	else
 		count += sprintf(&buf[count], "\nAverage rate: 0Mbs\n");
+	count += sprintf(&buf[count], "\nrate scale type %d anntena %d \n",
+			 lq_type, antenna);
 
 	return count;
 }

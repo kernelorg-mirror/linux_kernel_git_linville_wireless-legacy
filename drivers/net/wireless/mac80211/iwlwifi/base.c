@@ -2406,7 +2406,8 @@ static void iwl_connection_init_rx_config(struct iwl_priv *priv)
 
 	iwl_set_flags_for_phymode(priv, priv->phymode);
 
-	priv->staging_rxon.ofdm_basic_rates = IWL_OFDM_RATES_MASK;
+	priv->staging_rxon.ofdm_basic_rates =
+	    (IWL_OFDM_RATES_MASK >> IWL_FIRST_OFDM_RATE) & 0xFF;
 	priv->staging_rxon.cck_basic_rates =
 	    (IWL_CCK_RATES_MASK >> IWL_FIRST_CCK_RATE) & 0xF;
 
@@ -2892,10 +2893,12 @@ static void iwl_set_rate(struct iwl_priv *priv)
 
 	if (priv->active_rate_basic & IWL_OFDM_BASIC_RATES_MASK)
 		priv->staging_rxon.ofdm_basic_rates =
-		    (priv->active_rate_basic &
-		     IWL_OFDM_BASIC_RATES_MASK) | IWL_RATE_6M_MASK;
+		    ((priv->active_rate_basic &
+		      (IWL_OFDM_BASIC_RATES_MASK | IWL_RATE_6M_MASK)) >>
+		      IWL_FIRST_OFDM_RATE) & 0xFF;
 	else
-		priv->staging_rxon.ofdm_basic_rates = IWL_OFDM_BASIC_RATES_MASK;
+		priv->staging_rxon.ofdm_basic_rates =
+		   (IWL_OFDM_BASIC_RATES_MASK >> IWL_FIRST_OFDM_RATE) & 0xFF;
 }
 
 static void iwl_radio_kill_sw(struct iwl_priv *priv, int disable_radio)
@@ -5297,7 +5300,7 @@ static void iwl_init_hw_rates(struct iwl_priv *priv,
 		rates[i].val2 = i;
 		rates[i].flags = IEEE80211_RATE_SUPPORTED;
 		/* Only OFDM have the bits-per-symbol set */
-		if (i <= IWL_LAST_OFDM_RATE)
+		if ((i <= IWL_LAST_OFDM_RATE) && (i >= IWL_FIRST_OFDM_RATE))
 			rates[i].flags |= IEEE80211_RATE_OFDM;
 		else {
 			/*
@@ -5329,11 +5332,23 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	struct ieee80211_channel *geo_ch;
 	struct ieee80211_rate *rates;
 	int i = 0;
+#if IWL == 4965
+	enum {
+		A = 0,
+		B = 1,
+		G = 2,
+		A_11N = 3,
+		G_11N = 4,
+	};
+	int mode_count = 5;
+#else
 	enum {
 		A = 0,
 		B = 1,
 		G = 2,
 	};
+	int mode_count = 3;
+#endif
 
 	if (priv->modes) {
 		IWL_DEBUG_INFO("Geography modes already initialized.\n");
@@ -5341,7 +5356,8 @@ static int iwl_init_geos(struct iwl_priv *priv)
 		return 0;
 	}
 
-	modes = kzalloc(sizeof(struct ieee80211_hw_mode) * 3, GFP_ATOMIC);
+	modes = kzalloc(sizeof(struct ieee80211_hw_mode) * mode_count,
+			GFP_ATOMIC);
 	if (!modes)
 		return -ENOMEM;
 
@@ -5369,10 +5385,9 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	modes[A].mode = MODE_IEEE80211A;
 	modes[A].channels = &channels[GLOBAL_ARRAY_SIZE(iwl_eeprom_band_1)];
 	modes[A].rates = rates;
-#if IWL == 3945
 	modes[A].num_rates = 8;	/* just OFDM */
-#elif IWL == 4965
-	modes[A].num_rates = 9; /* just OFDM */
+#if IWL == 4965
+	modes[A].rates = &rates[4];
 #endif
 	modes[A].num_channels = 0;
 
@@ -5381,7 +5396,7 @@ static int iwl_init_geos(struct iwl_priv *priv)
 #if IWL == 3945
 	modes[B].rates = &rates[8];
 #elif IWL == 4965
-	modes[B].rates = &rates[9];
+	modes[B].rates = rates;
 #endif
 	modes[B].num_rates = 4;	/* just CCK */
 	modes[B].num_channels = 0;
@@ -5389,13 +5404,22 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	modes[G].mode = MODE_IEEE80211G;
 	modes[G].channels = channels;
 	modes[G].rates = rates;
-#if IWL == 3945
 	modes[G].num_rates = 12;	/* OFDM & CCK */
-#elif IWL == 4965
-	 modes[G].num_rates = 13;        /* OFDM & CCK */
-#endif
 	modes[G].num_channels = 0;
 
+#if IWL == 4965
+	modes[G_11N].mode = MODE_ATHEROS_TURBOG;
+	modes[G_11N].channels = channels;
+	modes[G_11N].num_rates = 13;        /* OFDM & CCK */
+	modes[G_11N].rates = rates;
+	modes[G_11N].num_channels = 0;
+
+	modes[A_11N].mode = MODE_ATHEROS_TURBO;
+	modes[A_11N].channels = &channels[GLOBAL_ARRAY_SIZE(iwl_eeprom_band_1)];
+	modes[A_11N].rates = &rates[4];
+	modes[A_11N].num_rates = 9; /* just OFDM */
+	modes[A_11N].num_channels = 0;
+#endif
 	priv->ieee_channels = channels;
 	priv->ieee_rates = rates;
 
@@ -5414,9 +5438,15 @@ static int iwl_init_geos(struct iwl_priv *priv)
 
 		if (is_channel_a_band(ch)) {
 			geo_ch = &modes[A].channels[modes[A].num_channels++];
+#if IWL == 4965
+			modes[A_11N].num_channels++;
+#endif
 		} else {
 			geo_ch = &modes[B].channels[modes[B].num_channels++];
 			modes[G].num_channels++;
+#if IWL == 4965
+			modes[G_11N].num_channels++;
+#endif
 		}
 
 		geo_ch->freq = ieee80211chan2mhz(ch->channel);
@@ -7116,7 +7146,6 @@ static int d_conf_ht(struct ieee80211_hw *hw,
 	union ht_operation_mode op_mode;
 	union ht_param_info param_info;
 	union ht_exra_param_info extra_param_info;
-
 
 	IWL_DEBUG_MAC80211("enter: \n");
 	cap.val = (u16) le16_to_cpu(ht_cap_param->capabilities_info);
