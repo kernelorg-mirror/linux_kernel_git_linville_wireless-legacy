@@ -141,6 +141,7 @@ struct iwl_priv {
 	u16 active_rate_basic;
 
 #if IWL == 4965
+	u8 use_ant_b_for_management_frame;
 	/* HT variables */
 	u8 is_dup;
 	u8 is_ht_enabled;

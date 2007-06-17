@@ -3373,7 +3373,7 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 	u8 unicast = 0;
 	u8 is_data = 1;
 	u16 fc;
-	u16 rate_index = min(ctrl->tx_rate & 0xffff, IWL_RATE_COUNT - 1);
+	int rate_index = min(ctrl->tx_rate & 0xffff, IWL_RATE_COUNT - 1);
 
 	unicast = !is_multicast_ether_addr(hdr->addr1);
 
@@ -3411,9 +3411,15 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 	tx->initial_rate_index = LINK_QUAL_MAX_RETRY_NUM - 1;
 	tx->rate.s.rate = iwl_rates[rate_index].plcp;
 
-	tx->rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
-	tx->rate.rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
-
+	if (priv->use_ant_b_for_management_frame) {
+		priv->use_ant_b_for_management_frame = 0;
+		tx->rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
+		tx->rate.rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
+	} else {
+		priv->use_ant_b_for_management_frame = 1;
+		tx->rate.rate_n_flags |= RATE_MCS_ANT_A_MSK;
+		tx->rate.rate_n_flags &= ~RATE_MCS_ANT_B_MSK;
+	}
 	if (!unicast || !is_data ) {
 		if ((rate_index >= IWL_FIRST_CCK_RATE) &&
 		    (rate_index <= IWL_LAST_CCK_RATE))
