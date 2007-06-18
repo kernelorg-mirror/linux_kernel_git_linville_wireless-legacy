@@ -442,12 +442,11 @@ unsupported:
 	return 0;
 }
 
-int ssb_pci_sprom_get(struct ssb_bus *bus)
+static int ssb_pci_sprom_get(struct ssb_bus *bus,
+			     struct ssb_sprom *sprom)
 {
 	int err = -ENOMEM;
 	u16 *buf;
-
-	assert(bus->bustype == SSB_BUSTYPE_PCI);
 
 	buf = kcalloc(SSB_SPROMSIZE_WORDS, sizeof(u16), GFP_KERNEL);
 	if (!buf)
@@ -458,21 +457,36 @@ int ssb_pci_sprom_get(struct ssb_bus *bus)
 		ssb_printk(KERN_WARNING PFX
 			   "WARNING: Invalid SPROM CRC (corrupt SPROM)\n");
 	}
-	err = sprom_extract(bus, &bus->sprom, buf);
+	err = sprom_extract(bus, sprom, buf);
 
 	kfree(buf);
 out:
 	return err;
 }
 
-void ssb_pci_get_boardtype(struct ssb_bus *bus)
+static void ssb_pci_get_boardinfo(struct ssb_bus *bus,
+				  struct ssb_boardinfo *bi)
 {
 	pci_read_config_word(bus->host_pci, PCI_SUBSYSTEM_VENDOR_ID,
-			     &bus->board_vendor);
+			     &bi->vendor);
 	pci_read_config_word(bus->host_pci, PCI_SUBSYSTEM_ID,
-			     &bus->board_type);
+			     &bi->type);
 	pci_read_config_word(bus->host_pci, PCI_REVISION_ID,
-			     &bus->board_rev);
+			     &bi->rev);
+}
+
+int ssb_pci_get_invariants(struct ssb_bus *bus,
+			   struct ssb_init_invariants *iv)
+{
+	int err;
+
+	err = ssb_pci_sprom_get(bus, &iv->sprom);
+	if (err)
+		goto out;
+	ssb_pci_get_boardinfo(bus, &iv->boardinfo);
+
+out:
+	return err;
 }
 
 static u16 ssb_pci_read16(struct ssb_device *dev, u16 offset)
@@ -668,13 +682,7 @@ int ssb_pci_init(struct ssb_bus *bus)
 	err = device_create_file(&pdev->dev, &dev_attr_ssb_sprom);
 	if (err)
 		goto out;
-	err = ssb_pci_sprom_get(bus);
-	if (err)
-		goto err_remove_sprom_file;
 
 out:
-	return err;
-err_remove_sprom_file:
-	device_remove_file(&pdev->dev, &dev_attr_ssb_sprom);
 	return err;
 }
