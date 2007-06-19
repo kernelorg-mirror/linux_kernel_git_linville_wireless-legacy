@@ -260,11 +260,12 @@ static int iwl4965_rx_init(struct iwl_priv *priv, struct iwl_rx_queue *rxq)
 
 static int iwl4965_kw_init(struct iwl_priv *priv)
 {
-	int rc = 0;
 	unsigned long flags;
+	int rc;
 
 	spin_lock_irqsave(&priv->lock, flags);
-	if ((rc = iwl_grab_restricted_access(priv)))
+	rc = iwl_grab_restricted_access(priv);
+	if (rc)
 		goto out;
 
 	iwl_write_restricted(priv, IWL_FH_KW_MEM_ADDR_REG,
