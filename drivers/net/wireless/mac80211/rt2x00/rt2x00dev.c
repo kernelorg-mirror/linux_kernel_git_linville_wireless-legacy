@@ -432,15 +432,6 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	 */
 	SET_IEEE80211_DEV(rt2x00dev->hw, rt2x00dev->device);
 
-	/*
-	 * Initialize MAC address.
-	 */
-	if (!is_valid_ether_addr(spec->mac_addr)) {
-		ERROR(rt2x00dev, "Invalid MAC addr: " MAC_FMT ".\n",
-			MAC_ARG(spec->mac_addr));
-		return -EINVAL;
-	}
-
 	rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, spec->mac_addr);
 	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw, spec->mac_addr);
 
