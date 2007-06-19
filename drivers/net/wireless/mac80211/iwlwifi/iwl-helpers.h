@@ -30,6 +30,33 @@
 #ifndef __iwl_helpers_h__
 #define __iwl_helpers_h__
 
+/*
+ * The structures defined by the hardware/uCode interface
+ * have bit-wise operations.  For each bit-field there is
+ * a data symbol in the structure, the start bit position
+ * and the length of the bit-field.
+ *
+ * iwl_get_bits and iwl_set_bits will return or set the
+ * appropriate bits on a 32-bit value.
+ *
+ * IWL_GET_BITS and IWL_SET_BITS use symbol expansion to
+ * expand out to the appropriate call to iwl_get_bits
+ * and iwl_set_bits without having to reference all of the
+ * numerical constants and defines provided in the hardware
+ * definition
+ */
+
+/**
+ * iwl_get_bits - Extract a hardware bit-field value
+ * @src: source hardware value (__le32)
+ * @pos: bit-position (0-based) of first bit of value
+ * @len: length of bit-field
+ *
+ * iwl_get_bits will return the bit-field in cpu endian ordering.
+ *
+ * NOTE:  If used from IWL_GET_BITS then pos and len are compile-constants and
+ *        will collapse to minimal code by the compiler.
+ */
 #define iwl_get_bits(src, pos, len)   \
 ({                                    \
 	u32 __tmp = le32_to_cpu(src); \
@@ -38,25 +65,62 @@
 	__tmp;                        \
 })
 
+/**
+ * iwl_set_bits - Set a hardware bit-field value
+ * @dst: Address of __le32 hardware value
+ * @pos: bit-position (0-based) of first bit of value
+ * @len: length of bit-field
+ * @val: cpu endian value to encode into the bit-field
+ *
+ * iwl_set_bits will encode val into dst, masked to be len bits long at bit
+ * position pos.
+ *
+ * NOTE:  If used IWL_SET_BITS pos and len will be compile-constants and
+ *        will collapse to minimal code by the compiler.
+ */
 #define iwl_set_bits(dst, pos, len, val)                 \
 ({                                                       \
 	u32 __tmp = le32_to_cpu(*dst);                   \
-        __tmp &= ~((1UL << (pos+len)) - (1 << pos));     \
+	__tmp &= ~((1ULL << (pos+len)) - (1 << pos));    \
 	__tmp |= (val & ((1UL << len) - 1)) << pos;      \
-        *dst = cpu_to_le32(__tmp);                       \
+	*dst = cpu_to_le32(__tmp);                       \
 })
 
+/*
+ * The bit-field definitions in iwl-xxxx-hw.h are in the form of:
+ *
+ * struct example {
+ *         __le32 val1;
+ * #define IWL_name_POS 8
+ * #define IWL_name_LEN 4
+ * #define IWL_name_SYM val1
+ * };
+ *
+ * The IWL_SET_BITS and IWL_GET_BITS macros are provided to allow the driver
+ * to call:
+ *
+ * struct example bar;
+ * u32 val = IWL_GET_BITS(bar, name);
+ * val = val * 2;
+ * IWL_SET_BITS(bar, name, val);
+ *
+ * All cpu / host ordering, masking, and shifts are performed by the macros
+ * and iwl_{get,set}_bits.
+ *
+ */
 #define _IWL_SET_BITS(s, d, o, l, v) \
-        iwl_set_bits(&s.d, o, l, v)
+	iwl_set_bits(&s.d, o, l, v)
 
 #define IWL_SET_BITS(s, sym, v) \
-        _IWL_SET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN, (v))
+	_IWL_SET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, \
+		      IWL_ ## sym ## _LEN, (v))
 
 #define _IWL_GET_BITS(s, v, o, l) \
-        iwl_get_bits(s.v, o, l)
+	iwl_get_bits(s.v, o, l)
 
 #define IWL_GET_BITS(s, sym) \
-        _IWL_GET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, IWL_ ## sym ## _LEN)
+	_IWL_GET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, \
+		      IWL_ ## sym ## _LEN)
 
 /*
  * make C=2 CF=-Wall will complain if you use ARRAY_SIZE on global data
@@ -68,35 +132,35 @@
 #define BIT_FMT16 BIT_FMT8 ":" BIT_FMT8
 #define BIT_FMT32 BIT_FMT16 " " BIT_FMT16
 
-#define BITC(x,y) (((x>>y)&1)?'1':'0')
+#define BITC(x, y) (((x>>y) & 1) ? '1' : '0')
 #define BIT_ARG8(x) \
-BITC(x,7),BITC(x,6),BITC(x,5),BITC(x,4),\
-BITC(x,3),BITC(x,2),BITC(x,1),BITC(x,0)
+BITC(x, 7), BITC(x, 6), BITC(x, 5), BITC(x, 4), \
+BITC(x, 3), BITC(x, 2), BITC(x, 1), BITC(x, 0)
 
 #define BIT_ARG16(x) \
-BITC(x,15),BITC(x,14),BITC(x,13),BITC(x,12),\
-BITC(x,11),BITC(x,10),BITC(x,9),BITC(x,8),\
+BITC(x, 15), BITC(x, 14), BITC(x, 13), BITC(x, 12), \
+BITC(x, 11), BITC(x, 10), BITC(x, 9), BITC(x, 8), \
 BIT_ARG8(x)
 
 #define BIT_ARG32(x) \
-BITC(x,31),BITC(x,30),BITC(x,29),BITC(x,28),\
-BITC(x,27),BITC(x,26),BITC(x,25),BITC(x,24),\
-BITC(x,23),BITC(x,22),BITC(x,21),BITC(x,20),\
-BITC(x,19),BITC(x,18),BITC(x,17),BITC(x,16),\
+BITC(x, 31), BITC(x, 30), BITC(x, 29), BITC(x, 28), \
+BITC(x, 27), BITC(x, 26), BITC(x, 25), BITC(x, 24), \
+BITC(x, 23), BITC(x, 22), BITC(x, 21), BITC(x, 20), \
+BITC(x, 19), BITC(x, 18), BITC(x, 17), BITC(x, 16), \
 BIT_ARG16(x)
 
 #define KELVIN_TO_CELSIUS(x) ((x)-273)
 
 #define IEEE80211_CHAN_W_RADAR_DETECT 0x00000010
 
-static inline struct ieee80211_conf *ieee80211_get_hw_conf(struct ieee80211_hw
-							   *hw)
+static inline struct ieee80211_conf *ieee80211_get_hw_conf(
+	struct ieee80211_hw *hw)
 {
 	return &hw->conf;
 }
 
-static inline const struct ieee80211_hw_mode *iwl_get_hw_mode(struct iwl_priv
-							      *priv, int mode)
+static inline const struct ieee80211_hw_mode *iwl_get_hw_mode(
+	struct iwl_priv *priv, int mode)
 {
 	int i;
 
@@ -114,11 +178,12 @@ static inline const struct ieee80211_hw_mode *iwl_get_hw_mode(struct iwl_priv
 
 #define QOS_CONTROL_LEN 2
 
-static inline u16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr)
+static inline __le16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr)
 {
-	int hdr_len = ieee80211_get_hdrlen(hdr->frame_control);
-	if (hdr->frame_control & IEEE80211_STYPE_QOS_DATA)
-		return (u16 *) ((u8 *) hdr + (hdr_len) - QOS_CONTROL_LEN);
+	u16 fc = le16_to_cpu(hdr->frame_control);
+	int hdr_len = ieee80211_get_hdrlen(fc);
+	if ( (fc & 0x00cc) == (IEEE80211_STYPE_QOS_DATA|IEEE80211_FTYPE_DATA))
+		return (u16 *) ((u8 *) hdr + hdr_len - QOS_CONTROL_LEN);
 	return NULL;
 }
 
@@ -135,15 +200,15 @@ static inline u16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr)
 
 #define ieee80211_is_probe_request(fc) \
    ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) ==IEEE80211_STYPE_PROBE_REQ ))
+    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_PROBE_REQ ))
 
 #define ieee80211_is_beacon(fc) \
    ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) ==IEEE80211_STYPE_BEACON ))
+    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_BEACON ))
 
 #define ieee80211_is_atim(fc) \
    ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) ==IEEE80211_STYPE_ATIM ))
+    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ATIM ))
 
 #define ieee80211_is_management(fc) \
    (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT)

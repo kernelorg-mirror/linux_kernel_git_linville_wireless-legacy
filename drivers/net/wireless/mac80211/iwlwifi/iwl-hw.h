@@ -519,16 +519,17 @@ struct iwl_tx_beacon_cmd {
 /*
  * Spectrum Management
  */
-#define MEASUREMENT_FILTER_FLAG (RXON_FILTER_PROMISC_MSK |\
-				 RXON_FILTER_CTL2HOST_MSK |\
-				 RXON_FILTER_ACCEPT_GRP_MSK |\
-				 RXON_FILTER_DIS_DECRYPT_MSK |\
-                                 RXON_FILTER_DIS_GRP_DECRYPT_MSK |\
-				 RXON_FILTER_ASSOC_MSK |\
+#define MEASUREMENT_FILTER_FLAG (RXON_FILTER_PROMISC_MSK         | \
+				 RXON_FILTER_CTL2HOST_MSK        | \
+				 RXON_FILTER_ACCEPT_GRP_MSK      | \
+				 RXON_FILTER_DIS_DECRYPT_MSK     | \
+				 RXON_FILTER_DIS_GRP_DECRYPT_MSK | \
+				 RXON_FILTER_ASSOC_MSK           | \
 				 RXON_FILTER_BCON_AWARE_MSK)
 
 struct iwl_measure_channel {
-	__le32 duration;	/* measurement duration in extended beacon format */
+	__le32 duration;	/* measurement duration in extended beacon
+				 * format */
 	u8 channel;		/* channel to measure */
 	u8 type;		/* see enum iwl_measure_type */
 	__le16 reserved;
@@ -612,7 +613,8 @@ struct iwl_spectrum_notification {
 	__le32 cca_ofdm;	/* cca fraction time in 40Mhz clock periods */
 	__le32 cca_cck;		/* cca fraction time in 44Mhz clock periods */
 	__le32 cca_time;	/* channel load time in usecs */
-	u8 basic_type;		/* 0 - bss, 1 - ofdm preamble, 2 - unidentified */
+	u8 basic_type;		/* 0 - bss, 1 - ofdm preamble, 2 -
+				 * unidentified */
 	u8 reserved2[3];
 	struct iwl_measurement_histogram histogram;
 	__le32 stop_time;	/* lower 32-bits of TSF */
@@ -687,8 +689,8 @@ struct rx_phy_statistics {
 struct rx_non_phy_statistics {
 	__le32 bogus_cts;	/* CTS received when not expecting CTS */
 	__le32 bogus_ack;	/* ACK received when not expecting ACK */
-	__le32 non_bssid_frames;	/* number of frames with BSSID that doesn't
-					 * belong to the STA BSSID */
+	__le32 non_bssid_frames;/* number of frames with BSSID that doesn't
+				 * belong to the STA BSSID */
 	__le32 filtered_frames;	/* count frames that were dumped in the
 				 * filtering process */
 } __attribute__ ((packed));
@@ -703,16 +705,16 @@ struct tx_non_phy_statistics {
 	__le32 preamble_cnt;	/* number of times preamble was asserted */
 	__le32 rx_detected_cnt;	/* number of times TX was delayed to RX
 				 * detected */
-	__le32 bt_prio_defer_cnt;	/* number of times TX was deferred due to
-					 * BT priority */
-	__le32 bt_prio_kill_cnt;	/* number of times TX was killed due to BT
-					 * priority */
+	__le32 bt_prio_defer_cnt;/* number of times TX was deferred due to
+				  * BT priority */
+	__le32 bt_prio_kill_cnt;/* number of times TX was killed due to BT
+				 * priority */
 	__le32 few_bytes_cnt;	/* number of times TX was delayed due to not
 				 * enough bytes in TXFIFO */
 	__le32 cts_timeout;	/* timeout when waiting for CTS */
 	__le32 ack_timeout;	/* timeout when waiting for ACK */
-	__le32 expected_ack_cnt;	/* number of data frames that need ack or
-					 * rts that need cts */
+	__le32 expected_ack_cnt;/* number of data frames that need ack or
+				 * rts that need cts */
 	__le32 actual_ack_cnt;	/* number of expected ack or cts that were
 				 * actually received */
 } __attribute__ ((packed));
@@ -722,8 +724,8 @@ struct tx_statistics {
 } __attribute__ ((packed));
 
 struct debug_statistics {
-	__le32 cont_burst_chk_cnt;	/* number of times continuation or
-					 * fragmentation or bursting was checked */
+	__le32 cont_burst_chk_cnt;/* number of times continuation or
+				   * fragmentation or bursting was checked */
 	__le32 cont_burst_cnt;	/* number of times continuation,
 				 * fragmentation, or bursting was successful */
 	__le32 reserved[4];
@@ -772,6 +774,11 @@ struct statistics {
 /* 0x028 - reserved */
 #define CSR_EEPROM_REG          (CSR_BASE+0x02c)
 #define CSR_EEPROM_GP           (CSR_BASE+0x030)
+#define   CSR_EEPROM_GP_VALID_MSK	0x00000007
+#define   CSR_EEPROM_GP_BAD_SIGNATURE	0x00000000
+#if IWL == 3945
+#define   CSR_EEPROM_GP_OWNER		0x00000180
+#endif
 #define CSR_UCODE_DRV_GP1       (CSR_BASE+0x054)
 #define CSR_UCODE_DRV_GP1_SET   (CSR_BASE+0x058)
 #define CSR_UCODE_DRV_GP1_CLR   (CSR_BASE+0x05c)
@@ -830,8 +837,10 @@ struct statistics {
 #define FH_TSSR_TABLE           (FH_BASE+0x680)
 
 /* TFDB (Transmit Frame Buffer Descriptor) */
-#define FH_TFDB(_channel,buf)                    (FH_TFDB_TABLE+((_channel)*2+(buf))*0x28)
-#define ALM_FH_TFDB_CHNL_BUF_CTRL_REG(_channel)  (FH_TFDB_TABLE + 0x50 * _channel)
+#define FH_TFDB(_channel, buf) \
+	(FH_TFDB_TABLE+((_channel)*2+(buf))*0x28)
+#define ALM_FH_TFDB_CHNL_BUF_CTRL_REG(_channel) \
+	(FH_TFDB_TABLE + 0x50 * _channel)
 /* CBCC _channel is [0,2] */
 #define FH_CBCC(_channel)           (FH_CBCC_TABLE+(_channel)*0x8)
 #define FH_CBCC_CTRL(_channel)      (FH_CBCC(_channel)+0x00)
@@ -865,14 +874,14 @@ struct statistics {
 /* 18 - reserved */
 
 /* card static random access memory (SRAM) for processor data and instructs */
-#define RTC_INST_LOWER_BOUND                                (0x00000)
-#define ALM_RTC_INST_UPPER_BOUND                            (0x14000)
+#define RTC_INST_LOWER_BOUND                        (0x00000)
+#define ALM_RTC_INST_UPPER_BOUND                    (0x14000)
 
 #define RTC_DATA_LOWER_BOUND                                (0x800000)
 #define ALM_RTC_DATA_UPPER_BOUND                            (0x808000)
 
-#define ALM_RTC_INST_SIZE           (ALM_RTC_INST_UPPER_BOUND - RTC_INST_LOWER_BOUND)
-#define ALM_RTC_DATA_SIZE           (ALM_RTC_DATA_UPPER_BOUND - RTC_DATA_LOWER_BOUND)
+#define ALM_RTC_INST_SIZE (ALM_RTC_INST_UPPER_BOUND - RTC_INST_LOWER_BOUND)
+#define ALM_RTC_DATA_SIZE (ALM_RTC_DATA_UPPER_BOUND - RTC_DATA_LOWER_BOUND)
 
 #define VALID_RTC_DATA_ADDR(addr)               \
     ( ((addr) >= RTC_DATA_LOWER_BOUND) && ((addr) < ALM_RTC_DATA_UPPER_BOUND) )
@@ -904,15 +913,15 @@ struct statistics {
 #define BIT_INT_SWERROR      (1<<25)
 #define BIT_INT_ERR          (1<<29)
 #define BIT_INT_TX           (1<<27)
-#define BIT_INT_WAKEUP       (1<< 1)
+#define BIT_INT_WAKEUP       (1<<1)
 #define BIT_INT_ALIVE        (1<<0)
 
 #define CSR_INI_SET_MASK      ( BIT_INT_RX      |  \
-                                BIT_INT_SWERROR |  \
-                                BIT_INT_ERR     |  \
-                                BIT_INT_TX      |  \
-                                BIT_INT_ALIVE   |  \
-                                BIT_INT_WAKEUP )
+				BIT_INT_SWERROR |  \
+				BIT_INT_ERR     |  \
+				BIT_INT_TX      |  \
+				BIT_INT_ALIVE   |  \
+				BIT_INT_WAKEUP )
 
 /* RESET */
 #define CSR_RESET_REG_FLAG_NEVO_RESET                (0x00000001)
@@ -931,6 +940,7 @@ struct statistics {
 
 #define CSR_GP_CNTRL_REG_MSK_POWER_SAVE_TYPE        (0x07000000)
 #define CSR_GP_CNTRL_REG_FLAG_MAC_POWER_SAVE         (0x04000000)
+#define CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW          (0x08000000)
 
 /* APMG (power management) constants */
 #define APMG_CLK_CTRL_REG                        (0x003000)
@@ -1004,11 +1014,14 @@ struct statistics {
 
 #define ALM_TB_MAX_BYTES_COUNT      (0xFFF0)
 
-#define ALM_FH_TSSR_TX_STATUS_REG_BIT_BUFS_EMPTY(_channel)         ((1LU << _channel) << 24)
-#define ALM_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_channel)        ((1LU << _channel) << 16)
+#define ALM_FH_TSSR_TX_STATUS_REG_BIT_BUFS_EMPTY(_channel) \
+	((1LU << _channel) << 24)
+#define ALM_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_channel) \
+	((1LU << _channel) << 16)
 
-#define ALM_FH_TSSR_TX_STATUS_REG_MSK_CHNL_IDLE(_channel)          (ALM_FH_TSSR_TX_STATUS_REG_BIT_BUFS_EMPTY(_channel) | \
-                                                                 ALM_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_channel))
+#define ALM_FH_TSSR_TX_STATUS_REG_MSK_CHNL_IDLE(_channel) \
+	(ALM_FH_TSSR_TX_STATUS_REG_BIT_BUFS_EMPTY(_channel) | \
+	 ALM_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_channel))
 #define PCI_CFG_REV_ID_BIT_BASIC_SKU                (0x40)	/* bit 6    */
 #define PCI_CFG_REV_ID_BIT_RTP                      (0x80)	/* bit 7    */
 
@@ -1189,7 +1202,7 @@ struct statistics {
 #define TFD_CMD_SLOTS 32
 
 #define TFD_MAX_PAYLOAD_SIZE (sizeof(struct iwl_cmd) - \
-                              sizeof(struct iwl_cmd_meta))
+			      sizeof(struct iwl_cmd_meta))
 
 /*
  * RX related structures and functions
@@ -1294,12 +1307,14 @@ struct statistics_rx_non_phy {
 	__le32 num_missed_bcon;	/* number of missed beacons */
 	__le32 adc_rx_saturation_time;	/* count in 0.8us units the time the
 					 * ADC was in saturation */
-	__le32 ina_detection_search_time;	/* total time (in 0.8us) searched for INA */
+	__le32 ina_detection_search_time;/* total time (in 0.8us) searched
+					  * for INA */
 	__le32 beacon_silence_rssi_a;	/* RSSI silence after beacon frame */
 	__le32 beacon_silence_rssi_b;	/* RSSI silence after beacon frame */
 	__le32 beacon_silence_rssi_c;	/* RSSI silence after beacon frame */
-	__le32 interference_data_flag;	/* flag for interference data availability.
-					 * 1 when data is available. */
+	__le32 interference_data_flag;	/* flag for interference data
+					 * availability. 1 when data is
+					 * available. */
 	__le32 channel_load;	/* counts RX Enable time */
 	__le32 dsp_false_alarms;	/* DSP false alarm (both OFDM
 					 * and CCK) counter */

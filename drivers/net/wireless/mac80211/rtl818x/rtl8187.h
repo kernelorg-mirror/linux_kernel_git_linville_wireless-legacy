@@ -3,6 +3,12 @@
 
 #include "rtl818x.h"
 
+#define RTL8187_EEPROM_TXPWR_BASE	0x05
+#define RTL8187_EEPROM_MAC_ADDR		0x07
+#define RTL8187_EEPROM_TXPWR_CHAN_1	0x16	/* 3 channels */
+#define RTL8187_EEPROM_TXPWR_CHAN_6	0x1B	/* 2 channels */
+#define RTL8187_EEPROM_TXPWR_CHAN_4	0x3D	/* 2 channels */
+
 #define RTL8187_REQT_READ	0xC0
 #define RTL8187_REQT_WRITE	0x40
 #define RTL8187_REQ_GET_REG	0x05

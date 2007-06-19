@@ -46,13 +46,13 @@
 #include "iwl-3945-rs.h"
 
 #define IWL_DECLARE_RATE_INFO(r, ip, in, rp, rn, pp, np)    \
-        [IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
-                                    IWL_RATE_##r##M_IEEE,   \
-                                    IWL_RATE_##ip##M_INDEX, \
-                                    IWL_RATE_##in##M_INDEX, \
-                                    IWL_RATE_##rp##M_INDEX, \
-                                    IWL_RATE_##rn##M_INDEX, \
-                                    IWL_RATE_##pp##M_INDEX, \
+	[IWL_RATE_##r##M_INDEX] = { IWL_RATE_##r##M_PLCP,   \
+				    IWL_RATE_##r##M_IEEE,   \
+				    IWL_RATE_##ip##M_INDEX, \
+				    IWL_RATE_##in##M_INDEX, \
+				    IWL_RATE_##rp##M_INDEX, \
+				    IWL_RATE_##rn##M_INDEX, \
+				    IWL_RATE_##pp##M_INDEX, \
 				    IWL_RATE_##np##M_INDEX }
 
 /*
@@ -728,13 +728,13 @@ static int iwl3945_tx_reset(struct iwl_priv *priv)
 		return rc;
 	}
 
-        /* bypass mode */
+	/* bypass mode */
 	iwl_write_restricted_reg(priv, SCD_MODE_REG, 0x2);
 
 	/* RA 0 is active */
 	iwl_write_restricted_reg(priv, SCD_ARASTAT_REG, 0x01);
 
-        /* all 6 fifo are active */
+	/* all 6 fifo are active */
 	iwl_write_restricted_reg(priv, SCD_TXFACT_REG, 0x3f);
 
 	iwl_write_restricted_reg(priv, SCD_SBYP_MODE_1_REG, 0x010000);
@@ -2133,11 +2133,9 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 		/* calculate power index *adjustment* value according to
 		 *  diff between current temperature and factory temperature */
-		delta_index = reg_adjust_power_by_temp(temperature,
-						       priv->eeprom.
-						       groups[ch_info->
-							      group_index].
-						       temperature);
+		delta_index = reg_adjust_power_by_temp(
+			temperature,
+			priv->eeprom.groups[ch_info->group_index].temperature);
 		IWL_DEBUG_POWER("Delta index for channel %d: %d [%d]\n",
 				ch_info->channel, delta_index, temperature +
 				IWL_TEMP_CONVERT);
@@ -2392,10 +2390,9 @@ int iwl_hw_get_beacon_cmd(struct iwl_priv *priv,
 	tx_beacon_cmd->tx.stop_time.life_time = 0xFFFFFFFF;
 
 	frame_size = iwl_fill_beacon_frame(priv,
-					   tx_beacon_cmd->frame,
-					   BROADCAST_ADDR,
-					   sizeof(frame->u) -
-					   sizeof(*tx_beacon_cmd));
+				tx_beacon_cmd->frame,
+				BROADCAST_ADDR,
+				sizeof(frame->u) - sizeof(*tx_beacon_cmd));
 
 	tx_beacon_cmd->tx.len = frame_size;
 

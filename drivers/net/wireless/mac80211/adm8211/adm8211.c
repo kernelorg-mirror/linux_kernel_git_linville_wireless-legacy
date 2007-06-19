@@ -120,35 +120,35 @@ static u16 adm8211_eeprom_read_word(struct ieee80211_hw *dev, unsigned int addr,
 	int i;
 	u16 retval = 0;
 
-	ADM8211_CSR_WRITE(SPR, __constant_cpu_to_le32(EE_ENB & ~ADM8211_SPR_SCS));
+	ADM8211_CSR_WRITE(SPR, EE_ENB & ~ADM8211_SPR_SCS);
 	eeprom_delay();
-	ADM8211_CSR_WRITE(SPR, __constant_cpu_to_le32(EE_ENB));
+	ADM8211_CSR_WRITE(SPR, EE_ENB);
 	eeprom_delay();
 
 	/* Shift the read command bits out. */
 	for (i = 4 + addr_len; i >= 0; i--) {
 		u32 dataval = EE_ENB | ((read_cmd & (1 << i)) ? ADM8211_SPR_SDI : 0);
-		ADM8211_CSR_WRITE(SPR, cpu_to_le32(dataval));
+		ADM8211_CSR_WRITE(SPR, dataval);
 		eeprom_delay();
-		ADM8211_CSR_WRITE(SPR, cpu_to_le32(dataval | ADM8211_SPR_SCLK));
+		ADM8211_CSR_WRITE(SPR, dataval | ADM8211_SPR_SCLK);
 		eeprom_delay();
 	}
 
-	ADM8211_CSR_WRITE(SPR, __constant_cpu_to_le32(EE_ENB));
+	ADM8211_CSR_WRITE(SPR, EE_ENB);
 	eeprom_delay();
 
 	for (i = 16; i > 0; i--) {
-		ADM8211_CSR_WRITE(SPR, __constant_cpu_to_le32(EE_ENB | ADM8211_SPR_SCLK));
+		ADM8211_CSR_WRITE(SPR, EE_ENB | ADM8211_SPR_SCLK);
 		eeprom_delay();
 		retval <<= 1;
-		if (ADM8211_CSR_READ(SPR) & __constant_cpu_to_le32(ADM8211_SPR_SDO))
+		if (ADM8211_CSR_READ(SPR) & ADM8211_SPR_SDO)
 			retval |= 1;
-		ADM8211_CSR_WRITE(SPR, __constant_cpu_to_le32(EE_ENB));
+		ADM8211_CSR_WRITE(SPR, EE_ENB);
 		eeprom_delay();
 	}
 
 	/* Terminate the EEPROM access. */
-	ADM8211_CSR_WRITE(SPR, __constant_cpu_to_le32(EE_ENB & ~ADM8211_SPR_SCS));
+	ADM8211_CSR_WRITE(SPR, EE_ENB & ~ADM8211_SPR_SCS);
 
 	return retval;
 }
@@ -161,7 +161,7 @@ static int adm8211_read_eeprom(struct ieee80211_hw *dev)
 	struct ieee80211_chan_range chan_range;
 	u16 cr49;
 
-	if (ADM8211_CSR_READ(CSR_TEST0) & __constant_cpu_to_le32 (ADM8211_CSR_TEST0_EPTYP)) {
+	if (ADM8211_CSR_READ(CSR_TEST0) & ADM8211_CSR_TEST0_EPTYP) {
 		printk(KERN_DEBUG "%s (adm8211): EEPROM type: 93C66\n", pci_name(priv->pdev));
 		/* 256 * 16-bit = 512 bytes */
 		addr_len = 8;
@@ -289,19 +289,19 @@ static int adm8211_read_eeprom(struct ieee80211_hw *dev)
 	return 0;
 }
 
-static inline void adm8211_write_sram(struct ieee80211_hw *dev, u32 addr, __le32 data)
+static inline void adm8211_write_sram(struct ieee80211_hw *dev, u32 addr, u32 data)
 {
 	struct adm8211_priv *priv = dev->priv;
 
-	ADM8211_CSR_WRITE(WEPCTL, cpu_to_le32(addr | ADM8211_WEPCTL_TABLE_WR |
+	ADM8211_CSR_WRITE(WEPCTL, addr | ADM8211_WEPCTL_TABLE_WR |
 			  (priv->revid < ADM8211_REV_BA ?
-			   0 : ADM8211_WEPCTL_SEL_WEPTABLE )) );
+			   0 : ADM8211_WEPCTL_SEL_WEPTABLE ));
 	ADM8211_CSR_READ(WEPCTL);
-	mdelay(1);
+	msleep(1);
 
 	ADM8211_CSR_WRITE(WESK, data);
 	ADM8211_CSR_READ(WESK);
-	mdelay(1);
+	msleep(1);
 }
 
 static void adm8211_write_sram_bytes(struct ieee80211_hw *dev,
@@ -314,13 +314,13 @@ static void adm8211_write_sram_bytes(struct ieee80211_hw *dev,
 	if (priv->revid < ADM8211_REV_BA) {
 		for (i = 0; i < len; i += 2) {
 			u16 val = buf[i] | buf[i + 1] << 8;
-			adm8211_write_sram(dev, addr + i / 2, cpu_to_le32(val));
+			adm8211_write_sram(dev, addr + i / 2, val);
 		}
 	} else {
 		for (i = 0; i < len; i += 4) {
 			u32 val = (buf[i + 0] << 0 ) | (buf[i + 1] << 8 ) |
 				  (buf[i + 2] << 16) | (buf[i + 3] << 24);
-			adm8211_write_sram(dev, addr + i / 4, cpu_to_le32(val));
+			adm8211_write_sram(dev, addr + i / 4, val);
 		}
 	}
 
@@ -330,7 +330,7 @@ static void adm8211_write_sram_bytes(struct ieee80211_hw *dev,
 static void adm8211_clear_sram(struct ieee80211_hw *dev)
 {
 	struct adm8211_priv *priv = dev->priv;
-	__le32 reg = ADM8211_CSR_READ(WEPCTL);
+	u32 reg = ADM8211_CSR_READ(WEPCTL);
 	unsigned int addr;
 
 	for (addr = 0; addr < ADM8211_SRAM_SIZE; addr++)
@@ -362,11 +362,11 @@ static void adm8211_set_rx_mode(struct ieee80211_hw *dev,
 	if (flags & IFF_PROMISC) {
 		priv->nar |= ADM8211_NAR_PR;
 		priv->nar &= ~ADM8211_NAR_MM;
-		mc_filter[1] = mc_filter[0] = __constant_cpu_to_le32(~0);
+		mc_filter[1] = mc_filter[0] = cpu_to_le32(~0);
 	} else if ((flags & IFF_ALLMULTI) || (mc_count > -1)) {
 		priv->nar &= ~ADM8211_NAR_PR;
 		priv->nar |= ADM8211_NAR_MM;
-		mc_filter[1] = mc_filter[0] = __constant_cpu_to_le32(~0);
+		mc_filter[1] = mc_filter[0] = cpu_to_le32(~0);
 	} else {
 		priv->nar &= ~(ADM8211_NAR_MM | ADM8211_NAR_PR);
 		mc_filter[1] = mc_filter[0] = 0;
@@ -418,30 +418,25 @@ static void adm8211_interrupt_tci(struct ieee80211_hw *dev)
 		    !(status & TDES0_CONTROL_DONE))
 			break;
 
-		if (status & TDES0_STATUS_ES) {
-		//	stats->tx_errors++;
-			priv->tx_buffers[entry].tx_status.flags &=
-						~IEEE80211_TX_STATUS_ACK;
-
 		/*	if (status & (TDES0_STATUS_TUF | TDES0_STATUS_TRO))
 				stats->tx_fifo_errors++;*/
-		} else
-			priv->tx_buffers[entry].tx_status.flags |=
-						IEEE80211_TX_STATUS_ACK;
 
 		pci_unmap_single(priv->pdev, priv->tx_buffers[entry].mapping,
 				 priv->tx_buffers[entry].skb->len, PCI_DMA_TODEVICE);
 
-		if ((priv->tx_buffers[entry].tx_status.control.flags &
-		     IEEE80211_TXCTL_REQ_TX_STATUS) ||
-		    !is_multicast_ether_addr(ieee80211_get_DA(&priv->tx_buffers[entry].hdr))) {
+		if (priv->tx_buffers[entry].tx_control.flags &
+		    IEEE80211_TXCTL_REQ_TX_STATUS) {
+			struct ieee80211_tx_status tx_status = {{0}};
 			struct ieee80211_hdr *hdr;
 			size_t hdrlen = ieee80211_get_hdrlen(le16_to_cpu(priv->tx_buffers[entry].hdr.frame_control));
 			hdr = (struct ieee80211_hdr *) skb_pull(priv->tx_buffers[entry].skb,
 								sizeof(struct adm8211_tx_hdr) - hdrlen);
 			memcpy(hdr, &priv->tx_buffers[entry].hdr, hdrlen);
+			memcpy(&tx_status.control, &priv->tx_buffers[entry].tx_control, sizeof(tx_status.control));
+			if (!(status & TDES0_STATUS_ES))
+				tx_status.flags |= IEEE80211_TX_STATUS_ACK;
 			ieee80211_tx_status_irqsafe(dev, priv->tx_buffers[entry].skb,
-						    &priv->tx_buffers[entry].tx_status);
+						    &tx_status);
 		} else
 			dev_kfree_skb_irq(priv->tx_buffers[entry].skb);
 		priv->tx_buffers[entry].skb = NULL;
@@ -468,7 +463,7 @@ static void adm8211_interrupt_rci(struct ieee80211_hw *dev)
 	u8 rssi, rate;
 
 	while (!(priv->rx_ring[entry].status &
-		 __constant_cpu_to_le32(RDES0_STATUS_OWN))) {
+		 cpu_to_le32(RDES0_STATUS_OWN))) {
 		if (limit-- == 0)
 			break;
 
@@ -576,8 +571,8 @@ static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 	u32 stsr;
 
 	do {
-		stsr = le32_to_cpu(ADM8211_CSR_READ(STSR));
-		ADM8211_CSR_WRITE(STSR, cpu_to_le32(stsr));
+		stsr = ADM8211_CSR_READ(STSR);
+		ADM8211_CSR_WRITE(STSR, stsr);
 		if (stsr == 0xffffffff)
 			return IRQ_HANDLED;
 
@@ -638,13 +633,13 @@ static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 	addr &= addrmask;\
 	bitbuf = (value << valshift) | (addr << addrshift);\
 	\
-	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_IF_SELECT_1)); \
+	ADM8211_CSR_WRITE(SYNRF, ADM8211_SYNRF_IF_SELECT_1); \
 	ADM8211_CSR_READ(SYNRF);\
-	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_IF_SELECT_0)); \
+	ADM8211_CSR_WRITE(SYNRF, ADM8211_SYNRF_IF_SELECT_0); \
 	ADM8211_CSR_READ(SYNRF);\
 	\
 	if (prewrite) {\
-		ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32 (ADM8211_SYNRF_WRITE_SYNDATA_0));\
+		ADM8211_CSR_WRITE(SYNRF, ADM8211_SYNRF_WRITE_SYNDATA_0);\
 		ADM8211_CSR_READ(SYNRF);\
 	}\
 	\
@@ -654,21 +649,21 @@ static irqreturn_t adm8211_interrupt(int irq, void *dev_id)
 		else\
 			reg = ADM8211_SYNRF_WRITE_SYNDATA_0;\
 		\
-		ADM8211_CSR_WRITE(SYNRF, cpu_to_le32(reg));\
+		ADM8211_CSR_WRITE(SYNRF, reg);\
 		ADM8211_CSR_READ(SYNRF);\
 		\
-		ADM8211_CSR_WRITE(SYNRF, cpu_to_le32(reg | ADM8211_SYNRF_WRITE_CLOCK_1));\
+		ADM8211_CSR_WRITE(SYNRF, reg | ADM8211_SYNRF_WRITE_CLOCK_1);\
 		ADM8211_CSR_READ(SYNRF);\
-		ADM8211_CSR_WRITE(SYNRF, cpu_to_le32(reg | ADM8211_SYNRF_WRITE_CLOCK_0));\
+		ADM8211_CSR_WRITE(SYNRF, reg | ADM8211_SYNRF_WRITE_CLOCK_0);\
 		ADM8211_CSR_READ(SYNRF);\
 	}\
 	\
 	if (postwrite == 1) {\
-		ADM8211_CSR_WRITE(SYNRF, cpu_to_le32(reg | ADM8211_SYNRF_IF_SELECT_0));\
+		ADM8211_CSR_WRITE(SYNRF, reg | ADM8211_SYNRF_IF_SELECT_0);\
 		ADM8211_CSR_READ(SYNRF);\
 	}\
 	if (postwrite == 2) {\
-		ADM8211_CSR_WRITE(SYNRF, cpu_to_le32(reg | ADM8211_SYNRF_IF_SELECT_1));\
+		ADM8211_CSR_WRITE(SYNRF, reg | ADM8211_SYNRF_IF_SELECT_1);\
 		ADM8211_CSR_READ(SYNRF);\
 	}\
 	\
@@ -704,11 +699,11 @@ static int adm8211_write_bbp(struct ieee80211_hw *dev, u8 addr, u8 data)
 
 	timeout = 10;
 	while (timeout > 0) {
-		reg = le32_to_cpu(ADM8211_CSR_READ(BBPCTL));
+		reg = ADM8211_CSR_READ(BBPCTL);
 		if (!(reg & (ADM8211_BBPCTL_WR | ADM8211_BBPCTL_RD)))
 			break;
 		timeout--;
-		mdelay(2);
+		msleep(2);
 	}
 
 	if (timeout == 0) {
@@ -733,20 +728,20 @@ static int adm8211_write_bbp(struct ieee80211_hw *dev, u8 addr, u8 data)
 	}
 	reg |= ADM8211_BBPCTL_WR | (addr << 8) | data;
 
-	ADM8211_CSR_WRITE(BBPCTL, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(BBPCTL, reg);
 
 	timeout = 10;
 	while (timeout > 0) {
-		reg = le32_to_cpu(ADM8211_CSR_READ(BBPCTL));
+		reg = ADM8211_CSR_READ(BBPCTL);
 		if (!(reg & ADM8211_BBPCTL_WR))
 			break;
 		timeout--;
-		mdelay(2);
+		msleep(2);
 	}
 
 	if (timeout == 0) {
 		ADM8211_CSR_WRITE(BBPCTL, ADM8211_CSR_READ(BBPCTL) &
-				  __constant_cpu_to_le32(~ADM8211_BBPCTL_WR));
+				  ~ADM8211_BBPCTL_WR);
 		printk(KERN_DEBUG "%s: adm8211_write_bbp(%d,%d) failed"
 		       " postwrite (reg=0x%08x)\n",
 		       wiphy_name(dev->wiphy), addr, data, reg);
@@ -828,12 +823,12 @@ static int adm8211_rf_set_channel(struct ieee80211_hw *dev, unsigned int channel
 	/* SMC 2635W specific? adm8211b doesn't use the 2948 though.. */
 	/* TODO: remove if SMC 2635W doesn't need this */
 	if (priv->transceiver_type == ADM8211_RFMD2948) {
-		reg = le32_to_cpu(ADM8211_CSR_READ(GPIO));
+		reg = ADM8211_CSR_READ(GPIO);
 		reg &= 0xfffc0000;
 		reg |= ADM8211_CSR_GPIO_EN0;
 		if (channel != 14)
 			reg |= ADM8211_CSR_GPIO_O0;
-		ADM8211_CSR_WRITE(GPIO, cpu_to_le32(reg));
+		ADM8211_CSR_WRITE(GPIO, reg);
 	}
 
 	if (priv->transceiver_type == ADM8211_RFMD2958) {
@@ -849,16 +844,16 @@ static int adm8211_rf_set_channel(struct ieee80211_hw *dev, unsigned int channel
 		adm8211_rf_write_syn_rfmd2958(dev, 0x09, 0x00050 |
 			(priv->revid < ADM8211_REV_CA ? tx_power : 0));
 	} else {
-		reg = le32_to_cpu(ADM8211_CSR_READ(PLCPHD));
+		reg = ADM8211_CSR_READ(PLCPHD);
 		reg &= 0xff00ffff;
 		reg |= tx_power<<18;
-		ADM8211_CSR_WRITE(PLCPHD, cpu_to_le32(reg));
+		ADM8211_CSR_WRITE(PLCPHD, reg);
 	}
 
-	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_SELRF |
-			  ADM8211_SYNRF_PE1 | ADM8211_SYNRF_PHYRST));
+	ADM8211_CSR_WRITE(SYNRF, ADM8211_SYNRF_SELRF |
+			  ADM8211_SYNRF_PE1 | ADM8211_SYNRF_PHYRST);
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(30);
+	msleep(30);
 
 	/* RF3000 BBP */
 	if (priv->transceiver_type != ADM8211_RFMD2958)
@@ -880,10 +875,10 @@ static int adm8211_rf_set_channel(struct ieee80211_hw *dev, unsigned int channel
 	ADM8211_RESTORE();
 
 	/* update current channel for adhoc (and maybe AP mode) */
-	reg = le32_to_cpu(ADM8211_CSR_READ(CAP0));
+	reg = ADM8211_CSR_READ(CAP0);
 	reg &= ~0xF;
 	reg |= channel;
-	ADM8211_CSR_WRITE(CAP0, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(CAP0, reg);
 
 	return 0;
 }
@@ -982,9 +977,9 @@ static int adm8211_hw_init_bbp(struct ieee80211_hw *dev)
 
 	/* write addresses */
 	if (priv->bbp_type == ADM8211_TYPE_INTERSIL) {
-		ADM8211_CSR_WRITE(MMIWA,  __constant_cpu_to_le32(0x100E0C0A));
-		ADM8211_CSR_WRITE(MMIRD0, __constant_cpu_to_le32(0x00007c7e));
-		ADM8211_CSR_WRITE(MMIRD1, __constant_cpu_to_le32(0x00100000));
+		ADM8211_CSR_WRITE(MMIWA,  0x100E0C0A);
+		ADM8211_CSR_WRITE(MMIRD0, 0x00007C7E);
+		ADM8211_CSR_WRITE(MMIRD1, 0x00100000);
 	} else if (priv->bbp_type == ADM8211_TYPE_RFMD ||
 		   priv->bbp_type == ADM8211_TYPE_ADMTEK) {
 
@@ -992,18 +987,18 @@ static int adm8211_hw_init_bbp(struct ieee80211_hw *dev)
 	switch (priv->specific_bbptype) {
 	case ADM8211_BBP_RFMD3000:
 	case ADM8211_BBP_RFMD3002:
-		ADM8211_CSR_WRITE(MMIWA,  __constant_cpu_to_le32(0x00009101));
-		ADM8211_CSR_WRITE(MMIRD0, __constant_cpu_to_le32(0x00000301));
+		ADM8211_CSR_WRITE(MMIWA,  0x00009101);
+		ADM8211_CSR_WRITE(MMIRD0, 0x00000301);
 		break;
 
 	case ADM8211_BBP_ADM8011:
-		ADM8211_CSR_WRITE(MMIWA,  __constant_cpu_to_le32(0x00008903));
-		ADM8211_CSR_WRITE(MMIRD0, __constant_cpu_to_le32(0x00001716));
+		ADM8211_CSR_WRITE(MMIWA,  0x00008903);
+		ADM8211_CSR_WRITE(MMIRD0, 0x00001716);
 
-		reg = le32_to_cpu(ADM8211_CSR_READ(BBPCTL));
+		reg = ADM8211_CSR_READ(BBPCTL);
 		reg &= ~ADM8211_BBPCTL_TYPE;
 		reg |= 0x5 << 18;
-		ADM8211_CSR_WRITE(BBPCTL, cpu_to_le32(reg));
+		ADM8211_CSR_WRITE(BBPCTL, reg);
 		break;
 	}
 
@@ -1012,37 +1007,37 @@ static int adm8211_hw_init_bbp(struct ieee80211_hw *dev)
 		if (priv->transceiver_type == ADM8211_RFMD2958 ||
 		    priv->transceiver_type == ADM8211_RFMD2958_RF3000_CONTROL_POWER ||
 		    priv->transceiver_type == ADM8211_RFMD2948)
-			ADM8211_CSR_WRITE(SYNCTL, __constant_cpu_to_le32(0x1 << 22));
+			ADM8211_CSR_WRITE(SYNCTL, 0x1 << 22);
 		else if (priv->transceiver_type == ADM8211_MAX2820 ||
 			 priv->transceiver_type == ADM8211_AL2210L)
-			ADM8211_CSR_WRITE(SYNCTL, __constant_cpu_to_le32(0x3 << 22));
+			ADM8211_CSR_WRITE(SYNCTL, 0x3 << 22);
 		break;
 
 	case ADM8211_REV_BA:
-		reg  = le32_to_cpu(ADM8211_CSR_READ(MMIRD1));
+		reg  = ADM8211_CSR_READ(MMIRD1);
 		reg &= 0x0000FFFF;
 		reg |= 0x7e100000;
-		ADM8211_CSR_WRITE(MMIRD1, cpu_to_le32(reg));
+		ADM8211_CSR_WRITE(MMIRD1, reg);
 		break;
 
 	case ADM8211_REV_AB:
 	case ADM8211_REV_AF:
 	default:
-		ADM8211_CSR_WRITE(MMIRD1, __constant_cpu_to_le32(0x7e100000));
+		ADM8211_CSR_WRITE(MMIRD1, 0x7E100000);
 		break;
 	}
 
 	/* For RFMD */
-	ADM8211_CSR_WRITE(MACTEST, __constant_cpu_to_le32(0x800));
+	ADM8211_CSR_WRITE(MACTEST, 0x800);
 	}
 
 	adm8211_hw_init_syn(dev);
 
 	/* Set RF Power control IF pin to PE1+PHYRST# */
-	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_SELRF |
-			  ADM8211_SYNRF_PE1 | ADM8211_SYNRF_PHYRST));
+	ADM8211_CSR_WRITE(SYNRF, ADM8211_SYNRF_SELRF |
+			  ADM8211_SYNRF_PE1 | ADM8211_SYNRF_PHYRST);
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(20);
+	msleep(20);
 
 	/* write BBP regs */
 	if (priv->bbp_type == ADM8211_TYPE_RFMD) {
@@ -1179,9 +1174,9 @@ static int adm8211_hw_init_bbp(struct ieee80211_hw *dev)
 	ADM8211_CSR_WRITE(SYNRF, 0);
 
 	/* Set RF CAL control source to MAC control */
-	reg = le32_to_cpu(ADM8211_CSR_READ(SYNCTL));
+	reg = ADM8211_CSR_READ(SYNCTL);
 	reg |= ADM8211_SYNCTL_SELCAL;
-	ADM8211_CSR_WRITE(SYNCTL, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(SYNCTL, reg);
 
 	return 0;
 }
@@ -1210,15 +1205,15 @@ static int adm8211_set_rate(struct ieee80211_hw *dev)
 
 	adm8211_write_sram_bytes(dev, ADM8211_SRAM_SUPP_RATE, rate_buf, ARRAY_SIZE(adm8211_rates)+1);
 
-	reg = le32_to_cpu(ADM8211_CSR_READ(PLCPHD)) & 0x00FFFFFF; /* keep bits 0-23 */
+	reg = ADM8211_CSR_READ(PLCPHD) & 0x00FFFFFF; /* keep bits 0-23 */
 	reg |= (1 << 15);	/* short preamble */
 	reg |= 110 << 24;
-	ADM8211_CSR_WRITE(PLCPHD, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(PLCPHD, reg);
 
 	/* MTMLT   = 512 TU (max TX MSDU lifetime)
 	 * BCNTSIG = plcp_signal (beacon, probe resp, and atim TX rate)
 	 * SRTYLIM = 224 (short retry limit, value in TX header used by default) */
-	ADM8211_CSR_WRITE(TXLMT, cpu_to_le32((512<<16) | (110<<8) | (224<<0)));
+	ADM8211_CSR_WRITE(TXLMT, (512<<16) | (110<<8) | (224<<0));
 
 	return 0;
 }
@@ -1249,23 +1244,23 @@ static void adm8211_hw_init(struct ieee80211_hw *dev)
 		}
 	}
 
-	ADM8211_CSR_WRITE(PAR, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(PAR, reg);
 
-	reg = le32_to_cpu(ADM8211_CSR_READ(CSR_TEST1));
+	reg = ADM8211_CSR_READ(CSR_TEST1);
 	reg &= ~(0xF<<28);
 	reg |= ((1 << 28) | (1 << 31));
-	ADM8211_CSR_WRITE(CSR_TEST1, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(CSR_TEST1, reg);
 
 	/* lose link after 4 lost beacons */
 	reg = (0x04 << 21) | ADM8211_WCSR_TSFTWE | ADM8211_WCSR_LSOE;
-	ADM8211_CSR_WRITE(WCSR, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(WCSR, reg);
 
 	/* Disable APM, enable receive FIFO threshold, and set drain receive
 	 * threshold to store-and-forward */
-	reg = le32_to_cpu(ADM8211_CSR_READ(CMDR));
+	reg = ADM8211_CSR_READ(CMDR);
 	reg &= ~(ADM8211_CMDR_APM | ADM8211_CMDR_DRT);
 	reg |= ADM8211_CMDR_RTE | ADM8211_CMDR_DRT_SF;
-	ADM8211_CSR_WRITE(CMDR, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(CMDR, reg);
 
 	adm8211_set_rate(dev);
 
@@ -1279,49 +1274,47 @@ static void adm8211_hw_init(struct ieee80211_hw *dev)
 	 * PWR1PE2  = 1 us
 	 * PWR0TXPE = 8 or 6 */
 	if (priv->revid < ADM8211_REV_CA)
-		ADM8211_CSR_WRITE(TOFS2, __constant_cpu_to_le32(0x8815cd18));
+		ADM8211_CSR_WRITE(TOFS2, 0x8815cd18);
 	else
-		ADM8211_CSR_WRITE(TOFS2, __constant_cpu_to_le32(0x8535cd16));
+		ADM8211_CSR_WRITE(TOFS2, 0x8535cd16);
 
 	/* Enable store and forward for transmit */
 	priv->nar = ADM8211_NAR_SF | ADM8211_NAR_PB;
-	ADM8211_CSR_WRITE(NAR, cpu_to_le32(priv->nar));
+	ADM8211_CSR_WRITE(NAR, priv->nar);
 
 	/* Reset RF */
-	ADM8211_CSR_WRITE(SYNRF, __constant_cpu_to_le32(ADM8211_SYNRF_RADIO));
+	ADM8211_CSR_WRITE(SYNRF, ADM8211_SYNRF_RADIO);
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(10);
+	msleep(10);
 	ADM8211_CSR_WRITE(SYNRF, 0);
 	ADM8211_CSR_READ(SYNRF);
-	mdelay(5);
+	msleep(5);
 
 	/* Set CFP Max Duration to 0x10 TU */
-	reg = le32_to_cpu(ADM8211_CSR_READ(CFPP));
+	reg = ADM8211_CSR_READ(CFPP);
 	reg &= ~(0xffff<<8);
 	reg |= 0x0010<<8;
-	ADM8211_CSR_WRITE(CFPP, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(CFPP, reg);
 
 	/* USCNT = 0x16 (number of system clocks, 22 MHz, in 1us
 	 * TUCNT = 0x3ff - Tu counter 1024 us  */
-	ADM8211_CSR_WRITE(TOFS0, __constant_cpu_to_le32((0x16 << 24) | 0x3ff));
+	ADM8211_CSR_WRITE(TOFS0, (0x16 << 24) | 0x3ff);
 
 	/* SLOT=20 us, SIFS=110 cycles of 22 MHz (5 us),
 	 * DIFS=50 us, EIFS=100 us */
 	if (priv->revid < ADM8211_REV_CA)
-		ADM8211_CSR_WRITE(IFST, __constant_cpu_to_le32(
-					(20 << 23) | (110 << 15) |
-					(50 << 9)  | 100));
+		ADM8211_CSR_WRITE(IFST, (20 << 23) | (110 << 15) |
+					(50 << 9)  | 100);
 	else
-		ADM8211_CSR_WRITE(IFST, __constant_cpu_to_le32(
-					(20 << 23) | (24 << 15) |
-					(50 << 9)  | 100));
+		ADM8211_CSR_WRITE(IFST, (20 << 23) | (24 << 15) |
+					(50 << 9)  | 100);
 
 	/* PCNT = 1 (MAC idle time awake/sleep, unit S)
 	 * RMRD = 2346 * 8 + 1 us (max RX duration)  */
-	ADM8211_CSR_WRITE(RMD, __constant_cpu_to_le32((1 << 16) | 18769));
+	ADM8211_CSR_WRITE(RMD, (1 << 16) | 18769);
 
 	/* MART=65535 us, MIRT=256 us, TSFTOFST=0 us */
-	ADM8211_CSR_WRITE(RSPT, __constant_cpu_to_le32(0xffffff00));
+	ADM8211_CSR_WRITE(RSPT, 0xffffff00);
 
 	/* Initialize BBP (and SYN) */
 	adm8211_hw_init_bbp(dev);
@@ -1333,28 +1326,27 @@ static void adm8211_hw_init(struct ieee80211_hw *dev)
 	ADM8211_CSR_WRITE(STSR, ADM8211_CSR_READ(STSR));
 
 	/* Setup WEP (turns it off for now) */
-	reg = le32_to_cpu(ADM8211_CSR_READ(MACTEST));
+	reg = ADM8211_CSR_READ(MACTEST);
 	reg &= ~(7<<20);
-	ADM8211_CSR_WRITE(MACTEST, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(MACTEST, reg);
 
-	reg = le32_to_cpu(ADM8211_CSR_READ(WEPCTL));
+	reg = ADM8211_CSR_READ(WEPCTL);
 	reg &= ~ADM8211_WEPCTL_WEPENABLE;
 	reg |= ADM8211_WEPCTL_WEPRXBYP;
-	ADM8211_CSR_WRITE(WEPCTL, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(WEPCTL, reg);
 
 	/* Clear the missed-packet counter. */
 	ADM8211_CSR_READ(LPC);
 
 	/* set mac address */
 	ADM8211_CSR_WRITE(PAR0, *(u32 *)priv->mac_addr);
-	ADM8211_CSR_WRITE(PAR1, *(u16 *)(priv->mac_addr + 4));
+	ADM8211_CSR_WRITE(PAR1, *(u16 *)&priv->mac_addr[4]);
 }
 
 static int adm8211_hw_reset(struct ieee80211_hw *dev)
 {
 	struct adm8211_priv *priv = dev->priv;
-	u32 reg;
-	__le32 tmp;
+	u32 reg, tmp;
 	int timeout = 100;
 
 	/* Power-on issue */
@@ -1365,8 +1357,8 @@ static int adm8211_hw_reset(struct ieee80211_hw *dev)
 	tmp = ADM8211_CSR_READ(PAR);
 	ADM8211_CSR_WRITE(PAR, ADM8211_PAR_SWR);
 
-	while ((ADM8211_CSR_READ(PAR) & __constant_cpu_to_le32(ADM8211_PAR_SWR)) && timeout--)
-		mdelay(50);
+	while ((ADM8211_CSR_READ(PAR) & ADM8211_PAR_SWR) && timeout--)
+		msleep(50);
 
 	if (timeout <= 0)
 		return -ETIMEDOUT;
@@ -1376,20 +1368,20 @@ static int adm8211_hw_reset(struct ieee80211_hw *dev)
 	if (priv->revid == ADM8211_REV_BA &&
 	    ( priv->transceiver_type == ADM8211_RFMD2958_RF3000_CONTROL_POWER
 	   || priv->transceiver_type == ADM8211_RFMD2958)) {
-		reg = le32_to_cpu(ADM8211_CSR_READ(CSR_TEST1));
+		reg = ADM8211_CSR_READ(CSR_TEST1);
 		reg |= (1 << 4) | (1 << 5);
-		ADM8211_CSR_WRITE(CSR_TEST1, cpu_to_le32(reg));
+		ADM8211_CSR_WRITE(CSR_TEST1, reg);
 	} else if (priv->revid == ADM8211_REV_CA) {
-		reg = le32_to_cpu(ADM8211_CSR_READ(CSR_TEST1));
+		reg = ADM8211_CSR_READ(CSR_TEST1);
 		reg &= ~((1 << 4) | (1 << 5));
-		ADM8211_CSR_WRITE(CSR_TEST1, cpu_to_le32(reg));
+		ADM8211_CSR_WRITE(CSR_TEST1, reg);
 	}
 
 	ADM8211_CSR_WRITE(FRCTL, 0);
 
-	reg = le32_to_cpu(ADM8211_CSR_READ(CSR_TEST0));
+	reg = ADM8211_CSR_READ(CSR_TEST0);
 	reg |= ADM8211_CSR_TEST0_EPRLD;	/* EEPROM Recall */
-	ADM8211_CSR_WRITE(CSR_TEST0, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(CSR_TEST0, reg);
 
 	adm8211_clear_sram(dev);
 
@@ -1402,8 +1394,8 @@ static u64 adm8211_get_tsft(struct ieee80211_hw *dev)
 	u32 tsftl;
 	u64 tsft;
 
-	tsftl = le32_to_cpu(ADM8211_CSR_READ(TSFTL));
-	tsft = le32_to_cpu(ADM8211_CSR_READ(TSFTH));
+	tsftl = ADM8211_CSR_READ(TSFTL);
+	tsft = ADM8211_CSR_READ(TSFTH);
 	tsft <<= 32;
 	tsft |= tsftl;
 
@@ -1419,7 +1411,7 @@ static void adm8211_set_interval(struct ieee80211_hw *dev,
 	/* BP (beacon interval) = data->beacon_interval
 	 * LI (listen interval) = data->listen_interval (in beacon intervals) */
 	reg = (bi << 16) | li;
-	ADM8211_CSR_WRITE(BPLI, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(BPLI, reg);
 }
 
 static void adm8211_set_bssid(struct ieee80211_hw *dev, u8 *bssid)
@@ -1428,11 +1420,11 @@ static void adm8211_set_bssid(struct ieee80211_hw *dev, u8 *bssid)
 	u32 reg;
 
 	reg = bssid[0] | (bssid[1] << 8) | (bssid[2] << 16) | (bssid[3] << 24);
-	ADM8211_CSR_WRITE(BSSID0, cpu_to_le32(reg));
-	reg = le32_to_cpu(ADM8211_CSR_READ(ABDA1));
+	ADM8211_CSR_WRITE(BSSID0, reg);
+	reg = ADM8211_CSR_READ(ABDA1);
 	reg &= 0x0000ffff;
 	reg |= (bssid[4] << 16) | (bssid[5] << 24);
-	ADM8211_CSR_WRITE(ABDA1, cpu_to_le32(reg));
+	ADM8211_CSR_WRITE(ABDA1, reg);
 }
 
 static int adm8211_set_ssid(struct ieee80211_hw *dev, u8 *ssid, size_t ssid_len)
@@ -1557,8 +1549,8 @@ static int adm8211_init_rings(struct ieee80211_hw *dev)
 	desc->length = cpu_to_le32(TDES1_CONTROL_TER);
 
 	priv->cur_rx = priv->cur_tx = priv->dirty_tx = 0;
-	ADM8211_CSR_WRITE(RDB, cpu_to_le32(priv->rx_ring_dma));
-	ADM8211_CSR_WRITE(TDBD, cpu_to_le32(priv->tx_ring_dma));
+	ADM8211_CSR_WRITE(RDB, priv->rx_ring_dma);
+	ADM8211_CSR_WRITE(TDBD, priv->tx_ring_dma);
 
 	return 0;
 }
@@ -1625,7 +1617,7 @@ static int adm8211_open(struct ieee80211_hw *dev)
 		goto fail;
 	}
 
-	ADM8211_CSR_WRITE(IER, __constant_cpu_to_le32(ADM8211_INTMASK));
+	ADM8211_CSR_WRITE(IER, ADM8211_INTMASK);
 	adm8211_update_mode(dev);
 	ADM8211_CSR_WRITE(RDR, 0);
 
@@ -1680,7 +1672,7 @@ static int adm8211_reset(struct ieee80211_hw *dev)
 	adm8211_hw_init(dev);
 	adm8211_rf_set_channel(dev, priv->channel);
 
-	ADM8211_CSR_WRITE(IER, __constant_cpu_to_le32(ADM8211_INTMASK));
+	ADM8211_CSR_WRITE(IER, ADM8211_INTMASK);
 	adm8211_update_mode(dev);
 	ADM8211_CSR_WRITE(RDR, 0);
 
@@ -1768,7 +1760,7 @@ static void adm8211_tx_raw(struct ieee80211_hw *dev, struct sk_buff *skb,
 
 	priv->tx_buffers[entry].skb = skb;
 	priv->tx_buffers[entry].mapping = mapping;
-	memcpy(&priv->tx_buffers[entry].tx_status.control, control, sizeof(*control));
+	memcpy(&priv->tx_buffers[entry].tx_control, control, sizeof(*control));
 	memcpy(&priv->tx_buffers[entry].hdr, hdr, sizeof(*hdr));
 	priv->tx_ring[entry].buffer1 = cpu_to_le32(mapping);
 
@@ -1988,9 +1980,9 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 
 	pci_read_config_byte(pdev, PCI_CLASS_REVISION, &priv->revid);
 
-	put_unaligned(ADM8211_CSR_READ(PAR0), (u32 *) perm_addr);
-	put_unaligned(ADM8211_CSR_READ(PAR1) & (__force u32) __constant_cpu_to_le32 (0xffff),
-		      (u16 *) &perm_addr[4]);
+	*(u32 *)perm_addr = le32_to_cpu((__force __le32)ADM8211_CSR_READ(PAR0));
+	*(u16 *)&perm_addr[4] =
+		le16_to_cpu((__force __le16)ADM8211_CSR_READ(PAR1) & 0xFFFF);
 
 	if (!is_valid_ether_addr(perm_addr)) {
 		printk(KERN_WARNING "%s (adm8211): Invalid hwaddr! Using randomly generated hwaddr\n", pci_name(pdev));
@@ -2026,7 +2018,7 @@ static int __devinit adm8211_probe(struct pci_dev *pdev,
 		ADM8211_CSR_READ(FRCTL);
 		ADM8211_CSR_WRITE(FRCTL, 1);
 		ADM8211_CSR_READ(FRCTL);
-		mdelay(100);
+		msleep(100);
 	}
 
 	err = adm8211_read_eeprom(dev);

@@ -29,7 +29,7 @@
 #ifndef __iwl_io_h__
 #define __iwl_io_h__
 
-#include <asm/io.h>
+#include <linux/io.h>
 
 #include "iwl-debug.h"
 
@@ -70,7 +70,8 @@ static inline void __iwl_write32(const char *f, u32 l, struct iwl_priv *ipw,
 }
 
 #ifdef CONFIG_IWLWIFI_DEBUG
-#define iwl_write32(ipw, ofs, val) __iwl_write32(__FILE__, __LINE__, ipw, ofs, val)
+#define iwl_write32(ipw, ofs, val) \
+	__iwl_write32(__FILE__, __LINE__, ipw, ofs, val)
 #else
 #define iwl_write32(ipw, ofs, val) _iwl_write32(ipw, ofs, val)
 #endif
@@ -121,7 +122,7 @@ static inline int __iwl_poll_bit(const char *f, u32 l,
 
 #ifdef CONFIG_IWLWIFI_DEBUG
 #define iwl_poll_bit(ipw, addr, bits, mask, timeout) \
-        __iwl_poll_bit(__FILE__, __LINE__, ipw, addr, bits, mask, timeout)
+	__iwl_poll_bit(__FILE__, __LINE__, ipw, addr, bits, mask, timeout)
 #else
 #define iwl_poll_bit(p, a, b, m, t) _iwl_poll_bit(p, a, b, m, t)
 #endif
@@ -165,6 +166,25 @@ static inline void __iwl_clear_bit(const char *f, u32 l,
 static inline int _iwl_grab_restricted_access(struct iwl_priv *priv)
 {
 	int rc;
+	u32 gp_ctl;
+
+	if (priv->status & STATUS_RF_KILL_MASK) {
+		IWL_WARNING("WARNING: Requesting MAC access during RFKILL "
+			"wakes up NIC");
+
+		/* 10 msec allows time for NIC to complete its data save */
+		gp_ctl = _iwl_read32(priv, CSR_GP_CNTRL);
+		if (gp_ctl & CSR_GP_CNTRL_REG_FLAG_MAC_CLOCK_READY) {
+			IWL_DEBUG_RF_KILL("Wait for complete power-down, "
+				"gpctl = 0x%08x\n", gp_ctl);
+			mdelay(10);
+		} else {
+			IWL_DEBUG_RF_KILL("power-down complete, "
+				"gpctl = 0x%08x\n", gp_ctl);
+		}
+	}
+
+	/* this bit wakes up the NIC */
 	_iwl_set_bit(priv, CSR_GP_CNTRL, CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
 	rc = _iwl_poll_bit(priv, CSR_GP_CNTRL,
 			   CSR_GP_CNTRL_REG_VAL_MAC_ACCESS_EN,
@@ -243,7 +263,7 @@ static inline u32 __iwl_read_restricted(const char *f, u32 l,
 
 #ifdef CONFIG_IWLWIFI_DEBUG
 #define iwl_read_restricted(priv, reg) \
-        __iwl_read_restricted(__FILE__, __LINE__, priv, reg)
+	__iwl_read_restricted(__FILE__, __LINE__, priv, reg)
 #else
 #define iwl_read_restricted(p, r) _iwl_read_restricted(p, r)
 #endif
@@ -306,7 +326,7 @@ static inline int __iwl_poll_restricted_bit(const char *f, u32 l,
 
 #ifdef CONFIG_IWLWIFI_DEBUG
 #define iwl_poll_restricted_bit(ipw, addr, mask, timeout) \
-        __iwl_poll_restricted_bit(__FILE__, __LINE__, ipw, addr, mask, timeout)
+	__iwl_poll_restricted_bit(__FILE__, __LINE__, ipw, addr, mask, timeout)
 #else
 #define iwl_poll_restricted_bit(p, a, m, t) _iwl_poll_restricted_bit(p, a, m, t)
 #endif
@@ -361,8 +381,8 @@ static inline void __iwl_set_bits_restricted_reg(u32 line, struct iwl_priv
 	__iwl_set_bits_restricted_reg(__LINE__, priv, reg, mask)
 
 #define _iwl_set_bits_mask_restricted_reg(priv, reg, bits, mask) \
-        _iwl_write_restricted_reg( \
-            priv, reg, ((_iwl_read_restricted_reg(priv, reg) & mask) | bits))
+	_iwl_write_restricted_reg( \
+	    priv, reg, ((_iwl_read_restricted_reg(priv, reg) & mask) | bits))
 static void inline __iwl_set_bits_mask_restricted_reg(u32 line, struct iwl_priv
 						      *priv, u32 reg,
 						      u32 bits, u32 mask)
@@ -445,9 +465,9 @@ static inline u32 iwl_dma_addr2rbd_ptr(struct iwl_priv *priv,
 				       dma_addr_t dma_addr)
 {
 #if IWL == 3945
-	return (u32) dma_addr;
+	return cpu_to_le32((u32)dma_addr);
 #elif IWL == 4965
-	return (u32) (dma_addr >> 8);
+	return cpu_to_le32((u32)(dma_addr >> 8));
 #endif
 }
 

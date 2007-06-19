@@ -27,6 +27,7 @@
 #define __iwl_4965_h__
 
 struct iwl_priv;
+struct sta_ht_info;
 
 #if IWL != 4965
 /*
@@ -35,6 +36,9 @@ struct iwl_priv;
  */
 static inline void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr,
 				       int is_ap) {}
+static inline void iwl4965_set_rxon_ht(struct iwl_priv *priv,
+				       struct sta_ht_info *ht_info) {}
+
 static inline void iwl4965_set_rxon_chain(struct iwl_priv *priv) {}
 static inline int iwl4965_tx_cmd(struct iwl_priv *priv,
 				 struct iwl_cmd *out_cmd,
@@ -53,6 +57,8 @@ static inline void iwl4965_update_rate_scaling(struct iwl_priv *priv,
 					       u8 mode) {}
 static inline void iwl4965_set_ht_add_station(struct iwl_priv *priv, u8 index,
 					      u8 need_to_lock) {}
+static inline void iwl4965_chain_noise_calibrate(struct iwl_priv *priv) {}
+static inline void iwl4965_init_sensitivity(struct iwl_priv *priv) {}
 #else				/* IWL == 4965 */
 /*
  * Forward declare iwl-4965.c functions for base.c
@@ -62,6 +68,9 @@ extern int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
 					  u16 byte_cnt);
 extern void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr,
 				int is_ap);
+extern void iwl4965_set_rxon_ht(struct iwl_priv *priv,
+				struct sta_ht_info *ht_info);
+
 extern void iwl4965_set_rxon_chain(struct iwl_priv *priv);
 extern int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 			  u8 sta_id, dma_addr_t txcmd_phys,
@@ -74,6 +83,8 @@ extern void iwl4965_update_rate_scaling(struct iwl_priv *priv, u8 mode);
 extern void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 				       u8 index, u8 need_to_lock);
 
+extern void iwl4965_chain_noise_calibrate(struct iwl_priv *priv);
+extern void iwl4965_init_sensitivity(struct iwl_priv *priv);
 /* Structures, enum, and defines specific to the 4965 */
 
 #define IWL4965_KW_SIZE 0x1000	/*4k */
@@ -95,6 +106,28 @@ struct iwl_kw {
 #define TID_ALL_ENABLED		0x7f
 #define TID_ALL_SPECIFIED       0xff
 #define TID_AGG_TPT_THREHOLD    0x0
+
+#define IWL_CHANNEL_WIDTH_20MHZ   0
+#define IWL_CHANNEL_WIDTH_40MHZ   1
+
+#define IWL_MIMO_PS_STATIC        0
+#define IWL_MIMO_PS_NONE          3
+#define IWL_MIMO_PS_DYNAMIC       1
+#define IWL_MIMO_PS_INVALID       2
+
+#define IWL_OPERATION_MODE_AUTO     0
+#define IWL_OPERATION_MODE_HT_ONLY  1
+#define IWL_OPERATION_MODE_MIXED    2
+#define IWL_OPERATION_MODE_20MHZ    3
+
+#define IWL_EXT_CHANNEL_OFFSET_AUTO   0
+#define IWL_EXT_CHANNEL_OFFSET_ABOVE  1
+#define IWL_EXT_CHANNEL_OFFSET_       2
+#define IWL_EXT_CHANNEL_OFFSET_BELOW  3
+#define IWL_EXT_CHANNEL_OFFSET_MAX    4
+
+#define NRG_NUM_PREV_STAT_L     20
+#define NUM_RX_CHAINS           (3)
 
 struct iwl_traffic_load {
 	unsigned long time_stamp;
@@ -134,6 +167,61 @@ struct iwl_lq_mngr {
 	u32 tx_packets;
 };
 
+struct iwl_sensitivity_data {
+	u32 auto_corr_ofdm;
+	u32 auto_corr_ofdm_mrc;
+	u32 auto_corr_ofdm_x1;
+	u32 auto_corr_ofdm_mrc_x1;
+	u32 auto_corr_cck;
+	u32 auto_corr_cck_mrc;
+	u32 auto_corr_init_ofdm;
+	u32 auto_corr_init_ofdm_mrc;
+	u32 auto_corr_init_ofdm_x1;
+	u32 auto_corr_init_ofdm_mrc_x1;
+	u32 auto_corr_init_cck;
+	u32 auto_corr_init_cck_mrc;
+	u32 last_bad_plcp_cnt_ofdm;
+	u32 last_fa_cnt_ofdm;
+	u32 last_bad_plcp_cnt_cck;
+	u32 last_fa_cnt_cck;
+	u32 nrg_curr_state;
+	u32 nrg_prev_state;
+	u32 nrg_value[10];
+	u8  nrg_rssi_bands[NRG_NUM_PREV_STAT_L][3];
+	u32 nrg_silence_ref;
+	u32 ngr_energy_idx;
+	u32 nrg_rssi_idx;
+	u32 nrg_th_cck_init;
+	u32 nrg_th_cck;
+	s32 nrg_auto_corr_silence_diff;
+	u32 num_in_cck_no_fa;
+	u32 nrg_th_ofdm_init;
+	u32 nrg_th_ofdm;
+	u32 cca_th_init;
+	u32 cca_th;
+
+	u32 max_fa_ofdm;
+	u32 min_fa_ofdm;
+	u32 max_fa_cck;
+	u32 min_fa_cck;
+	u32 auto_corr_step_ofdm_x1;
+	u32 auto_corr_th_cck;
+	u8 state;
+};
+
+struct iwl_chain_noise_data {
+	u8 state;
+	u16 beacon_count;
+	u32 chain_noise_a;
+	u32 chain_noise_b;
+	u32 chain_noise_c;
+	u32 chain_signal_a;
+	u32 chain_signal_b;
+	u32 chain_signal_c;
+	u8 disconn_array[NUM_RX_CHAINS];
+	u8 delta_gain_code[NUM_RX_CHAINS];
+	u8 radio_write;
+};
 /* IWL4965 */
 #define RATE_MCS_CODE_MSK 0x7
 #define RATE_MCS_MIMO_POS 3

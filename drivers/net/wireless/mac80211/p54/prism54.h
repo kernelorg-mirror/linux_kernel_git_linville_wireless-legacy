@@ -61,10 +61,12 @@ struct p54_common {
 	__le16 rxhw;
 	u8 version;
 	unsigned int tx_hdr_len;
+	void *cached_vdcf;
 	/* FIXME: this channels/modes/rates stuff sucks */
 	struct ieee80211_channel channels[14];
 	struct ieee80211_rate rates[12];
 	struct ieee80211_hw_mode modes[2];
+	struct ieee80211_tx_queue_stats tx_stats;
 };
 
 int p54_rx(struct ieee80211_hw *dev, struct sk_buff *skb);

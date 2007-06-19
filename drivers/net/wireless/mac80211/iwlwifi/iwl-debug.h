@@ -34,7 +34,7 @@ extern u32 iwl_debug_level;
 #define IWL_DEBUG(level, fmt, args...) \
 do { if (iwl_debug_level & (level)) \
   printk(KERN_ERR DRV_NAME": %c %s " fmt, \
-         in_interrupt() ? 'I' : 'U', __FUNCTION__ , ## args); } while (0)
+	 in_interrupt() ? 'I' : 'U', __FUNCTION__ , ## args); } while (0)
 #else
 static inline void IWL_DEBUG(int level, const char *fmt, ...)
 {
@@ -93,7 +93,7 @@ static inline void IWL_DEBUG(int level, const char *fmt, ...)
 
 #define IWL_DL_RATE          (1<<20)
 
-#define IWL_DL_FRAG          (1<<21)
+#define IWL_DL_CALIB         (1<<21)
 #define IWL_DL_WEP           (1<<22)
 #define IWL_DL_TX            (1<<23)
 #define IWL_DL_RX            (1<<24)
@@ -119,7 +119,7 @@ static inline void IWL_DEBUG(int level, const char *fmt, ...)
 #define IWL_DEBUG_LED(f, a...) IWL_DEBUG(IWL_DL_LED, f, ## a)
 #define IWL_DEBUG_WEP(f, a...)    IWL_DEBUG(IWL_DL_WEP, f, ## a)
 #define IWL_DEBUG_HC(f, a...) IWL_DEBUG(IWL_DL_HOST_COMMAND, f, ## a)
-#define IWL_DEBUG_FRAG(f, a...) IWL_DEBUG(IWL_DL_FRAG, f, ## a)
+#define IWL_DEBUG_CALIB(f, a...) IWL_DEBUG(IWL_DL_CALIB, f, ## a)
 #define IWL_DEBUG_FW(f, a...) IWL_DEBUG(IWL_DL_FW, f, ## a)
 #define IWL_DEBUG_RF_KILL(f, a...) IWL_DEBUG(IWL_DL_RF_KILL, f, ## a)
 #define IWL_DEBUG_DROP(f, a...) IWL_DEBUG(IWL_DL_DROP, f, ## a)
