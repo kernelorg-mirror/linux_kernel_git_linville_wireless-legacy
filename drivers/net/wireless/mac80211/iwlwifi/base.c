@@ -2213,7 +2213,11 @@ static void iwl_sequence_reset(struct iwl_priv *priv)
 	iwl_scan_cancel(priv, 0);
 }
 
+#if IWL == 4965
+#define MAX_UCODE_BEACON_INTERVAL	4096
+#else
 #define MAX_UCODE_BEACON_INTERVAL	1024
+#endif
 #define INTEL_CONN_LISTEN_INTERVAL	0xA
 
 static u16 iwl_adjust_beacon_interval(u16 beacon_val)
