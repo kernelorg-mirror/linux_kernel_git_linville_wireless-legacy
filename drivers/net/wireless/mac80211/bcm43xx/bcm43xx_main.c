@@ -2242,11 +2242,6 @@ static void do_periodic_work(struct bcm43xx_wldev *dev)
 	if (state % 15 == 0)
 		bcm43xx_periodic_every15sec(dev);
 	bcm43xx_periodic_every1sec(dev);
-
-	dev->periodic_state = state + 1;
-
-	queue_delayed_work(dev->wl->hw->workqueue,
-			   &dev->periodic_work, HZ);
 }
 
 /* Estimate a "Badness" value based on the periodic work
@@ -2274,7 +2269,7 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 {
 	struct bcm43xx_wldev *dev =
 		container_of(work, struct bcm43xx_wldev, periodic_work.work);
-	unsigned long flags;
+	unsigned long flags, delay;
 	u32 savedirqs = 0;
 	int badness;
 
@@ -2284,6 +2279,8 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 		goto out;
 	if (unlikely(!dev->started))
 		goto out;
+	if (bcm43xx_debug(dev, BCM43xx_DBG_PWORK_STOP))
+		goto out_requeue;
 
 	badness = estimate_periodic_work_badness(dev->periodic_state);
 	if (badness > BADNESS_LIMIT) {
@@ -2313,6 +2310,13 @@ static void bcm43xx_periodic_work_handler(struct work_struct *work)
 		mmiowb();
 		spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	}
+	dev->periodic_state++;
+out_requeue:
+	delay = HZ;
+	if (bcm43xx_debug(dev, BCM43xx_DBG_PWORK_FAST))
+		delay = msecs_to_jiffies(50);
+	queue_delayed_work(dev->wl->hw->workqueue,
+			   &dev->periodic_work, delay);
 out:
 	mutex_unlock(&dev->wl->mutex);
 }

@@ -413,7 +413,7 @@ int bcm43xx_debug(struct bcm43xx_wldev *dev, enum bcm43xx_dyndbg feature)
 	return !!(dev->dfsentry->dyn_debug[feature]);
 }
 
-static void bcm43xx_remove_feature_debug(struct bcm43xx_wldev *dev)
+static void bcm43xx_remove_dynamic_debug(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_dfsentry *e = dev->dfsentry;
 	int i;
@@ -422,19 +422,25 @@ static void bcm43xx_remove_feature_debug(struct bcm43xx_wldev *dev)
 		debugfs_remove(e->dyn_debug_dentries[i]);
 }
 
-static void bcm43xx_add_feature_debug(struct bcm43xx_wldev *dev)
+static void bcm43xx_add_dynamic_debug(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_dfsentry *e = dev->dfsentry;
 	struct dentry *d;
 
-	d = debugfs_create_bool("debug_xmitpower", 0600, e->subdir,
-				&(e->dyn_debug[BCM43xx_DBG_XMITPOWER]));
-	if (!IS_ERR(d))
-		e->dyn_debug_dentries[BCM43xx_DBG_XMITPOWER] = d;
-	d = debugfs_create_bool("debug_dmaoverflow", 0600, e->subdir,
-				&(e->dyn_debug[BCM43xx_DBG_DMAOVERFLOW]));
-	if (!IS_ERR(d))
-		e->dyn_debug_dentries[BCM43xx_DBG_DMAOVERFLOW] = d;
+#define add_dyn_dbg(name, id, initstate) do {		\
+	e->dyn_debug[id] = (initstate);			\
+	d = debugfs_create_bool(name, 0600, e->subdir,	\
+				&(e->dyn_debug[id]));	\
+	if (!IS_ERR(d))					\
+		e->dyn_debug_dentries[id] = d;		\
+				} while (0)
+
+	add_dyn_dbg("debug_xmitpower", BCM43xx_DBG_XMITPOWER, 0);
+	add_dyn_dbg("debug_dmaoverflow", BCM43xx_DBG_DMAOVERFLOW, 0);
+	add_dyn_dbg("debug_pwork_fast", BCM43xx_DBG_PWORK_FAST, 0);
+	add_dyn_dbg("debug_pwork_stop", BCM43xx_DBG_PWORK_STOP, 0);
+
+#undef add_dyn_dbg
 }
 
 void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev)
@@ -490,7 +496,7 @@ void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev)
 	if (IS_ERR(e->dentry_restart))
 		e->dentry_restart = NULL;
 
-	bcm43xx_add_feature_debug(dev);
+	bcm43xx_add_dynamic_debug(dev);
 }
 
 void bcm43xx_debugfs_remove_device(struct bcm43xx_wldev *dev)
@@ -502,7 +508,7 @@ void bcm43xx_debugfs_remove_device(struct bcm43xx_wldev *dev)
 	e = dev->dfsentry;
 	if (!e)
 		return;
-	bcm43xx_remove_feature_debug(dev);
+	bcm43xx_remove_dynamic_debug(dev);
 	debugfs_remove(e->dentry_tsf);
 	debugfs_remove(e->dentry_txstat);
 	debugfs_remove(e->dentry_restart);
