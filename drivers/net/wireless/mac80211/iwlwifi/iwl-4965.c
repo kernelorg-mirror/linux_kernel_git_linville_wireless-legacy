@@ -2584,7 +2584,7 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 	iwl4965_interpolate_chan(priv, channel, &ch_eeprom_info);
 
 	/* calculate tx gain adjustment based on power supply voltage */
-	voltage = priv->eeprom.calib_info.voltage;
+	voltage = (s16)le16_to_cpu(priv->eeprom.calib_info.voltage);
 	voltage_compensation =
 	    iwl4965_get_voltage_compensation(voltage,
 					     priv->card_alive_init.voltage);
