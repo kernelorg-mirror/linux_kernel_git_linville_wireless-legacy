@@ -1341,7 +1341,7 @@ static int reg_txpower_get_temperature(struct iwl_priv *priv)
 		 *   substitute the 3rd band/group's temp measured at factory */
 		if (priv->last_temperature > 100)
 			temperature =
-			    le16_to_cpu(priv->eeprom.groups[2].temperature);
+				(s16)le16_to_cpu(priv->eeprom.groups[2].temperature);
 		else /* else use most recent "sane" value from driver */
 			temperature = priv->last_temperature;
 	}
@@ -1802,7 +1802,7 @@ static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
 		a_band = is_channel_a_band(ch_info);
 
 		/* Get this chnlgrp's factory calibration temperature */
-		ref_temp = priv->eeprom.groups[ch_info->group_index].
+		ref_temp = (s16)priv->eeprom.groups[ch_info->group_index].
 		    temperature;
 
 		/* get power index adjustment based on curr and factory
@@ -2135,7 +2135,9 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		 *  diff between current temperature and factory temperature */
 		delta_index = reg_adjust_power_by_temp(
 			temperature,
-			priv->eeprom.groups[ch_info->group_index].temperature);
+			(s16)le16_to_cpu(
+				priv->eeprom.groups[ch_info->group_index].temperature));
+
 		IWL_DEBUG_POWER("Delta index for channel %d: %d [%d]\n",
 				ch_info->channel, delta_index, temperature +
 				IWL_TEMP_CONVERT);
@@ -2144,7 +2146,6 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		for (rate_index = 0; rate_index < IWL_OFDM_RATES;
 		     rate_index++) {
 			s32 power_idx;
-			s32 old_power_idx;
 			int rc;
 
 			/* use channel group's clip-power table,
@@ -2167,7 +2168,6 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 			/* temperature compensate */
 			power_idx += delta_index;
-			old_power_idx = power_idx;
 
 			/* stay within range of gain table */
 			power_idx = reg_fix_power_index(power_idx);
