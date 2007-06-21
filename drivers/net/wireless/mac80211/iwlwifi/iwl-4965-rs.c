@@ -1261,7 +1261,6 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 				  struct ieee80211_hdr *hdr,
 				  struct sta_info *sta)
 {
-
 	int low = IWL_RATE_INVALID;
 	int high = IWL_RATE_INVALID;
 	int index;
@@ -1336,25 +1335,24 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 	if (!rate_scale_index_msk)
 		rate_scale_index_msk = rate_mask;
 
-	if ((index >= 0) && ((1 << index) & rate_scale_index_msk))
-		goto done;
+	if (index < 0 || !((1 << index) & rate_scale_index_msk)) {
+		index = IWL_INVALID_VALUE;
+		update_lq = 1;
 
-	index = IWL_INVALID_VALUE;
-	update_lq = 1;
-	/* get the lowest availabe rate */
-	for (i = 0; i <= IWL_RATE_COUNT; i++) {
-		if ((1 << i) & rate_scale_index_msk)
-			index = i;
-	}
- done:
-	if (index == IWL_INVALID_VALUE) {
-		IWL_WARNING("Can not find a suitable rate\n");
-		return;
+		/* get the lowest availabe rate */
+		for (i = 0; i <= IWL_RATE_COUNT; i++) {
+			if ((1 << i) & rate_scale_index_msk)
+				index = i;
+		}
+
+		if (index == IWL_INVALID_VALUE) {
+			IWL_WARNING("Can not find a suitable rate\n");
+			return;
+		}
 	}
 
 	if (!tbl->expected_tpt)
 		rs_get_expected_tpt_table(lq_data, tbl);
-
 
 	window = &(tbl->win[index]);
 
