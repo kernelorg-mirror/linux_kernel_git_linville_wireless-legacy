@@ -103,12 +103,8 @@ struct iwl_priv {
 	struct fw_image_desc ucode_code;	/* runtime inst */
 	struct fw_image_desc ucode_data;	/* runtime data original */
 	struct fw_image_desc ucode_data_backup;	/* runtime data save/restore */
-#if IWL == 4965
 	struct fw_image_desc ucode_init;	/* initialization inst */
 	struct fw_image_desc ucode_init_data;	/* initialization data */
-#elif IWL == 3945
-	struct fw_image_desc ucode_boot_data;
-#endif
 	struct fw_image_desc ucode_boot;	/* bootstrap inst */
 
 
@@ -124,10 +120,9 @@ struct iwl_priv {
 	int error_recovering;
 	struct iwl_rxon_cmd recovery_rxon;
 
-#if IWL == 4965
-	/* 1st responses from initialize and runtime uCode images */
-	struct iwl_init_alive_resp card_alive_init; /* includes calib info */
-#endif
+	/* 1st responses from initialize and runtime uCode images.
+	 * 4965's initialize alive response contains some calibration data. */
+	struct iwl_init_alive_resp card_alive_init;
 	struct iwl_alive_resp card_alive;
 
 #ifdef LED
@@ -261,6 +256,7 @@ struct iwl_priv {
 
 	struct tasklet_struct irq_tasklet;
 
+	struct delayed_work init_alive_start;
 	struct delayed_work alive_start;
 	struct delayed_work activity_timer;
 	struct delayed_work thermal_periodic;
@@ -287,8 +283,6 @@ struct iwl_priv {
 	struct work_struct sensitivity_work;
 #endif
 	struct work_struct statistics_work;
-	struct delayed_work init_alive_start;
-
 	struct timer_list statistics_periodic;
 
 #ifdef CONFIG_IWLWIFI_HT_AGG

@@ -3412,6 +3412,48 @@ static void iwl_rx_reply_tx(struct iwl_priv *priv,
 		IWL_ERROR("TODO:  Implement Tx ABORT REQUIRED!!!\n");
 }
 
+
+static void iwl_rx_reply_alive(struct iwl_priv *priv,
+			   struct iwl_rx_mem_buffer *rxb)
+{
+	struct iwl_rx_packet *pkt = (void *)rxb->skb->data;
+	struct iwl_alive_resp *palive;
+	struct delayed_work *pwork;
+
+	palive = &pkt->u.alive_frame;
+
+#if IWL == 3945
+	/* For debugging 3945 (selective disable not supported in 4965) */
+	iwl_disable_events(priv);
+#endif
+
+	IWL_DEBUG_INFO("Alive ucode status 0x%08X revision "
+		       "0x%01X 0x%01X\n",
+		       palive->is_valid, palive->ver_type,
+		       palive->ver_subtype);
+
+	if (palive->ver_subtype == INITIALIZE_SUBTYPE) {
+		IWL_DEBUG_INFO("Initialization Alive received.\n");
+		memcpy(&priv->card_alive_init,
+		       &pkt->u.alive_frame,
+		       sizeof(struct iwl_init_alive_resp));
+		pwork = &priv->init_alive_start;
+	} else {
+		IWL_DEBUG_INFO("Runtime Alive received.\n");
+		memcpy(&priv->card_alive, &pkt->u.alive_frame,
+		       sizeof(struct iwl_alive_resp));
+		pwork = &priv->alive_start;
+	}
+
+	/* We delay the ALIVE response by 5ms to
+	 * give the HW RF Kill time to activate... */
+	if (palive->is_valid == UCODE_VALID_OK)
+		queue_delayed_work(priv->workqueue, pwork,
+				   msecs_to_jiffies(5));
+	else
+		IWL_WARNING("uCode did not respond OK.\n");
+}
+
 static void iwl_rx_reply_add_sta(struct iwl_priv *priv,
 				 struct iwl_rx_mem_buffer *rxb)
 {
@@ -3698,7 +3740,7 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
  */
 static void iwl_setup_rx_handlers(struct iwl_priv *priv)
 {
-	priv->rx_handlers[REPLY_ALIVE] = iwl_hw_rx_reply_alive;
+	priv->rx_handlers[REPLY_ALIVE] = iwl_rx_reply_alive;
 	priv->rx_handlers[REPLY_ADD_STA] = iwl_rx_reply_add_sta;
 	priv->rx_handlers[REPLY_ERROR] = iwl_rx_reply_error;
 	priv->rx_handlers[CHANNEL_SWITCH_NOTIFICATION] = iwl_rx_csa;
@@ -4983,169 +5025,6 @@ static int iwl_init_channel_map(struct iwl_priv *priv)
 	return 0;
 }
 
-static void iwl_cancel_deferred_work(struct iwl_priv *priv);
-
-void iwl_down(struct iwl_priv *priv)
-{
-	unsigned long flags;
-	int exit_pending = priv->status & STATUS_EXIT_PENDING;
-	struct ieee80211_conf *conf = NULL;
-
-	IWL_WARNING("ipw going down \n");
-
-	conf = ieee80211_get_hw_conf(priv->hw);
-
-	priv->status |= STATUS_EXIT_PENDING;
-
-	iwl_clear_stations_table(priv);
-
-	/* Unblock any waiting calls */
-	wake_up_interruptible_all(&priv->wait_command_queue);
-
-	iwl_cancel_deferred_work(priv);
-
-	/* Wipe out the EXIT_PENDING status bit if we are not actually
-	 * exiting the module */
-	if (!exit_pending)
-		priv->status &= ~STATUS_EXIT_PENDING;
-
-	/* tell the device to stop sending interrupts */
-	iwl_write32(priv, CSR_RESET, CSR_RESET_REG_FLAG_NEVO_RESET);
-	iwl_disable_interrupts(priv);
-
-	if (priv->mac80211_registered)
-		ieee80211_stop_queues(priv->hw);
-
-	/* If we have not previously called iwl_init() then
-	 * clear all bits but the RF Kill and SUSPEND bits and return */
-	if (!iwl_is_init(priv)) {
-		priv->status &= (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND);
-		goto exit;
-	}
-
-	/* ...otherwise clear out all the status bits but the RF Kill and
-	 * SUSPEND bits and continue taking the NIC down. */
-	priv->status &=
-	    (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND | STATUS_FW_ERROR);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	iwl_clear_bit(priv, CSR_GP_CNTRL, CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	iwl_hw_txq_ctx_stop(priv);
-	iwl_hw_rxq_stop(priv);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	if (!iwl_grab_restricted_access(priv)) {
-		iwl_write_restricted_reg(priv, ALM_APMG_CLK_DIS,
-					 APMG_CLK_REG_VAL_DMA_CLK_RQT);
-		iwl_release_restricted_access(priv);
-	}
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	udelay(5);
-
-	iwl_hw_nic_stop_master(priv);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	iwl_set_bit(priv, CSR_RESET, CSR_RESET_REG_FLAG_SW_RESET);
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	iwl_hw_nic_reset(priv);
-
- exit:
-	memset(&priv->card_alive, 0, sizeof(struct iwl_alive_resp));
-
-	if (priv->ibss_beacon)
-		dev_kfree_skb(priv->ibss_beacon);
-	priv->ibss_beacon = NULL;
-
-	/* clear out any free frames */
-	iwl_clear_free_frames(priv);
-}
-
-#define MAX_HW_RESTARTS 5
-
-static int iwl_up(struct iwl_priv *priv)
-{
-	int rc, i;
-	u32 hw_rf_kill = 0;
-
-	if (priv->status & STATUS_EXIT_PENDING) {
-		IWL_WARNING("Exit pending; will not bring the NIC up\n");
-		return -EIO;
-	}
-
-	if (priv->status & STATUS_RF_KILL_SW) {
-		IWL_WARNING("Radio disabled by SW RF kill (module "
-			    "parameter)\n");
-		return 0;
-	}
-
-	if (!(iwl_read32(priv, CSR_GP_CNTRL) &
-	     CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
-		hw_rf_kill = 1;
-
-	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
-		IWL_WARNING("Radio disabled by HW RF Kill switch\n");
-		return 0;
-	}
-
-	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
-
-	rc = iwl_hw_nic_init(priv);
-	if (rc) {
-		IWL_ERROR("Unable to int nic\n");
-		return rc;
-	}
-
-	/* make sure rfkill handshake bits are cleared */
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
-		    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
-
-	/* clear (again), then enable host interrupts */
-	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
-	iwl_enable_interrupts(priv);
-
-	/* really make sure rfkill handshake bits are cleared */
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-
-	for (i = 0; i < MAX_HW_RESTARTS; i++) {
-
-		iwl_clear_stations_table(priv);
-
-		/* load bootstrap state machine and the "initialize" uCode */
-		rc = iwl_hw_setup_bootstrap(priv);
-
-		if (rc) {
-			IWL_ERROR("Unable to set up bootstrap uCode: %d\n", rc);
-			continue;
-		}
-
-		/* start card; "initialize" will load runtime ucode */
-		iwl_hw_nic_start(priv);
-
-		/* MAC Address location in EEPROM same for 3945/4965 */
-		get_eeprom_mac(priv, priv->mac_addr);
-		IWL_DEBUG_INFO("MAC address: " MAC_FMT "\n",
-			       MAC_ARG(priv->mac_addr));
-
-		SET_IEEE80211_PERM_ADDR(priv->hw, priv->mac_addr);
-
-		return 0;
-	}
-
-	priv->status |= STATUS_EXIT_PENDING;
-	iwl_down(priv);
-
-	/* tried to restart and config the device for as long as our
-	 * patience could withstand */
-	IWL_ERROR("Unable to initialize device after %d attempts.\n", i);
-	return -EIO;
-}
-
 /* For active scan, listen ACTIVE_DWELL_TIME (msec) on each channel after
  * sending probe req.  This should be set long enough to hear probe responses
  * from more than one AP.  */
@@ -5525,31 +5404,6 @@ static int iwl_init_geos(struct iwl_priv *priv)
  *
  ******************************************************************************/
 
-/**
- * struct iwl_ucode - uCode file layout
- * @inst_size: size of runtime instructions
- * @data_size: size of runtime data
- * @init_size: size of initialization instructions
- * @init_data_size: size of initizlization data
- * @boot_size: size of bootstrap instructions
- * @boot_data_size: size of bootstrap data
- * @data: data appears in same order as "size" elements
- */
-struct iwl_ucode {
-	u32 ver;
-	u32 inst_size;
-	u32 data_size;
-#if IWL == 4965
-	u32 init_size;
-	u32 init_data_size;
-#endif
-	u32 boot_size;
-#if IWL == 3945
-	u32 boot_data_size;
-#endif
-	u8 data[0];
-};
-
 static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 {
 	if (priv->ucode_code.v_addr != NULL) {
@@ -5573,7 +5427,6 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 				    priv->ucode_data_backup.p_addr);
 		priv->ucode_data_backup.v_addr = NULL;
 	}
-#if IWL == 4965
 	if (priv->ucode_init.v_addr != NULL) {
 		pci_free_consistent(priv->pci_dev,
 				    priv->ucode_init.len,
@@ -5588,15 +5441,6 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 				    priv->ucode_init_data.p_addr);
 		priv->ucode_init_data.v_addr = NULL;
 	}
-#elif IWL == 3945
-	if (priv->ucode_boot_data.v_addr != NULL) {
-		pci_free_consistent(priv->pci_dev,
-				    priv->ucode_boot_data.len,
-				    priv->ucode_boot_data.v_addr,
-				    priv->ucode_boot_data.p_addr);
-		priv->ucode_boot_data.v_addr = NULL;
-	}
-#endif
 	if (priv->ucode_boot.v_addr != NULL) {
 		pci_free_consistent(priv->pci_dev,
 				    priv->ucode_boot.len,
@@ -5607,22 +5451,15 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 }
 
 /**
- * iwl_verify_ucode - verify runtime uCode image in card vs. host
+ * iwl_verify_inst_full - verify runtime uCode image in card vs. host,
+ *     looking at all data.
  */
-int iwl_verify_ucode(struct iwl_priv *priv)
+static int iwl_verify_inst_full(struct iwl_priv *priv, u32* image, u32 len)
 {
-	u32 *image;
-	u32 len, val;
+	u32 val;
+	u32 save_len = len;
 	int rc = 0;
 	u32 errcnt;
-
-	/* Since data memory has already been modified by running uCode,
-	 * we can't really verify the data image, but we'll show its size. */
-	IWL_DEBUG_INFO("ucode data image size is %u\n", priv->ucode_data.len);
-
-	/* read from instruction memory to verify instruction image */
-	image = priv->ucode_code.v_addr;
-	len = priv->ucode_code.len;
 
 	IWL_DEBUG_INFO("ucode inst image size is %u\n", len);
 
@@ -5641,8 +5478,7 @@ int iwl_verify_ucode(struct iwl_priv *priv)
 		if (val != le32_to_cpu(*image)) {
 			IWL_ERROR("uCode INST section is invalid at "
 				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
-				  priv->ucode_code.len - len, val,
-				  le32_to_cpu(*image));
+				  save_len - len, val, le32_to_cpu(*image));
 			rc = -EIO;
 			errcnt++;
 			if (errcnt >= 20)
@@ -5654,9 +5490,271 @@ int iwl_verify_ucode(struct iwl_priv *priv)
 
 	if (!errcnt)
 		IWL_DEBUG_INFO
-		    ("runtime ucode image in INSTRUCTION memory is good\n");
+		    ("ucode image in INSTRUCTION memory is good\n");
 
 	return rc;
+}
+
+
+/**
+ * iwl_verify_inst_sparse - verify runtime uCode image in card vs. host,
+ *   using sample data 100 bytes apart.  If these sample points are good,
+ *   it's a pretty good bet that everything between them is good, too.
+ */
+static int iwl_verify_inst_sparse(struct iwl_priv *priv, u32* image, u32 len)
+{
+	u32 val;
+	int rc = 0;
+	u32 errcnt = 0;
+	u32 i;
+
+	IWL_DEBUG_INFO("ucode inst image size is %u\n", len);
+
+	rc = iwl_grab_restricted_access(priv);
+	if (rc)
+		return rc;
+
+	for (i = 0; i < len; i += 100, image += 100/sizeof(u32)) {
+		/* read data comes through single port, auto-incr addr */
+		/* NOTE: Use the debugless read so we don't flood kernel log
+		 * if IWL_DL_IO is set */
+		iwl_write_restricted(priv, HBUS_TARG_MEM_RADDR,
+			i + RTC_INST_LOWER_BOUND);
+		val = _iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
+		if (val != *image) {
+#if 0 /* Enable this if you want to see details */
+			IWL_ERROR("uCode INST section is invalid at "
+				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
+				  i, val, *image);
+#endif
+			rc = -EIO;
+			errcnt++;
+			if (errcnt >= 3)
+				break;
+		}
+	}
+
+	iwl_release_restricted_access(priv);
+
+	return rc;
+}
+
+
+/**
+ * iwl_verify_ucode - determine which instruction image is in SRAM,
+ *    and verify its contents
+ */
+static int iwl_verify_ucode(struct iwl_priv *priv)
+{
+	u32 *image;
+	u32 len;
+	int rc = 0;
+
+	/* Try bootstrap */
+	image = priv->ucode_boot.v_addr;
+	len = priv->ucode_boot.len;
+	rc = iwl_verify_inst_sparse(priv, image, len);
+	if (rc == 0) {
+		IWL_DEBUG_INFO("Bootstrap uCode is good in inst SRAM\n");
+		return 0;
+	}
+
+	/* Try initialize */
+	image = priv->ucode_init.v_addr;
+	len = priv->ucode_init.len;
+	rc = iwl_verify_inst_sparse(priv, image, len);
+	if (rc == 0) {
+		IWL_DEBUG_INFO("Initialize uCode is good in inst SRAM\n");
+		return 0;
+	}
+
+	/* Try runtime/protocol */
+	image = priv->ucode_code.v_addr;
+	len = priv->ucode_code.len;
+	rc = iwl_verify_inst_sparse(priv, image, len);
+	if (rc == 0) {
+		IWL_DEBUG_INFO("Runtime uCode is good in inst SRAM\n");
+		return 0;
+	}
+
+	IWL_ERROR("NO VALID UCODE IMAGE IN INSTRUCTION SRAM!!\n");
+
+	/* Show first several data entries in instruction SRAM.
+	 * Selection of bootstrap image is arbitrary. */
+	image = priv->ucode_boot.v_addr;
+	len = priv->ucode_boot.len;
+	rc = iwl_verify_inst_full(priv, image, len);
+
+	return rc;
+}
+
+
+/* check contents of special bootstrap uCode SRAM */
+static int iwl_verify_bsm(struct iwl_priv *priv)
+{
+	u8 *image = priv->ucode_boot.v_addr;
+	u32 len = priv->ucode_boot.len;
+	u32 reg;
+	u32 val;
+	int rc;
+
+	IWL_DEBUG_INFO("Begin verify bsm\n");
+
+	rc = iwl_grab_restricted_access(priv);
+	if (rc)
+		return rc;
+
+	/* verify BSM SRAM contents */
+	val = iwl_read_restricted_reg(priv, BSM_WR_DWCOUNT_REG);
+	for (reg = BSM_SRAM_LOWER_BOUND;
+	     reg < BSM_SRAM_LOWER_BOUND + len;
+	     reg += sizeof(u32), image += sizeof(u32)) {
+		val = iwl_read_restricted_reg(priv, reg);
+		if (val != *(u32 *) image) {
+			IWL_ERROR("BSM uCode verification failed at "
+				  "addr 0x%08X+%u (of %u), is 0x%x, s/b 0x%x\n",
+				  BSM_SRAM_LOWER_BOUND,
+				  reg - BSM_SRAM_LOWER_BOUND, len,
+				  val, *(u32 *) image);
+			iwl_release_restricted_access(priv);
+			return -EIO;
+		}
+	}
+
+	iwl_release_restricted_access(priv);
+
+	IWL_DEBUG_INFO("BSM bootstrap uCode image OK\n");
+
+	return 0;
+}
+
+/**
+ * iwl_load_bsm - Load bootstrap instructions
+ *
+ * BSM operation:
+ *
+ * The Bootstrap State Machine (BSM) stores a short bootstrap uCode program
+ * in special SRAM that does not power down during RFKILL.  When powering back
+ * up after power-saving sleeps (or during initial uCode load), the BSM loads
+ * the bootstrap program into the on-board processor, and starts it.
+ *
+ * The bootstrap program loads (via DMA) instructions and data for a new
+ * program from host DRAM locations indicated by the host driver in the
+ * BSM_DRAM_* registers.  Once the new program is loaded, it starts
+ * automatically.
+ *
+ * When initializing the NIC, the host driver points the BSM to the
+ * "initialize" uCode image.  This uCode sets up some internal data, then
+ * notifies host via "initialize alive" that it is complete.
+ *
+ * The host then replaces the BSM_DRAM_* pointer values to point to the
+ * normal runtime uCode instructions and a backup uCode data cache buffer
+ * (filled initially with starting data values for the on-board processor),
+ * then triggers the "initialize" uCode to load and launch the runtime uCode,
+ * which begins normal operation.
+ *
+ * When doing a power-save shutdown, runtime uCode saves data SRAM into
+ * the backup data cache in DRAM before SRAM is powered down.
+ *
+ * When powering back up, the BSM loads the bootstrap program.  This reloads
+ * the runtime uCode instructions and the backup data cache into SRAM,
+ * and re-launches the runtime uCode from where it left off.
+ */
+static int iwl_load_bsm(struct iwl_priv *priv)
+{
+	u8 *image = priv->ucode_boot.v_addr;
+	u32 len = priv->ucode_boot.len;
+	dma_addr_t pinst;
+	dma_addr_t pdata;
+	u32 inst_len;
+	u32 data_len;
+	int rc;
+	int i;
+	u32 done;
+
+	IWL_DEBUG_INFO("Begin load bsm\n");
+
+	/* make sure bootstrap program is no larger than BSM's SRAM size */
+	if (len > IWL_MAX_BSM_SIZE)
+		return -EINVAL;
+
+	/* Tell bootstrap uCode where to find the "Initialize" uCode
+	 *   in host DRAM ... bits 31:0 for 3945, bits 35:4 for 4965.
+	 * NOTE:  iwl_initialize_alive_start() will replace these values,
+	 *        after the "initialize" uCode has run, to point to
+	 *        runtime/protocol instructions and backup data cache. */
+#if IWL == 3945
+	pinst = priv->ucode_init.p_addr;
+	pdata = priv->ucode_init_data.p_addr;
+#elif IWL == 4965
+	pinst = priv->ucode_init.p_addr >> 4;
+	pdata = priv->ucode_init_data.p_addr >> 4;
+#endif
+	inst_len = priv->ucode_init.len;
+	data_len = priv->ucode_init_data.len;
+
+	rc = iwl_grab_restricted_access(priv);
+	if (rc)
+		return rc;
+
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_PTR_REG, pinst);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_PTR_REG, pdata);
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_BYTECOUNT_REG, inst_len);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_BYTECOUNT_REG, data_len);
+
+	/* Fill BSM memory with bootstrap instructions */
+	iwl_write_restricted_reg_buffer(priv, BSM_SRAM_LOWER_BOUND, len, image);
+
+	rc = iwl_verify_bsm(priv);
+	if (rc)
+		return rc;
+
+	/* Tell BSM to copy from BSM SRAM into instruction SRAM, when asked */
+	iwl_write_restricted_reg(priv, BSM_WR_MEM_SRC_REG, 0x0);
+	iwl_write_restricted_reg(priv, BSM_WR_MEM_DST_REG,
+				 RTC_INST_LOWER_BOUND);
+	iwl_write_restricted_reg(priv, BSM_WR_DWCOUNT_REG, len / sizeof(u32));
+
+	/* Load bootstrap code into instruction SRAM now,
+	 *   to prepare to load "initialize" uCode */
+	iwl_write_restricted_reg(priv, BSM_WR_CTRL_REG,
+		BSM_WR_CTRL_REG_BIT_START);
+
+	/* Wait for load of bootstrap uCode to finish */
+	i = 0;
+	while (i < 1000) {
+		i++;
+		done = iwl_read_restricted_reg(priv, BSM_WR_CTRL_REG);
+		if (!(done & BSM_WR_CTRL_REG_BIT_START))
+			break;
+	}
+	if (i < 1000) {
+		IWL_DEBUG_INFO("BSM write complete, poll %d iterations\n", i);
+	} else {
+		IWL_ERROR("BSM write did not complete!\n");
+		return -EIO;
+	}
+
+	/* Enable future boot loads whenever power management unit triggers it
+	 *   (e.g. when powering back up after power-save shutdown) */
+	iwl_write_restricted_reg(priv, BSM_WR_CTRL_REG,
+		BSM_WR_CTRL_REG_BIT_START_EN);
+
+	iwl_release_restricted_access(priv);
+
+	return 0;
+}
+
+static void iwl_nic_start(struct iwl_priv *priv)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&priv->lock, flags);
+
+	/* Remove all resets to allow NIC to operate */
+	iwl_write32(priv, CSR_RESET, 0);
+
+	spin_unlock_irqrestore(&priv->lock, flags);
 }
 
 /**
@@ -5677,7 +5775,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	u8 *src;
 	size_t len;
 
-	/* ask kernel firmware_class module to get the boot firmware off disk.
+	/* Ask kernel firmware_class module to get the boot firmware off disk.
 	 * request_firmware() is synchronous call, file is in memory on return.
 	 * TODO:  Would it be more polite to use asynchronous
 	 *        request_firmware_nowait()??  If so, put request back into
@@ -5693,52 +5791,39 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("Got firmware '%s' file (%zd bytes) from disk\n",
 		       name, ucode_raw->size);
 
-	/* make sure that we got at least our header! */
+	/* Make sure that we got at least our header! */
 	if (ucode_raw->size < sizeof(*ucode)) {
+		IWL_ERROR("File size way too small!\n");
 		rc = -EINVAL;
 		goto err_release;
 	}
 
-	/* data from ucode file:  header followed by uCode images */
+	/* Data from ucode file:  header followed by uCode images */
 	ucode = (void *)ucode_raw->data;
 
 	ucode->ver = le32_to_cpu(ucode->ver);
 	ucode->inst_size = le32_to_cpu(ucode->inst_size);
 	ucode->data_size = le32_to_cpu(ucode->data_size);
-#if IWL == 4965
 	ucode->init_size = le32_to_cpu(ucode->init_size);
 	ucode->init_data_size = le32_to_cpu(ucode->init_data_size);
-#endif
 	ucode->boot_size = le32_to_cpu(ucode->boot_size);
-#if IWL == 3945
-	ucode->boot_data_size = le32_to_cpu(ucode->boot_data_size);
-#endif
 
 	IWL_DEBUG_INFO("f/w package hdr ucode version = 0x%x\n", ucode->ver);
 	IWL_DEBUG_INFO("f/w package hdr runtime inst size = %u\n",
 		       ucode->inst_size);
 	IWL_DEBUG_INFO("f/w package hdr runtime data size = %u\n",
 		       ucode->data_size);
-#if IWL == 4965
 	IWL_DEBUG_INFO("f/w package hdr init inst size = %u\n",
 		       ucode->init_size);
 	IWL_DEBUG_INFO("f/w package hdr init data size = %u\n",
 		       ucode->init_data_size);
-#elif IWL == 3945
-	IWL_DEBUG_INFO("f/w package hdr boot data size = %u\n",
-		       ucode->boot_data_size);
-#endif
 	IWL_DEBUG_INFO("f/w package hdr boot inst size = %u\n",
 		       ucode->boot_size);
 
-	/* verify size of file vs. image size info in file's header */
+	/* Verify size of file vs. image size info in file's header */
 	if (ucode_raw->size < sizeof(*ucode) +
 	    ucode->inst_size + ucode->data_size +
-#if IWL == 4965
 	    ucode->init_size + ucode->init_data_size +
-#elif IWL == 3945
-	    ucode->boot_data_size +
-#endif
 	    ucode->boot_size) {
 
 		IWL_DEBUG_INFO("uCode file size %d too small\n",
@@ -5747,7 +5832,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 		goto err_release;
 	}
 
-	/* verify that uCode images will fit in card's SRAM */
+	/* Verify that uCode images will fit in card's SRAM */
 	if (ucode->inst_size > IWL_MAX_INST_SIZE) {
 		IWL_DEBUG_INFO("uCode instr len %d too large to fit in card\n",
 			       (int)ucode->inst_size);
@@ -5761,7 +5846,6 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 		rc = -EINVAL;
 		goto err_release;
 	}
-#if IWL == 4965
 	if (ucode->init_size > IWL_MAX_INST_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode init instr len %d too large to fit in card\n",
@@ -5769,7 +5853,6 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 		rc = -EINVAL;
 		goto err_release;
 	}
-
 	if (ucode->init_data_size > IWL_MAX_DATA_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode init data len %d too large to fit in card\n",
@@ -5777,15 +5860,6 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 		rc = -EINVAL;
 		goto err_release;
 	}
-#elif IWL == 3945
-	if (ucode->boot_data_size > ALM_RTC_DATA_SIZE) {
-		IWL_DEBUG_INFO
-		    ("uCode boot data len %d too large to fit in card\n",
-		     (int)ucode->boot_data_size);
-		rc = -EINVAL;
-		goto err_release;
-	}
-#endif
 	if (ucode->boot_size > IWL_MAX_BSM_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode boot instr len %d too large to fit in bsm\n",
@@ -5794,16 +5868,17 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 		goto err_release;
 	}
 
-	/* allocate ucode buffers for card's bus-master loading */
+	/* Allocate ucode buffers for card's bus-master loading ... */
+
+	/* Runtime instructions and 2 copies of data:
+	 * 1) unmodified from disk
+	 * 2) backup cache for save/restore during power-downs */
 	priv->ucode_code.len = ucode->inst_size;
 	priv->ucode_code.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_code.len,
 				 &(priv->ucode_code.p_addr));
 
-	/* 2 copies of runtime ucode data:
-	 * 1) unmodified from disk
-	 * 2) backup cache for save/restore during power-downs */
 	priv->ucode_data.len = ucode->data_size;
 	priv->ucode_data.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
@@ -5817,42 +5892,20 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 				 &(priv->ucode_data_backup.p_addr));
 
 
-#if IWL == 4965
-	/* initialization images are optional */
+	/* Initialization instructions and data */
 	priv->ucode_init.len = ucode->init_size;
-	if (ucode->init_size) {
-		priv->ucode_init.v_addr =
-		    pci_alloc_consistent(priv->pci_dev,
-					 priv->ucode_init.len,
-					 &(priv->ucode_init.p_addr));
-		if (!priv->ucode_init.v_addr)
-			goto err_pci_alloc;
-	} else {
-		priv->ucode_init.v_addr = NULL;
-		priv->ucode_init.p_addr = 0;
-	}
+	priv->ucode_init.v_addr =
+	    pci_alloc_consistent(priv->pci_dev,
+				 priv->ucode_init.len,
+				 &(priv->ucode_init.p_addr));
 
 	priv->ucode_init_data.len = ucode->init_data_size;
-	if (ucode->init_data_size) {
-		priv->ucode_init_data.v_addr =
-		    pci_alloc_consistent(priv->pci_dev,
-					 priv->ucode_init_data.len,
-					 &(priv->ucode_init_data.p_addr));
-		if (!priv->ucode_init_data.v_addr)
-			goto err_pci_alloc;
-	} else {
-		priv->ucode_init_data.v_addr = NULL;
-		priv->ucode_init_data.p_addr = 0;
-	}
-#elif IWL == 3945
-	priv->ucode_boot_data.len = ucode->boot_data_size;
-	priv->ucode_boot_data.v_addr =
+	priv->ucode_init_data.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
-				 priv->ucode_boot_data.len,
-				 &(priv->ucode_boot_data.p_addr));
-#endif
+				 priv->ucode_init_data.len,
+				 &(priv->ucode_init_data.p_addr));
 
-	/* bootstrap is mandatory */
+	/* Bootstrap (instructions only, no data) */
 	priv->ucode_boot.len = ucode->boot_size;
 	priv->ucode_boot.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
@@ -5860,15 +5913,13 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 				 &(priv->ucode_boot.p_addr));
 
 	if (!priv->ucode_code.v_addr || !priv->ucode_data.v_addr ||
-#if IWL == 3945
-	    !priv->ucode_boot_data.v_addr ||
-#endif
-	    !priv->ucode_boot.v_addr)
+	    !priv->ucode_init.v_addr || !priv->ucode_init_data.v_addr ||
+	    !priv->ucode_boot.v_addr || !priv->ucode_data_backup.v_addr)
 		goto err_pci_alloc;
 
 	/* Copy images into buffers for card's bus-master reads ... */
 
-	/* runtime instructions (first block of data in file) */
+	/* Runtime instructions (first block of data in file) */
 	src = &ucode->data[0];
 	len = priv->ucode_code.len;
 	IWL_DEBUG_INFO("Copying (but not loading) uCode instr len %d\n",
@@ -5877,7 +5928,8 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("uCode instr buf vaddr = 0x%p, paddr = 0x%08x\n",
 		priv->ucode_code.v_addr, (u32)priv->ucode_code.p_addr);
 
-	/* runtime data (2nd block) */
+	/* Runtime data (2nd block)
+	 * NOTE:  Copy into backup buffer will be done in iwl_up()  */
 	src = &ucode->data[ucode->inst_size];
 	len = priv->ucode_data.len;
 	IWL_DEBUG_INFO("Copying (but not loading) uCode data len %d\n",
@@ -5885,8 +5937,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	memcpy(priv->ucode_data.v_addr, src, len);
 	memcpy(priv->ucode_data_backup.v_addr, src, len);
 
-#if IWL == 4965
-	/* initialization instructions (3rd block) */
+	/* Initialization instructions (3rd block) */
 	if (ucode->init_size) {
 		src = &ucode->data[ucode->inst_size + ucode->data_size];
 		len = priv->ucode_init.len;
@@ -5895,7 +5946,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 		memcpy(priv->ucode_init.v_addr, src, len);
 	}
 
-	/* initialization data (4th block) */
+	/* Initialization data (4th block) */
 	if (ucode->init_data_size) {
 		src = &ucode->data[ucode->inst_size + ucode->data_size
 				   + ucode->init_size];
@@ -5904,28 +5955,16 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 			       (int)len);
 		memcpy(priv->ucode_init_data.v_addr, src, len);
 	}
-#endif
 
-	/* bootstrap instructions (5th block) */
-	src = &ucode->data[ucode->inst_size + ucode->data_size];
-#if IWL == 4965
-	src += ucode->init_size + ucode->init_data_size;
-#endif
+	/* Bootstrap instructions (5th block) */
+	src = &ucode->data[ucode->inst_size + ucode->data_size
+				+ ucode->init_size + ucode->init_data_size];
 	len = priv->ucode_boot.len;
 	IWL_DEBUG_INFO("Copying (but not loading) boot instr len %d\n",
 		       (int)len);
 	memcpy(priv->ucode_boot.v_addr, src, len);
 
-#if IWL == 3945
-	/* bootstrap data (4th block) */
-	src = &ucode->data[ucode->inst_size + ucode->data_size
-			   + ucode->boot_size];
-	len = priv->ucode_boot_data.len;
-	IWL_DEBUG_INFO("Copying (but not loading) boot data len %d\n",
-		       (int)len);
-	memcpy(priv->ucode_boot_data.v_addr, src, len);
-#endif
-
+	/* We have our copies now, allow OS release its copies */
 	release_firmware(ucode_raw);
 	return 0;
 
@@ -5941,8 +5980,117 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	return rc;
 }
 
+
 /**
- * iwl_alive_start - called after REPLY_ALIVE notification received.
+ * iwl_set_ucode_ptrs - Set uCode address location
+ *
+ * Tell initialization uCode where to find runtime uCode.
+ *
+ * BSM registers initially contain pointers to initialization uCode.
+ * We need to replace them to load runtime uCode inst and data,
+ * and to save runtime data when powering down.
+ */
+static int iwl_set_ucode_ptrs(struct iwl_priv *priv)
+{
+	dma_addr_t pinst;
+	dma_addr_t pdata;
+	int rc = 0;
+	unsigned long flags;
+
+#if IWL == 3945
+	/* bits 31:0 for 3945 */
+	pinst = priv->ucode_code.p_addr;
+	pdata = priv->ucode_data_backup.p_addr;
+#else
+	/* bits 35:4 for 4965 */
+	pinst = priv->ucode_code.p_addr >> 4;
+	pdata = priv->ucode_data_backup.p_addr >> 4;
+#endif
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+
+	/* Tell bootstrap uCode where to find image to load */
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_PTR_REG, pinst);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_PTR_REG, pdata);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_BYTECOUNT_REG,
+				 priv->ucode_data.len);
+
+	/* Inst bytecount must be last to set up, bit 31 signals uCode
+	 *   that all new ptr/size info is in place */
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_BYTECOUNT_REG,
+				 priv->ucode_code.len | 0x80000000);
+
+	iwl_release_restricted_access(priv);
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	IWL_DEBUG_INFO("Runtime uCode pointers are set.\n");
+
+	return rc;
+}
+
+/**
+ * iwl_init_alive_start - Called after REPLY_ALIVE notification receieved
+ *
+ * Called after REPLY_ALIVE notification received from "initialize" uCode.
+ *
+ * The 4965 "initialize" ALIVE reply contains calibration data for:
+ *   Voltage, temperature, and MIMO tx gain correction, now stored in priv
+ *   (3945 does not contain this data).
+ *
+ * Tell "initialize" uCode to go ahead and load the runtime uCode.
+*/
+static void iwl_init_alive_start(struct iwl_priv *priv)
+{
+	/* Check alive response for "valid" sign from uCode */
+	if (priv->card_alive_init.is_valid != 1) {
+		/* We had an error bringing up the hardware, so take it
+		 * all the way back down so we can try again */
+		IWL_DEBUG_INFO("Initialize Alive failed.\n");
+		goto restart;
+	}
+
+	/* Bootstrap uCode has loaded initialize uCode ... verify inst image.
+	 * This is a paranoid check, because we would not have gotten the
+	 * "initialize" alive if code weren't properly loaded.  */
+	if (iwl_verify_ucode(priv)) {
+		/* Runtime instruction load was bad;
+		 * take it all the way back down so we can try again */
+		IWL_DEBUG_INFO("Bad \"initialize\" uCode load.\n");
+		goto restart;
+	}
+
+#if IWL == 4965
+	/* Calculate temperature */
+	priv->temperature = iwl4965_get_temperature(priv);
+#endif
+
+	/* Send pointers to protocol/runtime uCode image ... init code will
+	 * load and launch runtime uCode, which will send us another "Alive"
+	 * notification. */
+	IWL_DEBUG_INFO("Initialization Alive received.\n");
+	if (iwl_set_ucode_ptrs(priv)) {
+		/* Runtime instruction load won't happen;
+		 * take it all the way back down so we can try again */
+		IWL_DEBUG_INFO("Couldn't set up uCode pointers.\n");
+		goto restart;
+	}
+	return;
+
+ restart:
+	queue_work(priv->workqueue, &priv->restart);
+}
+
+
+/**
+ * iwl_alive_start - called after REPLY_ALIVE notification received
+ *                   from protocol/runtime uCode (initialization uCode's
+ *                   Alive gets handled by iwl_init_alive_start()).
  */
 static void iwl_alive_start(struct iwl_priv *priv)
 {
@@ -5961,7 +6109,9 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		goto restart;
 	}
 
-	/* bootstrap uCode has loaded runtime uCode ... verify inst image */
+	/* Initialize uCode has loaded Runtime uCode ... verify inst image.
+	 * This is a paranoid check, because we would not have gotten the
+	 * "runtime" alive if code weren't properly loaded.  */
 	if (iwl_verify_ucode(priv)) {
 		/* Runtime instruction load was bad;
 		 * take it all the way back down so we can try again */
@@ -6005,7 +6155,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		priv->status |= STATUS_RF_KILL_HW;
 #endif
 
-	/* After the ALIVE response, we can processed host commands */
+	/* After the ALIVE response, we can process host commands */
 	priv->status |= STATUS_ALIVE;
 
 	/* Clear out the uCode error bit if it is set */
@@ -6077,12 +6227,198 @@ static void iwl_alive_start(struct iwl_priv *priv)
 	queue_work(priv->workqueue, &priv->restart);
 }
 
+static void iwl_cancel_deferred_work(struct iwl_priv *priv);
+
+void iwl_down(struct iwl_priv *priv)
+{
+	unsigned long flags;
+	int exit_pending = priv->status & STATUS_EXIT_PENDING;
+	struct ieee80211_conf *conf = NULL;
+
+	IWL_WARNING("ipw going down \n");
+
+	conf = ieee80211_get_hw_conf(priv->hw);
+
+	priv->status |= STATUS_EXIT_PENDING;
+
+	iwl_clear_stations_table(priv);
+
+	/* Unblock any waiting calls */
+	wake_up_interruptible_all(&priv->wait_command_queue);
+
+	iwl_cancel_deferred_work(priv);
+
+	/* Wipe out the EXIT_PENDING status bit if we are not actually
+	 * exiting the module */
+	if (!exit_pending)
+		priv->status &= ~STATUS_EXIT_PENDING;
+
+	/* stop and reset the on-board processor */
+	iwl_write32(priv, CSR_RESET, CSR_RESET_REG_FLAG_NEVO_RESET);
+
+	/* tell the device to stop sending interrupts */
+	iwl_disable_interrupts(priv);
+
+	if (priv->mac80211_registered)
+		ieee80211_stop_queues(priv->hw);
+
+	/* If we have not previously called iwl_init() then
+	 * clear all bits but the RF Kill and SUSPEND bits and return */
+	if (!iwl_is_init(priv)) {
+		priv->status &= (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND);
+		goto exit;
+	}
+
+	/* ...otherwise clear out all the status bits but the RF Kill and
+	 * SUSPEND bits and continue taking the NIC down. */
+	priv->status &=
+	    (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND | STATUS_FW_ERROR);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	iwl_clear_bit(priv, CSR_GP_CNTRL, CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	iwl_hw_txq_ctx_stop(priv);
+	iwl_hw_rxq_stop(priv);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	if (!iwl_grab_restricted_access(priv)) {
+		iwl_write_restricted_reg(priv, ALM_APMG_CLK_DIS,
+					 APMG_CLK_REG_VAL_DMA_CLK_RQT);
+		iwl_release_restricted_access(priv);
+	}
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	udelay(5);
+
+	iwl_hw_nic_stop_master(priv);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	iwl_set_bit(priv, CSR_RESET, CSR_RESET_REG_FLAG_SW_RESET);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	iwl_hw_nic_reset(priv);
+
+ exit:
+	memset(&priv->card_alive, 0, sizeof(struct iwl_alive_resp));
+
+	if (priv->ibss_beacon)
+		dev_kfree_skb(priv->ibss_beacon);
+	priv->ibss_beacon = NULL;
+
+	/* clear out any free frames */
+	iwl_clear_free_frames(priv);
+}
+
+#define MAX_HW_RESTARTS 5
+
+static int iwl_up(struct iwl_priv *priv)
+{
+	int rc, i;
+	u32 hw_rf_kill = 0;
+
+	if (priv->status & STATUS_EXIT_PENDING) {
+		IWL_WARNING("Exit pending; will not bring the NIC up\n");
+		return -EIO;
+	}
+
+	if (priv->status & STATUS_RF_KILL_SW) {
+		IWL_WARNING("Radio disabled by SW RF kill (module "
+			    "parameter)\n");
+		return 0;
+	}
+
+	if (!(iwl_read32(priv, CSR_GP_CNTRL) &
+	     CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+		hw_rf_kill = 1;
+
+	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
+		IWL_WARNING("Radio disabled by HW RF Kill switch\n");
+		return 0;
+	}
+
+	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
+
+	rc = iwl_hw_nic_init(priv);
+	if (rc) {
+		IWL_ERROR("Unable to int nic\n");
+		return rc;
+	}
+
+	/* make sure rfkill handshake bits are cleared */
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
+		    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
+
+	/* clear (again), then enable host interrupts */
+	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
+	iwl_enable_interrupts(priv);
+
+	/* really make sure rfkill handshake bits are cleared */
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+
+	/* Copy original ucode data image from disk into backup cache.
+	 * This will be used to initialize the on-board processor's
+	 * data SRAM for a clean start when the runtime program first loads. */
+	memcpy(priv->ucode_data_backup.v_addr, priv->ucode_data.v_addr,
+			priv->ucode_data.len);
+
+	for (i = 0; i < MAX_HW_RESTARTS; i++) {
+
+		iwl_clear_stations_table(priv);
+
+		/* load bootstrap state machine,
+		 * load bootstrap program into processor's memory,
+		 * prepare to load the "initialize" uCode */
+		rc = iwl_load_bsm(priv);
+
+		if (rc) {
+			IWL_ERROR("Unable to set up bootstrap uCode: %d\n", rc);
+			continue;
+		}
+
+		/* start card; "initialize" will load runtime ucode */
+		iwl_nic_start(priv);
+
+		/* MAC Address location in EEPROM same for 3945/4965 */
+		get_eeprom_mac(priv, priv->mac_addr);
+		IWL_DEBUG_INFO("MAC address: " MAC_FMT "\n",
+			       MAC_ARG(priv->mac_addr));
+
+		SET_IEEE80211_PERM_ADDR(priv->hw, priv->mac_addr);
+
+		return 0;
+	}
+
+	priv->status |= STATUS_EXIT_PENDING;
+	iwl_down(priv);
+
+	/* tried to restart and config the device for as long as our
+	 * patience could withstand */
+	IWL_ERROR("Unable to initialize device after %d attempts.\n", i);
+	return -EIO;
+}
+
+
 /*****************************************************************************
  *
  * Workqueue callbacks
  *
  *****************************************************************************/
 
+static void iwl_bg_init_alive_start(struct work_struct *data)
+{
+	struct iwl_priv *priv =
+	    container_of(data, struct iwl_priv, init_alive_start.work);
+
+	if (priv->status & STATUS_EXIT_PENDING)
+		return;
+
+	mutex_lock(&priv->mutex);
+	iwl_init_alive_start(priv);
+	mutex_unlock(&priv->mutex);
+}
 
 static void iwl_bg_alive_start(struct work_struct *data)
 {
@@ -7983,6 +8319,7 @@ static void iwl_setup_deferred_work(struct iwl_priv *priv)
 	INIT_WORK(&priv->rf_kill, iwl_bg_rf_kill);
 	INIT_WORK(&priv->post_associate, iwl_bg_post_associate);
 	INIT_WORK(&priv->scan_completed, iwl_bg_scan_completed);
+	INIT_DELAYED_WORK(&priv->init_alive_start, iwl_bg_init_alive_start);
 	INIT_DELAYED_WORK(&priv->alive_start, iwl_bg_alive_start);
 	INIT_DELAYED_WORK(&priv->scan_check, iwl_bg_scan_check);
 

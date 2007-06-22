@@ -452,10 +452,22 @@ struct iwl_station_entry {
 	struct iwl_hw_key keyinfo;
 };
 
+/* one for each uCode image (inst/data, boot/init/runtime) */
 struct fw_image_desc {
-	void *v_addr;
-	dma_addr_t p_addr;
-	u32 len;
+	void *v_addr;		/* access by driver */
+	dma_addr_t p_addr;	/* access by card's busmaster DMA */
+	u32 len;		/* bytes */
+};
+
+/* uCode file layout */
+struct iwl_ucode {
+	u32 ver;		/* major/minor/subminor */
+	u32 inst_size;		/* bytes of runtime instructions */
+	u32 data_size;		/* bytes of runtime data */
+	u32 init_size;		/* bytes of initialization instructions */
+	u32 init_data_size;	/* bytes of initialization data */
+	u32 boot_size;		/* bytes of bootstrap instructions */
+	u8 data[0];		/* data in same order as "size" elements */
 };
 
 #define IWL_IBSS_MAC_HASH_SIZE 31
@@ -513,6 +525,7 @@ struct iwl_driver_hw_info {
 #define IWL_RX_STATS(x) (&x->u.rx_frame.stats)
 #define IWL_RX_DATA(x) (IWL_RX_HDR(x)->payload)
 
+
 /******************************************************************************
  *
  * Functions implemented in base.c which are forward declared here
@@ -566,8 +579,6 @@ extern int iwl_fill_beacon_frame(struct iwl_priv *priv,
 				 int left);
 extern int iwl_rx_queue_update_write_ptr(struct iwl_priv *priv,
 					 struct iwl_rx_queue *q);
-extern int iwl_load_bsm(struct iwl_priv *priv, u8 * image, u32 len);
-extern int iwl_verify_ucode(struct iwl_priv *priv);
 extern int iwl_send_statistics_request(struct iwl_priv *priv);
 extern void iwl_set_decrypted_flag(struct iwl_priv *priv, struct sk_buff *skb,
 				   u32 decrypt_res,
@@ -612,8 +623,6 @@ extern int iwl_hw_rxq_stop(struct iwl_priv *priv);
 extern int iwl_hw_set_hw_setting(struct iwl_priv *priv);
 extern int iwl_hw_nic_init(struct iwl_priv *priv);
 extern void iwl_hw_card_show_info(struct iwl_priv *priv);
-extern void iwl_hw_nic_start(struct iwl_priv *priv);
-extern int iwl_hw_setup_bootstrap(struct iwl_priv *priv);
 extern int iwl_hw_nic_stop_master(struct iwl_priv *priv);
 extern void iwl_hw_txq_ctx_free(struct iwl_priv *priv);
 extern void iwl_hw_txq_ctx_stop(struct iwl_priv *priv);
@@ -639,10 +648,10 @@ extern void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 				     int sta_id, int tx_id);
 extern int iwl_hw_reg_send_txpower(struct iwl_priv *priv);
 extern int iwl_hw_reg_set_txpower(struct iwl_priv *priv, s8 power);
-extern void iwl_hw_rx_reply_alive(struct iwl_priv *priv,
-				  struct iwl_rx_mem_buffer *rxb);
 extern void iwl_hw_rx_statistics(struct iwl_priv *priv,
 				 struct iwl_rx_mem_buffer *rxb);
+extern void iwl_disable_events(struct iwl_priv *priv);
+extern int iwl4965_get_temperature(const struct iwl_priv *priv);
 
 /**
  * iwl_hw_find_station - Find station id for a given BSSID

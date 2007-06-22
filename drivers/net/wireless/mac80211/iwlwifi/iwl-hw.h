@@ -151,6 +151,7 @@ struct iwl_init_alive_resp {
 	__le32 timestamp;
 	__le32 is_valid;
 
+#if IWL == 4965
 	/* calibration values from "initialize" uCode */
 	__le32 voltage;		/* signed */
 	__le32 therm_r1[2];	/* signed 1st for normal, 2nd for FAT channel */
@@ -159,6 +160,7 @@ struct iwl_init_alive_resp {
 	__le32 therm_r4[2];	/* signed */
 	__le32 tx_atten[5][2];	/* signed MIMO gain comp, 5 freq groups,
 				 * 2 Tx chains */
+#endif
 } __attribute__ ((packed));
 
 /*
@@ -787,20 +789,23 @@ struct statistics {
 #define CSR_ANA_PLL_CFG         (CSR_BASE+0x20c)
 #define CSR_HW_REV_WA_REG	(CSR_BASE+0x22C)
 
-/* BSM (Bootstrap and SM low speed serial Bus) */
-#define BSM_BASE                        (CSR_BASE + 0x3400)
+/* BSM (Bootstrap State Machine) */
+#define BSM_BASE                     (CSR_BASE + 0x3400)
 
-#define BSM_WR_CTRL_REG                 (BSM_BASE + 0x000)
-#define BSM_WR_MEM_SRC_REG              (BSM_BASE + 0x004)
-#define BSM_WR_MEM_DST_REG              (BSM_BASE + 0x008)
-#define BSM_WR_DWCOUNT_REG              (BSM_BASE + 0x00C)
+#define BSM_WR_CTRL_REG              (BSM_BASE + 0x000) /* ctl and status */
+#define BSM_WR_MEM_SRC_REG           (BSM_BASE + 0x004) /* source in BSM mem */
+#define BSM_WR_MEM_DST_REG           (BSM_BASE + 0x008) /* dest in SRAM mem */
+#define BSM_WR_DWCOUNT_REG           (BSM_BASE + 0x00C) /* bytes */
+#define BSM_WR_STATUS_REG            (BSM_BASE + 0x010) /* bit 0:  1 == done */
 
-#define BSM_DRAM_INST_PTR_REG           (BSM_BASE + 0x090)
-#define BSM_DRAM_INST_BYTECOUNT_REG     (BSM_BASE + 0x094)
-#define BSM_DRAM_DATA_PTR_REG           (BSM_BASE + 0x098)
-#define BSM_DRAM_DATA_BYTECOUNT_REG     (BSM_BASE + 0x09C)
+/* pointers and size regs for bootstrap load and data SRAM save */
+#define BSM_DRAM_INST_PTR_REG        (BSM_BASE + 0x090)
+#define BSM_DRAM_INST_BYTECOUNT_REG  (BSM_BASE + 0x094)
+#define BSM_DRAM_DATA_PTR_REG        (BSM_BASE + 0x098)
+#define BSM_DRAM_DATA_BYTECOUNT_REG  (BSM_BASE + 0x09C)
 
-#define BSM_SRAM_LOWER_BOUND            (CSR_BASE + 0x3800)
+/* BSM special memory, stays powered during power-save sleeps */
+#define BSM_SRAM_LOWER_BOUND         (CSR_BASE + 0x3800)
 #define BSM_SRAM_SIZE			(1024)
 
 /* DBG MON */
@@ -988,8 +993,10 @@ struct statistics {
 #define APMG_PS_CTRL_REG_MSK_POWER_SRC              (0x03000000)
 #define APMG_PS_CTRL_REG_VAL_POWER_SRC_VMAIN        (0x00000000)
 #define APMG_PS_CTRL_REG_VAL_POWER_SRC_VAUX         (0x01000000)
-/* BSM (bootstrap and SM low-speed serial bus) */
-#define BSM_WR_CTRL_REG_BIT_START_EN                (0x40000000)
+
+/* BSM (bootstrap state machine) */
+#define BSM_WR_CTRL_REG_BIT_START     (0x80000000) /* start boot load now */
+#define BSM_WR_CTRL_REG_BIT_START_EN  (0x40000000) /* enable boot after pwrup*/
 
 /* DBM */
 
