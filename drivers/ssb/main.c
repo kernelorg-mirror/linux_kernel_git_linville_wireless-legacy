@@ -481,6 +481,7 @@ static int ssb_fetch_invariants(struct ssb_bus *bus,
 	struct ssb_init_invariants iv;
 	int err;
 
+	memset(&iv, 0, sizeof(iv));
 	err = get_invariants(bus, &iv);
 	if (err)
 		goto out;
