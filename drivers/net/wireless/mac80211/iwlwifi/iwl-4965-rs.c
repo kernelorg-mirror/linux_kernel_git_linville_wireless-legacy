@@ -1569,7 +1569,7 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 #ifdef CONFIG_IWLWIFI_HT
 		    !priv->current_assoc_ht.is_ht &&
 #endif
-		    (lq_data->action_counter >= 3)) {
+		    (lq_data->action_counter >= 1)) {
 			lq_data->action_counter = 0;
 			IWL_DEBUG_HT("LQ: STAY in legacy table\n");
 			rs_set_stay_in_table(1, lq_data);
