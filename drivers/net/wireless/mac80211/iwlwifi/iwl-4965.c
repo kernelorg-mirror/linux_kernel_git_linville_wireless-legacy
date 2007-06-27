@@ -92,7 +92,9 @@ static u8 is_single_stream(struct iwl_priv *priv)
 	    (priv->active_rate_ht[1] == 0) ||
 	    (priv->ps_mode == IWL_MIMO_PS_STATIC))
 		return 1;
-#endif				/*CONFIG_IWLWIFI_HT */
+#else
+	return 1;
+#endif	/*CONFIG_IWLWIFI_HT */
 	return 0;
 }
 
@@ -880,7 +882,7 @@ static int iwl4965_sens_energy_cck(struct iwl_priv *priv,
 	max_nrg_cck = data->nrg_value[0];
 
 	for (i = 1; i < 10; i++)
-		max_nrg_cck = (u32) min(max_nrg_cck, (data->nrg_value[i]));
+		max_nrg_cck = (u32) max(max_nrg_cck, (data->nrg_value[i]));
 	max_nrg_cck += 6;
 
 	auto_corr_th_cck = data->auto_corr_th_cck;
@@ -1179,7 +1181,7 @@ static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 
 	cmd.table[HD_MIN_ENERGY_OFDM_DET_INDEX] = (u16)data->nrg_th_ofdm;
 	cmd.table[HD_BARKER_CORR_TH_ADD_MIN_INDEX] = 190;
-	cmd.table[HD_BARKER_CORR_TH_ADD_MIN_MRC_INDEX] = 330;
+	cmd.table[HD_BARKER_CORR_TH_ADD_MIN_MRC_INDEX] = 390;
 	cmd.table[HD_OFDM_ENERGY_TH_IN_INDEX] = (u16)data->cca_th;
 
 	cmd.control = SENSITIVITY_CMD_CONTROL_WORK_TABLE;
@@ -1187,6 +1189,13 @@ static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 	if (flags & CMD_ASYNC)
 		cmd_out.meta.u.callback = iwl_sensitivity_callback;
 
+	if (!memcmp(&cmd.table[0], &(priv->sensitivity_tbl[0]),
+		    sizeof(u16)*HD_TABLE_SIZE)) {
+		return 0;
+	}
+
+	memcpy(&(priv->sensitivity_tbl[0]), &(cmd.table[0]),
+	       sizeof(u16)*HD_TABLE_SIZE);
 	rc = iwl_send_cmd(priv, &cmd_out);
 	if (!rc) {
 		IWL_DEBUG_CALIB("<< SENSITIVITY_CMD succeeded\n");
@@ -1220,7 +1229,7 @@ void iwl4965_chain_noise_calibrate(struct iwl_priv *priv)
 	return;
 }
 
-void iwl4965_init_sensitivity(struct iwl_priv *priv)
+void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags)
 {
 	int rc = 0;
 	int i, j;
@@ -1228,6 +1237,7 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv)
 
 	data = &(priv->sensitivity_data);
 
+	memset(&(priv->sensitivity_tbl[0]), 0, sizeof(u16)*HD_TABLE_SIZE);
 	IWL_DEBUG_CALIB("Start iwl4965_init_sensitivity\n");
 	memset(data, 0, sizeof(struct iwl_sensitivity_data));
 	data->max_fa_ofdm = MAX_FA_OFDM;
@@ -1278,8 +1288,7 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv)
 	data->last_bad_plcp_cnt_cck = 0;
 	data->last_fa_cnt_cck = 0;
 
-	rc |= iwl4965_sensitivity_write(priv, CMD_ASYNC);
-	data->state = 0;
+	rc |= iwl4965_sensitivity_write(priv, flags);
 	IWL_DEBUG_CALIB("<<return 0x%X\n", rc);
 
 	return;
@@ -1663,11 +1672,15 @@ static void iwl4965_bg_sensitivity_work(struct work_struct *work)
 		return;
 	}
 
-	if (priv->sensitivity_data.state)
-		iwl4965_init_sensitivity(priv);
-	else {
+	if (priv->start_calib) {
 		iwl4965_noise_calibration(priv, &priv->statistics);
-		iwl4965_sensitivity_calibration(priv, &priv->statistics);
+		if (!priv->sensitivity_data.state)
+			iwl4965_sensitivity_calibration(priv,
+							&priv->statistics);
+		else {
+			iwl4965_init_sensitivity(priv, CMD_ASYNC);
+			priv->sensitivity_data.state = 0;
+		}
 	}
 
 	mutex_unlock(&priv->mutex);
@@ -3731,12 +3744,13 @@ static void iwl4965_rx_missed_beacon_notif (struct iwl_priv *priv,
 
 	missed_beacon = &pkt->u.missed_beacon;
 	if (missed_beacon->consequtive_missed_beacons > 5) {
-		IWL_DEBUG_CALIB("Need to init sensitivity\n");
+		IWL_DEBUG_CALIB("Need to init sensitivity missed beacon: %d\n",
+			    missed_beacon->consequtive_missed_beacons);
 		priv->sensitivity_data.state = 1;
 		if (unlikely(!(priv->status & STATUS_SCANNING)))
 			queue_work(priv->workqueue, &priv->sensitivity_work);
 	}
-#endif
+#endif /*CONFIG_IWLWIFI_SENSITIVITY*/
 }
 
 #ifdef CONFIG_IWLWIFI_HT_AGG

@@ -6846,8 +6846,9 @@ static void iwl_bg_post_associate(struct work_struct *data)
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
 	iwl4965_chain_noise_calibrate(priv);
 	rc = iwl_send_cmd_u32(priv, MISSED_BEACONS_NOTIFICATION_TH_CMD, 8);
-#endif
-#endif
+	priv->start_calib = 1;
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
 
 	mutex_unlock(&priv->mutex);
 }
@@ -7047,16 +7048,17 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	iwl_set_rate(priv);
 
 	if (memcmp(&priv->active_rxon,
-		   &priv->staging_rxon, sizeof(priv->staging_rxon)))
+		   &priv->staging_rxon, sizeof(priv->staging_rxon))) {
 		iwl_commit_rxon(priv);
-	else
-		IWL_DEBUG_INFO("No re-sending same RXON configuration.\n");
-
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-	iwl4965_init_sensitivity(priv);
-#endif
-#endif
+		priv->sensitivity_data.state = 1;
+		iwl4965_init_sensitivity(priv, CMD_ASYNC);
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
+	} else
+		IWL_DEBUG_INFO("No re-sending same RXON configuration.\n");
+
 	IWL_DEBUG_MAC80211("leave\n");
 
 	mutex_unlock(&priv->mutex);
@@ -7352,12 +7354,17 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 	IWL_DEBUG_MAC80211("enter\n");
 
 #if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+	priv->start_calib = 0;
+	priv->sensitivity_data.state = 1;
+	iwl4965_init_sensitivity(priv, CMD_ASYNC);
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #ifdef CONFIG_IWLWIFI_HT
 	spin_lock_irqsave(&priv->lock, flags);
 	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
 	spin_unlock_irqrestore(&priv->lock, flags);
-#endif
-#endif
+#endif /* CONFIG_IWLWIFI_HT */
+#endif /* IWL == 4965 */
 
 	/* Per mac80211.h: This is only used in IBSS mode... */
 	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {

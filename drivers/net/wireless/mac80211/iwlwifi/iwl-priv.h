@@ -146,6 +146,8 @@ struct iwl_priv {
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
 	struct iwl_sensitivity_data sensitivity_data;
 	struct iwl_chain_noise_data chain_noise_data;
+	u8 start_calib;
+	__le16 sensitivity_tbl[HD_TABLE_SIZE];
 #endif /*CONFIG_IWLWIFI_SENSITIVITY*/
 
 #ifdef CONFIG_IWLWIFI_HT
