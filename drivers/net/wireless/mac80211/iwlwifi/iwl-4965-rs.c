@@ -1835,15 +1835,14 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 
 static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
 			    struct iwl_rate *tx_mcs,
-			    struct iwl_link_quality_cmd *tbl)
+			    struct iwl_link_quality_cmd *lq_cmd)
 {
 	int index = 0;
 	int rc = 0;
 	int rate_idx;
-	u8 non_ht_table = 0;
-	u8 non_ht_count = 0;
+	u8 ant_toggle_count = 0;
 	u8 use_ht_possible = 1;
-	u8 try_count = 0;
+	u8 repeat_cur_rate = 0;
 	struct iwl_rate new_rate;
 	struct iwl_scale_tbl_info tbl_type = { 0 };
 
@@ -1851,78 +1850,74 @@ static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
 				  &tbl_type, &rate_idx);
 
 	if (is_legacy(tbl_type.lq_type)) {
-		non_ht_table = 1;
-		non_ht_count++;
-		try_count = IWL_NUMBER_TRY;
+		ant_toggle_count = 1;
+		repeat_cur_rate = IWL_NUMBER_TRY;
 	} else
-		try_count = IWL_HT_NUMBER_TRY;
+		repeat_cur_rate = IWL_HT_NUMBER_TRY;
 
-	tbl->rate_scale_table[index].rate_n_flags = tx_mcs->rate_n_flags;
-	tbl->general_params.mimo_delimiter = is_mimo(tbl_type.lq_type) ? 1 : 0;
+	lq_cmd->rate_scale_table[index].rate_n_flags = tx_mcs->rate_n_flags;
+	lq_cmd->general_params.mimo_delimiter = is_mimo(tbl_type.lq_type) ? 1 : 0;
 	new_rate.rate_n_flags = tx_mcs->rate_n_flags;
 
 	if (is_mimo(tbl_type.lq_type) || (tbl_type.antenna_type == ANT_MAIN))
-		tbl->general_params.single_stream_ant_msk = 1;
+		lq_cmd->general_params.single_stream_ant_msk = 1;
 	else
-		tbl->general_params.single_stream_ant_msk = 2;
+		lq_cmd->general_params.single_stream_ant_msk = 2;
 
 	index++;
-	try_count--;
+	repeat_cur_rate--;
 
 	while (index < LINK_QUAL_MAX_RETRY_NUM) {
-		while (try_count && (index < LINK_QUAL_MAX_RETRY_NUM)) {
-			if (non_ht_count < NUM_TRY_BEFORE_ANTENNA_TOGGLE) {
-
-				tbl->rate_scale_table[index].rate_n_flags =
-				    new_rate.rate_n_flags;
-				if (non_ht_table)
-					non_ht_count++;
-			} else {
-				rs_toggle_antenna(&new_rate, &tbl_type);
-				tbl->rate_scale_table[index].rate_n_flags =
-				    new_rate.rate_n_flags;
+		while (repeat_cur_rate && (index < LINK_QUAL_MAX_RETRY_NUM)) {
+			if (is_legacy(tbl_type.lq_type)){
+				if (ant_toggle_count < NUM_TRY_BEFORE_ANTENNA_TOGGLE)
+					ant_toggle_count++;
+				else {
+					rs_toggle_antenna(&new_rate, &tbl_type);
+					ant_toggle_count = 1;
+				}
 			}
-			try_count--;
+			lq_cmd->rate_scale_table[index].rate_n_flags =
+				    new_rate.rate_n_flags;
+			repeat_cur_rate--;
 			index++;
 		}
-		rs_get_tbl_info_from_mcs(&tbl->rate_scale_table[index - 1],
+		rs_get_tbl_info_from_mcs(&lq_cmd->rate_scale_table[index - 1],
 					  lq_data->phymode,
 					  &tbl_type, &rate_idx);
 		if (is_mimo(tbl_type.lq_type))
-			tbl->general_params.mimo_delimiter = index;
+			lq_cmd->general_params.mimo_delimiter = index;
 
 		rs_get_lower_rate(lq_data, &tbl_type,
 				  rate_idx, use_ht_possible, &new_rate);
 
 		if (is_legacy(tbl_type.lq_type)) {
-			non_ht_table = 1;
-
-			if (non_ht_count < NUM_TRY_BEFORE_ANTENNA_TOGGLE)
-				non_ht_count++;
-			else
+			if (ant_toggle_count < NUM_TRY_BEFORE_ANTENNA_TOGGLE)
+				ant_toggle_count++;
+			else {
 				rs_toggle_antenna(&new_rate, &tbl_type);
-
-			try_count = IWL_NUMBER_TRY;
+				ant_toggle_count = 1;
+			}
+			repeat_cur_rate = IWL_NUMBER_TRY;
 		} else {
-			non_ht_table = 0;
-			try_count = IWL_HT_NUMBER_TRY;
+			repeat_cur_rate = IWL_HT_NUMBER_TRY;
 		}
 
 		use_ht_possible = 0;
 
-		tbl->rate_scale_table[index].rate_n_flags =
+		lq_cmd->rate_scale_table[index].rate_n_flags =
 		    new_rate.rate_n_flags;
-		/*tbl->rate_scale_table[index].rate_n_flags = 0x800d; */
+		/*lq_cmd->rate_scale_table[index].rate_n_flags = 0x800d; */
 
 		index++;
-		try_count--;
+		repeat_cur_rate--;
 	}
 
-	/*tbl->rate_scale_table[0].rate_n_flags = 0x800d; */
+	/*lq_cmd->rate_scale_table[0].rate_n_flags = 0x800d; */
 
-	tbl->general_params.dual_stream_ant_msk = 3;
-	tbl->agg_params.agg_dis_start_th = 3;
-	tbl->agg_params.agg_time_limit = 4000;
+	lq_cmd->general_params.dual_stream_ant_msk = 3;
+	lq_cmd->agg_params.agg_dis_start_th = 3;
+	lq_cmd->agg_params.agg_time_limit = 4000;
 	return rc;
 }
 
