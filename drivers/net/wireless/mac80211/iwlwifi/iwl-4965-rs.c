@@ -52,10 +52,11 @@
 #define IWL_HT_NUMBER_TRY   1
 
 #define IWL_RATE_MAX_WINDOW		62
-#define IWL_RATE_HIGH_TH		11520
-#define IWL_RATE_MIN_FAILURE_TH		3
+#define IWL_RATE_HIGH_TH		10880
+#define IWL_RATE_MIN_FAILURE_TH		6
 #define IWL_RATE_MIN_SUCCESS_TH		8
 #define IWL_RATE_DECREASE_TH		1920
+#define IWL_RATE_INCREASE_TH            8960
 #define IWL_RATE_SCALE_FLUSH_INTVL   (2*HZ)        /*2 seconds */
 
 static u8 rs_ht_to_legacy[] = {
@@ -228,12 +229,13 @@ static int rs_rate_scale_clear_window(struct iwl_rate_scale_data
 }
 
 static int rs_collect_tx_data(struct iwl_rate_scale_data *windows,
-			      int scale_index, u32 status)
+			      int scale_index, s32 tpt, u32 status)
 {
 	int rc = 0;
 	struct iwl_rate_scale_data *window = NULL;
 	u64 mask;
 	u8 win_size = IWL_RATE_MAX_WINDOW;
+	s32 fail_count;
 
 	if (scale_index < 0)
 		return -1;
@@ -267,6 +269,15 @@ static int rs_collect_tx_data(struct iwl_rate_scale_data *windows,
 					/ window->counter;
 	} else
 		window->success_ratio = IWL_INVALID_VALUE;
+
+
+	fail_count = window->counter - window->success_counter;
+	if ((fail_count >= IWL_RATE_MIN_FAILURE_TH) ||
+	    (window->success_counter >= IWL_RATE_MIN_SUCCESS_TH))
+		window->average_tpt = ((window->success_ratio *
+					tpt + 64) / 128);
+	else
+		 window->average_tpt = IWL_INVALID_VALUE;
 
 	window->stamp = jiffies;
 
@@ -571,7 +582,7 @@ static void rs_tx_status(void *priv_rate,
 {
 	int status;
 	u8 retries;
-	int scale_rate_index, index = 0;
+	int rs_index, index = 0;
 	struct iwl_rate_scale_priv *lq;
 	struct iwl_link_quality_cmd *table;
 	struct sta_info *sta;
@@ -584,14 +595,19 @@ static void rs_tx_status(void *priv_rate,
 	struct iwl_scale_tbl_info tbl_type;
 	struct iwl_scale_tbl_info *curr_tbl, *search_tbl;
 	u8 active_index = 0;
+	u16 fc = le16_to_cpu(hdr->frame_control);
+	s32 tpt = 0;
 
 	IWL_DEBUG_RATE("getting frame ack response, update rate "
 		       "scale window\n");
 
+	if (!ieee80211_is_data(fc) || is_multicast_ether_addr(hdr->addr1))
+		return;
+
 	retries = tx_resp->retry_count;
 
-	if (retries > 16)
-		retries = 16;
+	if (retries > 15)
+		retries = 15;
 
 
 	sta = sta_info_get(local, hdr->addr1);
@@ -618,20 +634,18 @@ static void rs_tx_status(void *priv_rate,
 	search_win = (struct iwl_rate_scale_data *)
 	    &(search_tbl->win[0]);
 
-	if (!lq->search_better_tbl)
-		tx_mcs.rate_n_flags = curr_tbl->current_rate.rate_n_flags;
-	else
-		tx_mcs.rate_n_flags = search_tbl->current_rate.rate_n_flags;
+	tx_mcs.rate_n_flags = tx_resp->control.tx_rate;
 
 	rs_get_tbl_info_from_mcs(&tx_mcs, priv->phymode,
-				  &tbl_type, &scale_rate_index);
-	if ((scale_rate_index < 0) || (scale_rate_index >= IWL_RATE_COUNT)) {
+				  &tbl_type, &rs_index);
+	if ((rs_index < 0) || (rs_index >= IWL_RATE_COUNT)) {
 		IWL_DEBUG_RATE("bad rate index at: %d rate 0x%X\n",
-			     scale_rate_index, tx_mcs.rate_n_flags);
+			     rs_index, tx_mcs.rate_n_flags);
 		return;
 	}
 
-	if (tx_mcs.rate_n_flags != table->rate_scale_table[0].rate_n_flags) {
+	if (retries &&
+	    (tx_mcs.rate_n_flags != table->rate_scale_table[0].rate_n_flags)) {
 		IWL_DEBUG_RATE("initial rate does not match 0x%x 0x%x\n",
 				tx_mcs.rate_n_flags,
 				table->rate_scale_table[0].rate_n_flags);
@@ -639,21 +653,29 @@ static void rs_tx_status(void *priv_rate,
 		return;
 	}
 
-	while (retries > 1) {
+	while (retries) {
 		tx_mcs.rate_n_flags =
 		    table->rate_scale_table[index].rate_n_flags;
 		rs_get_tbl_info_from_mcs(&tx_mcs, priv->phymode,
-					  &tbl_type, &scale_rate_index);
+					  &tbl_type, &rs_index);
 
 		if ((tbl_type.lq_type == search_tbl->lq_type) &&
 		    (tbl_type.antenna_type == search_tbl->antenna_type) &&
 		    (tbl_type.is_SGI == search_tbl->is_SGI)) {
+			if (search_tbl->expected_tpt)
+				tpt = search_tbl->expected_tpt[rs_index];
+			else
+				tpt = 0;
 			rs_collect_tx_data(search_win,
-					    scale_rate_index, 0);
+					    rs_index, tpt, 0);
 		} else if ((tbl_type.lq_type == curr_tbl->lq_type) &&
 			   (tbl_type.antenna_type == curr_tbl->antenna_type) &&
 			   (tbl_type.is_SGI == curr_tbl->is_SGI)) {
-			rs_collect_tx_data(window, scale_rate_index, 0);
+			if (curr_tbl->expected_tpt)
+				tpt = curr_tbl->expected_tpt[rs_index];
+			else
+				tpt = 0;
+			rs_collect_tx_data(window, rs_index, tpt, 0);
 		}
 		if (lq->stay_in_tbl)
 			lq->total_failed++;
@@ -661,9 +683,15 @@ static void rs_tx_status(void *priv_rate,
 		index++;
 
 	}
-	tx_mcs.rate_n_flags = table->rate_scale_table[index].rate_n_flags;
+
+	if (!tx_resp->retry_count )
+		tx_mcs.rate_n_flags = tx_resp->control.tx_rate;
+	else
+		tx_mcs.rate_n_flags =
+			table->rate_scale_table[index].rate_n_flags;
+
 	rs_get_tbl_info_from_mcs(&tx_mcs, priv->phymode,
-				  &tbl_type, &scale_rate_index);
+				  &tbl_type, &rs_index);
 
 	if (tx_resp->flags & IEEE80211_TX_STATUS_ACK)
 		status = 1;
@@ -673,12 +701,20 @@ static void rs_tx_status(void *priv_rate,
 	if ((tbl_type.lq_type == search_tbl->lq_type) &&
 	    (tbl_type.antenna_type == search_tbl->antenna_type) &&
 	    (tbl_type.is_SGI == search_tbl->is_SGI)) {
+		if (search_tbl->expected_tpt)
+			tpt = search_tbl->expected_tpt[rs_index];
+		else
+			tpt = 0;
 		rs_collect_tx_data(search_win,
-				    scale_rate_index, status);
+				    rs_index, tpt, status);
 	} else if ((tbl_type.lq_type == curr_tbl->lq_type) &&
 		   (tbl_type.antenna_type == curr_tbl->antenna_type) &&
 		   (tbl_type.is_SGI == curr_tbl->is_SGI)) {
-		rs_collect_tx_data(window, scale_rate_index, status);
+		if (curr_tbl->expected_tpt)
+			tpt = curr_tbl->expected_tpt[rs_index];
+		else
+			tpt = 0;
+		rs_collect_tx_data(window, rs_index, tpt, status);
 	}
 
 	if (lq->stay_in_tbl) {
@@ -776,7 +812,7 @@ static void rs_get_expected_tpt_table(struct iwl_rate_scale_priv *lq_data,
 		else
 			tbl->expected_tpt = expected_tpt_siso20MHz;
 
-	} else {
+	} else if (is_mimo(tbl->lq_type)) {
 		if (tbl->is_fat && !lq_data->is_dup)
 			if (tbl->is_SGI)
 				tbl->expected_tpt = expected_tpt_mimo40MHzSGI;
@@ -786,7 +822,8 @@ static void rs_get_expected_tpt_table(struct iwl_rate_scale_priv *lq_data,
 			tbl->expected_tpt = expected_tpt_mimo20MHzSGI;
 		else
 			tbl->expected_tpt = expected_tpt_mimo20MHz;
-	}
+	} else
+		tbl->expected_tpt = expected_tpt_G;
 }
 
 #ifdef CONFIG_IWLWIFI_HT
@@ -979,6 +1016,9 @@ static int rs_move_legacy_other(struct iwl_priv *priv,
 		switch (tbl->action) {
 		case IWL_LEGACY_SWITCH_ANTENNA:
 			IWL_DEBUG_HT("LQ Legacy switch Antenna\n");
+
+			search_tbl->lq_type = LQ_NONE;
+			lq_data->action_counter++;
 			if (window->success_ratio >= IWL_RS_GOOD_RATIO)
 				break;
 			if (!rs_is_other_ant_connected(lq_data->antenna,
@@ -989,8 +1029,8 @@ static int rs_move_legacy_other(struct iwl_priv *priv,
 
 			rs_toggle_antenna(&(search_tbl->current_rate),
 					   search_tbl);
+			rs_get_expected_tpt_table(lq_data, search_tbl);
 			lq_data->search_better_tbl = 1;
-			lq_data->action_counter++;
 			goto out;
 
 		case IWL_LECACY_SWITCH_SISO:
@@ -1068,6 +1108,7 @@ static int rs_move_siso_to_other(struct iwl_priv *priv,
 		switch (tbl->action) {
 		case IWL_SISO_SWITCH_ANTENNA:
 			IWL_DEBUG_HT("LQ: SISO SWITCH ANTENNA SISO\n");
+			search_tbl->lq_type = LQ_NONE;
 			if (window->success_ratio >= IWL_RS_GOOD_RATIO)
 				break;
 			if (!rs_is_other_ant_connected(lq_data->antenna,
@@ -1157,7 +1198,6 @@ static int rs_move_mimo_to_other(struct iwl_priv *priv,
 			search_tbl->lq_type = LQ_SISO;
 			search_tbl->is_SGI = 0;
 			search_tbl->is_fat = 0;
-			search_tbl->action += 1;
 			if (tbl->action == IWL_MIMO_SWITCH_ANTENNA_A)
 				search_tbl->antenna_type = ANT_MAIN;
 			else
@@ -1165,11 +1205,10 @@ static int rs_move_mimo_to_other(struct iwl_priv *priv,
 
 			rc = rs_switch_to_siso(priv, lq_data,
 						 search_tbl, index);
-			if (!rc)
+			if (!rc) {
 				lq_data->search_better_tbl = 1;
-
-			if (!rc)
 				goto out;
+			}
 			break;
 
 		case IWL_MIMO_SWITCH_GI:
@@ -1190,7 +1229,7 @@ static int rs_move_mimo_to_other(struct iwl_priv *priv,
 
 		}
 		tbl->action++;
-		if (tbl->action > IWL_MIMO_SWITCH_GI)
+		if (tbl->action > IWL_MIMO_SWITCH_ANTENNA_B)
 			tbl->action = IWL_MIMO_SWITCH_ANTENNA_A;
 
 		if (tbl->action == start_action)
@@ -1200,7 +1239,7 @@ static int rs_move_mimo_to_other(struct iwl_priv *priv,
 	return 0;
  out:
 	tbl->action++;
-	if (tbl->action > IWL_MIMO_SWITCH_GI)
+	if (tbl->action > IWL_MIMO_SWITCH_ANTENNA_B)
 		tbl->action = IWL_MIMO_SWITCH_ANTENNA_A;
 	return 0;
 
@@ -1225,6 +1264,7 @@ static void rs_stay_in_table(struct iwl_rate_scale_priv *lq_data)
 				       (unsigned long)(lq_data->flush_timer +
 					IWL_RATE_SCALE_FLUSH_INTVL));
 
+		flush_interval_passed = 0;
 		if ((lq_data->total_failed > lq_data->max_failure_limit) ||
 		    (lq_data->total_success > lq_data->max_success_limit) ||
 		    ((!lq_data->search_better_tbl) && (lq_data->flush_timer)
@@ -1357,7 +1397,7 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 	window = &(tbl->win[index]);
 
 	fail_count = window->counter - window->success_counter;
-	if (((fail_count <= IWL_RATE_MIN_FAILURE_TH) &&
+	if (((fail_count < IWL_RATE_MIN_FAILURE_TH) &&
 	     (window->success_counter < IWL_RATE_MIN_SUCCESS_TH))
 	    || (tbl->expected_tpt == NULL)) {
 		IWL_DEBUG_RATE("LQ: still below TH succ %d total %d\n",
@@ -1425,7 +1465,7 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 
 	scale_action = 1;
 
-	if ((window->success_ratio < IWL_RATE_DECREASE_TH) ||
+	if ((window->success_ratio <= IWL_RATE_DECREASE_TH) ||
 	    (current_tpt == 0)) {
 		IWL_DEBUG_RATE("decrease rate because of low success_ratio\n");
 		scale_action = -1;
@@ -1456,9 +1496,13 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 		}
 	}
 
-	if (((window->success_ratio > IWL_RATE_HIGH_TH) ||
-	    (current_tpt > (128 * window->average_tpt))) &&
-	    (scale_action == -1))
+	if (scale_action == -1) {
+		if ((low != IWL_RATE_INVALID) &&
+		    ((window->success_ratio > IWL_RATE_HIGH_TH) ||
+		     (current_tpt > (100 * tbl->expected_tpt[low]))))
+			scale_action = 0;
+	} else if ((scale_action == 1) &&
+		   (window->success_ratio < IWL_RATE_INCREASE_TH))
 		scale_action = 0;
 
 	switch (scale_action) {
@@ -1525,7 +1569,7 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 #ifdef CONFIG_IWLWIFI_HT
 		    !priv->current_assoc_ht.is_ht &&
 #endif
-		    (lq_data->action_counter >= 2)) {
+		    (lq_data->action_counter >= 3)) {
 			lq_data->action_counter = 0;
 			IWL_DEBUG_HT("LQ: STAY in legacy table\n");
 			rs_set_stay_in_table(1, lq_data);
