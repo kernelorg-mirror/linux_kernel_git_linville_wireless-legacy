@@ -1210,6 +1210,11 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 		 * driver as well */
 		iwl_clear_stations_table(priv);
 	}
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+	priv->sensitivity_data.state = 1;
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
 
 	IWL_DEBUG_INFO("Sending RXON\n"
 		       "* with%s RXON_FILTER_ASSOC_MSK\n"
@@ -7049,6 +7054,11 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 
 	if (memcmp(&priv->active_rxon,
 		   &priv->staging_rxon, sizeof(priv->staging_rxon))) {
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+		priv->sensitivity_data.state = 1;
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
 		iwl_commit_rxon(priv);
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
