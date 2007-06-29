@@ -243,6 +243,10 @@ struct iwl_priv {
 	u16 assoc_capability;
 	u8 ps_mode;
 
+#ifdef CONFIG_IWLWIFI_QOS
+	struct iwl_qos_info qos_data;
+#endif /*CONFIG_IWLWIFI_QOS */
+
 	struct workqueue_struct *workqueue;
 
 	struct work_struct up;
@@ -278,8 +282,6 @@ struct iwl_priv {
 
 	/* debugging info */
 	u32 framecnt_to_us;
-
-
 
 #if IWL == 4965
 	struct work_struct txpower_work;

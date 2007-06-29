@@ -78,7 +78,7 @@ int param_mode = 0;
 int param_disable = 0;      /* def: enable radio */
 int param_antenna = 0;      /* def: 0 = both antennas (use diversity) */
 int param_hwcrypto = 0;     /* def: using software encryption */
-int param_qos_enable = 0;
+int param_qos_enable = 1;
 
 /*
  * module name, copyright, version, etc.
@@ -1924,6 +1924,150 @@ static int iwl_fill_probe_req(struct iwl_priv *priv,
 	return len;
 }
 
+/*
+ * QoS  support
+*/
+#ifdef CONFIG_IWLWIFI_QOS
+static int iwl_send_qos_params_command(struct iwl_priv *priv,
+				       struct iwl_qosparam_cmd *qos)
+{
+
+	return iwl_send_cmd_pdu(priv, REPLY_QOS_PARAM,
+				sizeof(struct iwl_qosparam_cmd), qos);
+}
+
+static void iwl_reset_qos(struct iwl_priv *priv)
+{
+	u16 cw_min = 15;
+	u16 cw_max = 1023;
+	u8 aifs = 2;
+	u16 burst_time = 0;
+	u8 is_legacy = 0;
+	unsigned long flags;
+	int i;
+
+	spin_lock_irqsave(&priv->lock, flags);
+	priv->qos_data.qos_active = 0;
+	if (priv->iw_mode == IEEE80211_IF_TYPE_IBSS) {
+		if (priv->qos_data.qos_enable)
+			priv->qos_data.qos_active = IPW_QOS_WMM;
+		if (!(priv->active_rate & 0xfff0)) {
+			cw_min = 31;
+			is_legacy = 1;
+		}
+	} else {
+
+		if (!(priv->staging_rxon.flags & RXON_FLG_SHORT_SLOT_MSK)) {
+			cw_min = 31;
+			is_legacy = 1;
+		}
+	}
+
+	if (priv->qos_data.qos_active)
+		aifs = 3;
+
+	priv->qos_data.def_qos_parm.ac[0].cw_min = (__le16)
+	    cpu_to_le16(cw_min);
+	priv->qos_data.def_qos_parm.ac[0].cw_max = (__le16)
+	    cpu_to_le16(cw_max);
+	priv->qos_data.def_qos_parm.ac[0].aifsn = aifs;
+	priv->qos_data.def_qos_parm.ac[0].edca_txop = (__le16)
+	    cpu_to_le16(burst_time);
+	priv->qos_data.def_qos_parm.ac[0].reserved1 = 0;
+
+	if (priv->qos_data.qos_active) {
+		i = 1;
+		priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		    cpu_to_le16(cw_min);
+		priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		    cpu_to_le16(cw_max);
+		priv->qos_data.def_qos_parm.ac[i].aifsn = 7;
+		priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+		    cpu_to_le16(burst_time);
+		priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+
+		i = 2;
+		priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		    cpu_to_le16((cw_min + 1) / 2 - 1);
+		priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		    cpu_to_le16(cw_max);
+		priv->qos_data.def_qos_parm.ac[i].aifsn = 2;
+		if (is_legacy)
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(6016);
+		else
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(3008);
+		priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+
+		i = 3;
+		priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		    cpu_to_le16((cw_min + 1) / 4 - 1);
+		priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		    cpu_to_le16((cw_max + 1) / 2 - 1);
+		priv->qos_data.def_qos_parm.ac[i].aifsn = 2;
+		priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+		if (is_legacy)
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(3264);
+		else
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(1504);
+
+	} else {
+		for (i = 1; i < 4; i++) {
+			priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+			    cpu_to_le16(cw_min);
+			priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+			    cpu_to_le16(cw_max);
+			priv->qos_data.def_qos_parm.ac[i].aifsn = aifs;
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(burst_time);
+			priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+		}
+	}
+	IWL_DEBUG_QOS("set QoS to default \n");
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+}
+
+static void iwl_activate_qos(struct iwl_priv *priv, u8 force)
+{
+	unsigned long flags;
+
+	if (priv == NULL)
+		return;
+
+	if (priv->status & STATUS_EXIT_PENDING)
+		return;
+
+	if (!priv->qos_data.qos_enable)
+		return;
+
+	spin_lock_irqsave(&priv->lock, flags);
+	priv->qos_data.def_qos_parm.qos_flags = 0;
+
+	if (priv->qos_data.qos_cap.q_AP.queue_request &&
+	    !priv->qos_data.qos_cap.q_AP.txop_request)
+		priv->qos_data.def_qos_parm.qos_flags |=
+		    QOS_PARAM_FLG_TXOP_TYPE_MSK;
+
+	if (priv->qos_data.qos_active)
+		priv->qos_data.def_qos_parm.qos_flags |=
+		    QOS_PARAM_FLG_UPDATE_EDCA_MSK;
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	if (force || iwl_is_associated(priv)) {
+		IWL_DEBUG_QOS("send QoS cmd with Qos active %d \n",
+			      priv->qos_data.qos_active);
+
+		iwl_send_qos_params_command(priv,
+					    &(priv->qos_data.def_qos_parm));
+	}
+}
+
+#endif /* CONFIG_IWLWIFI_QOS */
 /*
  * Power management (not Tx power!) functions
  */
@@ -6940,6 +7084,9 @@ static void iwl_bg_post_associate(struct work_struct *data)
 #endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #endif /* IWL == 4965 */
 
+#ifdef CONFIG_IWLWIFI_QOS
+	iwl_activate_qos(priv, 0);
+#endif /* CONFIG_IWLWIFI_QOS */
 	mutex_unlock(&priv->mutex);
 }
 
@@ -7392,6 +7539,10 @@ static int d_conf_tx(struct ieee80211_hw *hw, int queue,
 		     const struct ieee80211_tx_queue_params *params)
 {
 	struct iwl_priv *priv = hw->priv;
+#ifdef CONFIG_IWLWIFI_QOS
+	unsigned long flags;
+	int i;
+#endif /* CONFIG_IWL_QOS */
 
 	IWL_DEBUG_MAC80211("enter\n");
 
@@ -7404,6 +7555,33 @@ static int d_conf_tx(struct ieee80211_hw *hw, int queue,
 		IWL_DEBUG_MAC80211("leave - queue >= AC_NUM\n");
 		return 0;
 	}
+
+#ifdef CONFIG_IWLWIFI_QOS
+	if (!priv->qos_data.qos_enable) {
+		priv->qos_data.qos_active = 0;
+		IWL_DEBUG_MAC80211("leave - qos ! enabled\n");
+		return 0;
+	}
+	i = AC_NUM - 1 - queue;
+
+	spin_lock_irqsave(&priv->lock, flags);
+
+	priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		cpu_to_le16(params->cw_min);
+	priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		cpu_to_le16(params->cw_max);
+	priv->qos_data.def_qos_parm.ac[i].aifsn = (u8)
+		params->aifs;
+	priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+		cpu_to_le16((params->burst_time * 100));
+
+	priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+	priv->qos_data.qos_active = IPW_QOS_WMM;
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+#endif /*CONFIG_IWLWIFI_QOS */
+
 	IWL_DEBUG_MAC80211("leave\n");
 	return 0;
 }
@@ -7481,6 +7659,10 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 #endif /* CONFIG_IWLWIFI_HT */
 #endif /* IWL == 4965 */
 
+#ifdef CONFIG_IWLWIFI_QOS
+	iwl_reset_qos(priv);
+#endif
+
 	cancel_delayed_work(&priv->post_associate);
 	/* Per mac80211.h: This is only used in IBSS mode... */
 	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {
@@ -7556,6 +7738,10 @@ static int d_beacon_update(struct ieee80211_hw *hw,
 
 	IWL_DEBUG_MAC80211("leave\n");
 	spin_unlock_irqrestore(&priv->lock, flags);
+
+#ifdef CONFIG_IWLWIFI_QOS
+	iwl_reset_qos(priv);
+#endif
 
 	queue_work(priv->workqueue, &priv->post_associate.work);
 
@@ -8691,6 +8877,14 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 		mutex_unlock(&priv->mutex);
 		goto out_iounmap;
 	}
+
+#ifdef CONFIG_IWLWIFI_QOS
+	memset(&priv->qos_data, 0, sizeof(struct iwl_qos_info));
+	if (param_qos_enable)
+		priv->qos_data.qos_enable = 1;
+	priv->qos_data.qos_active = 0;
+	priv->qos_data.qos_cap.val = 0;
+#endif /* CONFIG_IWLWIFI_QOS */
 
 	iwl_set_rxon_channel(priv, MODE_IEEE80211G, 6);
 	iwl_setup_deferred_work(priv);
