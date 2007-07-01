@@ -184,7 +184,8 @@ static inline struct zd_mac *zd_usb_to_mac(struct zd_usb *usb)
 struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf);
 void zd_mac_clear(struct zd_mac *mac);
 
-int zd_mac_init_hw(struct ieee80211_hw *dev, u8 device_type);
+int zd_mac_preinit_hw(struct ieee80211_hw *dev);
+int zd_mac_init_hw(struct ieee80211_hw *dev);
 
 int zd_mac_rx(struct ieee80211_hw *dev, const u8 *buffer, unsigned int length);
 void zd_mac_tx_failed(struct ieee80211_hw *dev);
