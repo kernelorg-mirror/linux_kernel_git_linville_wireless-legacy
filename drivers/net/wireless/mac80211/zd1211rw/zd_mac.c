@@ -153,10 +153,7 @@ int zd_mac_init_hw(struct ieee80211_hw *dev)
 	if (r)
 		goto disable_int;
 
-	/* TODO: waiting for regulatory domain support in mac80211 */
-	/*r = zd_geo_init(zd_mac_to_ieee80211(mac), mac->regdomain);
-	if (r)
-		goto disable_int;*/
+	zd_geo_init(dev, mac->regdomain);
 
 	r = 0;
 disable_int:
@@ -888,7 +885,8 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 	mac->modes[1].channels = mac->channels;
 
 	dev->flags = IEEE80211_HW_RX_INCLUDES_FCS |
-		     IEEE80211_HW_WEP_INCLUDE_IV;
+		     IEEE80211_HW_WEP_INCLUDE_IV |
+		     IEEE80211_HW_DEFAULT_REG_DOMAIN_CONFIGURED;
 	dev->max_rssi = 100;
 	dev->max_signal = 100;
 
