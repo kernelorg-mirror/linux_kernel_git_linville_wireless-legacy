@@ -137,8 +137,8 @@ static ssize_t bcm43xx_attr_interfmode_store(struct device *dev,
 
 	err = bcm43xx_radio_set_interference_mitigation(wldev, mode);
 	if (err) {
-		printk(KERN_ERR PFX "Interference Mitigation not "
-				    "supported by device\n");
+		bcmerr(wldev->wl, "Interference Mitigation not "
+		       "supported by device\n");
 	}
 	mmiowb();
 	spin_unlock_irqrestore(&wldev->wl->irq_lock, flags);

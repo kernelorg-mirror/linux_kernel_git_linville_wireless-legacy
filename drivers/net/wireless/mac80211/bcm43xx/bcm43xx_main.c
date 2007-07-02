@@ -194,6 +194,69 @@ static void bcm43xx_wireless_core_stop(struct bcm43xx_wldev *dev);
 static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev);
 
 
+static int bcm43xx_ratelimit(struct bcm43xx_wl *wl)
+{
+	if (!wl || !wl->current_dev)
+		return 1;
+	if (bcm43xx_status(wl->current_dev) < BCM43xx_STAT_STARTED)
+		return 1;
+	/* We are up and running.
+	 * Ratelimit the messages to avoid DoS over the net. */
+	return net_ratelimit();
+}
+
+void bcminfo(struct bcm43xx_wl *wl, const char *fmt, ...)
+{
+	va_list args;
+
+	if (!bcm43xx_ratelimit(wl))
+		return;
+	va_start(args, fmt);
+	printk(KERN_INFO "bcm43xx-%s: ",
+	       (wl && wl->hw) ? wiphy_name(wl->hw->wiphy) : "wlan");
+	vprintk(fmt, args);
+	va_end(args);
+}
+
+void bcmerr(struct bcm43xx_wl *wl, const char *fmt, ...)
+{
+	va_list args;
+
+	if (!bcm43xx_ratelimit(wl))
+		return;
+	va_start(args, fmt);
+	printk(KERN_ERR "bcm43xx-%s ERROR: ",
+	       (wl && wl->hw) ? wiphy_name(wl->hw->wiphy) : "wlan");
+	vprintk(fmt, args);
+	va_end(args);
+}
+
+void bcmwarn(struct bcm43xx_wl *wl, const char *fmt, ...)
+{
+	va_list args;
+
+	if (!bcm43xx_ratelimit(wl))
+		return;
+	va_start(args, fmt);
+	printk(KERN_WARNING "bcm43xx-%s warning: ",
+	       (wl && wl->hw) ? wiphy_name(wl->hw->wiphy) : "wlan");
+	vprintk(fmt, args);
+	va_end(args);
+}
+
+#if BCM43xx_DEBUG
+void bcmdbg(struct bcm43xx_wl *wl, const char *fmt, ...)
+{
+	va_list args;
+
+	va_start(args, fmt);
+	printk(KERN_DEBUG "bcm43xx-%s debug: ",
+	       (wl && wl->hw) ? wiphy_name(wl->hw->wiphy) : "wlan");
+	vprintk(fmt, args);
+	va_end(args);
+}
+#endif /* DEBUG */
+
 static void bcm43xx_ram_write(struct bcm43xx_wldev *dev, u16 offset, u32 val)
 {
 	u32 status;
@@ -772,7 +835,7 @@ static int bcm43xx_key_write(struct bcm43xx_wldev *dev,
 			}
 		}
 		if (index < 0) {
-			dprintk(KERN_ERR PFX "Out of hw key memory\n");
+			bcmerr(dev->wl, "Out of hardware key memory\n");
 			return -ENOBUFS;
 		}
 	} else
@@ -1117,8 +1180,8 @@ static u8 * bcm43xx_generate_probe_resp(struct bcm43xx_wldev *dev,
 	src_data = (const u8*)dev->cached_beacon->data;
 
 	if (unlikely(src_size < 0x24)) {
-		dprintk(KERN_ERR PFX "bcm43xx_generate_probe_resp: "
-				     "invalid beacon\n");
+		bcmdbg(dev->wl, "bcm43xx_generate_probe_resp: "
+		       "invalid beacon\n");
 		return NULL;
 	}
 
@@ -1320,32 +1383,32 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_wldev *dev)
 	}
 
 	if (unlikely(reason & BCM43xx_IRQ_MAC_TXERR))
-		printkl(KERN_ERR PFX "MAC transmission error\n");
+		bcmerr(dev->wl, "MAC transmission error\n");
 
 	if (unlikely(reason & BCM43xx_IRQ_PHY_TXERR))
-		printkl(KERN_ERR PFX "PHY transmission error\n");
+		bcmerr(dev->wl, "PHY transmission error\n");
 
 	if (unlikely(merged_dma_reason & (BCM43xx_DMAIRQ_FATALMASK |
 					  BCM43xx_DMAIRQ_NONFATALMASK))) {
 		if (merged_dma_reason & BCM43xx_DMAIRQ_FATALMASK) {
-			printkl(KERN_ERR PFX "FATAL ERROR: Fatal DMA error: "
-					     "0x%08X, 0x%08X, 0x%08X, "
-					     "0x%08X, 0x%08X, 0x%08X\n",
-			        dma_reason[0], dma_reason[1],
-				dma_reason[2], dma_reason[3],
-				dma_reason[4], dma_reason[5]);
+			bcmerr(dev->wl, "Fatal DMA error: "
+			       "0x%08X, 0x%08X, 0x%08X, "
+			       "0x%08X, 0x%08X, 0x%08X\n",
+			       dma_reason[0], dma_reason[1],
+			       dma_reason[2], dma_reason[3],
+			       dma_reason[4], dma_reason[5]);
 			bcm43xx_controller_restart(dev, "DMA error");
 			mmiowb();
 			spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 			return;
 		}
 		if (merged_dma_reason & BCM43xx_DMAIRQ_NONFATALMASK) {
-			printkl(KERN_ERR PFX "DMA error: "
-					     "0x%08X, 0x%08X, 0x%08X, "
-					     "0x%08X, 0x%08X, 0x%08X\n",
-			        dma_reason[0], dma_reason[1],
-				dma_reason[2], dma_reason[3],
-				dma_reason[4], dma_reason[5]);
+			bcmerr(dev->wl, "DMA error: "
+			       "0x%08X, 0x%08X, 0x%08X, "
+			       "0x%08X, 0x%08X, 0x%08X\n",
+			       dma_reason[0], dma_reason[1],
+			       dma_reason[2], dma_reason[3],
+			       dma_reason[4], dma_reason[5]);
 		}
 	}
 
@@ -1512,9 +1575,8 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			 modparam_fwpostfix);
 		err = request_firmware(&dev->fw.ucode, buf, dev->dev->dev);
 		if (err) {
-			printk(KERN_ERR PFX
-			       "Error: Microcode \"%s\" not available or load failed.\n",
-			        buf);
+			bcmerr(dev->wl, "Microcode \"%s\" not "
+			       "available or load failed.\n", buf);
 			goto error;
 		}
 	}
@@ -1526,9 +1588,8 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 			 modparam_fwpostfix);
 		err = request_firmware(&dev->fw.pcm, buf, dev->dev->dev);
 		if (err) {
-			printk(KERN_ERR PFX
-			       "Error: PCM \"%s\" not available or load failed.\n",
-			       buf);
+			bcmerr(dev->wl, "PCM \"%s\" not available "
+			       "or load failed.\n", buf);
 			goto error;
 		}
 	}
@@ -1566,13 +1627,12 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 
 		err = request_firmware(&dev->fw.initvals0, buf, dev->dev->dev);
 		if (err) {
-			printk(KERN_ERR PFX
-			       "Error: InitVals \"%s\" not available or load failed.\n",
-			        buf);
+			bcmerr(dev->wl, "InitVals \"%s\" not available "
+			       "or load failed.\n", buf);
 			goto error;
 		}
 		if (dev->fw.initvals0->size % sizeof(struct bcm43xx_initval)) {
-			printk(KERN_ERR PFX "InitVals fileformat error.\n");
+			bcmerr(dev->wl, "InitVals fileformat error.\n");
 			goto error;
 		}
 	}
@@ -1601,13 +1661,12 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 
 			err = request_firmware(&dev->fw.initvals1, buf, dev->dev->dev);
 			if (err) {
-				printk(KERN_ERR PFX
-				       "Error: InitVals \"%s\" not available or load failed.\n",
-					buf);
+				bcmerr(dev->wl, "InitVals \"%s\" not available "
+				       "or load failed.\n", buf);
 				goto error;
 			}
 			if (dev->fw.initvals1->size % sizeof(struct bcm43xx_initval)) {
-				printk(KERN_ERR PFX "InitVals fileformat error.\n");
+				bcmerr(dev->wl, "InitVals fileformat error.\n");
 				goto error;
 			}
 		}
@@ -1619,7 +1678,7 @@ error:
 	bcm43xx_release_firmware(dev);
 	goto out;
 err_noinitval:
-	printk(KERN_ERR PFX "Error: No InitVals available!\n");
+	bcmerr(dev->wl, "No InitVals available\n");
 	err = -ENOENT;
 	goto error;
 }
@@ -1668,7 +1727,7 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 			break;
 		i++;
 		if (i >= BCM43xx_IRQWAIT_MAX_RETRIES) {
-			printk(KERN_ERR PFX "Microcode not responding\n");
+			bcmerr(dev->wl, "Microcode not responding\n");
 			err = -ENODEV;
 			goto out;
 		}
@@ -1687,15 +1746,15 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 				    BCM43xx_SHM_SH_UCODETIME);
 
 	if (fwrev <= 0x128) {
-		printk(KERN_ERR PFX "YOUR FIRMWARE IS TOO OLD. Firmware from "
+		bcmerr(dev->wl, "YOUR FIRMWARE IS TOO OLD. Firmware from "
 		       "binary drivers older than version 4.x is unsupported. "
 		       "You must upgrade your firmware files.\n");
 		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, 0);
 		err = -EOPNOTSUPP;
 		goto out;
 	}
-	printk(KERN_DEBUG PFX "Loading firmware version %u.%u "
-			      "(20%.2i-%.2i-%.2i %.2i:%.2i:%.2i)\n",
+	bcmdbg(dev->wl, "Loading firmware version %u.%u "
+	       "(20%.2i-%.2i-%.2i %.2i:%.2i:%.2i)\n",
 	       fwrev, fwpatch,
 	       (fwdate >> 12) & 0xF, (fwdate >> 8) & 0xF, fwdate & 0xFF,
 	       (fwtime >> 11) & 0x1F, (fwtime >> 5) & 0x3F, fwtime & 0x1F);
@@ -1735,8 +1794,8 @@ static int bcm43xx_write_initvals(struct bcm43xx_wldev *dev,
 	return 0;
 
 err_format:
-	printk(KERN_ERR PFX "InitVals (bcm43xx_initvalXX.fw) file-format error. "
-			    "Please fix your bcm43xx firmware files.\n");
+	bcmerr(dev->wl, "InitVals (bcm43xx_initvalXX.fw) file-format error. "
+	       "Please fix your bcm43xx firmware files.\n");
 	return -EPROTO;
 }
 
@@ -1863,7 +1922,7 @@ void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev)
 				goto out;
 			udelay(1);
 		}
-		printkl(KERN_ERR PFX "MAC suspend failed\n");
+		bcmerr(dev->wl, "MAC suspend failed\n");
 	}
 out:
 	dev->mac_suspended++;
@@ -2049,8 +2108,8 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 		goto err_gpio_cleanup;
 	bcm43xx_radio_turn_on(dev);
 	dev->radio_hw_enable = bcm43xx_is_hw_radio_enabled(dev);
-	dprintk(KERN_INFO PFX "Radio %s by hardware\n",
-		(dev->radio_hw_enable == 0) ? "disabled" : "enabled");
+	bcmdbg(dev->wl, "Radio %s by hardware\n",
+	       (dev->radio_hw_enable == 0) ? "disabled" : "enabled");
 
 	bcm43xx_write16(dev, 0x03E6, 0x0000);
 	err = bcm43xx_phy_init(dev);
@@ -2125,7 +2184,7 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 			dev->dev->bus->chipco.fast_pwrup_delay);
 
 	assert(err == 0);
-	dprintk(KERN_INFO PFX "Chip initialized\n");
+	bcmdbg(dev->wl, "Chip initialized\n");
 out:
 	return err;
 
@@ -2203,8 +2262,8 @@ static void bcm43xx_periodic_every1sec(struct bcm43xx_wldev *dev)
 	radio_hw_enable = bcm43xx_is_hw_radio_enabled(dev);
 	if (unlikely(dev->radio_hw_enable != radio_hw_enable)) {
 		dev->radio_hw_enable = radio_hw_enable;
-		dprintk(KERN_INFO PFX "Radio hardware status changed to %s\n",
-			(radio_hw_enable == 0) ? "disabled" : "enabled");
+		bcmdbg(dev->wl, "Radio hardware status changed to %s\n",
+		       (radio_hw_enable == 0) ? "disabled" : "enabled");
 		bcm43xx_leds_update(dev, 0);
 	}
 }
@@ -2341,7 +2400,7 @@ static int bcm43xx_validate_chipaccess(struct bcm43xx_wldev *dev)
 
 	return 0;
 error:
-	printk(KERN_ERR PFX "Failed to validate the chipaccess\n");
+	bcmerr(dev->wl, "Failed to validate the chipaccess\n");
 	return -ENODEV;
 }
 
@@ -2398,7 +2457,7 @@ static int bcm43xx_rng_init(struct bcm43xx_wl *wl)
 	err = hwrng_register(&wl->rng);
 	if (err) {
 		wl->rng_initialized = 0;
-		printk(KERN_ERR PFX "Failed to register the random "
+		bcmerr(wl, "Failed to register the random "
 		       "number generator (%d)\n", err);
 	}
 
@@ -2560,7 +2619,7 @@ static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
 
 	err = find_wldev_for_phymode(wl, new_mode, &up_dev, &gmode);
 	if (err) {
-		printk(KERN_INFO PFX "Could not find a device for %s-PHY mode\n",
+		bcmerr(wl, "Could not find a device for %s-PHY mode\n",
 		       phymode_to_string(new_mode));
 		return err;
 	}
@@ -2570,8 +2629,8 @@ static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
 		/* This device is already running. */
 		return 0;
 	}
-	dprintk(KERN_INFO PFX "Reconfiguring PHYmode to %s-PHY\n",
-		phymode_to_string(new_mode));
+	bcmdbg(wl, "Reconfiguring PHYmode to %s-PHY\n",
+	       phymode_to_string(new_mode));
 	down_dev = wl->current_dev;
 
 	prev_status = bcm43xx_status(down_dev);
@@ -2592,7 +2651,7 @@ static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
 	if (prev_status >= BCM43xx_STAT_INITIALIZED) {
 		err = bcm43xx_wireless_core_init(up_dev);
 		if (err) {
-			printk(KERN_INFO PFX "Fatal: Could not initialize device for "
+			bcmerr(wl, "Fatal: Could not initialize device for "
 			       "newly selected %s-PHY mode\n",
 			       phymode_to_string(new_mode));
 			goto init_failure;
@@ -2601,7 +2660,7 @@ static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
 	if (prev_status >= BCM43xx_STAT_STARTED) {
 		err = bcm43xx_wireless_core_start(up_dev);
 		if (err) {
-			printk(KERN_INFO PFX "Fatal: Coult not start device for "
+			bcmerr(wl, "Fatal: Coult not start device for "
 			       "newly selected %s-PHY mode\n",
 			       phymode_to_string(new_mode));
 			bcm43xx_wireless_core_exit(up_dev);
@@ -2848,11 +2907,11 @@ out_unlock:
 	mutex_unlock(&wl->mutex);
 out:
 	if (!err) {
-		dprintk(KERN_DEBUG PFX "Using %s based encryption for keyidx: %d, "
-			"mac: " MAC_FMT "\n",
-			(key->flags & IEEE80211_KEY_FORCE_SW_ENCRYPT) ?
-			"software" : "hardware",
-			key->keyidx, MAC_ARG(addr));
+		bcmdbg(wl, "Using %s based encryption for keyidx: %d, "
+		       "mac: " MAC_FMT "\n",
+		       (key->flags & IEEE80211_KEY_FORCE_SW_ENCRYPT) ?
+		       "software" : "hardware",
+		       key->keyidx, MAC_ARG(addr));
 	}
 	return err;
 }
@@ -2932,7 +2991,7 @@ static void bcm43xx_wireless_core_stop(struct bcm43xx_wldev *dev)
 
 	bcm43xx_mac_suspend(dev);
 	free_irq(dev->dev->irq, dev);
-	dprintk(KERN_INFO PFX "Wireless interface stopped\n");
+	bcmdbg(wl, "Wireless interface stopped\n");
 }
 
 /* Locking: wl->mutex */
@@ -2946,7 +3005,7 @@ static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev)
 	err = request_irq(dev->dev->irq, bcm43xx_interrupt_handler,
 			  IRQF_SHARED, KBUILD_MODNAME, dev);
 	if (err) {
-		printk(KERN_ERR PFX "Cannot request IRQ-%d\n",
+		bcmerr(dev->wl, "Cannot request IRQ-%d\n",
 		       dev->dev->irq);
 		goto out;
 	}
@@ -2957,7 +3016,7 @@ static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev)
 
 	ieee80211_start_queues(dev->wl->hw);
 	bcm43xx_set_status(dev, BCM43xx_STAT_STARTED);
-	dprintk(KERN_INFO PFX "Wireless interface started\n");
+	bcmdbg(dev->wl, "Wireless interface started\n");
 out:
 	return err;
 }
@@ -2997,13 +3056,13 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 		unsupported = 1;
 	};
 	if (unsupported) {
-		printk(KERN_ERR PFX "FOUND UNSUPPORTED PHY "
+		bcmerr(dev->wl, "FOUND UNSUPPORTED PHY "
 		       "(Analog %u, Type %u, Revision %u)\n",
 		       analog_type, phy_type, phy_rev);
 		return -EOPNOTSUPP;
 	}
-	dprintk(KERN_INFO PFX "Found PHY: Analog %u, Type %u, Revision %u\n",
-		analog_type, phy_type, phy_rev);
+	bcmdbg(dev->wl, "Found PHY: Analog %u, Type %u, Revision %u\n",
+	       analog_type, phy_type, phy_rev);
 
 
 	/* Get RADIO versioning */
@@ -3047,13 +3106,13 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 		assert(0);
 	}
 	if (unsupported) {
-		printk(KERN_ERR PFX "FOUND UNSUPPORTED RADIO "
+		bcmerr(dev->wl, "FOUND UNSUPPORTED RADIO "
 		       "(Manuf 0x%X, Version 0x%X, Revision %u)\n",
 		       radio_manuf, radio_ver, radio_rev);
 		return -EOPNOTSUPP;
 	}
-	dprintk(KERN_INFO PFX "Found Radio: Manuf 0x%X, Version 0x%X, Revision %u\n",
-		radio_manuf, radio_ver, radio_rev);
+	bcmdbg(dev->wl, "Found Radio: Manuf 0x%X, Version 0x%X, Revision %u\n",
+	       radio_manuf, radio_ver, radio_rev);
 
 
 	phy->radio_manuf = radio_manuf;
@@ -3352,7 +3411,7 @@ static int bcm43xx_add_interface(struct ieee80211_hw *hw,
 	    wl->operating)
 		goto out_mutex_unlock;
 
-	dprintk(KERN_INFO PFX "Adding Interface type %d\n", conf->type);
+	bcmdbg(wl, "Adding Interface type %d\n", conf->type);
 
 	dev = wl->current_dev;
 	if (bcm43xx_status(dev) < BCM43xx_STAT_INITIALIZED) {
@@ -3398,7 +3457,7 @@ static void bcm43xx_remove_interface(struct ieee80211_hw *hw,
 	struct bcm43xx_wldev *dev;
 	unsigned long flags;
 
-	dprintk(KERN_INFO PFX "Removing Interface type %d\n", conf->type);
+	bcmdbg(wl, "Removing Interface type %d\n", conf->type);
 
 	mutex_lock(&wl->mutex);
 	if (conf->type == IEEE80211_IF_TYPE_MNTR) {
@@ -3477,9 +3536,9 @@ static void bcm43xx_chip_reset(struct work_struct *work)
 out:
 	mutex_unlock(&wl->mutex);
 	if (err)
-		printk(KERN_ERR PFX "Controller restart FAILED\n");
+		bcmerr(wl, "Controller restart FAILED\n");
 	else
-		printk(KERN_INFO PFX "Controller restarted\n");
+		bcminfo(wl, "Controller restarted\n");
 }
 
 static int bcm43xx_setup_modes(struct bcm43xx_wldev *dev,
@@ -3692,7 +3751,7 @@ static int bcm43xx_one_core_attach(struct ssb_device *dev,
 		    ((pdev->device != 0x4321) &&
 		     (pdev->device != 0x4313) &&
 		     (pdev->device != 0x431A))) {
-			dprintk(KERN_INFO PFX "Ignoring unconnected 802.11 core\n");
+			bcmdbg(wl, "Ignoring unconnected 802.11 core\n");
 			return -ENODEV;
 		}
 	}
@@ -3766,7 +3825,7 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 
 	hw = ieee80211_alloc_hw(sizeof(*wl), &bcm43xx_hw_ops);
 	if (!hw) {
-		printk(KERN_ERR PFX "Could not allocate ieee80211 device\n");
+		bcmerr(NULL, "Could not allocate ieee80211 device\n");
 		goto out;
 	}
 
@@ -3795,7 +3854,7 @@ static int bcm43xx_wireless_init(struct ssb_device *dev)
 	INIT_LIST_HEAD(&wl->devlist);
 
 	ssb_set_devtypedata(dev, wl);
-	printk(KERN_INFO PFX "Broadcom %04X WLAN found\n", dev->bus->chip_id);
+	bcminfo(wl, "Broadcom %04X WLAN found\n", dev->bus->chip_id);
 	err = 0;
 out:
 	return err;
@@ -3866,7 +3925,7 @@ void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason)
 {
 	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
 		return;
-	printk(KERN_ERR PFX "Controller RESET (%s) ...\n", reason);
+	bcminfo(dev->wl, "Controller RESET (%s) ...\n", reason);
 	queue_work(dev->wl->hw->workqueue, &dev->restart_work);
 }
 
@@ -3877,7 +3936,7 @@ static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 	struct bcm43xx_wldev *wldev = ssb_get_drvdata(dev);
 	struct bcm43xx_wl *wl = wldev->wl;
 
-	dprintk(KERN_INFO PFX "Suspending...\n");
+	bcmdbg(wl, "Suspending...\n");
 
 	mutex_lock(&wl->mutex);
 	wldev->suspend_init_status = bcm43xx_status(wldev);
@@ -3887,7 +3946,7 @@ static int bcm43xx_suspend(struct ssb_device *dev, pm_message_t state)
 		bcm43xx_wireless_core_exit(wldev);
 	mutex_unlock(&wl->mutex);
 
-	dprintk(KERN_INFO PFX "Device suspended.\n");
+	bcmdbg(wl, "Device suspended.\n");
 
 	return 0;
 }
@@ -3898,13 +3957,13 @@ static int bcm43xx_resume(struct ssb_device *dev)
 	struct bcm43xx_wl *wl = wldev->wl;
 	int err = 0;
 
-	dprintk(KERN_INFO PFX "Resuming...\n");
+	bcmdbg(wl, "Resuming...\n");
 
 	mutex_lock(&wl->mutex);
 	if (wldev->suspend_init_status >= BCM43xx_STAT_INITIALIZED) {
 		err = bcm43xx_wireless_core_init(wldev);
 		if (err) {
-			printk(KERN_ERR PFX "Resume failed at core init\n");
+			bcmerr(wl, "Resume failed at core init\n");
 			goto out;
 		}
 	}
@@ -3912,13 +3971,13 @@ static int bcm43xx_resume(struct ssb_device *dev)
 		err = bcm43xx_wireless_core_start(wldev);
 		if (err) {
 			bcm43xx_wireless_core_exit(wldev);
-			printk(KERN_ERR PFX "Resume failed at core start\n");
+			bcmerr(wl, "Resume failed at core start\n");
 			goto out;
 		}
 	}
 	mutex_unlock(&wl->mutex);
 
-	dprintk(KERN_INFO PFX "Device resumed.\n");
+	bcmdbg(wl, "Device resumed.\n");
 out:
 	return err;
 }

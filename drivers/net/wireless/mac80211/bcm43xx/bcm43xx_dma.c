@@ -267,11 +267,11 @@ static void update_max_used_slots(struct bcm43xx_dmaring *ring,
 		return;
 	ring->max_used_slots = current_used_slots;
 	if (bcm43xx_debug(ring->dev, BCM43xx_DBG_DMAVERBOSE)) {
-		dprintk(KERN_DEBUG PFX
-			"max_used_slots increased to %d on %s ring %d\n",
-			ring->max_used_slots,
-			ring->tx ? "TX" : "RX",
-			ring->index);
+		bcmdbg(ring->dev->wl,
+		       "max_used_slots increased to %d on %s ring %d\n",
+		       ring->max_used_slots,
+		       ring->tx ? "TX" : "RX",
+		       ring->index);
 	}
 }
 #else
@@ -460,7 +460,7 @@ static int alloc_ringmemory(struct bcm43xx_dmaring *ring)
 	ring->descbase = dma_alloc_coherent(dev, BCM43xx_DMA_RINGMEMSIZE,
 					    &(ring->dmabase), GFP_KERNEL);
 	if (!ring->descbase) {
-		printk(KERN_ERR PFX "DMA ringmemory allocation failed\n");
+		bcmerr(ring->dev->wl, "DMA ringmemory allocation failed\n");
 		return -ENOMEM;
 	}
 	memset(ring->descbase, 0, BCM43xx_DMA_RINGMEMSIZE);
@@ -507,7 +507,7 @@ int bcm43xx_dmacontroller_rx_reset(struct bcm43xx_wldev *dev,
 		msleep(1);
 	}
 	if (i != -1) {
-		printk(KERN_ERR PFX "ERROR: DMA RX reset timed out\n");
+		bcmerr(dev->wl, "DMA RX reset timed out\n");
 		return -ENODEV;
 	}
 
@@ -563,7 +563,7 @@ int bcm43xx_dmacontroller_tx_reset(struct bcm43xx_wldev *dev,
 		msleep(1);
 	}
 	if (i != -1) {
-		printk(KERN_ERR PFX "ERROR: DMA TX reset timed out\n");
+		bcmerr(dev->wl, "DMA TX reset timed out\n");
 		return -ENODEV;
 	}
 	/* ensure the reset is completed. */
@@ -634,7 +634,8 @@ static int alloc_initial_descbuffers(struct bcm43xx_dmaring *ring)
 
 		err = setup_rx_descbuffer(ring, desc, meta, GFP_KERNEL);
 		if (err) {
-			printk(KERN_ERR PFX "Failed to allocate initial descbuffers\n");
+			bcmerr(ring->dev->wl,
+			       "Failed to allocate initial descbuffers\n");
 			goto err_unwind;
 		}
 	}
@@ -913,11 +914,11 @@ static void bcm43xx_destroy_dmaring(struct bcm43xx_dmaring *ring)
 	if (!ring)
 		return;
 
-	dprintk(KERN_INFO PFX "DMA-%s 0x%04X (%s) max used slots: %d/%d\n",
-		(ring->dma64) ? "64" : "32",
-		ring->mmio_base,
-		(ring->tx) ? "TX" : "RX",
-		ring->max_used_slots, ring->nr_slots);
+	bcmdbg(ring->dev->wl, "DMA-%s 0x%04X (%s) max used slots: %d/%d\n",
+	       (ring->dma64) ? "64" : "32",
+	       ring->mmio_base,
+	       (ring->tx) ? "TX" : "RX",
+	       ring->max_used_slots, ring->nr_slots);
 	/* Device IRQs are disabled prior entering this function,
 	 * so no need to take care of concurrency with rx handler stuff.
 	 */
@@ -972,13 +973,13 @@ int bcm43xx_dma_init(struct bcm43xx_wldev *dev)
 	err = ssb_dma_set_mask(dev->dev, dmamask);
 	if (err) {
 #ifdef BCM43XX_MAC80211_PIO
-		printk(KERN_WARNING PFX "DMA for this device not supported. "
-					"Falling back to PIO\n");
+		bcmwarn(dev->wl, "DMA for this device not supported. "
+			"Falling back to PIO\n");
 		dev->__using_pio = 1;
 		return -EAGAIN;
 #else
-		printk(KERN_ERR PFX "DMA for this device not supported and "
-				    "no PIO support compiled in\n");
+		bcmerr(dev->wl, "DMA for this device not supported and "
+		       "no PIO support compiled in\n");
 		return -EOPNOTSUPP;
 #endif
 	}
@@ -1028,9 +1029,9 @@ int bcm43xx_dma_init(struct bcm43xx_wldev *dev)
 		dma->rx_ring3 = ring;
 	}
 
-	dprintk(KERN_INFO PFX "%d-bit DMA initialized\n",
-		(dmamask == DMA_64BIT_MASK) ? 64 :
-		(dmamask == DMA_32BIT_MASK) ? 32 : 30);
+	bcmdbg(dev->wl, "%d-bit DMA initialized\n",
+	       (dmamask == DMA_64BIT_MASK) ? 64 :
+	       (dmamask == DMA_32BIT_MASK) ? 32 : 30);
 	err = 0;
 out:
 	return err;
@@ -1223,8 +1224,9 @@ int should_inject_overflow(struct bcm43xx_dmaring *ring)
 		next_overflow = ring->last_injected_overflow + HZ;
 		if (time_after(jiffies, next_overflow)) {
 			ring->last_injected_overflow = jiffies;
-			dprintk(KERN_DEBUG PFX "Injecting TX ring overflow on "
-				"DMA controller %d\n", ring->index);
+			bcmdbg(ring->dev->wl,
+			       "Injecting TX ring overflow on "
+			       "DMA controller %d\n", ring->index);
 			return 1;
 		}
 	}
@@ -1244,7 +1246,7 @@ int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 	spin_lock_irqsave(&ring->lock, flags);
 	assert(ring->tx);
 	if (unlikely(free_slots(ring) < SLOTS_PER_PACKET)) {
-		printkl(KERN_ERR PFX "DMA queue overflow\n");
+		bcmwarn(dev->wl, "DMA queue overflow\n");
 		err = -ENOSPC;
 		goto out_unlock;
 	}
@@ -1255,7 +1257,7 @@ int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 
 	err = dma_tx_fragment(ring, skb, ctl);
 	if (unlikely(err)) {
-		printkl(KERN_ERR PFX "DMA tx mapping failure\n");
+		bcmerr(dev->wl, "DMA tx mapping failure\n");
 		goto out_unlock;
 	}
 	ring->nr_tx_packets++;
@@ -1265,8 +1267,8 @@ int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 		ieee80211_stop_queue(dev->wl->hw, txring_to_priority(ring));
 		ring->stopped = 1;
 		if (bcm43xx_debug(dev, BCM43xx_DBG_DMAVERBOSE)) {
-			dprintk(KERN_DEBUG PFX "Stopped TX ring %d\n",
-				ring->index);
+			bcmdbg(dev->wl, "Stopped TX ring %d\n",
+			       ring->index);
 		}
 	}
 out_unlock:
@@ -1333,8 +1335,8 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 		ieee80211_wake_queue(dev->wl->hw, txring_to_priority(ring));
 		ring->stopped = 0;
 		if (bcm43xx_debug(dev, BCM43xx_DBG_DMAVERBOSE)) {
-			dprintk(KERN_DEBUG PFX "Woke up TX ring %d\n",
-				ring->index);
+			bcmdbg(dev->wl, "Woke up TX ring %d\n",
+			       ring->index);
 		}
 	}
 
@@ -1434,16 +1436,16 @@ static void dma_rx(struct bcm43xx_dmaring *ring,
 			if (tmp <= 0)
 				break;
 		}
-		printkl(KERN_ERR PFX "DMA RX buffer too small "
-			"(len: %u, buffer: %u, nr-dropped: %d)\n",
-			len, ring->rx_buffersize, cnt);
+		bcmerr(ring->dev->wl, "DMA RX buffer too small "
+		       "(len: %u, buffer: %u, nr-dropped: %d)\n",
+		       len, ring->rx_buffersize, cnt);
 		goto drop;
 	}
 
 	dmaaddr = meta->dmaaddr;
 	err = setup_rx_descbuffer(ring, desc, meta, GFP_ATOMIC);
 	if (unlikely(err)) {
-		dprintkl(KERN_ERR PFX "DMA RX: setup_rx_descbuffer() failed\n");
+		bcmdbg(ring->dev->wl, "DMA RX: setup_rx_descbuffer() failed\n");
 		sync_descbuffer_for_device(ring, dmaaddr,
 					   ring->rx_buffersize);
 		goto drop;
