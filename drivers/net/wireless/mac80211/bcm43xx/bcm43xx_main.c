@@ -2566,7 +2566,7 @@ static const char * phymode_to_string(unsigned int phymode)
 static int find_wldev_for_phymode(struct bcm43xx_wl *wl,
 				  unsigned int phymode,
 				  struct bcm43xx_wldev **dev,
-				  int *gmode)
+				  bool *gmode)
 {
 	struct bcm43xx_wldev *d;
 
@@ -2614,7 +2614,7 @@ static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
 	struct bcm43xx_wldev *up_dev;
 	struct bcm43xx_wldev *down_dev;
 	int err;
-	int gmode = -1;
+	bool gmode = 0;
 	int prev_status;
 
 	err = find_wldev_for_phymode(wl, new_mode, &up_dev, &gmode);
@@ -2623,9 +2623,8 @@ static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
 		       phymode_to_string(new_mode));
 		return err;
 	}
-	assert(gmode == 0 || gmode == 1);
 	if ((up_dev == wl->current_dev) &&
-	    (wl->current_dev->phy.gmode == gmode)) {
+	    (!!wl->current_dev->phy.gmode == !!gmode)) {
 		/* This device is already running. */
 		return 0;
 	}
