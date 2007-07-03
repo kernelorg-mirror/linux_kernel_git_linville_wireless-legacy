@@ -848,12 +848,7 @@ void bcmwarn(struct bcm43xx_wl *wl, const char *fmt, ...)
 void bcmdbg(struct bcm43xx_wl *wl, const char *fmt, ...)
 		__attribute__((format(printf, 2, 3)));
 #else /* DEBUG */
-static inline
-void bcmdbg(struct bcm43xx_wl *wl, const char *fmt, ...)
-		__attribute__((format(printf, 2, 3)));
-static inline
-void bcmdbg(struct bcm43xx_wl *wl, const char *fmt, ...)
-{ }
+# define bcmdbg(wl, fmt...) do { /* nothing */ } while (0)
 #endif /* DEBUG */
 
 
