@@ -7324,6 +7324,7 @@ static int d_config_interface(struct ieee80211_hw *hw,
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
+	int rc;
 
 	if (conf == NULL)
 		return -EIO;
@@ -7383,8 +7384,8 @@ static int d_config_interface(struct ieee80211_hw *hw,
 		priv->timestamp1 = 0;
 		priv->timestamp0 = 0;
 
-		iwl_commit_rxon(priv);
-		if (priv->iw_mode != IEEE80211_IF_TYPE_AP)
+		rc = iwl_commit_rxon(priv);
+		if ((priv->iw_mode != IEEE80211_IF_TYPE_AP) && rc)
 			iwl_rxon_add_station(
 				priv, priv->active_rxon.bssid_addr, 1);
 
