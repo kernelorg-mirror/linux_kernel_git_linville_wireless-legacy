@@ -5601,13 +5601,8 @@ static int iwl_verify_bsm(struct iwl_priv *priv)
 	u32 len = priv->ucode_boot.len;
 	u32 reg;
 	u32 val;
-	int rc;
 
 	IWL_DEBUG_INFO("Begin verify bsm\n");
-
-	rc = iwl_grab_restricted_access(priv);
-	if (rc)
-		return rc;
 
 	/* verify BSM SRAM contents */
 	val = iwl_read_restricted_reg(priv, BSM_WR_DWCOUNT_REG);
@@ -5621,12 +5616,9 @@ static int iwl_verify_bsm(struct iwl_priv *priv)
 				  BSM_SRAM_LOWER_BOUND,
 				  reg - BSM_SRAM_LOWER_BOUND, len,
 				  val, *(u32 *) image);
-			iwl_release_restricted_access(priv);
 			return -EIO;
 		}
 	}
-
-	iwl_release_restricted_access(priv);
 
 	IWL_DEBUG_INFO("BSM bootstrap uCode image OK\n");
 
@@ -5711,8 +5703,10 @@ static int iwl_load_bsm(struct iwl_priv *priv)
 	iwl_write_restricted_reg_buffer(priv, BSM_SRAM_LOWER_BOUND, len, image);
 
 	rc = iwl_verify_bsm(priv);
-	if (rc)
+	if (rc){
+		iwl_release_restricted_access(priv);
 		return rc;
+	}
 
 	/* Tell BSM to copy from BSM SRAM into instruction SRAM, when asked */
 	iwl_write_restricted_reg(priv, BSM_WR_MEM_SRC_REG, 0x0);
