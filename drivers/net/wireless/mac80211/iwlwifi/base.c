@@ -8532,14 +8532,12 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	priv->valid_antenna = 0x3;
 	priv->ps_mode = 0;
 	priv->use_ant_b_for_management_frame = 1;
-	if (priv->pci_dev->device == 0x4229) {
-		priv->is_ht_enabled = 1;
-		priv->channel_width = IWL_CHANNEL_WIDTH_40MHZ;
-		priv->valid_antenna = 0x7;
-		priv->ps_mode = IWL_MIMO_PS_NONE;
-		priv->cck_power_index_compensation = iwl_read32(
-			priv, CSR_HW_REV_WA_REG);
-	}
+	priv->is_ht_enabled = 1;
+	priv->channel_width = IWL_CHANNEL_WIDTH_40MHZ;
+	priv->valid_antenna = 0x7;
+	priv->ps_mode = IWL_MIMO_PS_NONE;
+	priv->cck_power_index_compensation = iwl_read32(
+		priv, CSR_HW_REV_WA_REG);
 
 	iwl4965_set_rxon_chain(priv);
 
