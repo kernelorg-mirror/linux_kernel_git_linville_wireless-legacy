@@ -5458,7 +5458,7 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
  * iwl_verify_inst_full - verify runtime uCode image in card vs. host,
  *     looking at all data.
  */
-static int iwl_verify_inst_full(struct iwl_priv *priv, u32* image, u32 len)
+static int iwl_verify_inst_full(struct iwl_priv *priv, __le32* image, u32 len)
 {
 	u32 val;
 	u32 save_len = len;
@@ -5505,7 +5505,7 @@ static int iwl_verify_inst_full(struct iwl_priv *priv, u32* image, u32 len)
  *   using sample data 100 bytes apart.  If these sample points are good,
  *   it's a pretty good bet that everything between them is good, too.
  */
-static int iwl_verify_inst_sparse(struct iwl_priv *priv, u32* image, u32 len)
+static int iwl_verify_inst_sparse(struct iwl_priv *priv, __le32* image, u32 len)
 {
 	u32 val;
 	int rc = 0;
@@ -5525,7 +5525,7 @@ static int iwl_verify_inst_sparse(struct iwl_priv *priv, u32* image, u32 len)
 		iwl_write_restricted(priv, HBUS_TARG_MEM_RADDR,
 			i + RTC_INST_LOWER_BOUND);
 		val = _iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
-		if (val != *image) {
+		if (val != le32_to_cpu(*image)) {
 #if 0 /* Enable this if you want to see details */
 			IWL_ERROR("uCode INST section is invalid at "
 				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
@@ -5550,12 +5550,12 @@ static int iwl_verify_inst_sparse(struct iwl_priv *priv, u32* image, u32 len)
  */
 static int iwl_verify_ucode(struct iwl_priv *priv)
 {
-	u32 *image;
+	__le32 *image;
 	u32 len;
 	int rc = 0;
 
 	/* Try bootstrap */
-	image = priv->ucode_boot.v_addr;
+	image = (__le32*)priv->ucode_boot.v_addr;
 	len = priv->ucode_boot.len;
 	rc = iwl_verify_inst_sparse(priv, image, len);
 	if (rc == 0) {
@@ -5564,7 +5564,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 	}
 
 	/* Try initialize */
-	image = priv->ucode_init.v_addr;
+	image = (__le32*)priv->ucode_init.v_addr;
 	len = priv->ucode_init.len;
 	rc = iwl_verify_inst_sparse(priv, image, len);
 	if (rc == 0) {
@@ -5573,7 +5573,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 	}
 
 	/* Try runtime/protocol */
-	image = priv->ucode_code.v_addr;
+	image = (__le32*)priv->ucode_code.v_addr;
 	len = priv->ucode_code.len;
 	rc = iwl_verify_inst_sparse(priv, image, len);
 	if (rc == 0) {
@@ -5585,7 +5585,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 
 	/* Show first several data entries in instruction SRAM.
 	 * Selection of bootstrap image is arbitrary. */
-	image = priv->ucode_boot.v_addr;
+	image = (__le32*)priv->ucode_boot.v_addr;
 	len = priv->ucode_boot.len;
 	rc = iwl_verify_inst_full(priv, image, len);
 
@@ -5596,7 +5596,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 /* check contents of special bootstrap uCode SRAM */
 static int iwl_verify_bsm(struct iwl_priv *priv)
 {
-	u8 *image = priv->ucode_boot.v_addr;
+	__le32 *image = priv->ucode_boot.v_addr;
 	u32 len = priv->ucode_boot.len;
 	u32 reg;
 	u32 val;
@@ -5607,14 +5607,14 @@ static int iwl_verify_bsm(struct iwl_priv *priv)
 	val = iwl_read_restricted_reg(priv, BSM_WR_DWCOUNT_REG);
 	for (reg = BSM_SRAM_LOWER_BOUND;
 	     reg < BSM_SRAM_LOWER_BOUND + len;
-	     reg += sizeof(u32), image += sizeof(u32)) {
+	     reg += sizeof(u32), image ++) {
 		val = iwl_read_restricted_reg(priv, reg);
-		if (val != *(u32 *) image) {
+		if (val != le32_to_cpu(* image)) {
 			IWL_ERROR("BSM uCode verification failed at "
 				  "addr 0x%08X+%u (of %u), is 0x%x, s/b 0x%x\n",
 				  BSM_SRAM_LOWER_BOUND,
 				  reg - BSM_SRAM_LOWER_BOUND, len,
-				  val, *(u32 *) image);
+				  val, le32_to_cpu(* image));
 			return -EIO;
 		}
 	}
@@ -5772,6 +5772,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 #endif
 	u8 *src;
 	size_t len;
+	u32 ver,inst_size,data_size,init_size,init_data_size,boot_size;
 
 	/* Ask kernel firmware_class module to get the boot firmware off disk.
 	 * request_firmware() is synchronous call, file is in memory on return.
@@ -5799,30 +5800,29 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	/* Data from ucode file:  header followed by uCode images */
 	ucode = (void *)ucode_raw->data;
 
-	ucode->ver = le32_to_cpu(ucode->ver);
-	ucode->inst_size = le32_to_cpu(ucode->inst_size);
-	ucode->data_size = le32_to_cpu(ucode->data_size);
-	ucode->init_size = le32_to_cpu(ucode->init_size);
-	ucode->init_data_size = le32_to_cpu(ucode->init_data_size);
-	ucode->boot_size = le32_to_cpu(ucode->boot_size);
+	ver = le32_to_cpu(ucode->ver);
+	inst_size = le32_to_cpu(ucode->inst_size);
+	data_size = le32_to_cpu(ucode->data_size);
+	init_size = le32_to_cpu(ucode->init_size);
+	init_data_size = le32_to_cpu(ucode->init_data_size);
+	boot_size = le32_to_cpu(ucode->boot_size);
 
-	IWL_DEBUG_INFO("f/w package hdr ucode version = 0x%x\n", ucode->ver);
+	IWL_DEBUG_INFO("f/w package hdr ucode version = 0x%x\n", ver);
 	IWL_DEBUG_INFO("f/w package hdr runtime inst size = %u\n",
-		       ucode->inst_size);
+		       inst_size);
 	IWL_DEBUG_INFO("f/w package hdr runtime data size = %u\n",
-		       ucode->data_size);
+		       data_size);
 	IWL_DEBUG_INFO("f/w package hdr init inst size = %u\n",
-		       ucode->init_size);
+		       init_size);
 	IWL_DEBUG_INFO("f/w package hdr init data size = %u\n",
-		       ucode->init_data_size);
+		       init_data_size);
 	IWL_DEBUG_INFO("f/w package hdr boot inst size = %u\n",
-		       ucode->boot_size);
+		       boot_size);
 
 	/* Verify size of file vs. image size info in file's header */
 	if (ucode_raw->size < sizeof(*ucode) +
-	    ucode->inst_size + ucode->data_size +
-	    ucode->init_size + ucode->init_data_size +
-	    ucode->boot_size) {
+		inst_size + data_size + init_size +
+		init_data_size + boot_size) {
 
 		IWL_DEBUG_INFO("uCode file size %d too small\n",
 			       (int)ucode_raw->size);
@@ -5831,37 +5831,37 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	}
 
 	/* Verify that uCode images will fit in card's SRAM */
-	if (ucode->inst_size > IWL_MAX_INST_SIZE) {
+	if (inst_size > IWL_MAX_INST_SIZE) {
 		IWL_DEBUG_INFO("uCode instr len %d too large to fit in card\n",
-			       (int)ucode->inst_size);
+			       (int)inst_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
 
-	if (ucode->data_size > IWL_MAX_DATA_SIZE) {
+	if (data_size > IWL_MAX_DATA_SIZE) {
 		IWL_DEBUG_INFO("uCode data len %d too large to fit in card\n",
-			       (int)ucode->data_size);
+			       (int)data_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
-	if (ucode->init_size > IWL_MAX_INST_SIZE) {
+	if (init_size > IWL_MAX_INST_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode init instr len %d too large to fit in card\n",
-		     (int)ucode->init_size);
+		     (int)init_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
-	if (ucode->init_data_size > IWL_MAX_DATA_SIZE) {
+	if (init_data_size > IWL_MAX_DATA_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode init data len %d too large to fit in card\n",
-		     (int)ucode->init_data_size);
+		     (int)init_data_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
-	if (ucode->boot_size > IWL_MAX_BSM_SIZE) {
+	if (boot_size > IWL_MAX_BSM_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode boot instr len %d too large to fit in bsm\n",
-		     (int)ucode->boot_size);
+		     (int)boot_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
@@ -5871,19 +5871,19 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	/* Runtime instructions and 2 copies of data:
 	 * 1) unmodified from disk
 	 * 2) backup cache for save/restore during power-downs */
-	priv->ucode_code.len = ucode->inst_size;
+	priv->ucode_code.len = inst_size;
 	priv->ucode_code.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_code.len,
 				 &(priv->ucode_code.p_addr));
 
-	priv->ucode_data.len = ucode->data_size;
+	priv->ucode_data.len = data_size;
 	priv->ucode_data.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_data.len,
 				 &(priv->ucode_data.p_addr));
 
-	priv->ucode_data_backup.len = ucode->data_size;
+	priv->ucode_data_backup.len = data_size;
 	priv->ucode_data_backup.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_data_backup.len,
@@ -5891,20 +5891,20 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 
 
 	/* Initialization instructions and data */
-	priv->ucode_init.len = ucode->init_size;
+	priv->ucode_init.len = init_size;
 	priv->ucode_init.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_init.len,
 				 &(priv->ucode_init.p_addr));
 
-	priv->ucode_init_data.len = ucode->init_data_size;
+	priv->ucode_init_data.len = init_data_size;
 	priv->ucode_init_data.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_init_data.len,
 				 &(priv->ucode_init_data.p_addr));
 
 	/* Bootstrap (instructions only, no data) */
-	priv->ucode_boot.len = ucode->boot_size;
+	priv->ucode_boot.len = boot_size;
 	priv->ucode_boot.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_boot.len,
@@ -5928,7 +5928,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 
 	/* Runtime data (2nd block)
 	 * NOTE:  Copy into backup buffer will be done in iwl_up()  */
-	src = &ucode->data[ucode->inst_size];
+	src = &ucode->data[inst_size];
 	len = priv->ucode_data.len;
 	IWL_DEBUG_INFO("Copying (but not loading) uCode data len %d\n",
 		       (int)len);
@@ -5936,8 +5936,8 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	memcpy(priv->ucode_data_backup.v_addr, src, len);
 
 	/* Initialization instructions (3rd block) */
-	if (ucode->init_size) {
-		src = &ucode->data[ucode->inst_size + ucode->data_size];
+	if (init_size) {
+		src = &ucode->data[inst_size + data_size];
 		len = priv->ucode_init.len;
 		IWL_DEBUG_INFO("Copying (but not loading) init instr len %d\n",
 			       (int)len);
@@ -5945,9 +5945,8 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	}
 
 	/* Initialization data (4th block) */
-	if (ucode->init_data_size) {
-		src = &ucode->data[ucode->inst_size + ucode->data_size
-				   + ucode->init_size];
+	if (init_data_size) {
+		src = &ucode->data[inst_size + data_size + init_size];
 		len = priv->ucode_init_data.len;
 		IWL_DEBUG_INFO("Copying (but not loading) init data len %d\n",
 			       (int)len);
@@ -5955,8 +5954,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	}
 
 	/* Bootstrap instructions (5th block) */
-	src = &ucode->data[ucode->inst_size + ucode->data_size
-				+ ucode->init_size + ucode->init_data_size];
+	src = &ucode->data[inst_size + data_size + init_size + init_data_size];
 	len = priv->ucode_boot.len;
 	IWL_DEBUG_INFO("Copying (but not loading) boot instr len %d\n",
 		       (int)len);

@@ -461,12 +461,12 @@ struct fw_image_desc {
 
 /* uCode file layout */
 struct iwl_ucode {
-	u32 ver;		/* major/minor/subminor */
-	u32 inst_size;		/* bytes of runtime instructions */
-	u32 data_size;		/* bytes of runtime data */
-	u32 init_size;		/* bytes of initialization instructions */
-	u32 init_data_size;	/* bytes of initialization data */
-	u32 boot_size;		/* bytes of bootstrap instructions */
+	__le32 ver;		/* major/minor/subminor */
+	__le32 inst_size;		/* bytes of runtime instructions */
+	__le32 data_size;		/* bytes of runtime data */
+	__le32 init_size;		/* bytes of initialization instructions */
+	__le32 init_data_size;	/* bytes of initialization data */
+	__le32 boot_size;		/* bytes of bootstrap instructions */
 	u8 data[0];		/* data in same order as "size" elements */
 };
 
