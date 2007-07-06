@@ -1745,7 +1745,7 @@ static int iwl4965_set_wr_ptrs(struct iwl_priv *priv, int txq_id, u32 index)
 static int iwl4965_tx_queue_set_status(struct iwl_priv *priv,
 				       struct iwl_tx_queue *txq,
 				       int tx_fifo_id,
-				       int sched_retry, int active)
+				       int sched_retry)
 {
 	struct iwl4965_sched_search_reg_tbl_entry tlb_entry;
 	struct iwl4965_sched_search_reg_tbl_entry tlb_entry_mask;
@@ -1753,6 +1753,7 @@ static int iwl4965_tx_queue_set_status(struct iwl_priv *priv,
 	unsigned long flags;
 	int rc;
 	int txq_id = txq->q.id;
+	int active = test_bit(txq_id,&priv->txq_ctx_active_msk);
 
 	tlb_entry.val = cpu_to_le16(0);
 	tlb_entry_mask.val = cpu_to_le16(0);
@@ -1815,6 +1816,16 @@ static const u16 default_ac_to_tx_fifo[] = {
 
 #define SCHED_WIN_SIZE            64
 #define SCHED_FRAME_LIMIT         10
+
+static inline void iwl4965_txq_ctx_activate(struct iwl_priv* priv,int txq_id)
+{
+        set_bit(txq_id,&priv->txq_ctx_active_msk);
+}
+
+static inline void iwl4965_txq_ctx_deactivate(struct iwl_priv* priv,int txq_id)
+{
+        clear_bit(txq_id,&priv->txq_ctx_active_msk);
+}
 
 int iwl4965_alive_notify(struct iwl_priv *priv)
 {
@@ -1886,12 +1897,14 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	iwl4965_set_wr_ptrs(priv, IWL_CMD_QUEUE_NUM, 0);
+	iwl4965_txq_ctx_activate(priv,IWL_CMD_QUEUE_NUM);
 	iwl4965_tx_queue_set_status(priv, &priv->txq[IWL_CMD_QUEUE_NUM],
-				    IWL_CMD_FIFO_NUM, 0, 1);
+				    IWL_CMD_FIFO_NUM, 0);
 	/* map qos queues to fifos one-to-one */
 	for (i = 0; i < GLOBAL_ARRAY_SIZE(default_ac_to_tx_fifo); i++) {
 		int ac = default_ac_to_tx_fifo[i];
-		iwl4965_tx_queue_set_status(priv, &priv->txq[ac], ac, 0, 1);
+		iwl4965_txq_ctx_activate(priv,ac);
+		iwl4965_tx_queue_set_status(priv, &priv->txq[ac], ac, 0);
 	}
 	return 0;
 }
@@ -3057,6 +3070,344 @@ void iwl4965_set_rxon_chain(struct iwl_priv *priv)
 	IWL_DEBUG_ASSOC("rx chain %X\n", priv->staging_rxon.rx_chain);
 }
 
+#ifdef CONFIG_IWLWIFI_HT
+#ifdef CONFIG_IWLWIFI_HT_AGG
+/*
+	get the traffic load value for tid
+*/
+static u32 iwl4965_tl_get_load(struct iwl_priv *priv, u8 tid)
+{
+	u32 load = 0;
+	u32 current_time = jiffies_to_msecs(jiffies);
+	u32 time_diff;
+	s32 index;
+	unsigned long flags;
+	struct iwl_traffic_load *tid_ptr = NULL;
+
+	if (tid >= TID_MAX_LOAD_COUNT)
+		return 0;
+
+	tid_ptr = &(priv->lq_mngr.agg_ctrl.traffic_load[tid]);
+
+	current_time -= current_time % TID_ROUND_VALUE;
+
+	spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+	if (!(tid_ptr->queue_count))
+		goto out;
+
+	time_diff = TIME_WRAP_AROUND(tid_ptr->time_stamp, current_time);
+	index = time_diff / TID_QUEUE_CELL_SPACING;
+
+	if (index >= TID_QUEUE_MAX_SIZE) {
+		u32 oldest_time = current_time - TID_MAX_TIME_DIFF;
+
+		while (tid_ptr->queue_count &&
+		       (tid_ptr->time_stamp < oldest_time)) {
+			tid_ptr->total -= tid_ptr->packet_count[tid_ptr->head];
+			tid_ptr->packet_count[tid_ptr->head] = 0;
+			tid_ptr->time_stamp += TID_QUEUE_CELL_SPACING;
+			tid_ptr->queue_count--;
+			tid_ptr->head++;
+			if (tid_ptr->head >= TID_QUEUE_MAX_SIZE)
+				tid_ptr->head = 0;
+		}
+	}
+	load = tid_ptr->total;
+
+ out:
+	spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+	return load;
+}
+
+/*
+	increment traffic load value for tid and also remove
+	any old values if passed the certian time period
+*/
+static void iwl4965_tl_add_packet(struct iwl_priv *priv, u8 tid)
+{
+	u32 current_time = jiffies_to_msecs(jiffies);
+	u32 time_diff;
+	s32 index;
+	unsigned long flags;
+	struct iwl_traffic_load *tid_ptr = NULL;
+
+	if (tid >= TID_MAX_LOAD_COUNT)
+		return;
+
+	tid_ptr = &(priv->lq_mngr.agg_ctrl.traffic_load[tid]);
+
+	current_time -= current_time % TID_ROUND_VALUE;
+
+	spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+	if (!(tid_ptr->queue_count)) {
+		tid_ptr->total = 1;
+		tid_ptr->time_stamp = current_time;
+		tid_ptr->queue_count = 1;
+		tid_ptr->head = 0;
+		tid_ptr->packet_count[0] = 1;
+		goto out;
+	}
+
+	time_diff = TIME_WRAP_AROUND(tid_ptr->time_stamp, current_time);
+	index = time_diff / TID_QUEUE_CELL_SPACING;
+
+	if (index >= TID_QUEUE_MAX_SIZE) {
+		u32 oldest_time = current_time - TID_MAX_TIME_DIFF;
+
+		while (tid_ptr->queue_count &&
+		       (tid_ptr->time_stamp < oldest_time)) {
+			tid_ptr->total -= tid_ptr->packet_count[tid_ptr->head];
+			tid_ptr->packet_count[tid_ptr->head] = 0;
+			tid_ptr->time_stamp += TID_QUEUE_CELL_SPACING;
+			tid_ptr->queue_count--;
+			tid_ptr->head++;
+			if (tid_ptr->head >= TID_QUEUE_MAX_SIZE)
+				tid_ptr->head = 0;
+		}
+	}
+
+	index = (tid_ptr->head + index) % TID_QUEUE_MAX_SIZE;
+	tid_ptr->packet_count[index] = tid_ptr->packet_count[index] + 1;
+	tid_ptr->total = tid_ptr->total + 1;
+
+	if ((index + 1) > tid_ptr->queue_count)
+		tid_ptr->queue_count = index + 1;
+ out:
+	spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+
+}
+
+#define MMAC_SCHED_MAX_NUMBER_OF_HT_BACK_FLOWS   7
+enum HT_STATUS {
+	BA_STATUS_FAILURE = 0,
+	BA_STATUS_INITIATOR_DELBA,
+	BA_STATUS_RECIPIENT_DELBA,
+	BA_STATUS_RENEW_ADDBA_REQUEST,
+	BA_STATUS_ACTIVE,
+};
+
+static u8 iwl4964_tl_ba_avail(struct iwl_priv *priv)
+{
+	int i;
+	struct iwl_lq_mngr *lq;
+	u8 count = 0;
+	u16 msk;
+
+	lq = (struct iwl_lq_mngr *)&(priv->lq_mngr);
+	for (i = 0; i < TID_MAX_LOAD_COUNT ; i++) {
+		msk = 1 << i;
+		if ((lq->agg_ctrl.granted_ba & msk) ||
+		    (lq->agg_ctrl.wait_for_agg_status & msk))
+			count++;
+	}
+
+	if (count < MMAC_SCHED_MAX_NUMBER_OF_HT_BACK_FLOWS)
+		return 1;
+
+	return 0;
+}
+
+static void iwl4965_ba_status(struct iwl_priv *priv,
+			      u8 tid, enum HT_STATUS status);
+
+static int iwl4965_perform_addba(struct iwl_priv *priv, u8 tid,
+			      u32 length, u32 ba_timeout)
+{
+	int rc = 0;
+
+	IWL_WARNING("ZZZY we are staring Tx agg\n");
+	rc = ieee80211_start_BA_session(priv->hw, priv->bssid, tid);
+	if (rc)
+		iwl4965_ba_status(priv, tid, BA_STATUS_FAILURE);
+
+	return rc;
+}
+
+static int iwl4965_perform_delba(struct iwl_priv *priv, u8 tid)
+{
+	int rc = 0;
+
+	rc = ieee80211_stop_BA_session(priv->hw, priv->bssid, tid);
+
+	if (rc)
+		iwl4965_ba_status(priv, tid, BA_STATUS_FAILURE);
+	return rc;
+}
+
+static void iwl4965_turn_on_agg_for_tid(struct iwl_priv *priv,
+				     struct iwl_lq_mngr *lq,
+				     u8 auto_agg, u8 tid)
+{
+	u32 tid_msk = (1 << tid);
+	unsigned long flags;
+
+	spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+/*
+	if ((auto_agg) && (!lq->enable_counter)){
+		lq->agg_ctrl.next_retry = 0;
+		lq->agg_ctrl.tid_retry = 0;
+		spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+		return;
+	}
+*/
+	if (!(lq->agg_ctrl.granted_ba & tid_msk) &&
+	    (lq->agg_ctrl.requested_ba & tid_msk)) {
+		u8 available_queues;
+		u32 load;
+
+		spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+		available_queues = iwl4964_tl_ba_avail(priv);
+		load = iwl4965_tl_get_load(priv, tid);
+
+		spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+		if (!available_queues) {
+			if (auto_agg) {
+				lq->agg_ctrl.tid_retry |= tid_msk;
+			} else {
+				lq->agg_ctrl.requested_ba &= ~tid_msk;
+				lq->agg_ctrl.wait_for_agg_status &= ~tid_msk;
+			}
+		} else if ((auto_agg) &&
+			   ((load <= lq->agg_ctrl.tid_traffic_load_threshold)
+			    || ((lq->agg_ctrl.wait_for_agg_status & tid_msk)))) {
+			lq->agg_ctrl.tid_retry |= tid_msk;
+		} else {
+			lq->agg_ctrl.wait_for_agg_status |= tid_msk;
+			spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+			iwl4965_perform_addba(priv, tid, 0x40,
+				           lq->agg_ctrl.ba_timeout);
+			spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+		}
+	}
+	spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+}
+
+static void iwl4965_turn_on_agg(struct iwl_priv *priv, u8 tid)
+{
+	struct iwl_lq_mngr *lq;
+	unsigned long flags;
+
+	lq = (struct iwl_lq_mngr *)&(priv->lq_mngr);
+
+	if ((tid < TID_MAX_LOAD_COUNT))
+		iwl4965_turn_on_agg_for_tid(priv, lq, lq->agg_ctrl.auto_agg, tid);
+	else if (tid == TID_ALL_SPECIFIED) {
+		if (lq->agg_ctrl.requested_ba) {
+			for (tid = 0; tid < TID_MAX_LOAD_COUNT; tid++)
+				iwl4965_turn_on_agg_for_tid(priv, lq,
+				                         lq->agg_ctrl.auto_agg,
+				                         tid);
+		} else {
+			spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+			lq->agg_ctrl.tid_retry = 0;
+			lq->agg_ctrl.next_retry = 0;
+			spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+		}
+	}
+
+}
+void iwl4965_turn_off_agg(struct iwl_priv *priv, u8 tid)
+{
+	u32 tid_msk;
+	struct iwl_lq_mngr *lq;
+	unsigned long flags;
+
+	lq = (struct iwl_lq_mngr *)&(priv->lq_mngr);
+
+	if ((tid < TID_MAX_LOAD_COUNT)) {
+		tid_msk = 1 << tid;
+		spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+		lq->agg_ctrl.wait_for_agg_status |= tid_msk;
+		lq->agg_ctrl.requested_ba &= ~tid_msk;
+		spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+		iwl4965_perform_delba(priv, tid);
+	} else if (tid == TID_ALL_SPECIFIED) {
+		spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+		for (tid = 0; tid < TID_MAX_LOAD_COUNT; tid++) {
+			tid_msk = 1 << tid;
+			lq->agg_ctrl.wait_for_agg_status |= tid_msk;
+			spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+			iwl4965_perform_delba(priv, tid);
+			spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+		}
+		lq->agg_ctrl.requested_ba = 0;
+		spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+	}
+}
+
+static void iwl4965_ba_status(struct iwl_priv *priv,
+				u8 tid, enum HT_STATUS status)
+{
+	struct iwl_lq_mngr *lq;
+	u32 tid_msk = (1 << tid);
+	unsigned long flags;
+
+	lq = (struct iwl_lq_mngr *)&(priv->lq_mngr);
+
+	if ((tid >= TID_MAX_LOAD_COUNT))
+		goto out;
+
+	spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+	switch (status) {
+	case BA_STATUS_ACTIVE:
+		if (!(lq->agg_ctrl.granted_ba & tid_msk))
+			lq->agg_ctrl.granted_ba |= tid_msk;
+		break;
+	default:
+		if ((lq->agg_ctrl.granted_ba & tid_msk))
+			lq->agg_ctrl.granted_ba &= ~tid_msk;
+		break;
+	}
+
+	lq->agg_ctrl.wait_for_agg_status &= ~tid_msk;
+	if (status != BA_STATUS_ACTIVE) {
+		if (lq->agg_ctrl.auto_agg) {
+			lq->agg_ctrl.tid_retry |= tid_msk;
+			lq->agg_ctrl.next_retry =
+			    jiffies + msecs_to_jiffies(500);
+		} else
+			lq->agg_ctrl.requested_ba &= ~tid_msk;
+	}
+	spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+ out:
+	return;
+}
+
+static void iwl4965_bg_agg_work(struct work_struct *work)
+{
+	struct iwl_priv *priv = container_of(work, struct iwl_priv,
+					agg_work);
+
+	u32 tid;
+	u32 retry_tid;
+	u32 tid_msk;
+	unsigned long flags;
+	struct iwl_lq_mngr *lq = (struct iwl_lq_mngr *)&(priv->lq_mngr);
+
+	spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+	retry_tid = lq->agg_ctrl.tid_retry;
+	lq->agg_ctrl.tid_retry = 0;
+	spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+
+	if (retry_tid == TID_ALL_SPECIFIED)
+		iwl4965_turn_on_agg(priv, TID_ALL_SPECIFIED);
+	else {
+		for (tid = 0; tid < TID_MAX_LOAD_COUNT; tid++) {
+			tid_msk = (1 << tid);
+			if (retry_tid & tid_msk)
+				iwl4965_turn_on_agg(priv, tid);
+		}
+	}
+
+	spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+	if (lq->agg_ctrl.tid_retry)
+		lq->agg_ctrl.next_retry = jiffies + msecs_to_jiffies(500);
+	spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+	return;
+}
+#endif /*CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+
 int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 		   u8 sta_id, dma_addr_t txcmd_phys,
 		   struct ieee80211_hdr *hdr, u8 hdr_len,
@@ -3069,6 +3420,11 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 	u8 is_data = 1;
 	u16 fc;
 	int rate_index = min(ctrl->tx_rate & 0xffff, IWL_RATE_COUNT - 1);
+#ifdef CONFIG_IWLWIFI_HT
+#ifdef CONFIG_IWLWIFI_HT_AGG
+	u16 *qc;
+#endif /*CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
 
 	unicast = !is_multicast_ether_addr(hdr->addr1);
 
@@ -3130,7 +3486,28 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 	else if (ieee80211_is_back_request(fc))
 		tx->tx_flags |= TX_CMD_FLG_ACK_MSK |
 			TX_CMD_FLG_IMM_BA_RSP_MASK;
+#ifdef CONFIG_IWLWIFI_HT
+#ifdef CONFIG_IWLWIFI_HT_AGG
+	qc = ieee80211_get_qos_ctrl(hdr);
+	if (qc &&
+	    (priv->iw_mode != IEEE80211_IF_TYPE_IBSS)) {
+		u8 tid = 0;
+		tid = (u8) (*qc & 0xF);
+		if (tid < TID_MAX_LOAD_COUNT)
+			iwl4965_tl_add_packet(priv, tid);
+	}
 
+	if (priv->lq_mngr.agg_ctrl.next_retry &&
+	    (time_after(priv->lq_mngr.agg_ctrl.next_retry, jiffies))) {
+		unsigned long flags;
+
+		spin_lock_irqsave(&priv->lq_mngr.lock, flags);
+		priv->lq_mngr.agg_ctrl.next_retry = 0;
+		spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
+		schedule_work(&priv->agg_work);
+	}
+#endif
+#endif
 	return 0;
 }
 
@@ -3819,38 +4196,374 @@ static void iwl4965_rx_missed_beacon_notif (struct iwl_priv *priv,
 #endif /*CONFIG_IWLWIFI_SENSITIVITY*/
 }
 
+#ifdef CONFIG_IWLWIFI_HT
 #ifdef CONFIG_IWLWIFI_HT_AGG
+
+static void iwl4965_set_tx_status(struct iwl_priv *priv,int txq_id, int idx,
+				  u32 status,u32 retry_count, u32 rate)
+{
+	struct ieee80211_tx_status *tx_status =
+		&(priv->txq[txq_id].txb[idx].status);
+	tx_status->flags = status?IEEE80211_TX_STATUS_ACK:0;
+	tx_status->retry_count += retry_count;
+	tx_status->control.tx_rate = rate;
+}
+
+
+static void iwl_sta_modify_enable_tid_tx(struct iwl_priv *priv, int sta_id,
+                                         int tid)
+{
+	unsigned long lock_flags;
+
+	spin_lock_irqsave(&priv->sta_lock, lock_flags);
+	priv->stations[sta_id].sta.sta.modify_mask |= STA_MODIFY_TID_DISABLE_TX;
+	priv->stations[sta_id].sta.tid_disable_tx &= ~(1 << tid);
+	priv->stations[sta_id].sta.mode |= STA_CONTROL_MODIFY_MSK;
+	spin_unlock_irqrestore(&priv->sta_lock, lock_flags);
+	iwl_send_add_station(priv, &priv->stations[sta_id].sta, CMD_ASYNC);
+}
+
+
+static int iwl4965_tx_status_reply_compressed_ba(struct iwl_priv *priv,
+						 struct iwl_ht_agg *agg,
+						 struct iwl_compressed_ba_resp*
+						 ba_resp)
+
+{
+	int i, sh, ack;
+	u32 bitmap0, bitmap1;
+	if (unlikely(!agg->wait_for_ba))  {
+		IWL_ERROR("Received BA when not expected\n");
+		return -EINVAL;
+	}
+	agg->wait_for_ba = 0;
+	IWL_DEBUG_TX_REPLY("BA %d %d\n",agg->start_idx,ba_resp->ba_seq_ctl);
+	sh = agg->start_idx - SEQ_TO_INDEX(ba_resp->ba_seq_ctl>>4);
+	if (sh < 0) //tbw something is wrong with indeces
+                sh += 0x100;
+
+	/* don't use 64 bits for now */
+	bitmap0 = ba_resp->ba_bitmap0 >> sh;
+	bitmap1 = ba_resp->ba_bitmap1 >> sh;
+	bitmap0 |= (ba_resp->ba_bitmap1 & ((1<<sh)|((1<<sh)-1))) << (32 - sh);
+
+        if (agg->frame_count > (64 - sh)) {
+		IWL_DEBUG_TX_REPLY("more frames than bitmap size");
+		return -1;
+	}
+
+        /* check for success or failure according to the
+	 * transmitted bitmap and back bitmap */
+        bitmap0 &= agg->bitmap0;
+        bitmap1 &= agg->bitmap1;
+
+	for (i=0; i < agg->frame_count ; i++) {
+		int idx = (agg->start_idx + i) & 0xff;
+		ack = bitmap0 & (1 << i);
+		IWL_DEBUG_TX_REPLY("%s ON i=%d idx=%d raw=%d\n",
+			ack?"ACK":"NACK",i,idx,agg->start_idx+i);
+		iwl4965_set_tx_status(priv,ba_resp->tid,idx,ack,1,
+			agg->rate.rate_n_flags);
+
+	}
+
+	IWL_DEBUG_TX_REPLY("Bitmap %x%x\n",bitmap0,bitmap1);
+
+	return 0;
+}
+
+static inline int iwl_queue_dec_wrap(int index, int n_bd)
+{
+        return (index == 0) ? n_bd - 1 : index - 1;
+}
 
 static void iwl4965_rx_reply_compressed_ba(struct iwl_priv *priv,
 					   struct iwl_rx_mem_buffer *rxb)
 {
 	struct iwl_rx_packet *pkt = (void *)rxb->skb->data;
-	struct iwl_compressed_ba_resp *compressed_ba = &pkt->u.compressed_ba;
-	int index = iwl_queue_dec_wrap(compressed_ba->scd_ssn & 0xff, 0xff);
+	struct iwl_compressed_ba_resp *ba_resp = &pkt->u.compressed_ba;
+	int index;
 	struct iwl_tx_queue *txq = NULL;
+	struct iwl_ht_agg *agg;
 
-	BUG_ON(compressed_ba->scd_flow >= ARRAY_SIZE(priv->txq));
-	txq = &priv->txq[compressed_ba->scd_flow];
+	if (ba_resp->scd_flow >= ARRAY_SIZE(priv->txq)) {
+		IWL_ERROR("BUG_ON scd_flow is bigger than number of queues");
+		return;
+	}
+
+	txq = &priv->txq[ba_resp->scd_flow];
+	agg = &priv->stations[ba_resp->sta_id].tid[ba_resp->tid].agg;
+	index = iwl_queue_dec_wrap(ba_resp->scd_ssn & 0xff, txq->q.n_bd);
 
 	/* TODO: Need to get this copy more sefely - now good for debug */
-	IWL_DEBUG_TX_REPLY("REPLY_COMPRESSED_BA Received from " MAC_FMT
-			   " , sta_id = %d\n",
-			   MAC_ARG((u8 *) & compressed_ba->sta_addr_lo32),
-			   compressed_ba->sta_id);
-	IWL_DEBUG_TX_REPLY
-	    ("TID = %d, seq_ctl = %d, bitmap = 0x%x%x, scd_flow = %d, "
-	     "scd_ssn = %d\n",
-	     compressed_ba->tid, compressed_ba->ba_seq_ctl,
-	     compressed_ba->ba_bitmap0, compressed_ba->ba_bitmap1,
-	     compressed_ba->scd_flow, compressed_ba->scd_ssn);
-
+/*
+	IWL_DEBUG_TX_REPLY("REPLY_COMPRESSED_BA [%d]Received from " MAC_FMT ",
+			   sta_id = %d\n",
+			   agg->wait_for_ba,
+			   MAC_ARG((u8*) &ba_resp->sta_addr_lo32),
+			   ba_resp->sta_id);
+	IWL_DEBUG_TX_REPLY("TID = %d, SeqCtl = %d, bitmap = 0x%X%X, scd_flow = "
+			   "%d, scd_ssn = %d\n",
+			   ba_resp->tid,
+			   ba_resp->ba_seq_ctl,
+			   ba_resp->ba_bitmap1,
+			   ba_resp->ba_bitmap0,
+			   ba_resp->scd_flow,
+			   ba_resp->scd_ssn);
+	IWL_DEBUG_TX_REPLY("DAT start_idx = %d, bitmap = 0x%X%X \n",
+			   agg->start_idx,
+			   agg->bitmap1,
+			   agg->bitmap0);
+*/
+	iwl4965_tx_status_reply_compressed_ba(priv, agg, ba_resp);
 	/* releases all the TFDs until the SSN */
-	if (txq->q.last_used != (compressed_ba->scd_ssn & 0xff))
-		iwl_tx_queue_reclaim(priv, compressed_ba->scd_flow, index);
+	if (txq->q.last_used != (ba_resp->scd_ssn & 0xff))
+		iwl_tx_queue_reclaim(priv, ba_resp ->scd_flow, index);
 
 }
-#endif	/* CONFIG_IWLWIFI_HT_AGG */
 
+union iwl4965_sched_search_reg_tbl_entry_union {
+	struct {
+		u16 active:1;
+		u16 txf_num:4;
+		u16 wsl:1;
+		u16 cr_avail:1;
+		u16 s_cr_avail:1;
+		u16 scd_ack_en:1;
+		u16 empty:1;
+	} __attribute__ ((packed)) strct;
+	u16 word;
+} __attribute__ ((packed));
+
+union kdrn_sched_wr_q_stts_bits_reg_u {
+	struct {
+		u32 data:10;
+		u32 data_mask:10;
+		u32 queue_num:4;
+		u32 rsvd:8;
+	} __attribute__ ((packed)) strct;
+	u32 dword;
+} __attribute__ ((packed));
+
+struct kdrn_sched_queue2ratid_t {
+	u16 mapped_ratid:9;
+	u16 valid:1;
+	u16 rsvd:6;
+} __attribute__ ((packed));
+
+struct kdrn_sched_queue_cnxt_t {
+        union {
+                struct {
+                        u32 win_size:7;
+                        u32 na1:1;
+                        u32 credit:16;
+                        u32 super_credit:8;
+                        u32 win_start:12;
+                        u32 na2:4;
+                        u32 frame_limit:7;
+                        u32 na3:9;
+                } __attribute__ ((packed)) fields;
+                struct {
+                        u32 dword1;
+                        u32 dword2;
+                } __attribute__ ((packed)) dwords;
+        } __attribute__ ((packed)) u;
+} __attribute__ ((packed));
+
+#define STA_MODIFY_ADDBA_TID_MSK   0x08
+#define STA_MODIFY_DELBA_TID_MSK   0x10
+#define BUILD_RAxTID(sta_id, tid) ( ((sta_id) << 4)+ (tid) )
+
+int iwl4965_tx_queue_stop_scheduler(struct iwl_priv *priv, u16 txq_id)
+{
+	unsigned long flags;
+	int rc;
+	union iwl4965_sched_search_reg_tbl_entry_union tlb_entry_mask;
+	union kdrn_sched_wr_q_stts_bits_reg_u stts_reg;
+
+	tlb_entry_mask.word = 0;
+	stts_reg.dword = 0;
+
+	tlb_entry_mask.strct.active = 1;
+
+	stts_reg.strct.data = 0;
+	stts_reg.strct.data_mask = tlb_entry_mask.word;
+	stts_reg.strct.queue_num = stts_reg.strct.rsvd = 0;
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+
+	iwl_write_restricted_reg(priv,
+		SCD_QUEUE_STATUS_BITS(txq_id), stts_reg.dword);
+
+	iwl_release_restricted_access(priv);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	return 0;
+}
+
+static int iwl4965_tx_queue_set_queue2ratid(struct iwl_priv* priv, u16 ra_tid,
+					    u16 txq_id, int valid)
+{
+	u32 tbl_dw_addr;
+	struct kdrn_sched_queue2ratid_t sched_queue2ratid;
+	u32 tbl_dw;
+	unsigned long flags;
+	int rc;
+
+	memset(&sched_queue2ratid, 0, sizeof(struct kdrn_sched_queue2ratid_t));
+
+	if (valid) {
+		sched_queue2ratid.mapped_ratid = ra_tid;
+		sched_queue2ratid.valid = 1;
+        }
+
+	tbl_dw_addr = priv->scd_base_addr +
+		      SCD_TRANSLATE_TBL_OFFSET_QUEUE(txq_id);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+
+	tbl_dw = iwl_read_restricted_mem(priv, tbl_dw_addr);
+	((struct kdrn_sched_queue2ratid_t*)&tbl_dw) \
+		[txq_id % (sizeof(u32) / sizeof(struct kdrn_sched_queue2ratid_t))] =
+			sched_queue2ratid;
+
+	iwl_write_restricted_mem(priv, tbl_dw_addr, tbl_dw);
+
+	iwl_release_restricted_access(priv);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	return 0;
+}
+/**
+ * txq_id must be greater than IWL_BACK_QUEUE_FIRST_ID
+ */
+int iwl4965_tx_queue_agg_enable(struct iwl_priv *priv, int txq_id, int tx_fifo,
+				int sta_id, int tid, u16 ssn_idx)
+{
+	struct kdrn_sched_queue_cnxt_t sched_queue_cnxt;
+	unsigned long flags;
+	int rc;
+	u16 ra_tid;
+
+	if (IWL_BACK_QUEUE_FIRST_ID > txq_id)
+	        IWL_WARNING("queue number too small: %d, must be > %d\n",
+			txq_id, IWL_BACK_QUEUE_FIRST_ID);
+
+	ra_tid = BUILD_RAxTID(sta_id, tid);
+
+	sched_queue_cnxt.u.dwords.dword2 = 0;
+	sched_queue_cnxt.u.dwords.dword1 = 0;
+	sched_queue_cnxt.u.fields.win_size = SCHED_WIN_SIZE;
+	sched_queue_cnxt.u.fields.frame_limit = SCHED_FRAME_LIMIT;
+
+	iwl_sta_modify_enable_tid_tx(priv, sta_id, tid);
+
+	iwl4965_tx_queue_stop_scheduler(priv, txq_id);
+
+	iwl4965_tx_queue_set_queue2ratid(priv, ra_tid, txq_id, 1);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+
+	iwl_set_bits_restricted_reg(priv, SCD_QUEUECHAIN_SEL, (1 <<txq_id));
+
+	iwl_release_restricted_access(priv);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	priv->txq[txq_id].q.last_used = (ssn_idx & 0xff);
+	priv->txq[txq_id].q.first_empty = (ssn_idx & 0xff);
+
+
+	/* supposes that ssn_idx is valid (!= 0xFFF) */
+	iwl4965_set_wr_ptrs(priv, txq_id, ssn_idx);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+
+	iwl_write_restricted_mem(priv, priv->scd_base_addr +
+				 SCD_CONTEXT_QUEUE_OFFSET(txq_id),
+				 sched_queue_cnxt.u.dwords.dword1);
+
+	iwl_write_restricted_mem(priv, priv->scd_base_addr +
+				 SCD_CONTEXT_QUEUE_OFFSET(txq_id) +
+				 sizeof(u32),
+				 sched_queue_cnxt.u.dwords.dword2);
+
+	/* SCD_EMPTY_BITS: not probably needed (vap) */
+	iwl_set_bits_restricted_reg(priv, SCD_INTERRUPT_MASK, (1 << txq_id));
+
+	iwl_release_restricted_access(priv);
+	spin_unlock_irqrestore(&priv->lock, flags);
+	iwl4965_tx_queue_set_status(priv, &priv->txq[txq_id], tx_fifo, 1);
+
+	return 0;
+}
+
+/**
+ * txq_id must be greater than IWL_BACK_QUEUE_FIRST_ID
+ */
+int iwl4965_tx_queue_agg_disable(struct iwl_priv *priv, u16 txq_id,
+				 u16 ssn_idx, u8 tx_fifo)
+{
+	unsigned long flags;
+	int rc;
+
+	if (IWL_BACK_QUEUE_FIRST_ID > txq_id)
+	        IWL_WARNING("queue number too small: %d, must be > %d\n",
+				txq_id, IWL_BACK_QUEUE_FIRST_ID);
+
+	iwl4965_tx_queue_stop_scheduler(priv, txq_id);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+	        spin_unlock_irqrestore(&priv->lock, flags);
+	        return rc;
+	}
+	iwl_clear_bits_restricted_reg(priv, SCD_QUEUECHAIN_SEL, (1 << txq_id));
+	iwl_release_restricted_access(priv);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	priv->txq[txq_id].q.last_used = (ssn_idx & 0xff);
+	priv->txq[txq_id].q.first_empty = (ssn_idx & 0xff);
+	/* supposes that ssn_idx is valid (!= 0xFFF) */
+	iwl4965_set_wr_ptrs(priv, txq_id, ssn_idx);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+	iwl_clear_bits_restricted_reg(priv, SCD_INTERRUPT_MASK, (1 << txq_id));
+	iwl_release_restricted_access(priv);
+	spin_unlock_irqrestore(&priv->lock, flags);
+	iwl4965_txq_ctx_deactivate(priv,txq_id);
+	iwl4965_tx_queue_set_status(priv, &priv->txq[txq_id], tx_fifo, 0);
+
+	return 0;
+}
+
+#endif/* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
 /*
  * RATE SCALE CODE
  */
@@ -4075,22 +4788,170 @@ void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 
 	return;
 }
-#endif /* CONFIG_IWLWIFI_HT */
 
 #ifdef CONFIG_IWLWIFI_HT_AGG
-static void iwl_sta_modify_enable_tid_tx(struct iwl_priv *priv, int sta_id,
-					 int tid)
+
+static void iwl4965_sta_modify_add_ba_tid(struct iwl_priv *priv,
+					  int sta_id, int tid, u16 ssn)
 {
 	unsigned long lock_flags;
+
 	spin_lock_irqsave(&priv->sta_lock, lock_flags);
-	priv->stations[sta_id].sta.sta.modify_mask |= STA_MODIFY_TID_DISABLE_TX;
-	priv->stations[sta_id].sta.tid_disable_tx &= ~(1 << tid);
+	priv->stations[sta_id].sta.station_flags_msk = 0;
+	priv->stations[sta_id].sta.sta.modify_mask = STA_MODIFY_ADDBA_TID_MSK;
+	priv->stations[sta_id].sta.add_immediate_ba_tid = (u8)tid;
+	priv->stations[sta_id].sta.add_immediate_ba_start_seq = ssn;
 	priv->stations[sta_id].sta.mode |= STA_CONTROL_MODIFY_MSK;
 	spin_unlock_irqrestore(&priv->sta_lock, lock_flags);
 	iwl_send_add_station(priv, &priv->stations[sta_id].sta, CMD_ASYNC);
 }
 
+static void iwl4965_sta_modify_del_ba_tid(struct iwl_priv *priv,
+					  int sta_id, int tid)
+{
+	unsigned long lock_flags;
+
+	spin_lock_irqsave(&priv->sta_lock, lock_flags);
+	priv->stations[sta_id].sta.station_flags_msk = 0;
+	priv->stations[sta_id].sta.sta.modify_mask = STA_MODIFY_DELBA_TID_MSK;
+	priv->stations[sta_id].sta.remove_immediate_ba_tid = (u8)tid;
+	priv->stations[sta_id].sta.mode |= STA_CONTROL_MODIFY_MSK;
+	spin_unlock_irqrestore(&priv->sta_lock, lock_flags);
+	iwl_send_add_station(priv, &priv->stations[sta_id].sta, CMD_ASYNC);
+}
+
+static const u16 default_tid_to_ac[] = {
+	IWL_TX_QUEUE_AC0,
+	IWL_TX_QUEUE_AC1,
+	IWL_TX_QUEUE_AC1,
+	IWL_TX_QUEUE_AC0,
+	IWL_TX_QUEUE_AC2,
+	IWL_TX_QUEUE_AC2,
+	IWL_TX_QUEUE_AC3,
+	IWL_TX_QUEUE_AC3,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_NONE,
+	IWL_TX_QUEUE_AC3
+};
+
+static int iwl_txq_ctx_activate_free(struct iwl_priv* priv)
+{
+	int txq_id;
+	for (txq_id = 0; txq_id < IWL4965_NUM_QUEUES; txq_id++)
+		if (!test_and_set_bit(txq_id, &priv->txq_ctx_active_msk))
+			return txq_id;
+	return -1;
+}
+
+int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da,
+			     u16 tid, u16 *start_seq_num)
+{
+
+	struct iwl_priv *priv = hw->priv;
+	int sta_id;
+	int tx_fifo;
+	int txq_id;
+	int ssn = -1;
+	unsigned long flags;
+	struct iwl_tid_data *tid_data;
+
+	if (likely(tid < ARRAY_SIZE(default_tid_to_ac)))
+		tx_fifo = default_tid_to_ac[tid];
+	else
+		return -EINVAL;
+
+	IWL_WARNING("iwl-AGG d_ht_tx_agg_start on da=" MAC_FMT " tid=%d\n",
+		    MAC_ARG(da), tid);
+
+	sta_id = iwl_hw_find_station(priv,da);
+	if (sta_id == IWL_INVALID_STATION)
+		return -ENXIO;
+
+	txq_id = iwl_txq_ctx_activate_free(priv);
+	if (txq_id == -1)
+		return -ENXIO;
+
+	spin_lock_irqsave(&priv->sta_lock, flags);
+	tid_data = &priv->stations[sta_id].tid[tid];
+	ssn = SEQ_TO_SN(tid_data->seq_number);
+	tid_data->agg.txq_id = txq_id;
+	spin_unlock_irqrestore(&priv->sta_lock, flags);
+
+	*start_seq_num = ssn;
+	iwl4965_ba_status(priv, tid, BA_STATUS_ACTIVE);
+	return iwl4965_tx_queue_agg_enable(priv, txq_id, tx_fifo,
+					   sta_id, tid, ssn);
+}
+
+
+int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
+		     u8 *da, u16 tid, int generator)
+{
+
+	struct iwl_priv *priv = hw->priv;
+	int tx_fifo_id, sta_id, ssn = -1;
+	if (!da)
+	{
+		IWL_ERROR("%s: da = NULL\n", __func__);
+		return -EINVAL;
+	}
+
+	if (likely(tid < ARRAY_SIZE(default_tid_to_ac)))
+		tx_fifo_id = default_tid_to_ac[tid];
+	else
+		return -EINVAL;
+
+	sta_id = iwl_hw_find_station(priv, da);
+
+	if (sta_id == IWL_INVALID_STATION)
+		return -ENXIO;
+
+	ssn = (priv->stations[sta_id].tid[tid].seq_number &
+	       IEEE80211_SCTL_SEQ) >> 4;
+
+	iwl4965_tx_queue_agg_disable(priv, 7, ssn, tx_fifo_id);
+
+	iwl4965_ba_status(priv, tid, BA_STATUS_INITIATOR_DELBA);
+	IWL_WARNING("iwl-AGG d_ht_tx_agg_stop on da=" MAC_FMT " tid=%d\n",
+		    MAC_ARG(da),tid);
+
+	return 0;
+}
+
+int d_ht_rx_agg_start(struct ieee80211_hw *hw, u8 *da,
+		      u16 tid, u16 start_seq_num)
+{
+	struct iwl_priv *priv = hw->priv;
+	int sta_id;
+
+	IWL_WARNING("iwl-AGG d_ht_rx_agg_start on da=" MAC_FMT " tid=%d\n",
+		     MAC_ARG(da), tid);
+	sta_id = iwl_hw_find_station(priv, da);
+	iwl4965_sta_modify_add_ba_tid(priv, sta_id, tid, start_seq_num);
+	return 0;
+}
+
+int d_ht_rx_agg_stop(struct ieee80211_hw *hw, u8 *da,
+		     u16 tid, int generator)
+{
+	struct iwl_priv *priv = hw->priv;
+	int sta_id;
+
+	IWL_WARNING("iwl-AGG d_ht_rx_agg_stop on da=" MAC_FMT " tid=%d\n",
+		     MAC_ARG(da), tid);
+	sta_id = iwl_hw_find_station(priv, da);
+	iwl4965_sta_modify_del_ba_tid(priv, sta_id, tid);
+	return 0;
+}
+
 #endif /* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
 
 /* Set up 4965-specific Rx frame reply handlers */
 void iwl_hw_rx_handler_setup(struct iwl_priv *priv)
@@ -4105,9 +4966,11 @@ void iwl_hw_rx_handler_setup(struct iwl_priv *priv)
 	priv->rx_handlers[MISSED_BEACONS_NOTIFICATION] =
 	    iwl4965_rx_missed_beacon_notif;
 
+#ifdef CONFIG_IWLWIFI_HT
 #ifdef CONFIG_IWLWIFI_HT_AGG
 	priv->rx_handlers[REPLY_COMPRESSED_BA] = iwl4965_rx_reply_compressed_ba;
-#endif
+#endif /* CONFIG_IWLWIFI_AGG */
+#endif /* CONFIG_IWLWIFI */
 }
 
 void iwl_hw_setup_deferred_work(struct iwl_priv *priv)
@@ -4117,9 +4980,11 @@ void iwl_hw_setup_deferred_work(struct iwl_priv *priv)
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
 	INIT_WORK(&priv->sensitivity_work, iwl4965_bg_sensitivity_work);
 #endif
+#ifdef CONFIG_IWLWIFI_HT
 #ifdef CONFIG_IWLWIFI_HT_AGG
 	INIT_WORK(&priv->agg_work, iwl4965_bg_agg_work);
-#endif
+#endif /* CONFIG_IWLWIFI_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
 	init_timer(&priv->statistics_periodic);
 	priv->statistics_periodic.data = (unsigned long)priv;
 	priv->statistics_periodic.function = iwl4965_bg_statistics_periodic;
