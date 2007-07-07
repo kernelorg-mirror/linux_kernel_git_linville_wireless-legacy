@@ -459,10 +459,13 @@ struct iwl_scan_cmd {
 #elif IWL == 4965
 	__le16 rx_chain;
 #endif
-	__le32 max_out_time;   /* max msec to be out of associated (service)
+	__le32 max_out_time;   /* max usec to be out of associated (service)
 				* chnl */
 	__le32 suspend_time;   /* pause scan this long when returning to svc
-				* chnl */
+				* chnl.
+				* 3945 -- 31:24 # beacons, 19:0 additional usec,
+				* 4965 -- 31:22 # beacons, 21:0 additional usec.
+				 */
 
 	__le32 flags;
 	__le32 filter_flags;

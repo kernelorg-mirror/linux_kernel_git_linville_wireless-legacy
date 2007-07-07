@@ -231,7 +231,7 @@ struct iwl_priv {
 	/* Last Rx'd beacon timestamp */
 	u32 timestamp0;
 	u32 timestamp1;
-
+	u16 beacon_int;
 	struct iwl_driver_hw_info hw_setting;
 	int interface_id;
 
@@ -252,7 +252,6 @@ struct iwl_priv {
 	struct work_struct abort_scan;
 	struct work_struct update_link_led;
 	struct work_struct auth_work;
-	struct work_struct post_associate;
 	struct work_struct report_work;
 	struct work_struct request_scan;
 
@@ -264,6 +263,7 @@ struct iwl_priv {
 	struct delayed_work thermal_periodic;
 	struct delayed_work gather_stats;
 	struct delayed_work scan_check;
+	struct delayed_work post_associate;
 
 #define IWL_DEFAULT_TX_POWER 0x0F
 	s8 user_txpower_limit;

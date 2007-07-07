@@ -3617,6 +3617,8 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 				pos = (u32 *) & mgmt->u.beacon.timestamp;
 				priv->timestamp0 = le32_to_cpu(pos[0]);
 				priv->timestamp1 = le32_to_cpu(pos[1]);
+				priv->beacon_int = le16_to_cpu(
+				    mgmt->u.beacon.beacon_int);
 			}
 			break;
 
@@ -3654,8 +3656,16 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 						break;
 				}
 #endif				/*CONFIG_IWLWIFI_HT */
-				queue_work(priv->workqueue,
-					   &priv->post_associate);
+				/* assoc_id is 0 no association */
+				if (!priv->assoc_id)
+					break;
+				if (priv->beacon_int)
+					queue_work(priv->workqueue,
+					    &priv->post_associate.work);
+				else
+					queue_delayed_work(priv->workqueue,
+					    &priv->post_associate, (HZ/2));
+
 			}
 
 			break;

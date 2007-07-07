@@ -2244,6 +2244,7 @@ static void iwl_setup_rxon_timing(struct iwl_priv *priv)
 	u64 tsf, result;
 	unsigned long flags;
 	struct ieee80211_conf *conf = NULL;
+	u16 beacon_int = 0;
 
 	conf = ieee80211_get_hw_conf(priv->hw);
 
@@ -2258,14 +2259,15 @@ static void iwl_setup_rxon_timing(struct iwl_priv *priv)
 	tsf = priv->timestamp1;
 	tsf = ((tsf << 32) | priv->timestamp0);
 
+	beacon_int = priv->beacon_int;
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	if (priv->iw_mode == IEEE80211_IF_TYPE_STA) {
-		if (conf->beacon_int == 0) {
+		if (beacon_int == 0) {
 			priv->rxon_timing.beacon_interval = 100;
 			priv->rxon_timing.beacon_init_val = 102400;
 		} else {
-			priv->rxon_timing.beacon_interval = conf->beacon_int;
+			priv->rxon_timing.beacon_interval = beacon_int;
 			priv->rxon_timing.beacon_interval =
 			    iwl_adjust_beacon_interval(
 				    priv->rxon_timing.beacon_interval);
@@ -2311,7 +2313,6 @@ static int iwl_scan_initiate(struct iwl_priv *priv)
 	if (priv->status & STATUS_SCAN_ABORTING) {
 		IWL_DEBUG_SCAN("Scan request while abort pending.  "
 			       "Queuing.\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		return -EAGAIN;
 	}
 
@@ -3637,6 +3638,7 @@ static void iwl_rx_scan_complete_notif(struct iwl_priv *priv,
 			goto reschedule;
 	}
 
+	priv->last_scan_jiffies = jiffies;
 	IWL_DEBUG_INFO("Setting scan to off\n");
 
 	priv->status &= ~STATUS_SCANNING;
@@ -3646,9 +3648,6 @@ static void iwl_rx_scan_complete_notif(struct iwl_priv *priv,
 					(priv->scan_start, jiffies)));
 
 	queue_work(priv->workqueue, &priv->scan_completed);
-
-	if (priv->status & STATUS_SCAN_PENDING)
-		iwl_scan_initiate(priv);
 
 	return;
 
@@ -5070,15 +5069,11 @@ static u16 iwl_get_passive_dwell_time(struct iwl_priv *priv, int phymode)
 	    IWL_PASSIVE_DWELL_BASE + IWL_PASSIVE_DWELL_TIME_52;
 
 	if (iwl_is_associated(priv)) {
-		struct ieee80211_conf *conf = NULL;
-
-		conf = ieee80211_get_hw_conf(priv->hw);
-
 		/* If we're associated, we clamp the maximum passive
 		 * dwell time to be 98% of the beacon interval (minus
 		 * 2 * channel tune time) */
-		passive = conf->beacon_int;
-		if (passive > IWL_PASSIVE_DWELL_BASE)
+		passive = priv->beacon_int;
+		if ((passive > IWL_PASSIVE_DWELL_BASE) || !passive)
 			passive = IWL_PASSIVE_DWELL_BASE;
 		passive = (passive * 98) / 100 - IWL_CHANNEL_TUNE_TIME * 2;
 	}
@@ -6174,6 +6169,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		mutex_unlock(&priv->mutex);
 		iwl_rate_control_register();
 		rc = ieee80211_register_hw(priv->hw);
+		priv->hw->conf.beacon_int = 100;
 		mutex_lock(&priv->mutex);
 
 		if (rc) {
@@ -6500,19 +6496,17 @@ static void iwl_bg_request_scan(struct work_struct *data)
 
 	conf = ieee80211_get_hw_conf(priv->hw);
 
+	mutex_lock(&priv->mutex);
+
 	if (!iwl_is_ready(priv)) {
 		IWL_WARNING("request scan called when driver not ready.\n");
-		return;
+		goto done;
 	}
-
-	mutex_lock(&priv->mutex);
 
 	/* Make sure the scan wasn't cancelled before this queued work
 	 * was given the chance to run... */
-	if (!(priv->status & STATUS_SCANNING)) {
-		mutex_unlock(&priv->mutex);
-		return;
-	}
+	if (!(priv->status & STATUS_SCANNING))
+		goto done;
 
 	/* This should never be called or scheduled if there is currently
 	 * a scan active in the hardware. */
@@ -6526,25 +6520,21 @@ static void iwl_bg_request_scan(struct work_struct *data)
 
 	if (priv->status & STATUS_EXIT_PENDING) {
 		IWL_DEBUG_SCAN("Aborting scan due to device shutdown\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
 	if (priv->status & STATUS_SCAN_ABORTING) {
 		IWL_DEBUG_HC("Scan request while abort pending.  Queuing.\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
 	if (priv->status & STATUS_RF_KILL_MASK) {
 		IWL_DEBUG_HC("Aborting scan due to RF Kill activation\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
 	if (!(priv->status & STATUS_READY)) {
 		IWL_DEBUG_HC("Scan request while uninitialized.  Queuing.\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
@@ -6568,13 +6558,21 @@ static void iwl_bg_request_scan(struct work_struct *data)
 	scan->quiet_time = IWL_ACTIVE_QUIET_TIME;
 
 	if (iwl_is_associated(priv)) {
-		u16 interval = conf->beacon_int;
+		u16 interval = 0;
 		u32 extra;
+		u32 suspend_time = 100;
+		unsigned long flags;
 
 		IWL_DEBUG_INFO("Scanning while associated...\n");
-		scan->suspend_time = 100;
+
+		spin_lock_irqsave(&priv->lock, flags);
+		interval = priv->beacon_int;
+		spin_unlock_irqrestore(&priv->lock, flags);
+
+		scan->suspend_time = 0;
 		scan->max_out_time = 600 * 1024;
 		if (interval) {
+#if IWL == 3945
 			/*
 			 * suspend time format:
 			 *  0-19: beacon interval in usec (time before exec.)
@@ -6582,10 +6580,16 @@ static void iwl_bg_request_scan(struct work_struct *data)
 			 * 24-31: number of beacons (suspend between channels)
 			 */
 
-			extra = (scan->suspend_time / interval) << 24;
+			extra = (suspend_time / interval) << 24;
 			scan->suspend_time = 0xFF0FFFFF &
-				(extra | ((scan->suspend_time % interval)
-					  * 1024));
+			    (extra | ((suspend_time % interval) * 1024));
+#else
+			extra = (suspend_time / interval) << 22;
+			scan->suspend_time = (extra |
+			    ((suspend_time % interval) * 1024));
+			IWL_DEBUG_SCAN("suspend_time 0x%X beacon interval %d\n",
+				       scan->suspend_time, interval);
+#endif
 		}
 	}
 
@@ -6686,9 +6690,12 @@ static void iwl_bg_request_scan(struct work_struct *data)
 
 	priv->status &= ~STATUS_SCAN_PENDING;
 
-	goto done;
+	mutex_unlock(&priv->mutex);
+	return;
 
  done:
+	/* inform mac80211 sacn aborted */
+	queue_work(priv->workqueue, &priv->scan_completed);
 	mutex_unlock(&priv->mutex);
 }
 
@@ -6734,7 +6741,7 @@ static void iwl_bg_rx_replenish(struct work_struct *data)
 static void iwl_bg_post_associate(struct work_struct *data)
 {
 	struct iwl_priv *priv = container_of(data, struct iwl_priv,
-					     post_associate);
+					     post_associate.work);
 
 	int rc = 0;
 	struct ieee80211_conf *conf = NULL;
@@ -6775,6 +6782,9 @@ static void iwl_bg_post_associate(struct work_struct *data)
 	iwl4965_set_rxon_chain(priv);
 #endif
 	priv->staging_rxon.assoc_id = priv->assoc_id;
+
+	IWL_DEBUG_ASSOC("assoc id %d beacon interval %d\n",
+			priv->assoc_id, priv->beacon_int);
 
 	if (priv->assoc_capability & WLAN_CAPABILITY_SHORT_PREAMBLE)
 		priv->staging_rxon.flags |= RXON_FLG_SHORT_PREAMBLE_MSK;
@@ -7151,7 +7161,7 @@ static int d_config_interface(struct ieee80211_hw *hw,
 			/* FIXME: The unlock here is a patch. the Locks
 			 * should be moved out of iwl_bg_post_associate */
 			mutex_unlock(&priv->mutex);
-			iwl_bg_post_associate(&priv->post_associate);
+			iwl_bg_post_associate(&priv->post_associate.work);
 			mutex_lock(&priv->mutex);
 		}
 	} else {
@@ -7194,6 +7204,7 @@ static void d_remove_interface(struct ieee80211_hw *hw,
 
 }
 
+#define IWL_DELAY_NEXT_SCAN (HZ*2)
 static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 {
 	int rc = 0;
@@ -7216,6 +7227,13 @@ static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 		goto out_unlock;
 	}
 
+	/* if we just finished scan ask for delay */
+	if (priv->last_scan_jiffies &&
+	    time_after(priv->last_scan_jiffies + IWL_DELAY_NEXT_SCAN,
+		       jiffies)) {
+		rc = -EAGAIN;
+		goto out_unlock;
+	}
 	if (len) {
 		IWL_DEBUG_SCAN("direct scan for  "
 			       "%s [%d]\n ",
@@ -7227,7 +7245,7 @@ static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 		memcpy(priv->direct_ssid, ssid, priv->direct_ssid_len);
 	}
 
-	iwl_scan_initiate(priv);
+	rc = iwl_scan_initiate(priv);
 
 	IWL_DEBUG_MAC80211("leave\n");
 
@@ -7379,6 +7397,7 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 #endif /* CONFIG_IWLWIFI_HT */
 #endif /* IWL == 4965 */
 
+	cancel_delayed_work(&priv->post_associate);
 	/* Per mac80211.h: This is only used in IBSS mode... */
 	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {
 		IWL_DEBUG_MAC80211("leave - not in IBSS\n");
@@ -7396,9 +7415,11 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 
 	priv->ibss_beacon = NULL;
 
+	priv->beacon_int = priv->hw->conf.beacon_int;
 	if ((priv->iw_mode == IEEE80211_IF_TYPE_STA)) {
 		priv->timestamp1 = 0;
 		priv->timestamp0 = 0;
+		priv->beacon_int = 0;
 	}
 	spin_unlock_irqrestore(&priv->lock, flags);
 
@@ -7452,7 +7473,7 @@ static int d_beacon_update(struct ieee80211_hw *hw,
 	IWL_DEBUG_MAC80211("leave\n");
 	spin_unlock_irqrestore(&priv->lock, flags);
 
-	queue_work(priv->workqueue, &priv->post_associate);
+	queue_work(priv->workqueue, &priv->post_associate.work);
 
 	mutex_unlock(&priv->mutex);
 
@@ -7550,9 +7571,11 @@ static int d_conf_ht(struct ieee80211_hw *hw,
 
 	iwl4965_set_rxon_chain(priv);
 
-	if (priv && (priv->iw_mode == IEEE80211_IF_TYPE_STA))
-		iwl_bg_post_associate(&priv->post_associate);
-
+	if (priv && priv->beacon_int &&
+	    (priv->iw_mode == IEEE80211_IF_TYPE_STA)) {
+		queue_delayed_work(priv->workqueue,
+		    &priv->post_associate, (HZ/2));
+	}
 	IWL_DEBUG_MAC80211("leave: control channel %d\n",
 			    ht_extra_param->control_chan);
 	return 0;
@@ -8337,8 +8360,7 @@ static void iwl_setup_deferred_work(struct iwl_priv *priv)
 	INIT_WORK(&priv->request_scan, iwl_bg_request_scan);
 	INIT_WORK(&priv->abort_scan, iwl_bg_abort_scan);
 	INIT_WORK(&priv->rf_kill, iwl_bg_rf_kill);
-	INIT_WORK(&priv->post_associate, iwl_bg_post_associate);
-	INIT_WORK(&priv->scan_completed, iwl_bg_scan_completed);
+	INIT_DELAYED_WORK(&priv->post_associate, iwl_bg_post_associate);
 	INIT_DELAYED_WORK(&priv->init_alive_start, iwl_bg_init_alive_start);
 	INIT_DELAYED_WORK(&priv->alive_start, iwl_bg_alive_start);
 	INIT_DELAYED_WORK(&priv->scan_check, iwl_bg_scan_check);
@@ -8355,6 +8377,7 @@ static void iwl_cancel_deferred_work(struct iwl_priv *priv)
 
 	cancel_delayed_work(&priv->scan_check);
 	cancel_delayed_work(&priv->alive_start);
+	cancel_delayed_work(&priv->post_associate);
 }
 
 static struct attribute *iwl_sysfs_entries[] = {

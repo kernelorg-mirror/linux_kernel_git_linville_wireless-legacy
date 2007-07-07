@@ -358,6 +358,8 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 					    timestamp;
 					priv->timestamp0 = le64_to_cpu(pos[0]);
 					priv->timestamp1 = le32_to_cpu(pos[1]);
+					priv->beacon_int = le16_to_cpu(
+					    mgmt->u.beacon.beacon_int);
 				}
 
 				break;
@@ -383,7 +385,7 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 				priv->assoc_capability =
 				    le16_to_cpu(mgnt->u.assoc_resp.capab_info);
 				queue_work(priv->workqueue,
-					   &priv->post_associate);
+					   &priv->post_associate.work);
 				break;
 			}
 
