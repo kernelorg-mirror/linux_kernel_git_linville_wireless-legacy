@@ -7096,15 +7096,6 @@ static int d_config_interface(struct ieee80211_hw *hw,
 		return 0;
 	}
 
-#if IWL == 4965
-	/* mac80211 will call this function again once scan end */
-	if (unlikely(priv->status & STATUS_SCANNING) &&
-	    !(priv->hw->flags & IEEE80211_HW_NO_PROBE_FILTERING)) {
-		IWL_DEBUG_MAC80211("leave - scanning\n");
-		mutex_unlock(&priv->mutex);
-		return 0;
-	}
-#endif /* IWL == 4965 */
 	if (priv->iw_mode == IEEE80211_IF_TYPE_AP) {
 		if (!conf->bssid) {
 			conf->bssid = priv->mac_addr;
