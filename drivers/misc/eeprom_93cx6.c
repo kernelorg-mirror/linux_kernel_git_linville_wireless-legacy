@@ -39,13 +39,25 @@ static inline void eeprom_93cx6_pulse_high(struct eeprom_93cx6 *eeprom)
 {
 	eeprom->reg_data_clock = 1;
 	eeprom->register_write(eeprom);
-	udelay(1);
+
+	/*
+	 * Add a short delay for the pulse to work.
+	 * According to the specifications the "maximum minimum"
+	 * time should be 450ns.
+	 */
+	ndelay(450);
 }
 
 static inline void eeprom_93cx6_pulse_low(struct eeprom_93cx6 *eeprom)
 {
 	eeprom->reg_data_clock = 0;
 	eeprom->register_write(eeprom);
+
+	/*
+	 * Add a short delay for the pulse to work.
+	 * According to the specifications the minimal time
+	 * should be 450ns so a 1us delay is sufficient.
+	 */
 	udelay(1);
 }
 
@@ -162,44 +174,6 @@ static void eeprom_93cx6_read_bits(struct eeprom_93cx6 *eeprom,
 	*data = buf;
 }
 
-static void eeprom_93cx6_ewen(struct eeprom_93cx6 *eeprom)
-{
-	/*
-	 * Initialize the eeprom register
-	 */
-	eeprom_93cx6_startup(eeprom);
-
-	/*
-	 * Select the read opcode and the word to be read.
-	 */
-	eeprom_93cx6_write_bits(eeprom, PCI_EEPROM_EWEN_OPCODE, 5);
-	eeprom_93cx6_write_bits(eeprom, 0, 6);
-
-	/*
-	 * Cleanup eeprom register.
-	 */
-	eeprom_93cx6_cleanup(eeprom);
-}
-
-static void eeprom_93cx6_ewds(struct eeprom_93cx6 *eeprom)
-{
-	/*
-	 * Initialize the eeprom register
-	 */
-	eeprom_93cx6_startup(eeprom);
-
-	/*
-	 * Select the read opcode and the word to be read.
-	 */
-	eeprom_93cx6_write_bits(eeprom, PCI_EEPROM_EWDS_OPCODE, 5);
-	eeprom_93cx6_write_bits(eeprom, 0, 6);
-
-	/*
-	 * Cleanup eeprom register.
-	 */
-	eeprom_93cx6_cleanup(eeprom);
-}
-
 /**
  * eeprom_93cx6_read - Read multiple words from eeprom
  * @eeprom: Pointer to eeprom structure
@@ -265,83 +239,3 @@ void eeprom_93cx6_multiread(struct eeprom_93cx6 *eeprom, const u8 word,
 }
 EXPORT_SYMBOL_GPL(eeprom_93cx6_multiread);
 
-/**
- * eeprom_93cx6_write - Write multiple words to the eeprom
- * @eeprom: Pointer to eeprom structure
- * @word: Word index from where we should start writing
- * @data: Data that will be written
- *
- * This function will write the eeprom data as host-endian word
- * from the given data pointer.
- */
-void eeprom_93cx6_write(struct eeprom_93cx6 *eeprom, const u8 word,
-	u16 data)
-{
-	u16 command;
-
-	/*
-	 * select the ewen opcode.
-	 */
-	eeprom_93cx6_ewen(eeprom);
-
-	/*
-	 * Initialize the eeprom register
-	 */
-	eeprom_93cx6_startup(eeprom);
-
-	/*
-	 * Select the write opcode and the word to be read.
-	 */
-	command = (PCI_EEPROM_WRITE_OPCODE << eeprom->width) | word;
-	eeprom_93cx6_write_bits(eeprom, command,
-		PCI_EEPROM_WIDTH_OPCODE + eeprom->width);
-
-	/*
-	 * Write the requested 16 bits.
-	 */
-	eeprom_93cx6_write_bits(eeprom, data, 16);
-
-	/*
-	 * Cleanup eeprom register.
-	 */
-	eeprom_93cx6_cleanup(eeprom);
-
-	/*
-	 * Take a short break.
-	 */
-	msleep(10000);
-
-	/*
-	 * select the ewen opcode.
-	 */
-	eeprom_93cx6_ewds(eeprom);
-
-	/*
-	 * Cleanup eeprom register.
-	 */
-	eeprom_93cx6_cleanup(eeprom);
-}
-EXPORT_SYMBOL_GPL(eeprom_93cx6_write);
-
-
-/**
- * eeprom_93cx6_multiwrite - Write multiple words to the eeprom
- * @eeprom: Pointer to eeprom structure
- * @word: Word index from where we should start writing
- * @data: Pointer where the information will be read from
- * @words: Number of words that should be written.
- *
- * This function will write all requested words to the eeprom,
- * this is done by calling eeprom_93cx6_write() multiple times.
- * This method accepts little endian data, so it will first be
- * converted into host endian.
- */
-void eeprom_93cx6_multiwrite(struct eeprom_93cx6 *eeprom, const u8 word,
-	__le16 *data, const u16 words)
-{
-	unsigned int i;
-
-	for (i = 0; i < words; i++)
-		eeprom_93cx6_write(eeprom, word + i, le16_to_cpu(data[i]));
-}
-EXPORT_SYMBOL_GPL(eeprom_93cx6_multiwrite);
