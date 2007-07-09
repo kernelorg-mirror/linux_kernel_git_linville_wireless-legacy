@@ -30,6 +30,8 @@
 #ifndef __iwl_helpers_h__
 #define __iwl_helpers_h__
 
+#include <linux/ctype.h>
+
 /*
  * The structures defined by the hardware/uCode interface
  * have bit-wise operations.  For each bit-field there is
@@ -303,7 +305,7 @@ static inline unsigned long elapsed_jiffies(unsigned long start,
 	return end + (MAX_JIFFY_OFFSET - start);
 }
 
-#include <linux/ctype.h>
+
 
 static inline int snprint_line(char *buf, size_t count,
 			       const u8 * data, u32 len, u32 ofs)
