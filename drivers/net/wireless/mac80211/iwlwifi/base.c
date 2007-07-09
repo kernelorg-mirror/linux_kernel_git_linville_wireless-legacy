@@ -72,13 +72,13 @@ u32 iwl_debug_level;
  ******************************************************************************/
 
 /* module parameters */
-int param_disable_hw_scan = 0;
-int param_debug = 0;
-int param_mode = 0;
-int param_disable = 0;      /* def: enable radio */
-int param_antenna = 0;      /* def: 0 = both antennas (use diversity) */
-int param_hwcrypto = 0;     /* def: using software encryption */
-int param_qos_enable = 1;
+int iwl_param_disable_hw_scan = 0;
+int iwl_param_debug = 0;
+int iwl_param_mode = 0;
+int iwl_param_disable = 0;      /* def: enable radio */
+int iwl_param_antenna = 0;      /* def: 0 = both antennas (use diversity) */
+int iwl_param_hwcrypto = 0;     /* def: using software encryption */
+int iwl_param_qos_enable = 1;
 
 /*
  * module name, copyright, version, etc.
@@ -7448,7 +7448,7 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	/* TODO: Figure out how to get ieee80211_local->sta_scanning w/ only
 	 * what is exposed through include/ declrations */
 	if (unlikely
-	    (!param_disable_hw_scan && (priv->status & STATUS_SCANNING))) {
+	    (!iwl_param_disable_hw_scan && (priv->status & STATUS_SCANNING))) {
 		IWL_DEBUG_MAC80211("leave - scanning\n");
 		mutex_unlock(&priv->mutex);
 		return 0;
@@ -7706,7 +7706,7 @@ static int d_set_key(struct ieee80211_hw *hw,
 
 	IWL_DEBUG_MAC80211("enter\n");
 
-	if (!param_hwcrypto) {
+	if (!iwl_param_hwcrypto) {
 		IWL_DEBUG_MAC80211("leave - hwcrypto disabled\n");
 		return -EOPNOTSUPP;
 	}
@@ -8903,7 +8903,7 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	struct ieee80211_hw *hw;
 	int i;
 
-	if (param_disable_hw_scan) {
+	if (iwl_param_disable_hw_scan) {
 		IWL_DEBUG_INFO("Disabling hw_scan\n");
 		iwl_hw_ops.hw_scan = NULL;
 	}
@@ -8923,9 +8923,9 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	priv->hw = hw;
 
 	priv->pci_dev = pdev;
-	priv->antenna = (enum iwl_antenna)param_antenna;
+	priv->antenna = (enum iwl_antenna)iwl_param_antenna;
 #ifdef CONFIG_IWLWIFI_DEBUG
-	iwl_debug_level = param_debug;
+	iwl_debug_level = iwl_param_debug;
 #endif
 	priv->retry_rate = 1;
 
@@ -9013,7 +9013,7 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 
 	/* Initialize module parameter values here */
 
-	if (param_disable) {
+	if (iwl_param_disable) {
 		priv->status |= STATUS_RF_KILL_SW;
 		IWL_DEBUG_INFO("Radio disabled.\n");
 	}
@@ -9073,7 +9073,7 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 
 #ifdef CONFIG_IWLWIFI_QOS
 	memset(&priv->qos_data, 0, sizeof(struct iwl_qos_info));
-	if (param_qos_enable)
+	if (iwl_param_qos_enable)
 		priv->qos_data.qos_enable = 1;
 	priv->qos_data.qos_active = 0;
 	priv->qos_data.qos_cap.val = 0;
@@ -9362,23 +9362,23 @@ static void __exit iwl_exit(void)
 	pci_unregister_driver(&iwl_driver);
 }
 
-module_param_named(antenna, param_antenna, int, 0444);
+module_param_named(antenna, iwl_param_antenna, int, 0444);
 MODULE_PARM_DESC(antenna, "select antenna (1=Main, 2=Aux, default 0 [both])");
-module_param_named(disable, param_disable, int, 0444);
+module_param_named(disable, iwl_param_disable, int, 0444);
 MODULE_PARM_DESC(disable, "manually disable the radio (default 0 [radio on])");
-module_param_named(hwcrypto, param_hwcrypto, int, 0444);
+module_param_named(hwcrypto, iwl_param_hwcrypto, int, 0444);
 MODULE_PARM_DESC(hwcrypto,
 		 "using hardware crypto engine (default 0 [software])\n");
-module_param_named(debug, param_debug, int, 0444);
+module_param_named(debug, iwl_param_debug, int, 0444);
 MODULE_PARM_DESC(debug, "debug output mask");
-module_param_named(disable_hw_scan, param_disable_hw_scan, int, 0444);
+module_param_named(disable_hw_scan, iwl_param_disable_hw_scan, int, 0444);
 MODULE_PARM_DESC(disable_hw_scan, "disable hardware scanning (default 0)");
 
 /* QoS */
-module_param_named(qos_enable, param_qos_enable, int, 0444);
+module_param_named(qos_enable, iwl_param_qos_enable, int, 0444);
 MODULE_PARM_DESC(qos_enable, "enable all QoS functionality");
 
-module_param_named(mode, param_qos_enable, int, 0444);
+module_param_named(mode, iwl_param_mode, int, 0444);
 MODULE_PARM_DESC(mode, "network mode (0=BSS,1=IBSS,2=Monitor)");
 
 module_exit(iwl_exit);

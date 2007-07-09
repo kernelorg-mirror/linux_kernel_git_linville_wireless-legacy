@@ -3767,7 +3767,7 @@ static void iwl4965_handle_data_packet(struct iwl_priv *priv, int is_data,
 	}
 
 	if (priv->iw_mode == IEEE80211_IF_TYPE_MNTR) {
-		if (param_hwcrypto)
+		if (iwl_param_hwcrypto)
 			iwl_set_decrypted_flag(priv, rxb->skb,
 					       ampd_status, stats);
 		iwl_handle_data_packet_monitor(priv, rxb, hdr, len, stats, 0);
@@ -3777,7 +3777,7 @@ static void iwl4965_handle_data_packet(struct iwl_priv *priv, int is_data,
 	stats->flag = 0;
 	hdr = (struct ieee80211_hdr *)rxb->skb->data;
 
-	if (param_hwcrypto)
+	if (iwl_param_hwcrypto)
 		iwl_set_decrypted_flag(priv, rxb->skb, ampd_status, stats);
 
 	ieee80211_rx_irqsafe(priv->hw, rxb->skb, stats);

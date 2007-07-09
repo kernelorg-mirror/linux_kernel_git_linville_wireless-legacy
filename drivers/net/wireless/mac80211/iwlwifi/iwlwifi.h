@@ -60,13 +60,13 @@ extern struct pci_device_id iwl_hw_card_ids[];
 
 
 /* Module parameters accessible from iwl-*.c */
-extern int param_disable_hw_scan;
-extern int param_debug;
-extern int param_mode;
-extern int param_disable;
-extern int param_antenna;
-extern int param_hwcrypto;
-extern int param_qos_enable;
+extern int iwl_param_disable_hw_scan;
+extern int iwl_param_debug;
+extern int iwl_param_mode;
+extern int iwl_param_disable;
+extern int iwl_param_antenna;
+extern int iwl_param_hwcrypto;
+extern int iwl_param_qos_enable;
 
 
 enum iwl_antenna {
