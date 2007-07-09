@@ -6183,14 +6183,8 @@ static int iwl_load_bsm(struct iwl_priv *priv)
 
 static void iwl_nic_start(struct iwl_priv *priv)
 {
-	unsigned long flags;
-
-	spin_lock_irqsave(&priv->lock, flags);
-
 	/* Remove all resets to allow NIC to operate */
 	iwl_write32(priv, CSR_RESET, 0);
-
-	spin_unlock_irqrestore(&priv->lock, flags);
 }
 
 /**
