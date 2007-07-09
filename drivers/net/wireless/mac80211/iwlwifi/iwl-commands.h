@@ -465,8 +465,7 @@ struct iwl_scan_cmd {
 				* chnl.
 				* 3945 -- 31:24 # beacons, 19:0 additional usec,
 				* 4965 -- 31:22 # beacons, 21:0 additional usec.
-				 */
-
+				*/
 	__le32 flags;
 	__le32 filter_flags;
 

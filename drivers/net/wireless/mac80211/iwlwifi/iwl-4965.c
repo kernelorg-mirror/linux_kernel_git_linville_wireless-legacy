@@ -875,6 +875,8 @@ static int iwl4965_sens_energy_cck(struct iwl_priv *priv,
 	i = data->ngr_energy_idx;
 	data->nrg_value[i] = min(rx_info->beacon_energy_a, val);
 
+	priv->last_rx_snr = data->nrg_value[i] - max_silence_rssi;
+
 	data->ngr_energy_idx++;
 	if (data->ngr_energy_idx >= 10)
 		data->ngr_energy_idx = 0;
@@ -3348,13 +3350,13 @@ static void iwl4965_handle_data_packet(struct iwl_priv *priv, int is_data,
 	}
 	if (include_phy) {
 		hdr = (struct ieee80211_hdr *)((u8 *) & rx_start[1] +
-					       rx_start->cfg_mib_cnt);
+					       rx_start->cfg_phy_cnt);
 
 		len = rx_start->byte_count;
 
 		rx_end = (u32 *) ((u8 *) & pkt->u.raw[0] +
 				  sizeof(struct iwl4965_rx_phy_res) +
-				  rx_start->cfg_mib_cnt + len);
+				  rx_start->cfg_phy_cnt + len);
 
 	} else {
 		struct iwl4965_rx_mpdu_res_start *amsdu =
@@ -3410,22 +3412,37 @@ static void iwl4965_handle_data_packet(struct iwl_priv *priv, int is_data,
 #endif
 }
 
-static u8 iwl4965_calc_rssi(struct iwl4965_rx_phy_res *rx_resp)
+/* Calc max signal level (dBm) among 3 possible receivers */
+static int iwl4965_calc_rssi(struct iwl4965_rx_phy_res *rx_resp)
 {
-	struct iwl4965_rx_non_cfg_mib *ncmib =
-	    (struct iwl4965_rx_non_cfg_mib *)rx_resp->non_cfg_mib;
+	/* data from PHY/DSP regarding signal strength, etc.,
+	 *   contents always there, not configurable by host.  */
+	struct iwl4965_rx_non_cfg_phy *ncphy =
+	    (struct iwl4965_rx_non_cfg_phy *)rx_resp->non_cfg_phy;
+	u32 agc = (ncphy->agc_info & IWL_AGC_DB_MASK) >> IWL_AGC_DB_POS;
+
 	u32 valid_antennae =
 	    (rx_resp->phy_flags & RX_PHY_FLAGS_ANTENNAE_MASK) >>
 	    RX_PHY_FLAGS_ANTENNAE_OFFSET;
 	u8 max_rssi = 0;
 	u32 i;
+
+	/* Find max rssi among 3 possible receivers.
+	 * These values are measured by the digital signal processor (DSP).
+	 * They should stay fairly constant even as the signal strength varies,
+	 *   if the radio's automatic gain control (AGC) is working right.
+	 * AGC value (see below) will provide the "interesting" info. */
 	for (i = 0; i < 3; i++)
 		if (valid_antennae & (1 << i))
-			max_rssi = max(ncmib->rssi_info[i << 1], max_rssi);
+			max_rssi = max(ncphy->rssi_info[i << 1], max_rssi);
 
-	return (IWL_RSSI_OFFSET -
-		(IWL_RSSI_OFFSET +
-		 (ncmib->agc_info & IWL_AGC_INFO_MASK) - max_rssi));
+	IWL_DEBUG_STATS("Rssi In A %d B %d C %d Max %d AGC dB %d\n",
+		ncphy->rssi_info[0], ncphy->rssi_info[2], ncphy->rssi_info[4],
+		max_rssi, agc);
+
+	/* dBm = max_rssi dB - agc dB - constant.
+	 * Higher AGC (higher radio gain) means lower signal. */
+	return (max_rssi - agc - IWL_RSSI_OFFSET);
 }
 
 #ifdef CONFIG_IWLWIFI_HT
@@ -3516,14 +3533,21 @@ static void iwl4965_sta_modify_ps_wake(struct iwl_priv *priv, int sta_id)
 			     CMD_ASYNC | CMD_NO_LOCK);
 }
 
+/* Called for REPLY_4965_RX (legacy frames), or
+ * REPLY_RX_MPDU_CMD (HT high-throughput frames). */
 static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 				struct iwl_rx_mem_buffer *rxb)
 {
 	struct iwl_rx_packet *pkt = (void *)rxb->skb->data;
+
+	/* Use phy data (Rx signal strength, etc.) contained within
+	 *   this rx packet for legacy frames,
+	 *   or phy data cached from REPLY_RX_PHY_CMD for HT frames. */
 	int include_phy = (pkt->hdr.cmd == REPLY_4965_RX);
 	struct iwl4965_rx_phy_res *rx_start = (include_phy) ?
 		(struct iwl4965_rx_phy_res *)&(pkt->u.raw[0]) :
 		(struct iwl4965_rx_phy_res *)&priv->last_phy_res[1];
+
 	u32 *rx_end;
 	unsigned int len = 0;
 	struct ieee80211_hdr *header;
@@ -3535,16 +3559,15 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		.phymode =
 			(rx_start->phy_flags & RX_RES_PHY_FLAGS_BAND_24_MSK) ?
 			MODE_IEEE80211G : MODE_IEEE80211A,
-		.ssi = 1,
 		.antenna = 0,
 		.rate = rx_start->rate.s.rate,
 		.flag = rx_start->phy_flags,
 	};
 	u8 network_packet;
-	if ((unlikely(rx_start->cfg_mib_cnt > 20))) {
+	if ((unlikely(rx_start->cfg_phy_cnt > 20))) {
 		IWL_DEBUG_DROP
 			("dsp size out of range [0,20]: "
-			 "%d/n", rx_start->cfg_mib_cnt);
+			 "%d/n", rx_start->cfg_phy_cnt);
 		return;
 	}
 	if (!include_phy) {
@@ -3562,10 +3585,10 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 
 	if (include_phy) {
 		header = (struct ieee80211_hdr *)((u8 *) & rx_start[1]
-						  + rx_start->cfg_mib_cnt);
+						  + rx_start->cfg_phy_cnt);
 
 		len = rx_start->byte_count;
-		rx_end = (u32 *) (pkt->u.raw + rx_start->cfg_mib_cnt +
+		rx_end = (u32 *) (pkt->u.raw + rx_start->cfg_phy_cnt +
 				  sizeof(struct iwl4965_rx_phy_res) +
 				  rx_start->byte_count);
 	} else {
@@ -3590,12 +3613,43 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 	stats.freq = ieee80211chan2mhz((stats.channel));
 	stats.flag = 0;
 
+	/* Find max signal strength (dBm) among 3 antenna/receiver chains */
 	stats.ssi = iwl4965_calc_rssi(rx_start);
-	IWL_DEBUG_STATS("Raw RSSI %d\n", stats.ssi);
+
+	/* Sensitivity algo, if used (only while associated),
+	 * calculates signal-to-noise ratio in dB.  Use this if available,
+	 * else calculate signal quality using only the signal strength. */
+	if (priv->last_rx_snr && iwl_is_associated(priv)) {
+		stats.noise = stats.ssi - priv->last_rx_snr;
+		stats.signal = iwl_calc_sig_qual(stats.ssi, stats.noise);
+	} else {
+		stats.signal = iwl_calc_sig_qual(stats.ssi, 0);
+
+		/* Reset noise values if not associated or snr not available. */
+		/* Set default noise value to -127 ... this works better than
+		 *   0 when averaging frames with/without noise info;
+		 *   measured dBm values are always negative ... using a
+		 *   negative value as the default keeps all averages
+		 *   within an s8's (used in some apps) range of negative
+		 *   values. */
+		priv->last_rx_snr = 0;
+		priv->last_rx_noise = -127;
+		stats.noise = -127;
+	}
+	IWL_DEBUG_STATS("Rssi %d noise %d qual %d snr db %d\n", stats.ssi,
+			stats.noise, stats.signal, priv->last_rx_snr);
+
+#ifdef CONFIG_IWLWIFI_DEBUG /* BMC debug */
+	/* TODO:  Parts of iwl_report_frame are broken for 4965 */
+	if (iwl_debug_level & (IWL_DL_RX))
+		/* Set "1" to report good data frames in groups of 100 */
+		iwl_report_frame(priv, pkt, header, 1);
+#endif
 
 	network_packet = iwl_is_network_packet(priv, header);
 	if (network_packet) {
-		priv->last_rx_rssi = stats.ssi - IWL_RSSI_OFFSET;
+		priv->last_rx_rssi = stats.ssi;
+		priv->last_rx_noise = stats.noise;
 		priv->last_beacon_time = rx_start->beacon_time_stamp;
 		priv->last_tsf = rx_start->timestamp;
 	}
@@ -3735,6 +3789,8 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 	}
 }
 
+/* Cache phy data (Rx signal strength, etc) for HT frame (REPLY_RX_PHY_CMD).
+ * This will be used later in iwl4965_rx_reply_rx() for REPLY_RX_MPDU_CMD. */
 static void iwl4965_rx_reply_rx_phy(struct iwl_priv *priv,
 				    struct iwl_rx_mem_buffer *rxb)
 {
@@ -4036,10 +4092,13 @@ static void iwl_sta_modify_enable_tid_tx(struct iwl_priv *priv, int sta_id,
 
 #endif /* CONFIG_IWLWIFI_HT_AGG */
 
+/* Set up 4965-specific Rx frame reply handlers */
 void iwl_hw_rx_handler_setup(struct iwl_priv *priv)
 {
-	/* The following are 4965 specific */
+	/* Legacy Rx frames */
 	priv->rx_handlers[REPLY_4965_RX] = iwl4965_rx_reply_rx;
+
+	/* High-throughput (HT) Rx frames */
 	priv->rx_handlers[REPLY_RX_PHY_CMD] = iwl4965_rx_reply_rx_phy;
 	priv->rx_handlers[REPLY_RX_MPDU_CMD] = iwl4965_rx_reply_rx;
 

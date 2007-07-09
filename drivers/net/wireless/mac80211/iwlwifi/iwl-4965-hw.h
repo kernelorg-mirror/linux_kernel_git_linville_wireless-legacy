@@ -696,7 +696,7 @@ struct iwl_link_quality_cmd {
 
 #define IWL4965_BROADCAST_ID    (31)
 
-#define RX_RES_MIB_CNT 14
+#define RX_RES_PHY_CNT 14
 
 #define STATISTICS_FLG_CLEAR                      (0x1)
 #define STATISTICS_FLG_DISABLE_NOTIFICATION       (0x2)
@@ -709,15 +709,15 @@ struct iwl_link_quality_cmd {
 #define RX_PHY_FLAGS_ANTENNAE_MASK		(0x70)
 
 struct iwl4965_rx_phy_res {
-	u8 non_cfg_mib_cnt;     /* non configurable DSP MIB byte count */
-	u8 cfg_mib_cnt;		/* configurable DSP MIB byte count */
-	u8 stat_id;		/* configurable DSP MIB set ID */
+	u8 non_cfg_phy_cnt;     /* non configurable DSP phy data byte count */
+	u8 cfg_phy_cnt;		/* configurable DSP phy data byte count */
+	u8 stat_id;		/* configurable DSP phy data set ID */
 	u8 reserved1;
 	__le64 timestamp;	/* TSF at on air rise */
 	__le32 beacon_time_stamp; /* beacon at on-air rise */
 	__le16 phy_flags;	/* general phy flags: band, modulation, ... */
 	__le16 channel;		/* channel number */
-	__le16 non_cfg_mib[RX_RES_MIB_CNT];	/* upto 14 mib entries */
+	__le16 non_cfg_phy[RX_RES_PHY_CNT];	/* upto 14 phy entries */
 	__le32 reserved2;
 	struct iwl_rate rate;	/* rate in ucode internal format */
 	__le16 byte_count;		/* frame's byte-count */
@@ -774,11 +774,13 @@ enum HT_STATUS {
 };
 #endif
 
-#define IWL_AGC_INFO_MASK 	(0x3f)	/*MASK(0,5) */
-struct iwl4965_rx_non_cfg_mib {
-	__le16 ant_selection;
-	__le16 agc_info;
-	u8 rssi_info[6];
+#define IWL_AGC_DB_MASK 	(0x3f80)	/* MASK(7,13) */
+#define IWL_AGC_DB_POS		(7)
+/* Fixed (non-configurable) rx data from phy */
+struct iwl4965_rx_non_cfg_phy {
+	__le16 ant_selection;	/* ant A bit 4, ant B bit 5, ant C bit 6 */
+	__le16 agc_info;	/* agc code 0:6, agc dB 7:13, reserved 14:15 */
+	u8 rssi_info[6];	/* we use even entries, 0/2/4 for A/B/C rssi */
 	u8 pad[0];
 } __attribute__ ((packed));
 

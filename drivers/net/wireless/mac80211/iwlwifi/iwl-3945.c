@@ -253,9 +253,6 @@ static void iwl3945_handle_data_packet(struct iwl_priv *priv, int is_data,
 	rxb->skb = NULL;
 }
 
-#define PERFECT_RSSI -20
-#define WORST_RSSI -95
-
 static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 				struct iwl_rx_mem_buffer *rxb)
 {
@@ -271,17 +268,18 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 		.channel = le16_to_cpu(rx_hdr->channel),
 		.phymode = (rx_hdr->phy_flags & RX_RES_PHY_FLAGS_BAND_24_MSK) ?
 		MODE_IEEE80211G : MODE_IEEE80211A,
-		.ssi = rx_stats->rssi - IWL_RSSI_OFFSET,
 		.antenna = 0,
 		.rate = rx_hdr->rate,
 		.flag = 0,
 	};
 
 	u8 network_packet;
-	if ((unlikely(rx_stats->mib_count > 20))) {
+	int snr;
+
+	if ((unlikely(rx_stats->phy_count > 20))) {
 		IWL_DEBUG_DROP
 		    ("dsp size out of range [0,20]: "
-		     "%d/n", rx_stats->mib_count);
+		     "%d/n", rx_stats->phy_count);
 		return;
 	}
 
@@ -297,16 +295,43 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 		return;
 	}
 
-	stats.signal =
-		(100 * (PERFECT_RSSI - WORST_RSSI) *
-		 (PERFECT_RSSI - WORST_RSSI) - (PERFECT_RSSI - stats.ssi) *
-		 (15 * (PERFECT_RSSI - WORST_RSSI) +
-		  62 * (PERFECT_RSSI - stats.ssi))) /
-		((PERFECT_RSSI - WORST_RSSI) * (PERFECT_RSSI - WORST_RSSI));
-	if (stats.signal > 100)
-		stats.signal = 100;
-	else if (stats.signal < 1)
-		stats.signal = 0;
+	/* Convert 3945's rssi indicator to dBm */
+	stats.ssi = rx_stats->rssi - IWL_RSSI_OFFSET;
+
+	/* Set default noise value to -127 ... this works better than 0 when
+	 *   averaging frames with/without noise info; measured values are
+	 *   always negative ... using a negative value as the default value
+	 *   keeps all averages within an s8's range of negative values. */
+	if (priv->last_rx_noise == 0)
+		priv->last_rx_noise = -127;
+
+	/* 3945 provides noise info for OFDM frames only.
+	 * sig_avg and noise_diff are measured by the 3945's digital signal
+	 *   processor (DSP), and indicate linear levels of signal level and
+	 *   distortion/noise within the packet preamble after
+	 *   automatic gain control (AGC).  sig_avg should stay fairly
+	 *   constant if the radio's AGC is working well.
+	 * Since these values are linear (not dB or dBm), linear
+	 *   signal-to-noise ratio (SNR) is (sig_avg / noise_diff).
+	 * Convert linear SNR to dB SNR, then subtract that from rssi dBm
+	 *   to obtain noise level in dBm.
+	 * Calculate stats.signal (quality indicator in %) based on SNR. */
+	if (rx_stats->noise_diff) {
+		snr = rx_stats->sig_avg / rx_stats->noise_diff;
+		stats.noise = stats.ssi - iwl_calc_db_from_ratio(snr);
+		stats.signal = iwl_calc_sig_qual(stats.ssi, stats.noise);
+
+	/* If noise info not available, calculate signal quality indicator (%)
+	 *   using just the dBm signal level. */
+	} else {
+		stats.noise = priv->last_rx_noise;
+		stats.signal = iwl_calc_sig_qual(stats.ssi, 0);
+	}
+
+
+	IWL_DEBUG_STATS("Rssi %d noise %d qual %d sig_avg %d noise_diff %d\n",
+			stats.ssi, stats.noise, stats.signal,
+			rx_stats->sig_avg, rx_stats->noise_diff);
 
 	stats.freq = ieee80211chan2mhz(stats.channel);
 
@@ -334,6 +359,7 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 		priv->last_beacon_time = le32_to_cpu(rx_end->beacon_timestamp);
 		priv->last_tsf = le64_to_cpu(rx_end->timestamp);
 		priv->last_rx_rssi = stats.ssi;
+		priv->last_rx_noise = stats.noise;
 	}
 
 	switch (WLAN_FC_GET_TYPE(le16_to_cpu(header->frame_control))) {

@@ -518,7 +518,7 @@ struct iwl_driver_hw_info {
 
 #define IWL_RX_HDR(x) ((struct iwl_rx_frame_hdr *)(\
 		       x->u.rx_frame.stats.payload + \
-		       x->u.rx_frame.stats.mib_count))
+		       x->u.rx_frame.stats.phy_count))
 #define IWL_RX_END(x) ((struct iwl_rx_frame_end *)(\
 		       IWL_RX_HDR(x)->payload + \
 		       le16_to_cpu(IWL_RX_HDR(x)->len)))
@@ -565,6 +565,8 @@ extern void iwl_rx_queue_free(struct iwl_priv *priv, struct iwl_rx_queue *rxq);
 extern int iwl_rx_queue_alloc(struct iwl_priv *priv);
 extern void iwl_rx_queue_reset(struct iwl_priv *priv,
 			       struct iwl_rx_queue *rxq);
+extern int iwl_calc_db_from_ratio(int sig_ratio);
+extern int iwl_calc_sig_qual(int rssi_dbm, int noise_dbm);
 extern int iwl_tx_queue_init(struct iwl_priv *priv,
 			     struct iwl_tx_queue *txq, int count, u32 id);
 extern int iwl_rx_queue_restock(struct iwl_priv *priv);

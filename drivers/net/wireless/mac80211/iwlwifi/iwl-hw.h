@@ -352,7 +352,7 @@ struct iwl_key_cmd {
 } __attribute__ ((packed));
 
 struct iwl_rx_frame_stats {
-	u8 mib_count;
+	u8 phy_count;
 	u8 id;
 	u8 rssi;
 	u8 agc;
@@ -404,7 +404,7 @@ struct iwl_rx_frame_end {
 /* NOTE:  DO NOT dereference from casts to this structure
  * It is provided only for calculating minimum data set size.
  * The actual offsets of the hdr and end are dynamic based on
- * stats.mib_count */
+ * stats.phy_count */
 struct iwl_rx_frame {
 	struct iwl_rx_frame_stats stats;
 	struct iwl_rx_frame_hdr hdr;

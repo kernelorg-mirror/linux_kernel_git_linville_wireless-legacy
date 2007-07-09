@@ -181,6 +181,8 @@ struct iwl_priv {
 
 	int quality;
 	int last_rx_rssi;
+	int last_rx_noise;
+	int last_rx_snr;
 
 	struct iwl_power_mgr power_data;
 
