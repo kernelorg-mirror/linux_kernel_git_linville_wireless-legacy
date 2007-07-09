@@ -5604,7 +5604,7 @@ static int iwl_verify_bsm(struct iwl_priv *priv)
 	     reg < BSM_SRAM_LOWER_BOUND + len;
 	     reg += sizeof(u32), image ++) {
 		val = iwl_read_restricted_reg(priv, reg);
-		if (val != le32_to_cpu(* image)) {
+		if (val != le32_to_cpu(*image)) {
 			IWL_ERROR("BSM uCode verification failed at "
 				  "addr 0x%08X+%u (of %u), is 0x%x, s/b 0x%x\n",
 				  BSM_SRAM_LOWER_BOUND,
@@ -5653,7 +5653,7 @@ static int iwl_verify_bsm(struct iwl_priv *priv)
  */
 static int iwl_load_bsm(struct iwl_priv *priv)
 {
-	u8 *image = priv->ucode_boot.v_addr;
+	__le32 *image = priv->ucode_boot.v_addr;
 	u32 len = priv->ucode_boot.len;
 	dma_addr_t pinst;
 	dma_addr_t pdata;
@@ -5662,6 +5662,7 @@ static int iwl_load_bsm(struct iwl_priv *priv)
 	int rc;
 	int i;
 	u32 done;
+	u32 reg_offset;
 
 	IWL_DEBUG_INFO("Begin load bsm\n");
 
@@ -5694,7 +5695,10 @@ static int iwl_load_bsm(struct iwl_priv *priv)
 	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_BYTECOUNT_REG, data_len);
 
 	/* Fill BSM memory with bootstrap instructions */
-	iwl_write_restricted_reg_buffer(priv, BSM_SRAM_LOWER_BOUND, len, image);
+	for (reg_offset = BSM_SRAM_LOWER_BOUND;
+	     reg_offset < BSM_SRAM_LOWER_BOUND + len;
+	     reg_offset += sizeof(u32), image++)
+		_iwl_write_restricted_reg(priv, reg_offset, le32_to_cpu(*image));
 
 	rc = iwl_verify_bsm(priv);
 	if (rc){
@@ -5714,16 +5718,15 @@ static int iwl_load_bsm(struct iwl_priv *priv)
 		BSM_WR_CTRL_REG_BIT_START);
 
 	/* Wait for load of bootstrap uCode to finish */
-	i = 0;
-	while (i < 1000) {
-		i++;
+	for (i = 0; i < 100; i++) {
 		done = iwl_read_restricted_reg(priv, BSM_WR_CTRL_REG);
 		if (!(done & BSM_WR_CTRL_REG_BIT_START))
 			break;
+		udelay(10);
 	}
-	if (i < 1000) {
+	if (i < 100)
 		IWL_DEBUG_INFO("BSM write complete, poll %d iterations\n", i);
-	} else {
+	else {
 		IWL_ERROR("BSM write did not complete!\n");
 		return -EIO;
 	}
