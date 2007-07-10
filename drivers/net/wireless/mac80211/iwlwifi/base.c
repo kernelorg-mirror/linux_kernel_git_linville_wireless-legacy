@@ -7490,6 +7490,12 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 
+	if (conf->flags & IEEE80211_CONF_CHANNEL_SWITCH) {
+		iwl_hw_channel_switch(priv, conf->channel);
+		mutex_unlock(&priv->mutex);
+		return 0;
+	}
+
 	iwl_radio_kill_sw(priv, !conf->radio_enabled);
 
 	if (!conf->radio_enabled) {

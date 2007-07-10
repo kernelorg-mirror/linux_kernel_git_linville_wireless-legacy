@@ -210,6 +210,22 @@ struct iwl_tx_power_table_cmd {
 	struct iwl_tx_power_db tx_power;
 } __attribute__ ((packed));
 
+struct iwl_channel_switch_cmd {
+	u8 band;
+	u8 expect_beacon;
+	__le16 channel;
+	__le32 rxon_flags;
+	__le32 rxon_filter_flags;
+	__le32 switch_time;
+	struct iwl_tx_power_db tx_power;
+} __attribute__ ((packed));
+
+struct iwl_channel_switch_notif {
+	__le16 band;
+	__le16 channel;
+	__le32 status;
+} __attribute__ ((packed));
+
 /********************* END TXPOWER *****************************************/
 
 /* HT flags */

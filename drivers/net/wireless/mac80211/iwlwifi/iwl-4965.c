@@ -79,10 +79,10 @@ const struct iwl_rate_info iwl_rates[IWL_RATE_COUNT] = {
 	IWL_DECLARE_RATE_INFO(60, 60, 48, INV, 48, INV, 48, INV),/* 60mbps */
 };
 
-static int is_fat_channel(struct iwl_priv *priv)
+static int is_fat_channel(u32 rxon_flags)
 {
-	return ((priv->active_rxon.flags & RXON_FLG_CHANNEL_MODE_PURE_40_MSK) ||
-		(priv->active_rxon.flags & RXON_FLG_CHANNEL_MODE_MIXED_MSK));
+	return (rxon_flags & RXON_FLG_CHANNEL_MODE_PURE_40_MSK) ||
+		(rxon_flags & RXON_FLG_CHANNEL_MODE_MIXED_MSK);
 }
 
 static u8 is_single_stream(struct iwl_priv *priv)
@@ -2063,30 +2063,15 @@ static s32 iwl4965_get_voltage_compensation(u32 eeprom_voltage,
 	return comp;
 }
 
-static const struct iwl_channel_info *iwl4965_get_current_txpower_info(
-	struct iwl_priv *priv, u8 *band, u8 *channel, u8 *is_fat,
-	u8 *ctrl_chan_high)
+static const struct iwl_channel_info *
+iwl4965_get_channel_txpower_info(struct iwl_priv *priv, u8 phymode, u8 channel)
 {
 	const struct iwl_channel_info *ch_info;
 
-	*ctrl_chan_high = 0;
-	*channel = priv->active_rxon.channel;
-	*band = ((priv->phymode == MODE_IEEE80211B) ||
-		 (priv->phymode == MODE_IEEE80211G) ||
-		 (priv->phymode == MODE_ATHEROS_TURBOG)) ? 1 : 0;
-
-	ch_info = iwl_get_channel_info(priv, priv->phymode,
-				       priv->active_rxon.channel);
+	ch_info = iwl_get_channel_info(priv, phymode, channel);
 
 	if (!is_channel_valid(ch_info))
 		return NULL;
-
-	*is_fat = is_fat_channel(priv);
-
-	if (*is_fat)
-		if (priv->active_rxon.flags &
-		    RXON_FLG_CONTROL_CHANNEL_LOC_HIGH_MSK)
-			*ctrl_chan_high = 1;
 
 	return ch_info;
 }
@@ -2483,13 +2468,9 @@ static const struct gain_entry gain_table[2][108] = {
 	 }
 };
 
-/**
- * iwl_hw_reg_send_txpower - Configure the TXPOWER level user limit
- *
- * Uses the active RXON for channel, band, and characteristics (fat, high)
- * The power limit is taken from priv->user_txpower_limit.
- */
-int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
+static int iwl4965_fill_txpower_tbl(struct iwl_priv *priv, u8 band, u8 channel,
+				    u8 is_fat, u8 ctrl_chan_high,
+				    struct iwl_tx_power_db *tx_power_tbl)
 {
 	u16 radio_gain;
 	u16 dsp_atten;
@@ -2503,11 +2484,9 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 	s32 txatten_group = CALIB_CH_GROUP_MAX;
 	int i = 0;
 	int c;
-	struct iwl_tx_power_table_cmd cmd = { 0 };
 	const struct iwl_channel_info *ch_info = NULL;
 	struct iwl_eeprom_calib_channel_info ch_eeprom_info;
 	const struct iwl_eeprom_calib_measurement *measurement;
-	int rc = 0;
 	s16 voltage;
 	s32 voltage_compensation;
 	s32 degrees_per_05db_num;
@@ -2517,18 +2496,6 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 	s32 factory_gain_index[2];
 	s32 factory_actual_pwr[2];
 	s32 power_index;
-	u8 band = 0;
-	u8 channel = 0;
-	u8 is_fat = 0;
-	u8 ctrl_chan_high = 0;
-
-	if (priv->status & STATUS_SCANNING) {
-		/* If this gets hit a lot, switch it to a BUG() and catch
-		 * the stack trace to find out who is calling this during
-		 * a scan. */
-		IWL_WARNING("TX Power requested while scanning!\n");
-		return -EAGAIN;
-	}
 
 	/* Sanity check requested level (dBm) */
 	if (priv->user_txpower_limit < IWL_TX_POWER_TARGET_POWER_MIN) {
@@ -2548,24 +2515,19 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 
 	/* Get current (RXON) channel, band, width */
 	ch_info =
-	    iwl4965_get_current_txpower_info(priv, &band, &channel, &is_fat,
-					     &ctrl_chan_high);
+		iwl4965_get_channel_txpower_info(priv, priv->phymode, channel);
 
 	IWL_DEBUG_TXPOWER("chan %d band %d is_fat %d\n", channel, band,
 			  is_fat);
 
 	if (!ch_info)
-		return -1;
-
-	cmd.band = band;
-	cmd.channel = channel;
-	cmd.channel_normal_width = 0;
+		return -EINVAL;
 
 	/* get txatten group, used to select 1) thermal txpower adjustment
 	 *   and 2) mimo txpower balance between Tx chains. */
 	txatten_group = iwl4965_get_txatten_group_from_channel(channel);
 	if (txatten_group < 0)
-		return -1;
+		return -EINVAL;
 
 	IWL_DEBUG_TXPOWER("channel %d belongs to txatten group %d\n",
 			  channel, txatten_group);
@@ -2731,13 +2693,10 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 			if (POWER_TABLE_NUM_HT_OFDM_ENTRIES == i) {
 				power_index +=
 				    IWL_TX_POWER_CCK_COMPENSATION_C_STEP;
-				tx_power = &(cmd.tx_power.legacy_cck_power);
-			}
-
-			/* OFDM, rates 0-31 */
-			else {
-				tx_power = &(cmd.tx_power.ht_ofdm_power[i]);
-			}
+				tx_power = &(tx_power_tbl->legacy_cck_power);
+			} else
+				/* OFDM, rates 0-31 */
+				tx_power = &(tx_power_tbl->ht_ofdm_power[i]);
 
 			/* stay within the table! */
 			if (power_index > 107) {
@@ -2769,12 +2728,93 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 					  c, atten_value, power_index,
 					  radio_gain, dsp_atten);
 
-		}		/* for each chain */
+		}/* for each chain */
+	}/* for each rate */
 
-	}			/* for each rate */
+	return 0;
+}
+
+/**
+ * iwl_hw_reg_send_txpower - Configure the TXPOWER level user limit
+ *
+ * Uses the active RXON for channel, band, and characteristics (fat, high)
+ * The power limit is taken from priv->user_txpower_limit.
+ */
+int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
+{
+	struct iwl_tx_power_table_cmd cmd = { 0 };
+	int rc = 0;
+	u8 band = 0;
+	u8 channel = 0;
+	u8 is_fat = 0;
+	u8 ctrl_chan_high = 0;
+
+	if (priv->status & STATUS_SCANNING) {
+		/* If this gets hit a lot, switch it to a BUG() and catch
+		 * the stack trace to find out who is calling this during
+		 * a scan. */
+		IWL_WARNING("TX Power requested while scanning!\n");
+		return -EAGAIN;
+	}
+
+	band = ((priv->phymode == MODE_IEEE80211B) ||
+		(priv->phymode == MODE_IEEE80211G) ||
+		(priv->phymode == MODE_ATHEROS_TURBOG)) ? 1 : 0;
+
+	channel = priv->active_rxon.channel;
+
+	is_fat =  is_fat_channel(priv->active_rxon.flags);
+
+	if (is_fat &&
+	    (priv->active_rxon.flags & RXON_FLG_CONTROL_CHANNEL_LOC_HIGH_MSK))
+		ctrl_chan_high = 1;
+
+	cmd.band = band;
+	cmd.channel = channel;
+	cmd.channel_normal_width = 0;
+
+	rc = iwl4965_fill_txpower_tbl(priv, band, channel, is_fat,
+				      ctrl_chan_high, &cmd.tx_power);
+	if (rc)
+		return rc;
 
 	rc = iwl_send_cmd_pdu(priv, REPLY_TX_PWR_TABLE_CMD, sizeof(cmd), &cmd);
+	return rc;
+}
 
+int iwl_hw_channel_switch(struct iwl_priv *priv, u8 channel)
+{
+	int rc;
+	u8 band = 0;
+	u8 is_fat = 0;
+	u8 ctrl_chan_high = 0;
+	struct iwl_channel_switch_cmd cmd = { 0 };
+
+	band = ((priv->phymode == MODE_IEEE80211B) ||
+		(priv->phymode == MODE_IEEE80211G) ||
+		(priv->phymode == MODE_ATHEROS_TURBOG)) ? 1 : 0;
+
+	is_fat = is_fat_channel(priv->staging_rxon.flags);
+
+	if (is_fat &&
+	    (priv->active_rxon.flags & RXON_FLG_CONTROL_CHANNEL_LOC_HIGH_MSK))
+		ctrl_chan_high = 1;
+
+	cmd.band = band;
+	cmd.expect_beacon = 0;
+	cmd.channel = channel;
+	cmd.rxon_flags = priv->active_rxon.flags;
+	cmd.rxon_filter_flags = priv->active_rxon.filter_flags;
+	cmd.switch_time = cpu_to_le32(priv->ucode_beacon_time);
+
+	rc = iwl4965_fill_txpower_tbl(priv, band, channel, is_fat,
+				      ctrl_chan_high, &cmd.tx_power);
+	if (rc) {
+		IWL_DEBUG_11H("error:%d  fill txpower_tbl\n", rc);
+		return rc;
+	}
+
+	rc = iwl_send_cmd_pdu(priv, REPLY_CHANNEL_SWITCH, sizeof(cmd), &cmd);
 	return rc;
 }
 
@@ -3986,6 +4026,8 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		IWL_DEBUG_RX("Bad CRC or FIFO: 0x%08X.\n", *rx_end);
 		return;
 	}
+
+	priv->ucode_beacon_time = le32_to_cpu(rx_start->beacon_time_stamp);
 
 	stats.freq = ieee80211chan2mhz((stats.channel));
 	stats.flag = 0;

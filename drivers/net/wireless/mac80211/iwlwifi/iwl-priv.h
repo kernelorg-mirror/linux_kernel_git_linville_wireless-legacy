@@ -62,6 +62,8 @@ struct iwl_priv {
 	struct iwl_spectrum_notification measure_report;
 	u8 measurement_status;
 #endif
+	/* ucode beacon time */
+	u32 ucode_beacon_time;
 
 	/* we allocate array of iwl_channel_info for NIC's valid channels.
 	 *    Access via channel # using indirect index array */
