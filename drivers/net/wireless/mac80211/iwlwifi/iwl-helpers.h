@@ -193,62 +193,93 @@ static inline __le16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr)
 #define IEEE80211_STYPE_BACK_REQ	0x0080
 #define IEEE80211_STYPE_BACK		0x0090
 
-#define ieee80211_is_back_request(fc) \
-	((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_CTL) && \
-	(WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_BACK_REQ))
 
-#define ieee80211_is_probe_response(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_PROBE_RESP ))
+static inline int ieee80211_is_management(u16 fc)
+{
+	return WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT;
+}
 
-#define ieee80211_is_probe_request(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_PROBE_REQ ))
+static inline int ieee80211_is_control(u16 fc)
+{
+	return WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_CTL;
+}
 
-#define ieee80211_is_beacon(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_BEACON ))
+static inline int ieee80211_is_data(u16 fc)
+{
+	return WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_DATA;
+}
 
-#define ieee80211_is_atim(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-    ( WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ATIM ))
+static inline int ieee80211_is_back_request(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_CTL) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_BACK_REQ);
+}
 
-#define ieee80211_is_management(fc) \
-   (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT)
+static inline int ieee80211_is_probe_response(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_PROBE_RESP);
+}
 
-#define ieee80211_is_control(fc) \
-   (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_CTL)
+static inline int ieee80211_is_probe_request(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_PROBE_REQ);
+}
 
-#define ieee80211_is_data(fc) \
-   (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_DATA)
+static inline int ieee80211_is_beacon(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_BEACON);
+}
 
-#define ieee80211_is_assoc_request(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-   (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ))
+static inline int ieee80211_is_atim(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ATIM);
+}
 
-#define ieee80211_is_assoc_response(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-   (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_RESP))
+static inline int ieee80211_is_assoc_request(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ);
+}
 
-#define ieee80211_is_auth(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-   (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ))
+static inline int ieee80211_is_assoc_response(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_RESP);
+}
 
-#define ieee80211_is_deauth(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-   (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ))
+static inline int ieee80211_is_auth(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ);
+}
 
-#define ieee80211_is_disassoc(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-   (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ))
+static inline int ieee80211_is_deauth(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ);
+}
 
-#define ieee80211_is_reassoc_request(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-   (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_REASSOC_REQ))
+static inline int ieee80211_is_disassoc(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_ASSOC_REQ);
+}
 
-#define ieee80211_is_reassoc_response(fc) \
-   ((WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) && \
-   (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_REASSOC_RESP))
+static inline int ieee80211_is_reassoc_request(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_REASSOC_REQ);
+}
+
+static inline int ieee80211_is_reassoc_response(u16 fc)
+{
+	return (WLAN_FC_GET_TYPE(fc) == IEEE80211_FTYPE_MGMT) &&
+	       (WLAN_FC_GET_STYPE(fc) == IEEE80211_STYPE_REASSOC_RESP);
+}
 
 static inline int iwl_is_empty_essid(const char *essid, int essid_len)
 {
