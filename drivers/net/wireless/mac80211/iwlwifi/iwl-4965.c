@@ -1978,7 +1978,7 @@ int iwl_hw_tx_queue_free_tfd(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 
 	for (i = 0; i < counter; i++) {
 		index = i / 2;
-		is_odd = i % 2;
+		is_odd = i & 0x1;
 
 		if (is_odd)
 			pci_unmap_single(
@@ -2971,7 +2971,7 @@ int iwl_hw_tx_queue_attach_buffer_to_tfd(struct iwl_priv *priv,
 	}
 
 	index = num_tbs / 2;
-	is_odd = num_tbs % 2;
+	is_odd = num_tbs & 0x1;
 
 	if (!is_odd) {
 		tfd->pa[index].tb1_addr = cpu_to_le32(
