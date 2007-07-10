@@ -424,16 +424,16 @@
  * BBP_READ_CONTROL: 0: write, 1: read.
  */
 #define PHY_CSR7			0x04ce
-#define PHY_CSR7_BBP_DATA		FIELD16(0x00ff)
-#define PHY_CSR7_BBP_REG_ID		FIELD16(0x7f00)
-#define PHY_CSR7_BBP_READ_CONTROL	FIELD16(0x8000)
+#define PHY_CSR7_DATA			FIELD16(0x00ff)
+#define PHY_CSR7_REG_ID			FIELD16(0x7f00)
+#define PHY_CSR7_READ_CONTROL		FIELD16(0x8000)
 
 /*
  * PHY_CSR8: BBP access register 1.
  * BBP_BUSY: ASIC is busy execute BBP programming.
  */
 #define PHY_CSR8			0x04d0
-#define PHY_CSR8_BBP_BUSY		FIELD16(0x0001)
+#define PHY_CSR8_BUSY			FIELD16(0x0001)
 
 /*
  * PHY_CSR9: RF access register.
@@ -607,6 +607,23 @@
 #define EEPROM_CALIBRATE_OFFSET_RSSI	FIELD16(0x00ff)
 
 /*
+ * BBP content.
+ * The wordsize of the BBP is 8 bits.
+ */
+
+/*
+ * BBP_R2: TX antenna control
+ */
+#define BBP_R2_TX_ANTENNA		FIELD8(0x03)
+#define BBP_R2_TX_IQ_FLIP		FIELD8(0x04)
+
+/*
+ * BBP_R14: RX antenna control
+ */
+#define BBP_R14_RX_ANTENNA		FIELD8(0x03)
+#define BBP_R14_RX_IQ_FLIP		FIELD8(0x04)
+
+/*
  * DMA descriptor defines.
  */
 #define TXD_DESC_SIZE			( 5 * sizeof(struct data_desc) )
@@ -690,19 +707,6 @@
  * Word3
  */
 #define RXD_W3_EIV			FIELD32(0xffffffff)
-
-/*
- * TX ring index number for rt2x00_dev structure.
- */
-enum ring_index {
-	RING_PRIO = 0,
-	RING_TX = 1,
-	RING_ATIM = 2,
-	RING_BEACON = 3,
-	RING_RX = 4,
-	RING_NUM = 5,
-	RING_NUM_TX = 2,
-};
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value

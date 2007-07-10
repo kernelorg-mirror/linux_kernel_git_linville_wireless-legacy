@@ -749,6 +749,34 @@ struct hw_pairwise_ta_entry {
 #define EEPROM_TXPOWER_A_2		FIELD16(0xff00)
 
 /*
+ * BBP content.
+ * The wordsize of the BBP is 8 bits.
+ */
+
+/*
+ * BBP_R2
+ */
+#define BBP_R2_BG_MODE			FIELD8(0x20)
+
+/*
+ * BBP_R3
+ */
+#define BBP_R3_SMART_MODE		FIELD8(0x01)
+
+/*
+ * BBP_R4: RX antenna control
+ * FRAME_END: 1 - DPDT, 0 - SPDT (Only valid for 802.11G, RF2527 & RF2529)
+ */
+#define BBP_R4_RX_ANTENNA		FIELD8(0x03)
+#define BBP_R4_RX_FRAME_END		FIELD8(0x10)
+#define BBP_R4_RX_BG_MODE		FIELD8(0x20)
+
+/*
+ * BBP_R77
+ */
+#define BBP_R77_PAIR			FIELD8(0x03)
+
+/*
  * DMA descriptor defines.
  */
 #define TXD_DESC_SIZE			( 6 * sizeof(struct data_desc) )
@@ -889,21 +917,6 @@ struct hw_pairwise_ta_entry {
  * Word5
  */
 #define RXD_W5_RESERVED			FIELD32(0xffffffff)
-
-/*
- * TX ring index number for rt2x00_dev structure.
- */
-enum ring_index {
-	RING_AC_VO = 0,
-	RING_AC_VI = 1,
-	RING_AC_BE = 2,
-	RING_AC_BK = 3,
-	RING_PRIO = 4,
-	RING_BEACON = 5,
-	RING_RX = 6,
-	RING_NUM = 7,
-	RING_NUM_TX = 5,
-};
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value

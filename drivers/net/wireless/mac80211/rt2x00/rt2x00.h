@@ -36,8 +36,6 @@
 
 #include "rt2x00lib.h"
 #include "rt2x00debug.h"
-#include "rt2x00rfkill.h"
-#include "rt2x00firmware.h"
 
 /*
  * Module information.
@@ -45,13 +43,12 @@
 #ifndef DRV_NAME
 #define DRV_NAME	"rt2x00"
 #endif /* DRV_NAME */
-#define DRV_VERSION	"2.0.1"
+#define DRV_VERSION	"2.0.2"
 #define DRV_PROJECT	"http://rt2x00.serialmonkey.com"
 
 /*
  * Debug definitions.
- * Debug output has to be enabled during compile time,
- * and should be switched on using the module parameter.
+ * Debug output has to be enabled during compile time.
  */
 #define DEBUG_PRINTK_MSG(__dev, __kernlvl, __lvl, __msg, __args...)	\
 	printk(__kernlvl "%s -> %s: %s - " __msg,			\
@@ -63,19 +60,10 @@
 		DRV_NAME, __FUNCTION__, __lvl, 	##__args)
 
 #ifdef CONFIG_RT2X00_DEBUG
-/*
- * Module parameter.
- */
-extern int rt2x00_debug_level;
-
-#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
-	do {								\
-		if (rt2x00_debug_level)					\
-			DEBUG_PRINTK_MSG(__dev,				\
-				__kernlvl, __lvl, __msg, ##__args);	\
-	} while (0)
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...) \
+	DEBUG_PRINTK_MSG(__dev, __kernlvl, __lvl, __msg, ##__args);
 #else /* CONFIG_RT2X00_DEBUG */
-#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...)		\
+#define DEBUG_PRINTK(__dev, __kernlvl, __lvl, __msg, __args...) \
 	do { } while (0)
 #endif /* CONFIG_RT2X00_DEBUG */
 
@@ -166,6 +154,15 @@ enum TX_STATUS {
 	TX_FAIL_RETRY = 2,
 	TX_FAIL_INVALID = 3,
 	TX_FAIL_OTHER = 4,
+};
+
+/*
+ * Antenna values
+ */
+enum antenna {
+	ANTENNA_DIVERSITY = 0,
+	ANTENNA_A = 1,
+	ANTENNA_B = 2,
 };
 
 /*
@@ -313,7 +310,7 @@ static inline u16 rt2x00_get_field16(const u16 reg,
 }
 
 static inline void rt2x00_set_field8(u8 *reg,
-	const struct rt2x00_field16 field, const u8 value)
+	const struct rt2x00_field8 field, const u8 value)
 {
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
@@ -465,13 +462,8 @@ struct data_ring {
 	/*
 	 * Index variables.
 	 */
-	u8 index;
-	u8 index_done;
-
-	/*
-	 * Ring type.
-	 */
-	u16 type;
+	u16 index;
+	u16 index_done;
 
 	/*
 	 * Size of packet and descriptor in bytes.
@@ -691,18 +683,18 @@ struct rt2x00lib_ops {
 	/*
 	 * Configuration handlers.
 	 */
-	void (*config_type)(struct rt2x00_dev *rt2x00dev, int type);
+	void (*config_type)(struct rt2x00_dev *rt2x00dev, const int type);
 	void (*config_phymode)(struct rt2x00_dev *rt2x00dev, const int phy);
 	void (*config_channel)(struct rt2x00_dev *rt2x00dev, const int value,
-		const int channel, const int freq, const int txpower);
+	const int channel, const int txpower);
 	void (*config_mac_addr)(struct rt2x00_dev *rt2x00dev, u8 *mac);
 	void (*config_bssid)(struct rt2x00_dev *rt2x00dev, u8 *bssid);
-	void (*config_promisc)(struct rt2x00_dev *rt2x00dev, int promisc);
-	void (*config_txpower)(struct rt2x00_dev *rt2x00dev, int txpower);
+	void (*config_promisc)(struct rt2x00_dev *rt2x00dev, const int promisc);
+	void (*config_txpower)(struct rt2x00_dev *rt2x00dev, const int txpower);
 	void (*config_antenna)(struct rt2x00_dev *rt2x00dev,
-		int antenna_tx, int antenna_rx);
+		const int antenna_tx, const int antenna_rx);
 	void (*config_duration)(struct rt2x00_dev *rt2x00dev,
-		int short_slot_time);
+		const int short_slot_time, const int beacon_int);
 };
 
 /*
@@ -710,11 +702,13 @@ struct rt2x00lib_ops {
  */
 struct rt2x00_ops {
 	const char *name;
-	unsigned int rxd_size;
-	unsigned int txd_size;
+	const unsigned int rxd_size;
+	const unsigned int txd_size;
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
+#ifdef CONFIG_RT2X00_LIB_DEBUGFS
 	const struct rt2x00debug *debugfs;
+#endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 };
 
 /*
@@ -871,48 +865,56 @@ struct rt2x00_dev {
 	struct ieee80211_rx_status rx_status;
 
 	/*
-	 * Data rings for both RX and TX.
-	 * The first entries must be the normal TX
-	 * rings, followed by a possible ATIM ring
-	 * (when atim is used atim_available must be set)
-	 * after that the beacon and RX ring follow.
+	 * Data ring arrays for RX, TX and Beacon.
+	 * The Beacon array also contains the Atim ring
+	 * if that is supported by the device.
 	 */
-	struct data_ring *ring;
+	struct data_ring *rx;
+	struct data_ring *tx;
+	struct data_ring *bcn;
 };
 
 static inline struct data_ring* rt2x00_get_ring(
-	struct rt2x00_dev *rt2x00dev, const int ring)
+	struct rt2x00_dev *rt2x00dev, const unsigned int queue)
 {
-	int atim;
-
-	atim = test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+	int atim = test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	/*
 	 * Check if the rings have been allocated.
 	 */
-	if (!rt2x00dev->ring)
+	if (!rt2x00dev->tx || !rt2x00dev->bcn)
 		return NULL;
 
 	/*
-	 * Check for beacon ring, the beacon ring
-	 * is located behing the normal TX and, when available
-	 * the atim ring.
+	 * Check if we are requesting a reqular TX ring,
+	 * or if we are requesting a Beacon or Atim ring.
+	 * For Atim rings, we should check if it is supported.
 	 */
-	if (ring == IEEE80211_TX_QUEUE_BEACON)
-		return &rt2x00dev->ring[rt2x00dev->hw->queues + atim];
-
-	if (ring == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
-		return &rt2x00dev->ring[rt2x00dev->hw->queues];
-
-	/*
-	 * Make sure the requested ring does not exceed
-	 * the maximum number of rings.
-	 */
-	if (ring < rt2x00dev->hw->queues)
-		return &rt2x00dev->ring[ring];
+	if (queue < rt2x00dev->hw->queues)
+		return &rt2x00dev->tx[queue];
+	else if (queue == IEEE80211_TX_QUEUE_BEACON)
+		return &rt2x00dev->bcn[0];
+	else if (queue == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
+		return &rt2x00dev->bcn[1];
 
 	return NULL;
 }
+
+/*
+ * For-each loop for the ring array.
+ * Since the all rings are allocated as a single array,
+ * we can start at the rx pointer and move forward to the tx rings.
+ * The 1 + Atim check will assure that the address directly after
+ * the ring array is obtained and the for-each loop exits correctly.
+ */
+#define ring_for_each(__dev, __entry)		\
+	for ((__entry) = (__dev)->rx;		\
+		(__entry) != &(__dev)->bcn[1 +	\
+			test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags)]; \
+		(__entry)++)
+
+#define txring_for_each(__dev, __entry)		\
+	for ((__entry) = (__dev)->tx; (__entry) != (__dev)->bcn; (__entry)++)
 
 /*
  * EEPROM access.
