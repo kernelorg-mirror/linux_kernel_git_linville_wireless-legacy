@@ -1669,6 +1669,12 @@ int iwl_hw_reg_set_txpower(struct iwl_priv *priv, s8 power)
 	return 0;
 }
 
+/* will add 3945 channel switch cmd handling later */
+int iwl_hw_channel_switch(struct iwl_priv *priv, u8 channel)
+{
+	return 0;
+}
+
 /**
  * iwl3945_reg_txpower_periodic -  called when time to check our temperature.
  *
