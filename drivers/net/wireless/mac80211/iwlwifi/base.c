@@ -8896,8 +8896,6 @@ static struct ieee80211_ops iwl_hw_ops = {
 static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 {
 	int err = 0;
-	void __iomem *base;
-	u32 length;
 	u32 pci_id;
 	struct iwl_priv *priv;
 	struct ieee80211_hw *hw;
@@ -8998,18 +8996,15 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	/* We disable the RETRY_TIMEOUT register (0x41) to keep
 	 * PCI Tx retries from interfering with C3 CPU state */
 	pci_write_config_byte(pdev, 0x41, 0x00);
-
-	length = pci_resource_len(pdev, 0);
-	priv->hw_len = length;
-	base = ioremap_nocache(pci_resource_start(pdev, 0), length);
-	if (!base) {
+	priv->hw_base = pci_iomap(pdev, 0, 0);
+	if (!priv->hw_base) {
 		err = -ENODEV;
 		goto out_pci_release_regions;
 	}
 
-	priv->hw_base = base;
-	IWL_DEBUG_INFO("pci_resource_len = 0x%08x\n", length);
-	IWL_DEBUG_INFO("pci_resource_base = %p\n", base);
+	IWL_DEBUG_INFO("pci_resource_len = 0x%08x\n",
+		       pci_resource_len(pdev, 0));
+	IWL_DEBUG_INFO("pci_resource_base = %p\n", priv->hw_base);
 
 	/* Initialize module parameter values here */
 
@@ -9133,7 +9128,7 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	iwl_unset_hw_setting(priv);
 
  out_iounmap:
-	iounmap(priv->hw_base);
+	pci_iounmap(pdev, priv->hw_base);
  out_pci_release_regions:
 	pci_release_regions(pdev);
  out_pci_disable_device:
@@ -9195,7 +9190,7 @@ static void iwl_pci_remove(struct pci_dev *pdev)
 	priv->workqueue = NULL;
 
 	free_irq(pdev->irq, priv);
-	iounmap(priv->hw_base);
+	pci_iounmap(pdev, priv->hw_base);
 	pci_release_regions(pdev);
 	pci_disable_device(pdev);
 	pci_set_drvdata(pdev, NULL);
