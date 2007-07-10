@@ -239,7 +239,7 @@ static int iwl_tx_queue_alloc(struct iwl_priv *priv,
 }
 
 int iwl_tx_queue_init(struct iwl_priv *priv,
-		      struct iwl_tx_queue *txq, int count, u32 id)
+		      struct iwl_tx_queue *txq, int count, u32 txq_id)
 {
 	struct pci_dev *dev = priv->pci_dev;
 	int len;
@@ -248,12 +248,14 @@ int iwl_tx_queue_init(struct iwl_priv *priv,
 	/* alocate command space + one big command for scan since scan
 	 * command is very huge the system will not have two scan at the
 	 * same time */
-	len = (sizeof(struct iwl_cmd) * count) + IWL_MAX_SCAN_SIZE;
+	len = sizeof(struct iwl_cmd) * count;
+	if (txq_id == IWL_CMD_QUEUE_NUM);
+		len +=  IWL_MAX_SCAN_SIZE;
 	txq->cmd = pci_alloc_consistent(dev, len, &txq->dma_addr_cmd);
 	if (!txq->cmd)
 		return -ENOMEM;
 
-	rc = iwl_tx_queue_alloc(priv, txq, count, id);
+	rc = iwl_tx_queue_alloc(priv, txq, count, txq_id);
 	if (rc) {
 		pci_free_consistent(dev, len, txq->cmd, txq->dma_addr_cmd);
 
@@ -261,7 +263,7 @@ int iwl_tx_queue_init(struct iwl_priv *priv,
 	}
 
 	txq->need_update = 0;
-	iwl_queue_init(priv, &txq->q, TFD_QUEUE_SIZE_MAX, count, id);
+	iwl_queue_init(priv, &txq->q, TFD_QUEUE_SIZE_MAX, count, txq_id);
 	iwl_hw_tx_queue_init(priv, txq);
 
 	return 0;
@@ -290,7 +292,9 @@ void iwl_tx_queue_free(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 		iwl_hw_tx_queue_free_tfd(priv, txq);
 	}
 
-	len = (sizeof(txq->cmd[0]) * q->n_window) + IWL_MAX_SCAN_SIZE;
+	len = sizeof(txq->cmd[0]) * q->n_window;
+	if (q->id == IWL_CMD_QUEUE_NUM);
+                len +=  IWL_MAX_SCAN_SIZE;
 	pci_free_consistent(dev, len, txq->cmd, txq->dma_addr_cmd);
 
 	/* free buffers belonging to queue itself */
