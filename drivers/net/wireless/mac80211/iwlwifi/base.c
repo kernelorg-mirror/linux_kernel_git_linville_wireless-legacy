@@ -3427,11 +3427,6 @@ static void iwl_rx_reply_alive(struct iwl_priv *priv,
 
 	palive = &pkt->u.alive_frame;
 
-#if IWL == 3945
-	/* For debugging 3945 (selective disable not supported in 4965) */
-	iwl_disable_events(priv);
-#endif
-
 	IWL_DEBUG_INFO("Alive ucode status 0x%08X revision "
 		       "0x%01X 0x%01X\n",
 		       palive->is_valid, palive->ver_type,
@@ -3448,6 +3443,10 @@ static void iwl_rx_reply_alive(struct iwl_priv *priv,
 		memcpy(&priv->card_alive, &pkt->u.alive_frame,
 		       sizeof(struct iwl_alive_resp));
 		pwork = &priv->alive_start;
+#if IWL == 3945
+		/* For debugging (selective disable not supported in 4965) */
+		iwl_disable_events(priv);
+#endif
 	}
 
 	/* We delay the ALIVE response by 5ms to
