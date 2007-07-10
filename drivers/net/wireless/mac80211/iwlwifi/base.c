@@ -7016,6 +7016,17 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 		return -EINVAL;
 	}
 
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	/* if we are switching fron ht to 2.4 clear flags
+	 * from any ht related info since 2.4 does not
+	 * support ht */
+	if (is_channel_bg_band(ch_info) &&
+	    (priv->staging_rxon.channel != conf->channel))
+		priv->staging_rxon.flags = 0;
+#endif /* CONFIG_IWLWIFI_HT */
+#endif /* IWL == 4965 */
+
 	iwl_set_rxon_channel(priv, conf->phymode, conf->channel);
 
 	iwl_set_flags_for_phymode(priv, conf->phymode);
