@@ -2235,11 +2235,11 @@ static int iwl_send_power_mode(struct iwl_priv *priv, u32 mode)
 
 	spin_lock_irqsave(&priv->lock, flags);
 
-	if (final_mode == IWL_POWER_MODE_CAM) {
+	if (final_mode == IWL_POWER_MODE_CAM)
 		priv->status &= ~STATUS_POWER_PMI;
-	} else {
+	else
 		priv->status |= STATUS_POWER_PMI;
-	}
+
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 	return rc;
@@ -2327,9 +2327,10 @@ static int iwl_scan_cancel(struct iwl_priv *priv, unsigned long ms)
 			priv->status |= STATUS_SCAN_ABORTING;
 			queue_work(priv->workqueue, &priv->abort_scan);
 
-		} else {
-			IWL_DEBUG_SCAN("Scan abort already in progress.\n");
 		}
+		else
+			IWL_DEBUG_SCAN("Scan abort already in progress.\n");
+
 
 		mutex_unlock(&priv->mutex);
 		if (ms)
@@ -4302,9 +4303,10 @@ int iwl_rx_queue_update_write_ptr(struct iwl_priv *priv, struct iwl_rx_queue *q)
 		iwl_write_restricted(priv,
 				     FH_RSCSR_CHNL0_WPTR, q->write & ~0x7);
 		iwl_release_restricted_access(priv);
-	} else {
-		iwl_write32(priv, FH_RSCSR_CHNL0_WPTR, q->write & ~0x7);
 	}
+	else
+		iwl_write32(priv, FH_RSCSR_CHNL0_WPTR, q->write & ~0x7);
+
 
 	q->need_update = 0;
 
@@ -4348,9 +4350,9 @@ int iwl_rx_queue_restock(struct iwl_priv *priv)
 	spin_unlock_irqrestore(&rxq->lock, flags);
 	/* If the pre-allocated buffer pool is dropping low, schedule to
 	 * refill it */
-	if (rxq->free_count <= RX_LOW_WATERMARK) {
+	if (rxq->free_count <= RX_LOW_WATERMARK)
 		queue_work(priv->workqueue, &priv->rx_replenish);
-	}
+
 
 	counter = iwl_rx_queue_space(rxq);
 	/* If we've added more space for the firmware to place data, tell it */
@@ -8746,9 +8748,10 @@ static ssize_t store_antenna(struct device *d,
 	if ((ant >= 0) && (ant <= 2)) {
 		IWL_DEBUG_INFO("Setting antenna select to %d.\n", ant);
 		priv->antenna = (enum iwl_antenna)ant;
-	} else {
-		IWL_DEBUG_INFO("Bad antenna select value %d.\n", ant);
 	}
+	else
+		IWL_DEBUG_INFO("Bad antenna select value %d.\n", ant);
+
 
 	return count;
 }
