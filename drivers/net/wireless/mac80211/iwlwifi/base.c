@@ -419,7 +419,7 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	station->sta.sta.sta_id = i;
 	station->sta.station_flags = 0;
 
-	/* todoG do we need this
+	/* TODO do we need this
 	 * all TID's disabled
 	 *  priv->stations[i].sta.tid_disable_tx = 0xffff;
 	 */
@@ -2949,7 +2949,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 		out_cmd->cmd.tx.tx_flags |= TX_CMD_FLG_MH_PAD_MSK;
 #endif
 
-	/* todoG need this for burst mode later on */
+	/* TODO need this for burst mode later on */
 	iwl_build_tx_cmd_basic(priv, out_cmd, ctl, hdr, unicast, sta_id);
 
 	/* set is_hcca to 0; it probably will never be implemented */

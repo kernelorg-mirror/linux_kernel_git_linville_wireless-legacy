@@ -380,7 +380,7 @@ struct iwl_rx_queue {
 
 #define STATUS_TX_MEASURE       (1<<28)
 
-/*todoG need to support adding adhoc station MAX_STATION should be 25 */
+/*TODO need to support adding adhoc station MAX_STATION should be 25 */
 #define IWL_INVALID_STATION     (0xff)
 
 #define MAX_TID_COUNT        9
