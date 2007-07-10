@@ -1784,11 +1784,6 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 			crl->lq.rate_scale_table[0].rate_n_flags = 0;
 		}
 		crl->ready = 1;
-	} else {
-#ifdef CONFIG_IWLWIFI_HT
-		if (priv->is_ht_enabled && priv->current_assoc_ht.is_ht)
-			crl->ready = 1;
-#endif
 	}
 
 	for (i = 0; i < mode->num_rates; i++) {
