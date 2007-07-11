@@ -4334,7 +4334,7 @@ int iwl_rx_queue_restock(struct iwl_priv *priv)
 		element = rxq->rx_free.next;
 		rxb = list_entry(element, struct iwl_rx_mem_buffer, list);
 		list_del(element);
-		((u32 *) rxq->bd)[rxq->write] =
+		rxq->bd[rxq->write] =
 		    iwl_dma_addr2rbd_ptr(priv, rxb->dma_addr);
 		rxq->queue[rxq->write] = rxb;
 		rxq->write = (rxq->write + 1) % RX_QUEUE_SIZE;

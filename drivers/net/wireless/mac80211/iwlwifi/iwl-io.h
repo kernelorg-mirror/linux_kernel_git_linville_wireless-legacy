@@ -461,7 +461,7 @@ static inline void iwl_write_restricted_reg_buffer(struct iwl_priv *priv,
  *
  * NOTE: This function has 3945 and 4965 specific code paths in it.
  */
-static inline u32 iwl_dma_addr2rbd_ptr(struct iwl_priv *priv,
+static inline __le32 iwl_dma_addr2rbd_ptr(struct iwl_priv *priv,
 				       dma_addr_t dma_addr)
 {
 #if IWL == 3945
