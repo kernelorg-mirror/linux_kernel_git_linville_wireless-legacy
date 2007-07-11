@@ -2915,8 +2915,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 		txq->dma_addr_cmd + sizeof(struct iwl_cmd) * idx +
 		offsetof(struct iwl_cmd, hdr);
 
-	iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, txcmd_phys,
-					     cpu_to_le16(len));
+	iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, txcmd_phys,len);
 
 	if (ctl->key_idx != -1)
 		iwl_build_tx_cmd_hwcrypto(priv, ctl, out_cmd, skb, 0);
@@ -2924,11 +2923,10 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	/* 802.11 null functions have no payload... */
 	len = skb->len - hdr_len;
 	if (len) {
-		phys_addr = cpu_to_le32(pci_map_single(priv->pci_dev,
+		phys_addr = pci_map_single(priv->pci_dev,
 						       skb->data + hdr_len,
-						       len, PCI_DMA_TODEVICE));
-		iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, phys_addr,
-						     cpu_to_le16(len));
+						       len, PCI_DMA_TODEVICE);
+		iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, phys_addr,len);
 	}
 
 	out_cmd->cmd.tx.len = skb->len;
