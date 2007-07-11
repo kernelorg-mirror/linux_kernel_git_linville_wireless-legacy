@@ -66,17 +66,16 @@ struct hw_mode_spec {
 };
 
 /*
- * Radio control handlers.
- */
-int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev);
-void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev);
-void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable);
-
-/*
  * Driver allocation handlers.
  */
-int rt2x00lib_alloc_dev(struct rt2x00_dev *rt2x00dev);
-void rt2x00lib_free_dev(struct rt2x00_dev *rt2x00dev);
+int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev);
+void rt2x00lib_remove_dev(struct rt2x00_dev *rt2x00dev);
+
+/*
+ * Driver status handlers.
+ */
+int rt2x00lib_suspend(struct rt2x00_dev *rt2x00dev, pm_message_t state);
+int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev);
 
 /*
  * Interrupt context handlers.

@@ -33,6 +33,7 @@
 #include <linux/netdevice.h>
 
 #include "rt2x00.h"
+#include "rt2x00dev.h"
 
 static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 	struct data_ring *ring, struct sk_buff *frag_skb,
@@ -134,9 +135,17 @@ int rt2x00lib_open(struct ieee80211_hw *hw)
 	int status;
 
 	/*
+	 * We must wait on the firmware before
+	 * we can safely continue.
+	 */
+	status = rt2x00lib_load_firmware_wait(rt2x00dev);
+	if (status)
+		return status;
+
+	/*
 	 * Initialize the device.
 	 */
-	status = rt2x00dev->ops->lib->initialize(rt2x00dev);
+	status = rt2x00lib_initialize(rt2x00dev);
 	if (status)
 		return status;
 
@@ -145,7 +154,7 @@ int rt2x00lib_open(struct ieee80211_hw *hw)
 	 */
 	status = rt2x00lib_enable_radio(rt2x00dev);
 	if (status) {
-		rt2x00dev->ops->lib->uninitialize(rt2x00dev);
+		rt2x00lib_uninitialize(rt2x00dev);
 		return status;
 	}
 
@@ -197,12 +206,6 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, conf->mac_addr);
 
-	/*
-	 * Enable periodic link tuning if this is a non-monitor interface.
-	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
-		rt2x00_start_link_tune(rt2x00dev);
-
 	return 0;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_add_interface);
@@ -234,12 +237,6 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	}
 
 	/*
-	 * When this is a non-monitor mode, stop the periodic link tuning.
-	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR)
-		rt2x00_stop_link_tune(rt2x00dev);
-
-	/*
 	 * Check if we still have 1 non-monitor or a monitor
 	 * interface enabled. In that case we should update the
 	 * registers.
@@ -247,10 +244,10 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	if (is_monitor_present(&rt2x00dev->interface) ^
 	    is_interface_present(&rt2x00dev->interface)) {
 		if (is_interface_present(&rt2x00dev->interface))
-			rt2x00dev->ops->lib->config_type(rt2x00dev,
+			rt2x00lib_config_type(rt2x00dev,
 				rt2x00dev->interface.type);
 		else
-			rt2x00dev->ops->lib->config_type(rt2x00dev,
+			rt2x00lib_config_type(rt2x00dev,
 				IEEE80211_IF_TYPE_MNTR);
 	}
 
@@ -279,15 +276,15 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 			rt2x00lib_toggle_rx(rt2x00dev, 0);
 	}
 
-	rt2x00dev->ops->lib->config_phymode(rt2x00dev, conf->phymode);
-	rt2x00dev->ops->lib->config_channel(rt2x00dev,
-		conf->channel_val, conf->channel, conf->freq,
-		conf->power_level);
-	rt2x00dev->ops->lib->config_txpower(rt2x00dev, conf->power_level);
-	rt2x00dev->ops->lib->config_antenna(rt2x00dev,
+	rt2x00lib_config_phymode(rt2x00dev, conf->phymode);
+	rt2x00lib_config_channel(rt2x00dev, conf->channel_val,
+		conf->channel, conf->freq, conf->power_level);
+	rt2x00lib_config_txpower(rt2x00dev, conf->power_level);
+	rt2x00lib_config_antenna(rt2x00dev,
 		conf->antenna_sel_tx, conf->antenna_sel_rx);
 	rt2x00dev->ops->lib->config_duration(rt2x00dev,
-		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME));
+		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME),
+		conf->beacon_int);
 
 	/*
 	 * Reenable RX only if the radio should be on.
@@ -330,9 +327,8 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 	 * Enable configuration.
 	 * For Monitor mode, promisc mode will be forced on.
 	 */
-	rt2x00dev->ops->lib->config_type(rt2x00dev, conf->type);
-	if (conf->type == IEEE80211_IF_TYPE_MNTR)
-		rt2x00dev->ops->lib->config_promisc(rt2x00dev, 1);
+	rt2x00lib_config_type(rt2x00dev, conf->type);
+	rt2x00lib_config_promisc(rt2x00dev, rt2x00dev->interface.promisc);
 	rt2x00dev->ops->lib->config_bssid(rt2x00dev, intf->bssid);
 
 	/*
@@ -387,8 +383,8 @@ int rt2x00lib_get_tx_stats(struct ieee80211_hw *hw,
 	unsigned int i;
 
 	for (i = 0; i < hw->queues; i++)
-		memcpy(&stats->data[i], &rt2x00dev->ring[i].stats,
-			sizeof(rt2x00dev->ring[i].stats));
+		memcpy(&stats->data[i], &rt2x00dev->tx[i].stats,
+			sizeof(rt2x00dev->tx[i].stats));
 
 	return 0;
 }

@@ -776,6 +776,21 @@
 #define EEPROM_TXPOWER_2		FIELD16(0xff00)
 
 /*
+ * BBP content.
+ * The wordsize of the BBP is 8 bits.
+ */
+
+/*
+ * BBP_R1: TX antenna control
+ */
+#define BBP_R1_TX_ANTENNA		FIELD8(0x03)
+
+/*
+ * BBP_R4: RX antenna control
+ */
+#define BBP_R4_RX_ANTENNA		FIELD8(0x06)
+
+/*
  * DMA descriptor defines.
  */
 #define TXD_DESC_SIZE			( 8 * sizeof(struct data_desc) )
@@ -886,19 +901,6 @@
 #define RXD_W5_RESERVED			FIELD32(0xffffffff)
 #define RXD_W6_RESERVED			FIELD32(0xffffffff)
 #define RXD_W7_RESERVED			FIELD32(0xffffffff)
-
-/*
- * TX ring index number for rt2x00_dev structure.
- */
-enum ring_index {
-	RING_PRIO = 0,
-	RING_TX = 1,
-	RING_ATIM = 2,
-	RING_BEACON = 3,
-	RING_RX = 4,
-	RING_NUM = 5,
-	RING_NUM_TX = 2,
-};
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value

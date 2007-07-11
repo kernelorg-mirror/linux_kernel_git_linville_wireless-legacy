@@ -249,11 +249,11 @@
  * CSR12: Synchronization configuration register 0.
  * All units in 1/16 TU.
  * BEACON_INTERVAL: Beacon interval, default is 100 TU.
- * CFPMAX_DURATION: Cfp maximum duration, default is 100 TU.
+ * CFP_MAX_DURATION: Cfp maximum duration, default is 100 TU.
  */
 #define CSR12				0x0030
 #define CSR12_BEACON_INTERVAL		FIELD32(0x0000ffff)
-#define CSR12_CFPMAX_DURATION		FIELD32(0xffff0000)
+#define CSR12_CFP_MAX_DURATION		FIELD32(0xffff0000)
 
 /*
  * CSR13: Synchronization configuration register 1.
@@ -1029,6 +1029,23 @@
 #define EEPROM_CALIBRATE_OFFSET_RSSI	FIELD16(0x00ff)
 
 /*
+ * BBP content.
+ * The wordsize of the BBP is 8 bits.
+ */
+
+/*
+ * BBP_R2: TX antenna control
+ */
+#define BBP_R2_TX_ANTENNA		FIELD8(0x03)
+#define BBP_R2_TX_IQ_FLIP		FIELD8(0x04)
+
+/*
+ * BBP_R14: RX antenna control
+ */
+#define BBP_R14_RX_ANTENNA		FIELD8(0x03)
+#define BBP_R14_RX_IQ_FLIP		FIELD8(0x04)
+
+/*
  * DMA descriptor defines.
  */
 #define TXD_DESC_SIZE			( 11 * sizeof(struct data_desc) )
@@ -1160,19 +1177,6 @@
  * Word10
  */
 #define RXD_W10_DROP			FIELD32(0x00000001)
-
-/*
- * TX ring index number for rt2x00_dev structure.
- */
-enum ring_index {
-	RING_PRIO = 0,
-	RING_TX = 1,
-	RING_ATIM = 2,
-	RING_BEACON = 3,
-	RING_RX = 4,
-	RING_NUM = 5,
-	RING_NUM_TX = 2,
-};
 
 /*
  * Macro's for converting txpower from EEPROM to dscape value

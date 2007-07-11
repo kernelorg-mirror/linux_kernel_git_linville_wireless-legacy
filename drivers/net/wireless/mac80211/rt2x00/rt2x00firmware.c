@@ -34,11 +34,7 @@
 #include <linux/firmware.h>
 
 #include "rt2x00.h"
-
-struct fw_entry {
-	u32	chip;
-	char	*name;
-};
+#include "rt2x00firmware.h"
 
 static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	void *context)
@@ -127,4 +123,3 @@ int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
 	ERROR(rt2x00dev, "Firmware loading timed out.\n");
 	return -ETIMEDOUT;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_load_firmware_wait);

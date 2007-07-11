@@ -39,6 +39,72 @@
 #include "rt2x00usb.h"
 
 /*
+ * Interfacing with the HW.
+ */
+int rt2x00usb_vendor_request(const struct rt2x00_dev *rt2x00dev,
+	const u8 request, const u8 type, const u16 offset,
+	u32 value, void *buffer, const u16 buffer_length, const u16 timeout)
+{
+	struct usb_device *usb_dev = interface_to_usbdev(
+		rt2x00dev_usb(rt2x00dev));
+	int status;
+	unsigned int i;
+
+	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
+		status = usb_control_msg(
+			usb_dev,
+			(type == USB_VENDOR_REQUEST_IN) ?
+				usb_rcvctrlpipe(usb_dev, 0) :
+				usb_sndctrlpipe(usb_dev, 0),
+			request, type, value, offset, buffer, buffer_length,
+			timeout);
+		if (status >= 0)
+			return 0;
+	}
+
+	ERROR(rt2x00dev, "vendor request error. Request 0x%02x failed "
+		"for offset 0x%04x with error %d.\n", request, offset, status);
+
+	return status;
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_vendor_request);
+
+/*
+ * Radio handlers
+ */
+void rt2x00usb_enable_radio(struct rt2x00_dev *rt2x00dev)
+{
+	unsigned int i;
+
+	/*
+	 * Start the RX ring.
+	 */
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
+		__set_bit(ENTRY_OWNER_NIC, &rt2x00dev->rx->entry[i].flags);
+		usb_submit_urb(rt2x00dev->rx->entry[i].priv, GFP_ATOMIC);
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_enable_radio);
+
+void rt2x00usb_disable_radio(struct rt2x00_dev *rt2x00dev)
+{
+	struct data_ring *ring;
+	unsigned int i;
+
+	rt2x00usb_vendor_request(rt2x00dev, USB_RX_CONTROL,
+		USB_VENDOR_REQUEST_OUT, 0x00, 0x00, NULL, 0, REGISTER_TIMEOUT);
+
+	/*
+	 * Cancel all rings.
+	 */
+	ring_for_each(rt2x00dev, ring) {
+		for (i = 0; i < ring->stats.limit; i++)
+			usb_kill_urb(ring->entry[i].priv);
+	}
+}
+EXPORT_SYMBOL_GPL(rt2x00usb_disable_radio);
+
+/*
  * Beacon handlers.
  */
 int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
@@ -169,7 +235,7 @@ static void rt2x00usb_interrupt_txdone(struct urb *urb)
 	int tx_status;
 
 	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
-	    !__test_and_clear_bit(ENTRY_OWNER_NIC, &rt2x00dev->flags))
+	    !__test_and_clear_bit(ENTRY_OWNER_NIC, &entry->flags))
 		return;
 
 	rt2x00_desc_read(txd, 0, &word);
@@ -265,207 +331,86 @@ EXPORT_SYMBOL_GPL(rt2x00usb_write_tx_data);
 /*
  * Device initialization handlers.
  */
-static int rt2x00usb_alloc_dma_ring(struct rt2x00_dev *rt2x00dev,
-	const int queue, const u16 max_entries, const u16 data_size,
-	const u16 desc_size, const int rx_ring)
+static int rt2x00usb_alloc_ring(struct rt2x00_dev *rt2x00dev,
+	struct data_ring *ring)
 {
-	struct data_ring *ring = &rt2x00dev->ring[queue];
-	unsigned int entry_size;
 	unsigned int i;
 
-	ring->stats.limit = max_entries;
-	ring->data_size = data_size;
-	ring->desc_size = desc_size;
-
 	/*
-	 * Allocate all ring entries.
+	 * Allocate the URB's
 	 */
-	ring->entry = kzalloc(ring->stats.limit * sizeof(struct data_entry),
-		GFP_KERNEL);
-	if (!ring->entry)
-		return -ENOMEM;
-
-	/*
-	 * Initialize all ring entries to contain valid
-	 * addresses.
-	 */
-	entry_size = ring->data_size + ring->desc_size;
 	for (i = 0; i < ring->stats.limit; i++) {
-		ring->entry[i].flags = 0;
-		ring->entry[i].ring = ring;
 		ring->entry[i].priv = usb_alloc_urb(0, GFP_KERNEL);
 		if (!ring->entry[i].priv)
 			return -ENOMEM;
-
-		if (rx_ring) {
-			ring->entry[i].skb =
-				dev_alloc_skb(NET_IP_ALIGN + entry_size);
-			if (!ring->entry[i].skb)
-				return -ENOMEM;
-
-			skb_reserve(ring->entry[i].skb, NET_IP_ALIGN);
-			skb_put(ring->entry[i].skb, entry_size);
-		}
 	}
 
 	return 0;
-}
-
-static void rt2x00usb_free_ring(struct rt2x00_dev *rt2x00dev, const int queue)
-{
-	struct data_ring *ring = &rt2x00dev->ring[queue];
-	unsigned int i;
-
-	if (!ring->entry)
-		return;
-
-	for (i = 0; i < ring->stats.limit; i++) {
-		usb_kill_urb(ring->entry[i].priv);
-		usb_free_urb(ring->entry[i].priv);
-		if (ring->entry[i].skb)
-			kfree_skb(ring->entry[i].skb);
-	}
-
-	kfree(ring->entry);
-	ring->entry = NULL;
-}
-
-static int rt2x00usb_allocate_dma_rings(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-	int rings;
-
-	/*
-	 * The TX rings reported to mac80211,
-	 * plus the additional ATIM ring (if supported).
-	 */
-	rings = rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
-
-	/*
-	 * First allocate the TX rings (minus BEACON).
-	 */
-	for (i = 0; i < rings; i++) {
-		if (rt2x00usb_alloc_dma_ring(rt2x00dev, i,
-			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
-			return -ENOMEM;
-	}
-
-	/*
-	 * Allocate the BEACON ring.
-	 */
-	if (rt2x00usb_alloc_dma_ring(rt2x00dev, rings,
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size, 0))
-		return -ENOMEM;
-
-	/*
-	 * Allocate the RX ring.
-	 */
-	if (rt2x00usb_alloc_dma_ring(rt2x00dev, rings + 1,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size, 1))
-		return -ENOMEM;
-
-	return 0;
-}
-
-static void rt2x00usb_free_rings(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-	int rings;
-
-	/*
-	 * The BEACON and RX ring, plus TX rings reported to mac80211,
-	 * and the additional ATIM ring (if supported).
-	 */
-	rings = 2 + rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
-
-	for (i = 0; i < rings; i++)
-		rt2x00usb_free_ring(rt2x00dev, i);
 }
 
 int rt2x00usb_initialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
-		return 0;
+	struct data_ring *ring;
+	struct sk_buff *skb;
+	unsigned int entry_size;
+	unsigned int i;
+	int status;
 
 	/*
-	 * We must wait on the firmware before
-	 * we can safely continue.
+	 * Allocate DMA
 	 */
-	if (rt2x00lib_load_firmware_wait(rt2x00dev))
-		return -ENODEV;
-
-	/*
-	 * Allocate all data rings.
-	 */
-	if (rt2x00usb_allocate_dma_rings(rt2x00dev)) {
-		ERROR(rt2x00dev, "DMA allocation failed.\n");
-		goto exit_fail;
+	ring_for_each(rt2x00dev, ring) {
+		status = rt2x00usb_alloc_ring(rt2x00dev, ring);
+		if (status)
+			goto exit;
 	}
 
-	__set_bit(DEVICE_INITIALIZED, &rt2x00dev->flags);
+	/*
+	 * For the RX ring, skb's should be allocated.
+	 */
+	entry_size = ring->data_size + ring->desc_size;
+	for (i = 0; i < rt2x00dev->rx->stats.limit; i++) {
+		skb = dev_alloc_skb(NET_IP_ALIGN + entry_size);
+		if (!skb)
+			goto exit;
+
+		skb_reserve(skb, NET_IP_ALIGN);
+		skb_put(skb, entry_size);
+
+		rt2x00dev->rx->entry[i].skb = skb;
+	}
 
 	return 0;
 
-exit_fail:
-	rt2x00usb_free_rings(rt2x00dev);
+exit:
+	rt2x00usb_uninitialize(rt2x00dev);
 
-	return -EIO;
+	return status;
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_initialize);
 
 void rt2x00usb_uninitialize(struct rt2x00_dev *rt2x00dev)
 {
-	if (!__test_and_clear_bit(DEVICE_INITIALIZED, &rt2x00dev->flags))
-		return;
+	struct data_ring *ring;
+	unsigned int i;
 
-	/*
-	 * Flush out all pending work.
-	 */
-	flush_workqueue(rt2x00dev->workqueue);
+	ring_for_each(rt2x00dev, ring) {
+		if (!ring->entry)
+			continue;
 
-	/*
-	 * Free DMA rings.
-	 */
-	rt2x00usb_free_rings(rt2x00dev);
+		for (i = 0; i < ring->stats.limit; i++) {
+			usb_kill_urb(ring->entry[i].priv);
+			usb_free_urb(ring->entry[i].priv);
+			if (ring->entry[i].skb)
+				kfree_skb(ring->entry[i].skb);
+		}
+	}
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_uninitialize);
 
 /*
  * USB driver handlers.
  */
-static void rt2x00usb_remove_dev(struct rt2x00_dev *rt2x00dev)
-{
-	rt2x00lib_free_dev(rt2x00dev);
-}
-
-static int rt2x00usb_probe_dev(struct rt2x00_dev *rt2x00dev)
-{
-	int retval;
-
-	/*
-	 * Let the driver probe the device to
-	 * detect the capabilities.
-	 */
-	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
-	if (retval) {
-		ERROR(rt2x00dev, "Failed to allocate device.\n");
-		goto exit;
-	}
-
-	retval = rt2x00lib_alloc_dev(rt2x00dev);
-	if (retval)
-		goto exit;
-
-	return 0;
-
-exit:
-	rt2x00usb_remove_dev(rt2x00dev);
-
-	return retval;
-}
-
 int rt2x00usb_probe(struct usb_interface *usb_intf,
 	const struct usb_device_id *id)
 {
@@ -492,7 +437,7 @@ int rt2x00usb_probe(struct usb_interface *usb_intf,
 	rt2x00dev->ops = ops;
 	rt2x00dev->hw = hw;
 
-	retval = rt2x00usb_probe_dev(rt2x00dev);
+	retval = rt2x00lib_probe_dev(rt2x00dev);
 	if (retval)
 		goto exit_free_device;
 
@@ -516,15 +461,9 @@ void rt2x00usb_disconnect(struct usb_interface *usb_intf)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
 	/*
-	 * Uninitialize and free the rt73usb driver data.
+	 * Free all allocated data.
 	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00usb_remove_dev(rt2x00dev);
-
-	/*
-	 * Free the 80211 stack data.
-	 */
+	rt2x00lib_remove_dev(rt2x00dev);
 	ieee80211_free_hw(hw);
 
 	/*
@@ -542,25 +481,9 @@ int rt2x00usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	int retval;
 
-	NOTICE(rt2x00dev, "Going to sleep.\n");
-
-	/*
-	 * Disable the radio.
-	 */
-	rt2x00lib_disable_radio(rt2x00dev);
-
-	/*
-	 * Set device mode to sleep for power management.
-	 */
-	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_SLEEP);
+	retval = rt2x00lib_suspend(rt2x00dev, state);
 	if (retval)
 		return retval;
-
-	/*
-	 * Uninitialize device and hardware.
-	 */
-	rt2x00usb_uninitialize(rt2x00dev);
-	rt2x00usb_remove_dev(rt2x00dev);
 
 	/*
 	 * Decrease usbdev refcount.
@@ -575,32 +498,10 @@ int rt2x00usb_resume(struct usb_interface *usb_intf)
 {
 	struct ieee80211_hw *hw = usb_get_intfdata(usb_intf);
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int retval;
 
-	NOTICE(rt2x00dev, "Waking up.\n");
-
-	/*
-	 * Increase usbdev refcount.
-	 */
 	usb_get_dev(interface_to_usbdev(usb_intf));
 
-	/*
-	 * Initialize hardware.
-	 */
-	retval = rt2x00usb_probe_dev(rt2x00dev);
-	if (retval) {
-		ERROR(rt2x00dev, "Failed to allocate device.\n");
-		return retval;
-	}
-
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE);
-	if (retval)
-		return retval;
-
-	return 0;
+	return rt2x00lib_resume(rt2x00dev);
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_resume);
 #endif /* CONFIG_PM */
@@ -612,9 +513,3 @@ MODULE_AUTHOR(DRV_PROJECT);
 MODULE_VERSION(DRV_VERSION);
 MODULE_DESCRIPTION("rt2x00 library");
 MODULE_LICENSE("GPL");
-
-#ifdef CONFIG_RT2X00_DEBUG
-int rt2x00_debug_level = 0;
-module_param_named(debug, rt2x00_debug_level, bool, S_IWUSR | S_IRUGO);
-MODULE_PARM_DESC(debug, "Set this parameter to 1 to enable debug output.");
-#endif /* CONFIG_RT2X00_DEBUG */
