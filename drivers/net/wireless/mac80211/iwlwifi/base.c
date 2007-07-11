@@ -419,10 +419,6 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	station->sta.sta.sta_id = i;
 	station->sta.station_flags = 0;
 
-	/* TODO do we need this
-	 * all TID's disabled
-	 *  priv->stations[i].sta.tid_disable_tx = 0xffff;
-	 */
 	if ((priv->phymode == MODE_IEEE80211A) ||
 	    (priv->phymode == MODE_ATHEROS_TURBO))
 		station->sta.tx_rate.rate_n_flags = IWL_RATE_6M_PLCP;
