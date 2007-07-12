@@ -30,6 +30,7 @@ config RT2X00_LIB_FIRMWARE
 config RT2X00_LIB_RFKILL
 	boolean
 	depends on RT2X00
+	select INPUT_POLLDEV
 
 config RT2400PCI
 	tristate "Ralink rt2400 pci/pcmcia support"

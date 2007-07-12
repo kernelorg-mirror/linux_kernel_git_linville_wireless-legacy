@@ -29,6 +29,7 @@
  */
 #define DRV_NAME "rt2x00lib"
 
+#include <linux/input-polldev.h>
 #include <linux/rfkill.h>
 
 #include "rt2x00.h"
@@ -63,16 +64,12 @@ static int rt2x00lib_toggle_radio(void *data, enum rfkill_state state)
 	return retval;
 }
 
-static void rt2x00lib_rfkill_poll(struct work_struct *work)
+static void rt2x00lib_rfkill_poll(struct input_polled_dev *poll_dev)
 {
-	struct rt2x00_dev *rt2x00dev =
-		container_of(work, struct rt2x00_dev, rfkill_work.work);
+	struct rt2x00_dev *rt2x00dev = poll_dev->private;
+	int status = rt2x00dev->ops->lib->rfkill_poll(rt2x00dev);
 
-	rfkill_switch_all(rt2x00dev->rfkill->type,
-		rt2x00dev->ops->lib->rfkill_poll(rt2x00dev));
-
-	queue_delayed_work(rt2x00dev->workqueue, &rt2x00dev->rfkill_work,
-		RFKILL_POLL_INTERVAL);
+	rfkill_switch_all(rt2x00dev->rfkill->type, status);
 }
 
 int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
@@ -88,10 +85,14 @@ int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
 		return status;
 	}
 
-	rt2x00lib_rfkill_poll(&rt2x00dev->rfkill_work.work);
+	status = input_register_polled_device(rt2x00dev->poll_dev);
+	if (status) {
+		ERROR(rt2x00dev, "Failed to register polled device.\n");
+		rfkill_unregister(rt2x00dev->rfkill);
+		return status;
+	}
 
-	return !schedule_delayed_work(&rt2x00dev->rfkill_work,
-		RFKILL_POLL_INTERVAL);
+	return 0;
 }
 
 void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
@@ -99,10 +100,7 @@ void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
 	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return;
 
-	if (delayed_work_pending(&rt2x00dev->rfkill_work))
-		cancel_rearming_delayed_workqueue(
-			rt2x00dev->workqueue, &rt2x00dev->rfkill_work);
-
+	input_unregister_polled_device(rt2x00dev->poll_dev);
 	rfkill_unregister(rt2x00dev->rfkill);
 }
 
@@ -123,7 +121,16 @@ int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->rfkill->data = rt2x00dev;
 	rt2x00dev->rfkill->toggle_radio = rt2x00lib_toggle_radio;
 
-	INIT_DELAYED_WORK(&rt2x00dev->rfkill_work, rt2x00lib_rfkill_poll);
+	rt2x00dev->poll_dev = input_allocate_polled_device();
+	if (!rt2x00dev->poll_dev) {
+		ERROR(rt2x00dev, "Failed to allocate polled device.\n");
+		rfkill_free(rt2x00dev->rfkill);
+		return -ENOMEM;
+	}
+
+	rt2x00dev->poll_dev->private = rt2x00dev;
+	rt2x00dev->poll_dev->poll = rt2x00lib_rfkill_poll;
+	rt2x00dev->poll_dev->poll_interval = RFKILL_POLL_INTERVAL;
 
 	return 0;
 }
@@ -133,5 +140,6 @@ void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev)
 	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return;
 
+	input_free_polled_device(rt2x00dev->poll_dev);
 	rfkill_free(rt2x00dev->rfkill);
 }

@@ -748,7 +748,7 @@ struct rt2x00_dev {
 	 */
 #ifdef CONFIG_RT2X00_LIB_RFKILL
 	struct rfkill *rfkill;
-	struct delayed_work rfkill_work;
+	struct input_polled_dev *poll_dev;
 #endif /* CONFIG_RT2X00_LIB_RFKILL */
 
 	/*
