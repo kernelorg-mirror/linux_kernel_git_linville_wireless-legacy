@@ -40,11 +40,6 @@ struct data_entry;
  */
 struct hw_mode_spec {
 	/*
-	 * Default mac address.
-	 */
-	char *mac_addr;
-
-	/*
 	 * Number of modes, rates and channels.
 	 */
 	int num_modes;
