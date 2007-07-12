@@ -790,7 +790,7 @@ static int rt2400pci_init_registers(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00pci_register_write(rt2x00dev, PSCSR0, 0x00020002);
 	rt2x00pci_register_write(rt2x00dev, PSCSR1, 0x00000002);
-	rt2x00pci_register_write(rt2x00dev, PSCSR2, 0x00020002);
+	rt2x00pci_register_write(rt2x00dev, PSCSR2, 0x00023f20);
 	rt2x00pci_register_write(rt2x00dev, PSCSR3, 0x00000002);
 
 	rt2x00pci_register_read(rt2x00dev, TIMECSR, &reg);
