@@ -963,6 +963,11 @@
 #define BBP_R14_RX_IQ_FLIP		FIELD8(0x04)
 
 /*
+ * BBP_R70
+ */
+#define BBP_R70_JAPAN_FILTER		FIELD8(0x08)
+
+/*
  * RF registers
  */
 
