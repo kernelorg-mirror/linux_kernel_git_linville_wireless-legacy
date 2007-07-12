@@ -32,6 +32,7 @@
 #include <linux/rfkill.h>
 
 #include "rt2x00.h"
+#include "rt2x00dev.h"
 
 static int rt2x00lib_toggle_radio(void *data, enum rfkill_state state)
 {
@@ -76,7 +77,12 @@ static void rt2x00lib_rfkill_poll(struct work_struct *work)
 
 int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
 {
-	int status = rfkill_register(rt2x00dev->rfkill);
+	int status;
+
+	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
+		return 0;
+
+	status = rfkill_register(rt2x00dev->rfkill);
 	if (status) {
 		ERROR(rt2x00dev, "Failed to register rfkill handler.\n");
 		return status;
@@ -90,6 +96,9 @@ int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
 
 void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
 {
+	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
+		return;
+
 	if (delayed_work_pending(&rt2x00dev->rfkill_work))
 		cancel_rearming_delayed_workqueue(
 			rt2x00dev->workqueue, &rt2x00dev->rfkill_work);
@@ -99,21 +108,20 @@ void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
 
 int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 {
-	struct rfkill *rfkill;
+	struct device *device = wiphy_dev(rt2x00dev->hw->wiphy);
 
 	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return 0;
 
-	rfkill = rfkill_allocate(rt2x00dev->device, RFKILL_TYPE_WLAN);
-	if (!rfkill) {
+	rt2x00dev->rfkill = rfkill_allocate(device, RFKILL_TYPE_WLAN);
+	if (!rt2x00dev->rfkill) {
 		ERROR(rt2x00dev, "Failed to allocate rfkill handler.\n");
 		return -ENOMEM;
 	}
 
-	rfkill->name = rt2x00dev->ops->name;
-	rfkill->data = rt2x00dev;
-	rfkill->toggle_radio = rt2x00lib_toggle_radio;
-	rt2x00dev->rfkill = rfkill;
+	rt2x00dev->rfkill->name = rt2x00dev->ops->name;
+	rt2x00dev->rfkill->data = rt2x00dev;
+	rt2x00dev->rfkill->toggle_radio = rt2x00lib_toggle_radio;
 
 	INIT_DELAYED_WORK(&rt2x00dev->rfkill_work, rt2x00lib_rfkill_poll);
 
