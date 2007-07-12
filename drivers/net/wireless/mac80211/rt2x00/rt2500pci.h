@@ -45,9 +45,11 @@
 #define RT2560_VERSION_D		4
 
 /*
- * Max RSSI value, required for RSSI <-> dBm conversion.
+ * Signal information.
+ * Defaul offset is required for RSSI <-> dBm conversion.
  */
-#define MAX_RX_SSI			121
+#define MAX_RX_SSI			-1
+#define DEFAULT_RSSI_OFFSET		121
 
 /*
  * Register layout information.

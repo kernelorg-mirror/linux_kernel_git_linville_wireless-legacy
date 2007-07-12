@@ -614,7 +614,7 @@ static void rt2400pci_disable_led(struct rt2x00_dev *rt2x00dev)
 /*
  * Link tuning
  */
-static void rt2400pci_link_tuner(struct rt2x00_dev *rt2x00dev, int rssi)
+static void rt2400pci_link_tuner(struct rt2x00_dev *rt2x00dev)
 {
 	u8 reg;
 	char false_cca_delta;
@@ -1206,7 +1206,8 @@ static void rt2400pci_rxdone(struct rt2x00_dev *rt2x00dev)
 		 */
 		size = rt2x00_get_field32(word0, RXD_W0_DATABYTE_COUNT);
 		signal = rt2x00_get_field32(word2, RXD_W2_SIGNAL);
-		rssi = rt2x00_get_field32(word2, RXD_W2_RSSI);
+		rssi = rt2x00_get_field32(word2, RXD_W2_RSSI) -
+			entry->ring->rt2x00dev->rssi_offset;
 
 		/*
 		 * Send the packet to upper layer.
@@ -1518,6 +1519,11 @@ static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	 * This device supports ATIM
 	 */
 	__set_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+
+	/*
+	 * Set the rssi offset.
+	 */
+	rt2x00dev->rssi_offset = DEFAULT_RSSI_OFFSET;
 
 	return 0;
 }
