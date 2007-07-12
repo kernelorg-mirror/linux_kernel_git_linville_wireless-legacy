@@ -18,24 +18,28 @@ config RT2X00_LIB
 config RT2X00_LIB_PCI
 	tristate
 	depends on RT2X00
+	select RT2X00_LIB
 
 config RT2X00_LIB_USB
 	tristate
 	depends on RT2X00
+	select RT2X00_LIB
 
 config RT2X00_LIB_FIRMWARE
 	boolean
 	depends on RT2X00
+	select CRC_ITU_T
+	select FW_LOADER
 
 config RT2X00_LIB_RFKILL
 	boolean
 	depends on RT2X00
+	select RFKILL
 	select INPUT_POLLDEV
 
 config RT2400PCI
 	tristate "Ralink rt2400 pci/pcmcia support"
 	depends on RT2X00 && PCI
-	select RT2X00_LIB
 	select RT2X00_LIB_PCI
 	select EEPROM_93CX6
 	---help---
@@ -45,7 +49,7 @@ config RT2400PCI
 
 config RT2400PCI_RFKILL
 	bool "RT2400 rfkill support"
-	depends on RT2400PCI && RFKILL
+	depends on RT2400PCI
 	select RT2X00_LIB_RFKILL
 	---help---
 	This adds support for integrated rt2400 devices that feature a
@@ -55,7 +59,6 @@ config RT2400PCI_RFKILL
 config RT2500PCI
 	tristate "Ralink rt2500 pci/pcmcia support"
 	depends on RT2X00 && PCI
-	select RT2X00_LIB
 	select RT2X00_LIB_PCI
 	select EEPROM_93CX6
 	---help---
@@ -65,7 +68,7 @@ config RT2500PCI
 
 config RT2500PCI_RFKILL
 	bool "RT2500 rfkill support"
-	depends on RT2500PCI && RFKILL
+	depends on RT2500PCI
 	select RT2X00_LIB_RFKILL
 	---help---
 	This adds support for integrated rt2500 devices that feature a
@@ -74,11 +77,9 @@ config RT2500PCI_RFKILL
 
 config RT61PCI
 	tristate "Ralink rt61 pci/pcmcia support"
-	depends on RT2X00 && FW_LOADER && PCI
-	select RT2X00_LIB
+	depends on RT2X00 && PCI
 	select RT2X00_LIB_PCI
 	select RT2X00_LIB_FIRMWARE
-	select CRC_ITU_T
 	select EEPROM_93CX6
 	---help---
 	This is an experimental driver for the Ralink rt61 wireless chip.
@@ -87,7 +88,7 @@ config RT61PCI
 
 config RT61PCI_RFKILL
 	bool "RT61 rfkill support"
-	depends on RT61PCI && RFKILL
+	depends on RT61PCI
 	select RT2X00_LIB_RFKILL
 	---help---
 	This adds support for integrated rt61 devices that feature a
@@ -97,7 +98,6 @@ config RT61PCI_RFKILL
 config RT2500USB
 	tristate "Ralink rt2500 usb support"
 	depends on RT2X00 && USB
-	select RT2X00_LIB
 	select RT2X00_LIB_USB
 	---help---
 	This is an experimental driver for the Ralink rt2500 wireless chip.
@@ -106,11 +106,9 @@ config RT2500USB
 
 config RT73USB
 	tristate "Ralink rt73 usb support"
-	depends on RT2X00 && FW_LOADER && USB
-	select RT2X00_LIB
+	depends on RT2X00 && USB
 	select RT2X00_LIB_USB
 	select RT2X00_LIB_FIRMWARE
-	select CRC_ITU_T
 	---help---
 	This is an experimental driver for the Ralink rt73 wireless chip.
 
@@ -118,7 +116,7 @@ config RT73USB
 
 config RT2X00_LIB_DEBUGFS
 	bool "Ralink debugfs support"
-	depends on RT2X00 && RT2X00_LIB && MAC80211_DEBUGFS
+	depends on RT2X00_LIB && MAC80211_DEBUGFS
 	---help---
 	Enable creation of debugfs files for the rt2x00 drivers.
 	These debugfs files support both reading and writing of the
@@ -126,6 +124,6 @@ config RT2X00_LIB_DEBUGFS
 
 config RT2X00_DEBUG
 	bool "Ralink debug output"
-	depends on RT2X00 && RT2X00_LIB
+	depends on RT2X00_LIB
 	---help---
 	Enable debugging output for all rt2x00 modules
