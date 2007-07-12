@@ -1745,7 +1745,7 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 	iwl4965_tx_queue_set_status(priv, &priv->txq[IWL_CMD_QUEUE_NUM],
 				    IWL_CMD_FIFO_NUM, 0);
 	/* map qos queues to fifos one-to-one */
-	for (i = 0; i < GLOBAL_ARRAY_SIZE(default_ac_to_tx_fifo); i++) {
+	for (i = 0; i < ARRAY_SIZE(default_ac_to_tx_fifo); i++) {
 		int ac = default_ac_to_tx_fifo[i];
 		iwl4965_txq_ctx_activate(priv,ac);
 		iwl4965_tx_queue_set_status(priv, &priv->txq[ac], ac, 0);

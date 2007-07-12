@@ -145,18 +145,18 @@ static u8 iwl_get_rate_index_by_rssi(s32 rssi, u8 mode)
 	switch (mode) {
 	case MODE_IEEE80211G:
 		tpt_table = iwl_tpt_table_g;
-		table_size = GLOBAL_ARRAY_SIZE(iwl_tpt_table_g);
+		table_size = ARRAY_SIZE(iwl_tpt_table_g);
 		break;
 
 	case MODE_IEEE80211A:
 		tpt_table = iwl_tpt_table_a;
-		table_size = GLOBAL_ARRAY_SIZE(iwl_tpt_table_a);
+		table_size = ARRAY_SIZE(iwl_tpt_table_a);
 		break;
 
 	default:
 	case MODE_IEEE80211B:
 		tpt_table = iwl_tpt_table_b;
-		table_size = GLOBAL_ARRAY_SIZE(iwl_tpt_table_b);
+		table_size = ARRAY_SIZE(iwl_tpt_table_b);
 		break;
 	}
 

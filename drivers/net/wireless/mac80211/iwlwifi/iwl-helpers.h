@@ -124,11 +124,6 @@
 	_IWL_GET_BITS((s), IWL_ ## sym ## _SYM, IWL_ ## sym ## _POS, \
 		      IWL_ ## sym ## _LEN)
 
-/*
- * make C=2 CF=-Wall will complain if you use ARRAY_SIZE on global data
- */
-#define GLOBAL_ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
-
 /* Debug and printf string expansion helpers for printing bitfields */
 #define BIT_FMT8 "%c%c%c%c-%c%c%c%c"
 #define BIT_FMT16 BIT_FMT8 ":" BIT_FMT8

@@ -2088,7 +2088,7 @@ int iwl3945_init_hw_rate_table(struct iwl_priv *priv)
 	};
 	struct iwl_rate_scaling_info *table = rate_cmd.table;
 
-	for (i = 0; i < GLOBAL_ARRAY_SIZE(iwl_rates); i++) {
+	for (i = 0; i < ARRAY_SIZE(iwl_rates); i++) {
 		table[i].rate_n_flags = iwl_rates[i].plcp;
 		table[i].try_cnt = priv->retry_rate;
 		table[i].next_rate_index = iwl_get_prev_ieee_rate(i);

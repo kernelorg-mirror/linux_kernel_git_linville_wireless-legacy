@@ -31,6 +31,7 @@
 #define __iwlwifi_h__
 
 #include <linux/pci.h> /* for struct pci_device_id */
+#include <linux/kernel.h>
 #include <net/ieee80211_radiotap.h>
 
 struct iwl_priv;
