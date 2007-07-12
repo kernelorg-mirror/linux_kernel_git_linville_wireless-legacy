@@ -1081,17 +1081,17 @@ int iwl_hw_nic_reset(struct iwl_priv *priv)
 }
 
 /**
- * reg_adjust_power_by_temp - return index delta into power gain settings table
+ * iwl_hw_reg_adjust_power_by_temp - return index delta into power gain settings table
  */
-static int reg_adjust_power_by_temp(int new_reading, int old_reading)
+static int iwl_hw_reg_adjust_power_by_temp(int new_reading, int old_reading)
 {
 	return (new_reading - old_reading) * (-11) / 100;
 }
 
 /**
- * reg_temp_out_of_range - Keep temperature in sane range
+ * iwl_hw_reg_temp_out_of_range - Keep temperature in sane range
  */
-static inline int reg_temp_out_of_range(int temperature)
+static inline int iwl_hw_reg_temp_out_of_range(int temperature)
 {
 	return (((temperature < -260) || (temperature > 25)) ? 1 : 0);
 }
@@ -1102,9 +1102,9 @@ int iwl_hw_get_temperature(struct iwl_priv *priv)
 }
 
 /**
- * reg_txpower_get_temperature - get current temperature by reading from NIC
+ * iwl_hw_reg_txpower_get_temperature - get current temperature by reading from NIC
  */
-static int reg_txpower_get_temperature(struct iwl_priv *priv)
+static int iwl_hw_reg_txpower_get_temperature(struct iwl_priv *priv)
 {
 	int temperature;
 
@@ -1115,7 +1115,7 @@ static int reg_txpower_get_temperature(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("Temperature: %d\n", temperature + IWL_TEMP_CONVERT);
 
 	/* handle insane temp reading */
-	if (reg_temp_out_of_range(temperature)) {
+	if (iwl_hw_reg_temp_out_of_range(temperature)) {
 		IWL_ERROR("Error bad temperature value  %d\n", temperature);
 
 		/* if really really hot(?),
@@ -1145,7 +1145,7 @@ static int is_temp_calib_needed(struct iwl_priv *priv)
 {
 	int temp_diff;
 
-	priv->temperature = reg_txpower_get_temperature(priv);
+	priv->temperature = iwl_hw_reg_txpower_get_temperature(priv);
 	temp_diff = priv->temperature - priv->last_temperature;
 
 	/* get absolute value */
@@ -1338,7 +1338,7 @@ static struct iwl_tx_power power_gain_table[2][IWL_MAX_GAIN_ENTRIES] = {
 	 {3, 120}}		/* 5.x GHz, lowest power */
 };
 
-static inline u8 reg_fix_power_index(int index)
+static inline u8 iwl_hw_reg_fix_power_index(int index)
 {
 	if (index < 0)
 		return 0;
@@ -1351,12 +1351,12 @@ static inline u8 reg_fix_power_index(int index)
 #define REG_RECALIB_PERIOD (60)
 
 /**
- * reg_set_scan_power - Set Tx power for scan probe requests
+ * iwl_hw_reg_set_scan_power - Set Tx power for scan probe requests
  *
  * Set (in our channel info database) the direct scan Tx power for 1 Mbit (CCK)
  * or 6 Mbit (OFDM) rates.
  */
-static void reg_set_scan_power(struct iwl_priv *priv, u32 scan_tbl_index,
+static void iwl_hw_reg_set_scan_power(struct iwl_priv *priv, u32 scan_tbl_index,
 			       s32 rate_index, const s8 * clip_pwrs,
 			       struct iwl_channel_info *ch_info,
 			       int band_index)
@@ -1402,7 +1402,7 @@ static void reg_set_scan_power(struct iwl_priv *priv, u32 scan_tbl_index,
 	 *   of the table. */
 
 	/* don't exceed table bounds for "real" setting */
-	power_index = reg_fix_power_index(power_index);
+	power_index = iwl_hw_reg_fix_power_index(power_index);
 
 	scan_power_info->power_table_index = power_index;
 	scan_power_info->tpc.tx_gain =
@@ -1461,7 +1461,7 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 }
 
 /**
- * reg_set_new_power - Configures power tables at new levels
+ * iwl_hw_reg_set_new_power - Configures power tables at new levels
  * @ch_info: Channel to update.  Uses power_info.requested_power.
  *
  * Replace requested_power and base_power_index ch_info fields for
@@ -1476,7 +1476,7 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
  *	properly fill out the scan powers, and actual h/w gain settings,
  *	and send changes to NIC
  */
-static int reg_set_new_power(struct iwl_priv *priv,
+static int iwl_hw_reg_set_new_power(struct iwl_priv *priv,
 			     struct iwl_channel_info *ch_info)
 {
 	struct iwl_channel_power_info *power_info;
@@ -1533,12 +1533,12 @@ static int reg_set_new_power(struct iwl_priv *priv,
 }
 
 /**
- * reg_get_channel_txpower_limit - returns new power limit for channel
+ * iwl_hw_reg_get_channel_txpower_limit - returns new power limit for channel
  *
  * NOTE:  Returned power limit may be less (but not more) than requested,
  *   based strictly on regulatory (eeprom and spectrum mgt) limitations
  *   (no consideration for h/w clipping limitations). */
-static int reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
+static int iwl_hw_reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
 {
 	s8 max_power;
 
@@ -1556,7 +1556,7 @@ static int reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
 }
 
 /**
- * reg_txpower_compensate_for_temperature_dif - Compensate for temperature
+ * iwl_hw_reg_comp_txpower_temp - Compensate for temperature
  *
  * Compensate txpower settings of *all* channels for temperature.
  * This only accounts for the difference between current temperature
@@ -1565,7 +1565,7 @@ static int reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
  *
  * If RxOn is "associated", this sends the new Txpower to NIC!
  */
-static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
+static int iwl_hw_reg_comp_txpower_temp(struct iwl_priv *priv)
 {
 	struct iwl_channel_info *ch_info = NULL;
 	int delta_index;
@@ -1588,7 +1588,7 @@ static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
 
 		/* get power index adjustment based on curr and factory
 		 * temps */
-		delta_index = reg_adjust_power_by_temp(temperature, ref_temp);
+		delta_index = iwl_hw_reg_adjust_power_by_temp(temperature, ref_temp);
 
 		/* set tx power value for all rates, OFDM and CCK */
 		for (rate_index = 0; rate_index < IWL_RATE_COUNT;
@@ -1600,7 +1600,7 @@ static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
 			power_idx += delta_index;
 
 			/* stay within table range */
-			power_idx = reg_fix_power_index(power_idx);
+			power_idx = iwl_hw_reg_fix_power_index(power_idx);
 			ch_info->power_info[rate_index].
 			    power_table_index = (u8) power_idx;
 			ch_info->power_info[rate_index].tpc =
@@ -1615,7 +1615,7 @@ static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
 		     scan_tbl_index < IWL_NUM_SCAN_RATES; scan_tbl_index++) {
 			s32 actual_index = (scan_tbl_index == 0) ?
 			    IWL_RATE_1M_INDEX : IWL_RATE_6M_INDEX;
-			reg_set_scan_power(priv, scan_tbl_index,
+			iwl_hw_reg_set_scan_power(priv, scan_tbl_index,
 					   actual_index, clip_pwrs,
 					   ch_info, a_band);
 		}
@@ -1651,20 +1651,20 @@ int iwl_hw_reg_set_txpower(struct iwl_priv *priv, s8 power)
 
 		/* find minimum power of all user and regulatory constraints
 		 *    (does not consider h/w clipping limitations) */
-		max_power = reg_get_channel_txpower_limit(ch_info);
+		max_power = iwl_hw_reg_get_channel_txpower_limit(ch_info);
 		max_power = min(power, max_power);
 		if (max_power != ch_info->curr_txpow) {
 			ch_info->curr_txpow = max_power;
 
 			/* this considers the h/w clipping limitations */
-			reg_set_new_power(priv, ch_info);
+			iwl_hw_reg_set_new_power(priv, ch_info);
 		}
 	}
 
 	/* update txpower settings for all channels,
 	 *   send to NIC if associated. */
 	is_temp_calib_needed(priv);
-	reg_txpower_compensate_for_temperature_dif(priv);
+	iwl_hw_reg_comp_txpower_temp(priv);
 
 	return 0;
 }
@@ -1688,14 +1688,14 @@ int iwl_hw_channel_switch(struct iwl_priv *priv, u8 channel)
 void iwl3945_reg_txpower_periodic(struct iwl_priv *priv)
 {
 	/* This will kick in the "brute force"
-	 *   reg_txpower_compensate_for_temperature_dif() below */
+	 * iwl_hw_reg_comp_txpower_temp() below */
 	if (!is_temp_calib_needed(priv))
 		goto reschedule;
 
 	/* Set up a new set of temp-adjusted TxPowers, send to NIC.
 	 * This is based *only* on current temperature,
 	 * ignoring any previous power measurements */
-	reg_txpower_compensate_for_temperature_dif(priv);
+	iwl_hw_reg_comp_txpower_temp(priv);
 
  reschedule:
 	queue_delayed_work(priv->workqueue,
@@ -1715,14 +1715,14 @@ void iwl3945_bg_reg_txpower_periodic(struct work_struct *work)
 	mutex_unlock(&priv->mutex);
 }
 
-/* reg_get_chnl_grp_index - find the channel-group index (0-4) for the channel.
+/* iwl_hw_reg_get_chnl_grp_index - find the channel-group index (0-4) for the channel.
  *
  *  ... used when initializing channel-info structs.
  * NOTE:  These channel groups do *NOT* match the bands above!
  *   These channel groups are based on factory-tested channels;
  *   on A-band, EEPROM's "group frequency" entries represent the top channel
  *   in each group 1-4.  Group 5 All B/G channels are in group 0.  */
-static u16 reg_get_chnl_grp_index(struct iwl_priv *priv,
+static u16 iwl_hw_reg_get_chnl_grp_index(struct iwl_priv *priv,
 				  const struct iwl_channel_info *ch_info)
 {
 	struct iwl_eeprom_txpower_group *ch_grp = &priv->eeprom.groups[0];
@@ -1751,12 +1751,12 @@ static u16 reg_get_chnl_grp_index(struct iwl_priv *priv,
 }
 
 /**
- * reg_get_matched_power_index - Interpolate to get nominal index
+ * iwl_hw_reg_get_matched_power_index - Interpolate to get nominal index
  *
  * Interpolate to get nominal (i.e. at factory calibration temperature) index
  *   into radio/DSP gain settings table for requested power.
  */
-static int reg_get_matched_power_index(struct iwl_priv *priv,
+static int iwl_hw_reg_get_matched_power_index(struct iwl_priv *priv,
 				       s8 requested_power,
 				       s32 setting_index, s32 * new_index)
 {
@@ -1804,7 +1804,7 @@ static int reg_get_matched_power_index(struct iwl_priv *priv,
 	return 0;
 }
 
-static void reg_init_channel_groups(struct iwl_priv *priv)
+static void iwl_hw_reg_init_channel_groups(struct iwl_priv *priv)
 {
 	u32 i;
 	s32 rate_index;
@@ -1900,10 +1900,10 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 	/* save temperature reference,
 	 *   so we can determine next time to calibrate */
-	temperature = reg_txpower_get_temperature(priv);
+	temperature = iwl_hw_reg_txpower_get_temperature(priv);
 	priv->last_temperature = temperature;
 
-	reg_init_channel_groups(priv);
+	iwl_hw_reg_init_channel_groups(priv);
 
 	/* initialize Tx power info for each and every channel, 2.4 and 5.x */
 	for (i = 0, ch_info = priv->channel_info; i < priv->channel_count;
@@ -1913,14 +1913,14 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 			continue;
 
 		/* find this channel's channel group (*not* "band") index */
-		ch_info->group_index = reg_get_chnl_grp_index(priv, ch_info);
+		ch_info->group_index = iwl_hw_reg_get_chnl_grp_index(priv, ch_info);
 
 		/* Get this chnlgrp's rate->max/clip-powers table */
 		clip_pwrs = priv->clip_groups[ch_info->group_index].clip_powers;
 
 		/* calculate power index *adjustment* value according to
 		 *  diff between current temperature and factory temperature */
-		delta_index = reg_adjust_power_by_temp(
+		delta_index = iwl_hw_reg_adjust_power_by_temp(
 			temperature,
 			(s16)le16_to_cpu(
 				priv->eeprom.groups[ch_info->group_index].temperature));
@@ -1944,7 +1944,7 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 			/* get base (i.e. at factory-measured temperature)
 			 *    power table index for this rate's power */
-			rc = reg_get_matched_power_index(priv, pwr,
+			rc = iwl_hw_reg_get_matched_power_index(priv, pwr,
 							 ch_info->group_index,
 							 &power_idx);
 			if (rc) {
@@ -1957,7 +1957,7 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 			power_idx += delta_index;
 
 			/* stay within range of gain table */
-			power_idx = reg_fix_power_index(power_idx);
+			power_idx = iwl_hw_reg_fix_power_index(power_idx);
 
 			/* fill 1 OFDM rate's iwl_channel_power_info struct */
 			pwr_info->requested_power = pwr;
@@ -1978,7 +1978,7 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		    + IWL_CCK_FROM_OFDM_INDEX_DIFF;
 
 		/* stay within table range */
-		pwr_index = reg_fix_power_index(pwr_index);
+		pwr_index = iwl_hw_reg_fix_power_index(pwr_index);
 		gain = power_gain_table[a_band][pwr_index].tx_gain;
 		dsp_atten = power_gain_table[a_band][pwr_index].dsp_atten;
 
@@ -2000,7 +2000,7 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		     scan_tbl_index < IWL_NUM_SCAN_RATES; scan_tbl_index++) {
 			s32 actual_index = (scan_tbl_index == 0) ?
 			    IWL_RATE_1M_INDEX : IWL_RATE_6M_INDEX;
-			reg_set_scan_power(priv, scan_tbl_index,
+			iwl_hw_reg_set_scan_power(priv, scan_tbl_index,
 					   actual_index, clip_pwrs,
 					   ch_info, a_band);
 		}
