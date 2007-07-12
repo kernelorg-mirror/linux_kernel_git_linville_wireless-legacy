@@ -3879,12 +3879,15 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 	/* Find max signal strength (dBm) among 3 antenna/receiver chains */
 	stats.ssi = iwl4965_calc_rssi(rx_start);
 
-	/* Sensitivity algo, if used (only while associated),
+	/* Sensitivity algo, if used (only while associated, not scanning),
 	 * calculates signal-to-noise ratio in dB.  Use this if available,
 	 * else calculate signal quality using only the signal strength. */
-	if (priv->last_rx_snr && iwl_is_associated(priv)) {
+	if (priv->last_rx_snr && iwl_is_associated(priv) &&
+			!(priv->status & STATUS_SCANNING)) {
+		/* TODO:  Find better noise level reference, use
+		 *        in iwl_calc_sig_qual() */
 		stats.noise = stats.ssi - priv->last_rx_snr;
-		stats.signal = iwl_calc_sig_qual(stats.ssi, stats.noise);
+		stats.signal = iwl_calc_sig_qual(stats.ssi, 0);
 	} else {
 		stats.signal = iwl_calc_sig_qual(stats.ssi, 0);
 
