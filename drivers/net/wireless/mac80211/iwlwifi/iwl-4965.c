@@ -1491,10 +1491,8 @@ static void iwl4965_sensitivity_calibration(struct iwl_priv *priv,
 	norm_fa_ofdm = fa_ofdm + bad_plcp_ofdm;
 	norm_fa_cck = fa_cck + bad_plcp_cck;
 
-	IWL_DEBUG_CALIB("false alarms: cck %u, ofdm %u\n", fa_cck, fa_ofdm);
-	IWL_DEBUG_CALIB("bad plcps: cck %u, ofdm %u\n",
-			bad_plcp_cck, bad_plcp_ofdm);
-	IWL_DEBUG_CALIB("total: cck %u, ofdm %u\n", norm_fa_cck, norm_fa_ofdm);
+	IWL_DEBUG_CALIB("cck: fa %u badp %u  ofdm: fa %u badp %u\n", fa_cck,
+			bad_plcp_cck, fa_ofdm, bad_plcp_ofdm);
 
 	iwl4965_sens_auto_corr_ofdm(priv, norm_fa_ofdm, rx_enable_time);
 
