@@ -587,7 +587,7 @@ struct link {
 	 * the new values correctly allowing a effective link tuning.
 	 */
 	int avg_rssi;
-	int curr_noise;
+	int vgc_level;
 	int false_cca;
 
 	/*
@@ -949,7 +949,7 @@ static inline void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
 {
 	rt2x00dev->link.count = 0;
 	rt2x00dev->link.avg_rssi = 0;
-	rt2x00dev->link.curr_noise = 0;
+	rt2x00dev->link.vgc_level = 0;
 	rt2x00dev->link.false_cca = 0;
 
 	queue_delayed_work(rt2x00dev->hw->workqueue,

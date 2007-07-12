@@ -869,7 +869,6 @@ void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 
 	rx_status->rate = val;
 	rx_status->ssi = rssi;
-	rx_status->noise = rt2x00dev->link.curr_noise;
 	rt2x00_update_link_rssi(&rt2x00dev->link, rssi);
 
 	/*
