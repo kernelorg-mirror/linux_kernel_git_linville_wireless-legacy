@@ -792,13 +792,6 @@ int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev)
 		return retval;
 	}
 
-	/*
-	 * Set device mode to awake for power management.
-	 */
-	retval = rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_AWAKE);
-	if (retval)
-		return retval;
-
 	return 0;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_resume);
