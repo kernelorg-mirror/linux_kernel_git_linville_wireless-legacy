@@ -1730,7 +1730,8 @@ static void rt61pci_rxdone(struct rt2x00_dev *rt2x00dev)
 		 * TODO: Don't we need to keep statistics
 		 * updated about events like CRC and physical errors?
 		 */
-		if (rt2x00_get_field32(word0, RXD_W0_CRC))
+		if (rt2x00_get_field32(word0, RXD_W0_CRC) ||
+		    rt2x00_get_field32(word0, RXD_W0_CIPHER_ERROR))
 			goto skip_entry;
 
 		/*
