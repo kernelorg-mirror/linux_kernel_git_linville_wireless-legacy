@@ -797,11 +797,6 @@ struct rt2x00_dev {
 #endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 
 	/*
-	 * Queue for deferred work.
-	 */
-	struct workqueue_struct *workqueue;
-
-	/*
 	 * Interface configuration.
 	 */
 	struct interface interface;
@@ -946,7 +941,7 @@ static inline void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->link.total_rssi = 0;
 	rt2x00dev->link.curr_noise = 0;
 
-	queue_delayed_work(rt2x00dev->workqueue,
+	queue_delayed_work(rt2x00dev->hw->workqueue,
 		&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
 }
 
@@ -954,7 +949,7 @@ static inline void rt2x00_stop_link_tune(struct rt2x00_dev *rt2x00dev)
 {
 	if (work_pending(&rt2x00dev->link.work.work))
 		cancel_rearming_delayed_workqueue(
-			rt2x00dev->workqueue, &rt2x00dev->link.work);
+			rt2x00dev->hw->workqueue, &rt2x00dev->link.work);
 }
 
 static inline void rt2x00_update_link_rssi(struct link *link, u32 rssi)
