@@ -760,8 +760,7 @@ struct rt2x00_dev {
 #define DEVICE_INITIALIZED		3
 #define DEVICE_INITIALIZED_HW		4
 #define FIRMWARE_REQUIRED		5
-#define FIRMWARE_LOADED			6
-#define FIRMWARE_FAILED			7
+/* Gap: New flags can be inserted here */
 #define INTERFACE_ENABLED		8
 #define INTERFACE_ENABLED_MONITOR	9
 #define INTERFACE_ENABLED_PROMISC	10

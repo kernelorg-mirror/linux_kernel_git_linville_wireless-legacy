@@ -163,12 +163,13 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	 */
 	if (!test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags)) {
 		/*
-		 * We must wait on the firmware before
-		 * we can safely continue.
+		 * We must load firmware before we can safely continue.
 		 */
-		status = rt2x00lib_load_firmware_wait(rt2x00dev);
-		if (status)
-			return status;
+		if (test_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags)) {
+			status = rt2x00lib_load_firmware(rt2x00dev);
+			if (status)
+				return status;
+		}
 
 		/*
 		 * Before initialization, the mac address should

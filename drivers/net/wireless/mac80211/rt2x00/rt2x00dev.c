@@ -689,20 +689,6 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	 */
 	rt2x00debug_register(rt2x00dev);
 
-	/*
-	 * Check if we need to load the firmware.
-	 */
-	if (test_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags)) {
-		/*
-		 * Request firmware and wait with further
-		 * initializing of the card until the firmware
-		 * has been loaded.
-		 */
-		retval = rt2x00lib_load_firmware(rt2x00dev);
-		if (retval)
-			goto exit;
-	}
-
 	return 0;
 
 exit:
