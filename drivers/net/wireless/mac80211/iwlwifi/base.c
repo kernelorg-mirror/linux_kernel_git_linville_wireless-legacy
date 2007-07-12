@@ -1203,7 +1203,7 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 	}
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-	priv->sensitivity_data.state = 1;
+	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
 #endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #endif /* IWL == 4965 */
 
@@ -7287,8 +7287,8 @@ static void iwl_bg_post_associate(struct work_struct *data)
 
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-	iwl4965_chain_noise_calibrate(priv);
-	rc = iwl_send_cmd_u32(priv, MISSED_BEACONS_NOTIFICATION_TH_CMD, 8);
+	/* Enable Rx differential gain and sensitivity calibrations */
+	iwl4965_chain_noise_reset(priv);
 	priv->start_calib = 1;
 #endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #endif /* IWL == 4965 */
@@ -7514,13 +7514,13 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 		   &priv->staging_rxon, sizeof(priv->staging_rxon))) {
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-		priv->sensitivity_data.state = 1;
+		priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
 #endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #endif /* IWL == 4965 */
 		iwl_commit_rxon(priv);
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-		priv->sensitivity_data.state = 1;
+		priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
 		iwl4965_init_sensitivity(priv, CMD_ASYNC);
 #endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #endif /* IWL == 4965 */
@@ -7865,7 +7865,7 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
 	priv->start_calib = 0;
-	priv->sensitivity_data.state = 1;
+	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
 	iwl4965_init_sensitivity(priv, CMD_ASYNC);
 #endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #ifdef CONFIG_IWLWIFI_HT

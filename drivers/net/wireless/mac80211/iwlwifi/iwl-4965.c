@@ -750,391 +750,267 @@ void iwl4965_rf_kill_ct_config(struct iwl_priv *priv)
 }
 
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
-#define INITIALIZATION_VALUE		0xFFFF
-#define CAL_NUM_OF_BEACONS		20
-#define IN_BAND_FILTER			0xFF
-#define MAXIMUM_ALLOWED_PATHLOSS	15
-/* sensitivity */
-#define CFG_MODE_CCK_BOTH           0
-#define CFG_MODE_CCK_ENERGY         1
-#define CFG_MODE_CCK_AOTU_CORR      2
 
-#define MODULATION_TYPE_CCK	0
-#define MODULATION_TYPE_OFDM	1
-#define MODULATION_TYPE_MIXED	2
-#define MODULATION_TYPE_MAX 	3
-
-
-#define HD_MIN_ENERGY_CCK_DET_INDEX                 (0)
-#define HD_MIN_ENERGY_OFDM_DET_INDEX                (1)
-#define HD_AUTO_CORR32_X1_TH_ADD_MIN_INDEX          (2)
-#define HD_AUTO_CORR32_X1_TH_ADD_MIN_MRC_INDEX      (3)
-#define HD_AUTO_CORR40_X4_TH_ADD_MIN_MRC_INDEX      (4)
-#define HD_AUTO_CORR32_X4_TH_ADD_MIN_INDEX          (5)
-#define HD_AUTO_CORR32_X4_TH_ADD_MIN_MRC_INDEX      (6)
-#define HD_BARKER_CORR_TH_ADD_MIN_INDEX             (7)
-#define HD_BARKER_CORR_TH_ADD_MIN_MRC_INDEX         (8)
-#define HD_AUTO_CORR40_X4_TH_ADD_MIN_INDEX          (9)
-#define HD_OFDM_ENERGY_TH_IN_INDEX                  (10)
-
-#define SENSITIVITY_CMD_CONTROL_DEFAULT_TABLE       (0)
-#define SENSITIVITY_CMD_CONTROL_WORK_TABLE          (1)
-
-#define CHAIN_NOISE_MAX_DELTA_GAIN_CODE 3
-
-#define MAX_FA_OFDM  50
-#define MIN_FA_OFDM  5
-#define MAX_FA_CCK   50
-#define MIN_FA_CCK   5
-
-#define NRG_MIN_CCK  97
-#define NRG_MAX_CCK  0
-
-#define AUTO_CORR_MIN_OFDM        85
-#define AUTO_CORR_MIN_OFDM_MRC    170
-#define AUTO_CORR_MIN_OFDM_X1     105
-#define AUTO_CORR_MIN_OFDM_MRC_X1 220
-#define AUTO_CORR_MAX_OFDM        120
-#define AUTO_CORR_MAX_OFDM_MRC    210
-#define AUTO_CORR_MAX_OFDM_X1     140
-#define AUTO_CORR_MAX_OFDM_MRC_X1 270
-#define AUTO_CORR_STEP_OFDM       1
-
-#define AUTO_CORR_MIN_CCK      (125)
-#define AUTO_CORR_MAX_CCK      (200)
-#define AUTO_CORR_MIN_CCK_MRC  200
-#define AUTO_CORR_MAX_CCK_MRC  400
-#define AUTO_CORR_STEP_CCK     3
-#define AUTO_CORR_MAX_TH_CCK   160
-
-#define NRG_ALG                0
-#define AUTO_CORR_ALG          1
-#define NRG_DIFF               2
-#define NRG_STEP_CCK           2
-#define MAX_NUMBER_CCK_NO_FA 100
-
-#define AUTO_CORR_CCK_MIN_VAL_DEF    (125)
-
-#define CHAIN_A             0
-#define CHAIN_B             1
-#define CHAIN_C             2
-#define CHAIN_NOISE_DELTA_GAIN_INIT_VAL 4
-#define ALL_BAND_FILTER			0xFF00
-#define MIN_AVERAGE_NOISE_MAX_VALUE	0xFFFFFFFF
-
-struct statistics_general_data {
-	u32 beacon_silence_rssi_a;
-	u32 beacon_silence_rssi_b;
-	u32 beacon_silence_rssi_c;
-	u32 beacon_energy_a;
-	u32 beacon_energy_b;
-	u32 beacon_energy_c;
-};
-
+/* "false alarms" are signals that our DSP tries to lock onto,
+ *   but then determines that they are either noise, or transmissions
+ *   from a distant wireless network (also "noise", really) that get
+ *   "stepped on" by stronger transmissions within our own network.
+ * This algorithm attempts to set a sensitivity level that is high
+ *   enough to receive all of our own network traffic, but not so
+ *   high that our DSP gets too busy trying to lock onto non-network
+ *   activity/noise. */
 static int iwl4965_sens_energy_cck(struct iwl_priv *priv,
 				   u32 norm_fa,
 				   u32 rx_enable_time,
 				   struct statistics_general_data *rx_info)
 {
-	u32 max_fa_cck = INITIALIZATION_VALUE;
-	u32 min_fa_cck = INITIALIZATION_VALUE;
-	u32 nrg_step = INITIALIZATION_VALUE;
-	u32 min_nrg_cck = NRG_MIN_CCK;
 	u32 max_nrg_cck = 0;
-	u32 nrg_diff = NRG_DIFF;
-	u32 nrg_margin = 8;
-	int i = 0, j = 0;
+	int i = 0;
 	u8 max_silence_rssi = 0;
-	u8 beac_rssi_a = 0;
-	u8 beac_rssi_b = 0;
-	u8 beac_rssi_c = 0;
-	u32 auto_corr_th_cck = 0;
+	u32 silence_ref = 0;
+	u8 silence_rssi_a = 0;
+	u8 silence_rssi_b = 0;
+	u8 silence_rssi_c = 0;
 	u32 val;
+
+	/* "false_alarms" values below are cross-multiplications to assess the
+	 *   numbers of false alarms within the measured period of actual Rx
+	 *   (Rx is off when we're txing), vs the min/max expected false alarms
+	 *   (some should be expected if rx is sensitive enough) in a
+	 *   hypothetical listening period of 200 time units (TU), 204.8 msec:
+	 *
+	 * MIN_FA/fixed-time < false_alarms/actual-rx-time < MAX_FA/beacon-time
+	 *
+	 * */
+	u32 false_alarms = norm_fa * 200 * 1024;
+	u32 max_false_alarms = MAX_FA_CCK * rx_enable_time;
+	u32 min_false_alarms = MIN_FA_CCK * rx_enable_time;
 	struct iwl_sensitivity_data *data = NULL;
 
 	data = &(priv->sensitivity_data);
 
 	data->nrg_auto_corr_silence_diff = 0;
-	max_fa_cck = data->max_fa_cck;
-	min_fa_cck = data->min_fa_cck;
 
-	nrg_step = NRG_STEP_CCK;
-
-	beac_rssi_a = (u8)((rx_info->beacon_silence_rssi_a &
+	/* Find max silence rssi among all 3 receivers.
+	 * This is background noise, which may include transmissions from other
+	 *    networks, measured during silence before our network's beacon */
+	silence_rssi_a = (u8)((rx_info->beacon_silence_rssi_a &
 			    ALL_BAND_FILTER)>>8);
-	beac_rssi_b = (u8)((rx_info->beacon_silence_rssi_b &
+	silence_rssi_b = (u8)((rx_info->beacon_silence_rssi_b &
 			    ALL_BAND_FILTER)>>8);
-	beac_rssi_c = (u8)((rx_info->beacon_silence_rssi_c &
+	silence_rssi_c = (u8)((rx_info->beacon_silence_rssi_c &
 			    ALL_BAND_FILTER)>>8);
 
-	val = max(beac_rssi_b, beac_rssi_c);
-	max_silence_rssi = max(beac_rssi_a, (u8) val);
-	IWL_DEBUG_CALIB("max_silence_rssi = 0x%x\n", max_silence_rssi);
+	val = max(silence_rssi_b, silence_rssi_c);
+	max_silence_rssi = max(silence_rssi_a, (u8) val);
 
+	/* Store silence rssi in 20-beacon history table */
+	data->nrg_silence_rssi[data->nrg_silence_idx] = max_silence_rssi;
+	data->nrg_silence_idx++;
+	if (data->nrg_silence_idx >= NRG_NUM_PREV_STAT_L)
+		data->nrg_silence_idx = 0;
+
+	/* Find max silence rssi across 20 beacon history */
+	for (i = 0; i < NRG_NUM_PREV_STAT_L; i++) {
+		val = data->nrg_silence_rssi[i];
+		silence_ref = max(silence_ref, val);
+	}
+	IWL_DEBUG_CALIB("silence a %u, b %u, c %u, 20-bcn max %u\n",
+			silence_rssi_a, silence_rssi_b, silence_rssi_c,
+			silence_ref);
+
+	/* Find min rx energy among all 3 receivers.
+	 * This is the minimum signal level that we want to receive well,
+	 *    measured during our network's beacon frame.
+	 * Save it in 10-beacon history table. */
+	i = data->nrg_energy_idx;
 	val = min(rx_info->beacon_energy_b, rx_info->beacon_energy_c);
-	i = data->ngr_energy_idx;
 	data->nrg_value[i] = min(rx_info->beacon_energy_a, val);
 
+	data->nrg_energy_idx++;
+	if (data->nrg_energy_idx >= 10)
+		data->nrg_energy_idx = 0;
+
+	/* Calculate signal-to-noise ratio of beacon,
+	 *   save it for reporting to upper layers */
 	priv->last_rx_snr = data->nrg_value[i] - max_silence_rssi;
 
-	data->ngr_energy_idx++;
-	if (data->ngr_energy_idx >= 10)
-		data->ngr_energy_idx = 0;
-
+	/* Find max of min rx energy across 10 beacon history, + backoff.
+	 * This establishes a lower bound for the energy threshold. */
 	max_nrg_cck = data->nrg_value[0];
-
 	for (i = 1; i < 10; i++)
 		max_nrg_cck = (u32) max(max_nrg_cck, (data->nrg_value[i]));
 	max_nrg_cck += 6;
 
-	auto_corr_th_cck = data->auto_corr_th_cck;
+	IWL_DEBUG_CALIB("rx energy a %u, b %u, c %u, 10-bcn max %u\n",
+			rx_info->beacon_energy_a, rx_info->beacon_energy_b,
+			rx_info->beacon_energy_c, max_nrg_cck - 6);
 
-	if ((norm_fa * 200 * 1024) < (min_fa_cck * rx_enable_time))
+	/* Count number of consecutive beacons with fewer-than-desired
+	 *   false alarms. */
+	if (false_alarms < min_false_alarms)
 		data->num_in_cck_no_fa++;
 	else
 		data->num_in_cck_no_fa = 0;
+	IWL_DEBUG_CALIB("consecutive bcns with few false alarms = %u\n",
+			data->num_in_cck_no_fa);
 
+	/* If we got too many false alarms this time, reduce sensitivity */
+	if ((false_alarms > max_false_alarms) &&
+	    (data->auto_corr_cck > AUTO_CORR_MAX_TH_CCK)) {
+		IWL_DEBUG_CALIB("norm FA %u > max FA %u\n",
+			     false_alarms, max_false_alarms);
+		IWL_DEBUG_CALIB("... reducing sensitivity\n");
+		data->nrg_curr_state = IWL_FA_TOO_MANY;
 
-	if (((norm_fa * 200 * 1024) > (max_fa_cck * rx_enable_time)) &&
-	    (data->auto_corr_cck > auto_corr_th_cck)) {
-		u32 silence_ref = 0;
-
-		/* fa exceeds max desired value */
-		IWL_DEBUG_CALIB("norm FA (0x%x) > max FA (0x%x)\n",
-			     (norm_fa * 200 * 1024),
-			     max_fa_cck*rx_enable_time);
-		for (i = 0; i < NRG_NUM_PREV_STAT_L; i++) {
-			for (j = 0; j < 3; j++) {
-				val = data->nrg_rssi_bands[i][j];
-				silence_ref = max(silence_ref, val);
-			}
-		}
-		silence_ref = max(silence_ref, (u32)max_silence_rssi);
+		/* Store for use in "fewer than desired" with later beacon */
 		data->nrg_silence_ref = silence_ref;
-		IWL_DEBUG_CALIB("max_nrg_cck = 0x%x, nrg_silence_ref = 0x%x\n",
-			     max_nrg_cck, data->nrg_silence_ref);
 
+		/* reduce nrg value to decrease sensitivity */
+		if (data->nrg_th_cck > (NRG_MAX_CCK + NRG_STEP_CCK))
+			data->nrg_th_cck = data->nrg_th_cck - NRG_STEP_CCK;
 
-		data->nrg_th_cck = data->nrg_th_cck-nrg_step;
-		data->nrg_curr_state = 0;
-	} else if ((norm_fa*200*1024) < (min_fa_cck*rx_enable_time)) {
-		u32 silence_ref = 0;
-		int    rssiArrayIndex = data->nrg_rssi_idx;
-
-		/* fa below desired min */
-		for (i = 0; i < NRG_NUM_PREV_STAT_L ; i++) {
-			if (0 == rssiArrayIndex)
-				rssiArrayIndex = NRG_NUM_PREV_STAT_L;
-
-			rssiArrayIndex--;
-
-			for (j = 0; j < 3; j++) {
-				val = data->nrg_rssi_bands[rssiArrayIndex][j];
-				silence_ref = max(silence_ref, val);
-			}
+		/* increase auto_corr values to decrease sensitivity */
+		if (data->auto_corr_cck < AUTO_CORR_MAX_TH_CCK)
+			data->auto_corr_cck = AUTO_CORR_MAX_TH_CCK + 1;
+		else {
+			val = data->auto_corr_cck + AUTO_CORR_STEP_CCK;
+			data->auto_corr_cck = min((u32)AUTO_CORR_MAX_CCK, val);
 		}
-		silence_ref = max(silence_ref, (u32)max_silence_rssi);
-		IWL_DEBUG_CALIB("max silence_ref over last 20 calls is 0x%x\n",
-			     silence_ref);
+		val = data->auto_corr_cck_mrc + AUTO_CORR_STEP_CCK;
+		data->auto_corr_cck_mrc = min((u32)AUTO_CORR_MAX_CCK_MRC, val);
 
-		IWL_DEBUG_CALIB("norm FA (0x%x) < min FA (0x%x)\n",
-			     (norm_fa * 200 * 1024),
-			     (min_fa_cck*rx_enable_time));
+	/* Else if we got fewer than desired, increase sensitivity */
+	} else if (false_alarms < min_false_alarms) {
+		data->nrg_curr_state = IWL_FA_TOO_FEW;
 
+		/* Compare silence level with silence level for most recent
+		 *   healthy number or too many false alarms */
 		data->nrg_auto_corr_silence_diff = (s32)data->nrg_silence_ref -
 						   (s32)silence_ref;
 
-		if ((data->nrg_prev_state != 0) &&
-			((data->nrg_auto_corr_silence_diff > (s32)nrg_diff) ||
-		     (data->num_in_cck_no_fa > MAX_NUMBER_CCK_NO_FA))) {
+		IWL_DEBUG_CALIB("norm FA %u < min FA %u, silence diff %d\n",
+			 false_alarms, min_false_alarms,
+			 data->nrg_auto_corr_silence_diff);
 
-			IWL_DEBUG_CALIB("prev state = 0\n");
-			val = data->nrg_th_cck + nrg_step;
-			data->nrg_th_cck = min(min_nrg_cck, val);
+		/* Increase value to increase sensitivity, but only if:
+		 * 1a) previous beacon did *not* have *too many* false alarms
+		 * 1b) AND there's a significant difference in Rx levels
+		 *      from a previous beacon with too many, or healthy # FAs
+		 * OR 2) We've seen a lot of beacons (100) with too few
+		 *       false alarms */
+		if ((data->nrg_prev_state != IWL_FA_TOO_MANY) &&
+			((data->nrg_auto_corr_silence_diff > NRG_DIFF) ||
+			(data->num_in_cck_no_fa > MAX_NUMBER_CCK_NO_FA))) {
+
+			IWL_DEBUG_CALIB("... increasing sensitivity\n");
+			/* Increase nrg value to increase sensitivity */
+			val = data->nrg_th_cck + NRG_STEP_CCK;
+			data->nrg_th_cck = min((u32)NRG_MIN_CCK, val);
+
+			/* Decrease auto_corr values to increase sensitivity */
+			val = data->auto_corr_cck - AUTO_CORR_STEP_CCK;
+			data->auto_corr_cck = max((u32)AUTO_CORR_MIN_CCK, val);
+
+			val = data->auto_corr_cck_mrc - AUTO_CORR_STEP_CCK;
+			data->auto_corr_cck_mrc =
+					 max((u32)AUTO_CORR_MIN_CCK_MRC, val);
+
+		} else {
+			IWL_DEBUG_CALIB("... but not changing sensitivity\n");
 		}
-		data->nrg_curr_state = 1;
+
+
+	/* Else we got a healthy number of false alarms, keep status quo */
 	} else {
-		u32 silence_ref = 0;
-
 		IWL_DEBUG_CALIB(" FA in safe zone\n");
-		for (i = 0; i < NRG_NUM_PREV_STAT_L; i++) {
-			for (j = 0; j < 3; j++) {
-				val = data->nrg_rssi_bands[i][j];
-				silence_ref = max(silence_ref, val);
-			}
-		}
-		silence_ref = max(silence_ref, (u32) max_silence_rssi);
-		data->nrg_silence_ref = silence_ref;
-		IWL_DEBUG_CALIB("max_nrg_cck = 0x%x, nrg_silence_ref = 0x%x\n",
-			     max_nrg_cck, data->nrg_silence_ref);
+		data->nrg_curr_state = IWL_FA_GOOD_RANGE;
 
-		data->nrg_curr_state = 2;
-		if (!data->nrg_prev_state) {
-			IWL_DEBUG_CALIB("max_nrg_cck = 0x%x \n", max_nrg_cck);
-			val = data->nrg_th_cck - nrg_margin;
-			data->nrg_th_cck = max(max_nrg_cck, val);
+		/* Store for use in "fewer than desired" with later beacon */
+		data->nrg_silence_ref = silence_ref;
+
+		/* If previous beacon had too many false alarms,
+		 *   give it some extra margin by reducing sensitivity again
+		 *   (but don't go below measured energy of desired Rx) */
+		if (IWL_FA_TOO_MANY == data->nrg_prev_state) {
+			IWL_DEBUG_CALIB("... increasing margin\n");
+			data->nrg_th_cck -= NRG_MARGIN;
 		}
 	}
 
+	/* Make sure the energy threshold does not go below the measured
+	 *   energy of the desired Rx signals (plus backoff margin),
+	 *   or else we might start missing Rx frames. */
 	data->nrg_th_cck = max(max_nrg_cck, data->nrg_th_cck);
+	IWL_DEBUG_CALIB("new nrg_th_cck %u\n", data->nrg_th_cck);
 
 	data->nrg_prev_state = data->nrg_curr_state;
 
-	data->nrg_rssi_bands[data->nrg_rssi_idx][0] = beac_rssi_a ;
-	data->nrg_rssi_bands[data->nrg_rssi_idx][1] = beac_rssi_b ;
-	data->nrg_rssi_bands[data->nrg_rssi_idx][2] = beac_rssi_c ;
-	data->nrg_rssi_idx++;
-
-	IWL_DEBUG_CALIB("nrg_rssi_idx: 0x%x\n",
-		     data->nrg_rssi_idx);
-	if (data->nrg_rssi_idx >= NRG_NUM_PREV_STAT_L)
-		data->nrg_rssi_idx = 0;
-
-	IWL_DEBUG_CALIB("nrg_rssi_bands: \n");
-	for (i = 0; i < NRG_NUM_PREV_STAT_L; i++)
-		for (j = 0; j < 3; j++)
-			IWL_DEBUG_CALIB("	0x%x \n",
-				     data->nrg_rssi_bands[i][j]);
-	IWL_DEBUG_CALIB("nrg_value:\n");
-	for (i = 0; i < 10; i++)
-		IWL_DEBUG_CALIB("	0x%x \n", data->nrg_value[i]);
-
-	return 0;
-
-}
-
-static int iwl4965_sens_auto_corr_cck(struct iwl_priv *priv,
-				      u32 norm_fa,
-				      u32 rx_enable_time,
-				      u32 sensitivity_mode)
-{
-	u32 max_fa_cck = INITIALIZATION_VALUE;
-	u32 min_fa_cck = INITIALIZATION_VALUE;
-	u32 min_cck = AUTO_CORR_MIN_CCK;
-	u32 max_cck = AUTO_CORR_MAX_CCK;
-	u32 min_cck_mrc = AUTO_CORR_MIN_CCK_MRC;
-	u32 max_cck_mrc = AUTO_CORR_MAX_CCK_MRC;
-	u32 step_cck = INITIALIZATION_VALUE;
-	u32 step_cck_mrc = INITIALIZATION_VALUE;
-	u32 auto_corr_th_cck = 0;
-	u32 val = 0;
-
-	struct iwl_sensitivity_data *data = NULL;
-
-	data = &(priv->sensitivity_data);
-	max_fa_cck = data->max_fa_cck;
-	min_fa_cck = data->min_fa_cck;
-
-	step_cck = AUTO_CORR_STEP_CCK;
-	step_cck_mrc = AUTO_CORR_STEP_CCK;
-
-	auto_corr_th_cck = data->auto_corr_th_cck;
-
-	if ((norm_fa * 200 * 1024) > (max_fa_cck * rx_enable_time)) {
-
-		IWL_DEBUG_CALIB("norm FA (0x%x) > max FA (0x%x)\n",
-			     (norm_fa * 200 * 1024),
-			     (max_fa_cck * rx_enable_time));
-
-		if (data->auto_corr_cck < auto_corr_th_cck)
-			data->auto_corr_cck = auto_corr_th_cck + 1;
-		else {
-			val = data->auto_corr_cck + step_cck;
-			data->auto_corr_cck = min(max_cck, val);
-		}
-		val = data->auto_corr_cck_mrc + step_cck_mrc;
-		data->auto_corr_cck_mrc = min(max_cck_mrc, val);
-	}
-	if (CFG_MODE_CCK_BOTH == sensitivity_mode) {
-		if (((norm_fa * 200 * 1024) < (min_fa_cck * rx_enable_time)) &&
-		    ((data->nrg_auto_corr_silence_diff > (NRG_DIFF)) ||
-		     (data->num_in_cck_no_fa > MAX_NUMBER_CCK_NO_FA))) {
-
-			IWL_DEBUG_CALIB("norm FA (0x%x) < min FA (0x%x)\n",
-				     (norm_fa * 200 * 1024),
-				     (min_fa_cck * rx_enable_time));
-			val = data->auto_corr_cck - step_cck;
-			data->auto_corr_cck = max(min_cck, val);
-			val = data->auto_corr_cck_mrc - step_cck_mrc;
-			data->auto_corr_cck_mrc = max(min_cck_mrc, val);
-		}
-	} else {
-		if ((norm_fa * 200 * 1024) < (min_fa_cck * rx_enable_time)) {
-
-			IWL_DEBUG_CALIB("norm FA (0x%x) < min FA (0x%x)\n",
-				     (norm_fa * 200 * 1024),
-				     (min_fa_cck * rx_enable_time));
-			val = data->auto_corr_cck - step_cck;
-			data->auto_corr_cck = max(min_cck, val);
-			val = data->auto_corr_cck_mrc - step_cck_mrc;
-			data->auto_corr_cck_mrc = max(min_cck_mrc, val);
-		}
-	}
 	return 0;
 }
+
 
 static int iwl4965_sens_auto_corr_ofdm(struct iwl_priv *priv,
 				       u32 norm_fa,
 				       u32 rx_enable_time)
 {
-	u32 max_fa_ofdm = INITIALIZATION_VALUE;
-	u32 min_fa_ofdm = INITIALIZATION_VALUE;
-	u32 min_ofdm = AUTO_CORR_MIN_OFDM;
-	u32 max_ofdm = AUTO_CORR_MAX_OFDM;
-	u32 min_ofdm_mrc = AUTO_CORR_MIN_OFDM_MRC;
-	u32 max_ofdm_mrc = AUTO_CORR_MAX_OFDM_MRC;
-	u32 min_ofdm_mrc_x1 = AUTO_CORR_MIN_OFDM_MRC_X1;
-	u32 max_ofdm_mrc_x1 = AUTO_CORR_MAX_OFDM_MRC_X1;
-	u32 min_ofdm_x1 = AUTO_CORR_MIN_OFDM_X1;
-	u32 max_ofdm_x1 = AUTO_CORR_MAX_OFDM_X1;
-	u32 step_ofdm = AUTO_CORR_STEP_OFDM;
-	u32 step_ofdm_x1 = 0;
 	u32 val;
+	u32 false_alarms = norm_fa * 200 * 1024;
+	u32 max_false_alarms = MAX_FA_OFDM * rx_enable_time;
+	u32 min_false_alarms = MIN_FA_OFDM * rx_enable_time;
 	struct iwl_sensitivity_data *data = NULL;
-
-	IWL_DEBUG_CALIB(">> \n");
 
 	data = &(priv->sensitivity_data);
 
-	max_fa_ofdm = data->max_fa_ofdm;
-	min_fa_ofdm = data->min_fa_ofdm;
-	step_ofdm_x1 = data->auto_corr_step_ofdm_x1;
+	/* If we got too many false alarms this time, reduce sensitivity */
+	if (false_alarms > max_false_alarms) {
 
-	if ((norm_fa * 200 * 1024) > (max_fa_ofdm * rx_enable_time)) {
+		IWL_DEBUG_CALIB("norm FA %u > max FA %u)\n",
+			     false_alarms, max_false_alarms);
 
-		IWL_DEBUG_CALIB("norm FA (0x%x) > max FA (0x%x)\n",
-			     (norm_fa * 200 * 1024),
-			     (max_fa_ofdm * rx_enable_time));
+		val = data->auto_corr_ofdm + AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm =
+				min((u32)AUTO_CORR_MAX_OFDM, val);
 
-		val = data->auto_corr_ofdm + step_ofdm;
-		data->auto_corr_ofdm = min(max_ofdm, val);
+		val = data->auto_corr_ofdm_mrc + AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm_mrc =
+				min((u32)AUTO_CORR_MAX_OFDM_MRC, val);
 
-		val = data->auto_corr_ofdm_mrc + step_ofdm;
-		data->auto_corr_ofdm_mrc = min(max_ofdm_mrc, val);
+		val = data->auto_corr_ofdm_x1 + AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm_x1 =
+				min((u32)AUTO_CORR_MAX_OFDM_X1, val);
 
-		val = data->auto_corr_ofdm_x1 + step_ofdm_x1;
-		data->auto_corr_ofdm_x1 = min(max_ofdm_x1, val);
-
-		val = data->auto_corr_ofdm_mrc_x1 + step_ofdm_x1;
-		data->auto_corr_ofdm_mrc_x1 = min(max_ofdm_mrc_x1, val);
+		val = data->auto_corr_ofdm_mrc_x1 + AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm_mrc_x1 =
+				min((u32)AUTO_CORR_MAX_OFDM_MRC_X1, val);
 	}
-	if ((norm_fa * 200 * 1024) < (min_fa_ofdm * rx_enable_time)) {
 
-		IWL_DEBUG_CALIB("norm FA (0x%x) < min FA (0x%x)\n",
-			     (norm_fa * 200 *1024),
-			     (min_fa_ofdm * rx_enable_time));
+	/* Else if we got fewer than desired, increase sensitivity */
+	else if (false_alarms < min_false_alarms) {
 
-		val = data->auto_corr_ofdm - step_ofdm;
-		data->auto_corr_ofdm = max(min_ofdm, val);
+		IWL_DEBUG_CALIB("norm FA %u < min FA %u\n",
+			     false_alarms, min_false_alarms);
 
-		val = data->auto_corr_ofdm_mrc - step_ofdm;
-		data->auto_corr_ofdm_mrc = max(min_ofdm_mrc, val);
+		val = data->auto_corr_ofdm - AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm =
+				max((u32)AUTO_CORR_MIN_OFDM, val);
 
-		val = data->auto_corr_ofdm_x1 - step_ofdm_x1;
-		data->auto_corr_ofdm_x1 = max(min_ofdm_x1, val);
+		val = data->auto_corr_ofdm_mrc - AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm_mrc =
+				max((u32)AUTO_CORR_MIN_OFDM_MRC, val);
 
-		val = data->auto_corr_ofdm_mrc_x1 - step_ofdm_x1;
-		data->auto_corr_ofdm_mrc_x1 = max(min_ofdm_mrc_x1, val);
+		val = data->auto_corr_ofdm_x1 - AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm_x1 =
+				max((u32)AUTO_CORR_MIN_OFDM_X1, val);
+
+		val = data->auto_corr_ofdm_mrc_x1 - AUTO_CORR_STEP_OFDM;
+		data->auto_corr_ofdm_mrc_x1 =
+				max((u32)AUTO_CORR_MIN_OFDM_MRC_X1, val);
+	}
+
+	else {
+		IWL_DEBUG_CALIB("min FA %u < norm FA %u < max FA %u OK\n",
+			 min_false_alarms, false_alarms, max_false_alarms);
 	}
 
 	return 0;
@@ -1147,6 +1023,7 @@ static int iwl_sensitivity_callback(struct iwl_priv *priv,
 	return 1;
 }
 
+/* Prepare a SENSITIVITY_CMD, send to uCode if values have changed */
 static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 {
 	int rc = 0;
@@ -1158,8 +1035,6 @@ static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 		.meta.flags = flags,
 		.data = &cmd,
 	};
-
-	IWL_DEBUG_CALIB(">> \n");
 
 	data = &(priv->sensitivity_data);
 
@@ -1191,30 +1066,85 @@ static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 	if (flags & CMD_ASYNC)
 		cmd_out.meta.u.callback = iwl_sensitivity_callback;
 
+	/* Don't send command to uCode if nothing has changed */
 	if (!memcmp(&cmd.table[0], &(priv->sensitivity_tbl[0]),
 		    sizeof(u16)*HD_TABLE_SIZE)) {
+		IWL_DEBUG_CALIB("No change in SENSITIVITY_CMD\n");
 		return 0;
 	}
 
+	/* Copy table for comparison next time */
 	memcpy(&(priv->sensitivity_tbl[0]), &(cmd.table[0]),
 	       sizeof(u16)*HD_TABLE_SIZE);
+
 	rc = iwl_send_cmd(priv, &cmd_out);
 	if (!rc) {
-		IWL_DEBUG_CALIB("<< SENSITIVITY_CMD succeeded\n");
+		IWL_DEBUG_CALIB("SENSITIVITY_CMD succeeded\n");
 		return rc;
 	}
 
-	IWL_DEBUG_CALIB("<< \n");
 	return 0;
 }
 
-void iwl4965_chain_noise_calibrate(struct iwl_priv *priv)
+void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags)
+{
+	int rc = 0;
+	int i;
+	struct iwl_sensitivity_data *data = NULL;
+
+	IWL_DEBUG_CALIB("Start iwl4965_init_sensitivity\n");
+
+	/* Clear driver's sensitivity algo data */
+	data = &(priv->sensitivity_data);
+	memset(data, 0, sizeof(struct iwl_sensitivity_data));
+
+	data->num_in_cck_no_fa = 0;
+	data->nrg_curr_state = IWL_FA_TOO_MANY;
+	data->nrg_prev_state = IWL_FA_TOO_MANY;
+	data->nrg_silence_ref = 0;
+	data->nrg_silence_idx = 0;
+	data->nrg_energy_idx = 0;
+
+	for (i = 0; i < 10; i++)
+		data->nrg_value[i] = 0;
+
+	for (i = 0; i < NRG_NUM_PREV_STAT_L; i++)
+		data->nrg_silence_rssi[i] = 0;
+
+	data->auto_corr_ofdm = 90;
+	data->auto_corr_ofdm_mrc = 170;
+	data->auto_corr_ofdm_x1  = 105;
+	data->auto_corr_ofdm_mrc_x1 = 220;
+	data->auto_corr_cck = AUTO_CORR_CCK_MIN_VAL_DEF;
+	data->auto_corr_cck_mrc = 200;
+	data->nrg_th_cck = 100;
+	data->nrg_th_ofdm = 100;
+	data->cca_th = 62;
+
+	data->last_bad_plcp_cnt_ofdm = 0;
+	data->last_fa_cnt_ofdm = 0;
+	data->last_bad_plcp_cnt_cck = 0;
+	data->last_fa_cnt_cck = 0;
+
+	/* Clear prior Sensitivity command data to force send to uCode */
+	memset(&(priv->sensitivity_tbl[0]), 0, sizeof(u16)*HD_TABLE_SIZE);
+
+	rc |= iwl4965_sensitivity_write(priv, flags);
+	IWL_DEBUG_CALIB("<<return 0x%X\n", rc);
+
+	return;
+}
+
+
+/* Reset differential Rx gains in NIC.
+ * Called just after association. */
+void iwl4965_chain_noise_reset(struct iwl_priv *priv)
 {
 	struct iwl_chain_noise_data *data = NULL;
 	int rc = 0;
 
 	data = &(priv->chain_noise_data);
-	if (!data->state && iwl_is_associated(priv)) {
+	if ((data->state == IWL_CHAIN_NOISE_ALIVE) && iwl_is_associated(priv)) {
 		struct iwl_calibration_cmd cmd;
 
 		memset(&cmd, 0, sizeof(cmd));
@@ -1225,74 +1155,9 @@ void iwl4965_chain_noise_calibrate(struct iwl_priv *priv)
 		rc = iwl_send_cmd_pdu(priv, REPLY_PHY_CALIBRATION_CMD,
 				 sizeof(cmd), &cmd);
 		msleep(4);
-		data->state = 1;
-		IWL_DEBUG_CALIB("Run chain_noise_calibrate \n");
+		data->state = IWL_CHAIN_NOISE_RESET;
+		IWL_DEBUG_CALIB("Run chain_noise_calibrate\n");
 	}
-	return;
-}
-
-void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags)
-{
-	int rc = 0;
-	int i, j;
-	struct iwl_sensitivity_data *data = NULL;
-
-	data = &(priv->sensitivity_data);
-
-	memset(&(priv->sensitivity_tbl[0]), 0, sizeof(u16)*HD_TABLE_SIZE);
-	IWL_DEBUG_CALIB("Start iwl4965_init_sensitivity\n");
-	memset(data, 0, sizeof(struct iwl_sensitivity_data));
-	data->max_fa_ofdm = MAX_FA_OFDM;
-	data->min_fa_ofdm = MIN_FA_OFDM;
-	data->max_fa_cck = MAX_FA_CCK;
-	data->min_fa_cck = MIN_FA_CCK;
-
-	data->auto_corr_step_ofdm_x1 = AUTO_CORR_STEP_OFDM;
-	data->auto_corr_th_cck = AUTO_CORR_MAX_TH_CCK;
-
-	data->num_in_cck_no_fa = 0;
-
-	data->nrg_curr_state = 0;
-	data->nrg_prev_state = 0;
-	data->nrg_silence_ref = 0;
-	data->nrg_rssi_idx = 0;
-	data->ngr_energy_idx = 0;
-
-	for (i = 0; i < 10; i++)
-		data->nrg_value[i] = 0;
-
-	for (i = 0; i < NRG_NUM_PREV_STAT_L; i++)
-		for (j = 0; j < 3; j++)
-			data->nrg_rssi_bands[i][j] = 0;
-
-	data->auto_corr_init_ofdm = 90;
-	data->auto_corr_init_ofdm_mrc = 170;
-	data->auto_corr_init_ofdm_x1 = 105;
-	data->auto_corr_init_ofdm_mrc_x1 = 220;
-	data->auto_corr_init_cck = AUTO_CORR_CCK_MIN_VAL_DEF;
-	data->auto_corr_init_cck_mrc = 200;
-	data->nrg_th_cck_init = 100;
-	data->nrg_th_ofdm_init = 100;
-	data->cca_th_init = 62;
-
-	data->auto_corr_ofdm = data->auto_corr_init_ofdm;
-	data->auto_corr_ofdm_mrc = data->auto_corr_init_ofdm_mrc;
-	data->auto_corr_ofdm_x1  = data->auto_corr_init_ofdm_x1;
-	data->auto_corr_ofdm_mrc_x1 = data->auto_corr_init_ofdm_mrc_x1;
-	data->auto_corr_cck = data->auto_corr_init_cck;
-	data->auto_corr_cck_mrc = data->auto_corr_init_cck_mrc;
-	data->nrg_th_cck = data->nrg_th_cck_init;
-	data->nrg_th_ofdm = data->nrg_th_ofdm_init;
-	data->cca_th = data->cca_th_init;
-
-	data->last_bad_plcp_cnt_ofdm = 0;
-	data->last_fa_cnt_ofdm = 0;
-	data->last_bad_plcp_cnt_cck = 0;
-	data->last_fa_cnt_cck = 0;
-
-	rc |= iwl4965_sensitivity_write(priv, flags);
-	IWL_DEBUG_CALIB("<<return 0x%X\n", rc);
-
 	return;
 }
 
@@ -1301,16 +1166,17 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 {
 	struct iwl_chain_noise_data *data = NULL;
 	int rc = 0;
-	u32 chain_noise_a = INITIALIZATION_VALUE;
-	u32 chain_noise_b = INITIALIZATION_VALUE;
-	u32 chain_noise_c = INITIALIZATION_VALUE;
-	u32 chain_sig_a = INITIALIZATION_VALUE;
-	u32 chain_sig_b = INITIALIZATION_VALUE;
-	u32 chain_sig_c = INITIALIZATION_VALUE;
+
+	u32 chain_noise_a;
+	u32 chain_noise_b;
+	u32 chain_noise_c;
+	u32 chain_sig_a;
+	u32 chain_sig_b;
+	u32 chain_sig_c;
 	u32 average_sig[NUM_RX_CHAINS] = {INITIALIZATION_VALUE};
 	u32 average_noise[NUM_RX_CHAINS] = {INITIALIZATION_VALUE};
-	u32 max_average_sig = INITIALIZATION_VALUE;
-	u16 max_average_sig_antenna_i = INITIALIZATION_VALUE;
+	u32 max_average_sig;
+	u16 max_average_sig_antenna_i;
 	u32 min_average_noise = MIN_AVERAGE_NOISE_MAX_VALUE;
 	u16 min_average_noise_antenna_i = INITIALIZATION_VALUE;
 	u16 i = 0;
@@ -1322,9 +1188,9 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 
 	data = &(priv->chain_noise_data);
 
-	if (data->state != 1) {
-		if (!data->state)
-			IWL_DEBUG_CALIB("wait for noise calibration\n");
+	if (data->state != IWL_CHAIN_NOISE_RESET ) {
+		if (data->state == IWL_CHAIN_NOISE_ALIVE)
+			IWL_DEBUG_CALIB("Wait for noise calib reset\n");
 		return;
 	}
 
@@ -1341,15 +1207,16 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 
 	/* Check a match between current channel/band and statistics
 	 * channel/band (scan notifies different channels that
-	 * shouldn't be accomulated) */
+	 * shouldn't be accumulated) */
 	if ((chan_num != (stat_resp->flag >> 16)) ||
 	   ((STATISTICS_REPLY_FLG_BAND_24G_MSK ==
 	     (stat_resp->flag & STATISTICS_REPLY_FLG_BAND_24G_MSK)) &&
 	    band)) {
+		IWL_DEBUG_CALIB("Stats not chan=%d, band=%d\n", chan_num, band);
 		spin_unlock_irqrestore(&priv->lock, flags);
 		return;
 	}
-	IWL_DEBUG_CALIB("chan=%d,band=%d\n", chan_num, band);
+	IWL_DEBUG_CALIB("chan=%d, band=%d\n", chan_num, band);
 
 	chain_noise_a = (rx_info->beacon_silence_rssi_a & IN_BAND_FILTER);
 	chain_noise_b = (rx_info->beacon_silence_rssi_b & IN_BAND_FILTER);
@@ -1428,7 +1295,7 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 		}
 
 		/*If both chains A & B are disconnected -
-		`* connect B and leave A as is */
+		 * connect B and leave A as is */
 		if (data->disconn_array[CHAIN_A] &&
 		   data->disconn_array[CHAIN_B]) {
 			data->disconn_array[CHAIN_B] = 0;
@@ -1467,7 +1334,6 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 				min_average_noise,
 				min_average_noise_antenna_i);
 
-
 		for (i = 0; i < NUM_RX_CHAINS; i++) {
 			s32 delta_g = 0;
 
@@ -1492,13 +1358,12 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 					     data->delta_gain_code[i]);
 			}
 		}
-		IWL_DEBUG_CALIB("Fianl delta gains: delta_gain_code_A = %d  "
+		IWL_DEBUG_CALIB("Final delta gains: delta_gain_code_A = %d  "
 			     "delta_gain_code_B = %d "
 			     "delta_gain_code_C = %d\n",
 			     data->delta_gain_code[0],
 			     data->delta_gain_code[1],
 			     data->delta_gain_code[2]);
-
 
 		if (!data->radio_write) {
 			struct iwl_calibration_cmd cmd;
@@ -1518,7 +1383,7 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 			/* TODO we might want recalculate
 			 * rx_chain in rxon cmd */
 
-			data->state = 2;
+			data->state = IWL_CHAIN_NOISE_CALIBRATED;
 		}
 		data->chain_noise_a = 0;
 		data->chain_noise_b = 0;
@@ -1528,8 +1393,6 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 		data->chain_signal_c = 0;
 		data->beacon_count = 0;
 	}
-
-
 	return;
 }
 
@@ -1537,14 +1400,13 @@ static void iwl4965_sensitivity_calibration(struct iwl_priv *priv,
 					    struct iwl_notif_statistics *resp)
 {
 	int rc = 0;
-	u32 rx_enable_time = INITIALIZATION_VALUE;
-	u32 fa_cck = INITIALIZATION_VALUE;
-	u32 fa_ofdm = INITIALIZATION_VALUE;
-	u32 bad_plcp_cck = INITIALIZATION_VALUE;
-	u32 bad_plcp_ofdm = INITIALIZATION_VALUE;
-	u32 norm_fa_pfdm = INITIALIZATION_VALUE;
-	u32 norm_fa_cck = INITIALIZATION_VALUE;
-	u32 sensitivity_mode = 0;
+	u32 rx_enable_time;
+	u32 fa_cck;
+	u32 fa_ofdm;
+	u32 bad_plcp_cck;
+	u32 bad_plcp_ofdm;
+	u32 norm_fa_ofdm;
+	u32 norm_fa_cck;
 	struct iwl_sensitivity_data *data = NULL;
 	struct statistics_rx_non_phy *rx_info = &(resp->rx.general);
 	struct statistics_rx *statistics = &(resp->rx);
@@ -1587,16 +1449,16 @@ static void iwl4965_sensitivity_calibration(struct iwl_priv *priv,
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 
-	IWL_DEBUG_CALIB("rx_enable_time = 0x%X\n", rx_enable_time);
-	IWL_DEBUG_CALIB("fa_cck = 0x%X\n", fa_cck);
-	IWL_DEBUG_CALIB("fa_ofdm = 0x%X\n", fa_ofdm);
-	IWL_DEBUG_CALIB("bad_plcp_cck = 0x%X\n", bad_plcp_cck);
-	IWL_DEBUG_CALIB("bad_plcp_ofdm = 0x%X\n", bad_plcp_ofdm);
+	IWL_DEBUG_CALIB("rx_enable_time = %u usecs\n", rx_enable_time);
 
 	if (!rx_enable_time) {
 		IWL_DEBUG_CALIB("<< RX Enable Time == 0! \n");
 		return;
 	}
+
+	/* These statistics increase monotonically, and do not reset
+	 *   at each beacon.  Calculate difference from last value, or just
+	 *   use the new statistics value if it has reset or wrapped around. */
 	if (data->last_bad_plcp_cnt_cck > bad_plcp_cck)
 		data->last_bad_plcp_cnt_cck = bad_plcp_cck;
 	else {
@@ -1625,37 +1487,19 @@ static void iwl4965_sensitivity_calibration(struct iwl_priv *priv,
 		data->last_fa_cnt_cck += fa_cck;
 	}
 
-	norm_fa_pfdm = fa_ofdm + bad_plcp_ofdm;
+	/* Total aborted signal locks */
+	norm_fa_ofdm = fa_ofdm + bad_plcp_ofdm;
 	norm_fa_cck = fa_cck + bad_plcp_cck;
 
+	IWL_DEBUG_CALIB("false alarms: cck %u, ofdm %u\n", fa_cck, fa_ofdm);
+	IWL_DEBUG_CALIB("bad plcps: cck %u, ofdm %u\n",
+			bad_plcp_cck, bad_plcp_ofdm);
+	IWL_DEBUG_CALIB("total: cck %u, ofdm %u\n", norm_fa_cck, norm_fa_ofdm);
 
-	iwl4965_sens_auto_corr_ofdm(priv, norm_fa_pfdm, rx_enable_time);
+	iwl4965_sens_auto_corr_ofdm(priv, norm_fa_ofdm, rx_enable_time);
 
-	switch (sensitivity_mode) {
-	case CFG_MODE_CCK_BOTH:
-		IWL_DEBUG_CALIB("In CFG_MODE_CCK_BOTH, "
-			     "running iwl4965_sens_energy_cck\n");
-		iwl4965_sens_energy_cck(priv, norm_fa_cck,
+	iwl4965_sens_energy_cck(priv, norm_fa_cck,
 					rx_enable_time, &statis);
-		iwl4965_sens_auto_corr_cck(priv, norm_fa_cck,
-					   rx_enable_time, sensitivity_mode);
-	break;
-	case CFG_MODE_CCK_ENERGY:
-		IWL_DEBUG_CALIB("In CFG_MODE_CCK_ENERGY, "
-			     "running iwl4965_sens_energy_cck\n");
-		iwl4965_sens_energy_cck(priv, norm_fa_cck,
-					rx_enable_time, &statis);
-	break;
-	case CFG_MODE_CCK_AOTU_CORR:
-		iwl4965_sens_auto_corr_cck(priv, norm_fa_cck,
-					   rx_enable_time, sensitivity_mode);
-	break;
-	default:
-		IWL_DEBUG_CALIB("<< wrong SensitivityMode value read "
-			     "from registry.\n");
-		return;
-	}
-
 
 	rc |= iwl4965_sensitivity_write(priv, CMD_ASYNC);
 	return;
@@ -1676,12 +1520,14 @@ static void iwl4965_bg_sensitivity_work(struct work_struct *work)
 
 	if (priv->start_calib) {
 		iwl4965_noise_calibration(priv, &priv->statistics);
-		if (!priv->sensitivity_data.state)
+
+		if (priv->sensitivity_data.state ==
+					IWL_SENS_CALIB_NEED_REINIT) {
+			iwl4965_init_sensitivity(priv, CMD_ASYNC);
+			priv->sensitivity_data.state = IWL_SENS_CALIB_ALLOWED;
+		} else {
 			iwl4965_sensitivity_calibration(priv,
 							&priv->statistics);
-		else {
-			iwl4965_init_sensitivity(priv, CMD_ASYNC);
-			priv->sensitivity_data.state = 0;
 		}
 	}
 
@@ -3950,8 +3796,8 @@ static void iwl4965_sta_modify_ps_wake(struct iwl_priv *priv, int sta_id)
 			     CMD_ASYNC | CMD_NO_LOCK);
 }
 
-/* Called for REPLY_4965_RX (legacy frames), or
- * REPLY_RX_MPDU_CMD (HT high-throughput frames). */
+/* Called for REPLY_4965_RX (legacy ABG frames), or
+ * REPLY_RX_MPDU_CMD (HT high-throughput N frames). */
 static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 				struct iwl_rx_mem_buffer *rxb)
 {
@@ -4058,7 +3904,7 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 	IWL_DEBUG_STATS("Rssi %d noise %d qual %d snr db %d\n", stats.ssi,
 			stats.noise, stats.signal, priv->last_rx_snr);
 
-#ifdef CONFIG_IWLWIFI_DEBUG /* BMC debug */
+#ifdef CONFIG_IWLWIFI_DEBUG
 	/* TODO:  Parts of iwl_report_frame are broken for 4965 */
 	if (iwl_debug_level & (IWL_DL_RX))
 		/* Set "1" to report good data frames in groups of 100 */
@@ -4231,7 +4077,7 @@ static void iwl4965_rx_missed_beacon_notif (struct iwl_priv *priv,
 	if (missed_beacon->consequtive_missed_beacons > 5) {
 		IWL_DEBUG_CALIB("Need to init sensitivity missed beacon: %d\n",
 			    missed_beacon->consequtive_missed_beacons);
-		priv->sensitivity_data.state = 1;
+		priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
 		if (unlikely(!(priv->status & STATUS_SCANNING)))
 			queue_work(priv->workqueue, &priv->sensitivity_work);
 	}
