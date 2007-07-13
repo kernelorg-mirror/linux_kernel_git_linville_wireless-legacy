@@ -819,9 +819,8 @@ static int iwl4965_sens_energy_cck(struct iwl_priv *priv,
 			silence_rssi_a, silence_rssi_b, silence_rssi_c,
 			silence_ref);
 
-	/* Find min rx energy among all 3 receivers.
-	 * This is the minimum signal level that we want to receive well,
-	 *    measured during our network's beacon frame.
+	/* Find max rx energy (min value!) among all 3 receivers,
+	 *   measured during beacon frame.
 	 * Save it in 10-beacon history table. */
 	i = data->nrg_energy_idx;
 	val = min(rx_info->beacon_energy_b, rx_info->beacon_energy_c);
@@ -831,18 +830,16 @@ static int iwl4965_sens_energy_cck(struct iwl_priv *priv,
 	if (data->nrg_energy_idx >= 10)
 		data->nrg_energy_idx = 0;
 
-	/* Calculate signal-to-noise ratio of beacon,
-	 *   save it for reporting to upper layers */
-	priv->last_rx_snr = data->nrg_value[i] - max_silence_rssi;
-
-	/* Find max of min rx energy across 10 beacon history, + backoff.
-	 * This establishes a lower bound for the energy threshold. */
+	/* Find min rx energy (max value) across 10 beacon history.
+	 * This is the minimum signal level that we want to receive well.
+	 * Add backoff (margin so we don't miss slightly lower energy frames).
+	 * This establishes an upper bound (min value) for energy threshold. */
 	max_nrg_cck = data->nrg_value[0];
 	for (i = 1; i < 10; i++)
 		max_nrg_cck = (u32) max(max_nrg_cck, (data->nrg_value[i]));
 	max_nrg_cck += 6;
 
-	IWL_DEBUG_CALIB("rx energy a %u, b %u, c %u, 10-bcn max %u\n",
+	IWL_DEBUG_CALIB("rx energy a %u, b %u, c %u, 10-bcn max/min %u\n",
 			rx_info->beacon_energy_a, rx_info->beacon_energy_b,
 			rx_info->beacon_energy_c, max_nrg_cck - 6);
 
@@ -856,19 +853,22 @@ static int iwl4965_sens_energy_cck(struct iwl_priv *priv,
 			data->num_in_cck_no_fa);
 
 	/* If we got too many false alarms this time, reduce sensitivity */
-	if ((false_alarms > max_false_alarms) &&
-	    (data->auto_corr_cck > AUTO_CORR_MAX_TH_CCK)) {
+	if (false_alarms > max_false_alarms) {
 		IWL_DEBUG_CALIB("norm FA %u > max FA %u\n",
 			     false_alarms, max_false_alarms);
 		IWL_DEBUG_CALIB("... reducing sensitivity\n");
 		data->nrg_curr_state = IWL_FA_TOO_MANY;
 
-		/* Store for use in "fewer than desired" with later beacon */
-		data->nrg_silence_ref = silence_ref;
+		if (data->auto_corr_cck > AUTO_CORR_MAX_TH_CCK) {
+			/* Store for "fewer than desired" on later beacon */
+			data->nrg_silence_ref = silence_ref;
 
-		/* reduce nrg value to decrease sensitivity */
-		if (data->nrg_th_cck > (NRG_MAX_CCK + NRG_STEP_CCK))
-			data->nrg_th_cck = data->nrg_th_cck - NRG_STEP_CCK;
+			/* increase energy threshold (reduce nrg value)
+			 *   to decrease sensitivity */
+			if (data->nrg_th_cck > (NRG_MAX_CCK + NRG_STEP_CCK))
+				data->nrg_th_cck = data->nrg_th_cck
+							 - NRG_STEP_CCK;
+		}
 
 		/* increase auto_corr values to decrease sensitivity */
 		if (data->auto_corr_cck < AUTO_CORR_MAX_TH_CCK)
@@ -938,9 +938,10 @@ static int iwl4965_sens_energy_cck(struct iwl_priv *priv,
 		}
 	}
 
-	/* Make sure the energy threshold does not go below the measured
-	 *   energy of the desired Rx signals (plus backoff margin),
-	 *   or else we might start missing Rx frames. */
+	/* Make sure the energy threshold does not go above the measured
+	 *   energy of the desired Rx signals (reduced by backoff margin),
+	 *   or else we might start missing Rx frames.
+	 * Lower value is higher energy, so we use max()! */
 	data->nrg_th_cck = max(max_nrg_cck, data->nrg_th_cck);
 	IWL_DEBUG_CALIB("new nrg_th_cck %u\n", data->nrg_th_cck);
 
@@ -1055,11 +1056,20 @@ static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 					(u16)data->auto_corr_cck_mrc;
 
 	cmd.table[HD_MIN_ENERGY_CCK_DET_INDEX] = (u16)data->nrg_th_cck;
-
 	cmd.table[HD_MIN_ENERGY_OFDM_DET_INDEX] = (u16)data->nrg_th_ofdm;
+
 	cmd.table[HD_BARKER_CORR_TH_ADD_MIN_INDEX] = 190;
 	cmd.table[HD_BARKER_CORR_TH_ADD_MIN_MRC_INDEX] = 390;
-	cmd.table[HD_OFDM_ENERGY_TH_IN_INDEX] = (u16)data->cca_th;
+	cmd.table[HD_OFDM_ENERGY_TH_IN_INDEX] = 62;
+
+	IWL_DEBUG_CALIB("ofdm: ac %u mrc %u x1 %u mrc_x1 %u thresh %u\n",
+			data->auto_corr_ofdm, data->auto_corr_ofdm_mrc,
+			data->auto_corr_ofdm_x1, data->auto_corr_ofdm_mrc_x1,
+			data->nrg_th_ofdm);
+
+	IWL_DEBUG_CALIB("cck: ac %u mrc %u thresh %u\n",
+			data->auto_corr_cck, data->auto_corr_cck_mrc,
+			data->nrg_th_cck);
 
 	cmd.control = SENSITIVITY_CMD_CONTROL_WORK_TABLE;
 
@@ -1123,7 +1133,6 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags, u8 force)
 	data->auto_corr_cck_mrc = 200;
 	data->nrg_th_cck = 100;
 	data->nrg_th_ofdm = 100;
-	data->cca_th = 62;
 
 	data->last_bad_plcp_cnt_ofdm = 0;
 	data->last_fa_cnt_ofdm = 0;
@@ -1142,8 +1151,9 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags, u8 force)
 }
 
 
-/* Reset differential Rx gains in NIC.
- * Called just after association. */
+/* Reset differential Rx gains in NIC to prepare for chain noise calibration.
+ * Called after every association, but this runs only once!
+ *  ... once chain noise is calibrated the first time, it's good forever.  */
 void iwl4965_chain_noise_reset(struct iwl_priv *priv)
 {
 	struct iwl_chain_noise_data *data = NULL;
@@ -1161,12 +1171,18 @@ void iwl4965_chain_noise_reset(struct iwl_priv *priv)
 		rc = iwl_send_cmd_pdu(priv, REPLY_PHY_CALIBRATION_CMD,
 				 sizeof(cmd), &cmd);
 		msleep(4);
-		data->state = IWL_CHAIN_NOISE_RESET;
+		data->state = IWL_CHAIN_NOISE_ACCUMULATE;
 		IWL_DEBUG_CALIB("Run chain_noise_calibrate\n");
 	}
 	return;
 }
 
+/*
+ * Accumulate 20 beacons of signal and noise statistics for each of
+ *   3 receivers/antennas/rx-chains, then figure out:
+ * 1)  Which antennas are connected.
+ * 2)  Differential rx gain settings to balance the 3 receivers.
+ */
 static void iwl4965_noise_calibration(struct iwl_priv *priv,
 				      struct iwl_notif_statistics *stat_resp)
 {
@@ -1194,7 +1210,9 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 
 	data = &(priv->chain_noise_data);
 
-	if (data->state != IWL_CHAIN_NOISE_RESET ) {
+	/* Accumulate just the first 20 beacons after the first association,
+	 *   then we're done forever. */
+	if (data->state != IWL_CHAIN_NOISE_ACCUMULATE ) {
 		if (data->state == IWL_CHAIN_NOISE_ALIVE)
 			IWL_DEBUG_CALIB("Wait for noise calib reset\n");
 		return;
@@ -1206,24 +1224,23 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 		spin_unlock_irqrestore(&priv->lock, flags);
 		return;
 	}
-	IWL_DEBUG_CALIB("Interference data available\n");
 
 	band = (priv->staging_rxon.flags & RXON_FLG_BAND_24G_MSK) ? 0 : 1;
 	chan_num = priv->staging_rxon.channel;
 
-	/* Check a match between current channel/band and statistics
-	 * channel/band (scan notifies different channels that
-	 * shouldn't be accumulated) */
+	/* Make sure we accumulate data for just the associated channel
+	 *   (even if scanning). */
 	if ((chan_num != (stat_resp->flag >> 16)) ||
 	   ((STATISTICS_REPLY_FLG_BAND_24G_MSK ==
 	     (stat_resp->flag & STATISTICS_REPLY_FLG_BAND_24G_MSK)) &&
 	    band)) {
-		IWL_DEBUG_CALIB("Stats not chan=%d, band=%d\n", chan_num, band);
+		IWL_DEBUG_CALIB("Stats not from chan=%d, band=%d\n",
+				 chan_num, band);
 		spin_unlock_irqrestore(&priv->lock, flags);
 		return;
 	}
-	IWL_DEBUG_CALIB("chan=%d, band=%d\n", chan_num, band);
 
+	/* Accumulate beacon statistics values across 20 beacons */
 	chain_noise_a = (rx_info->beacon_silence_rssi_a & IN_BAND_FILTER);
 	chain_noise_b = (rx_info->beacon_silence_rssi_b & IN_BAND_FILTER);
 	chain_noise_c = (rx_info->beacon_silence_rssi_c & IN_BAND_FILTER);
@@ -1239,21 +1256,24 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 	data->chain_noise_a = (chain_noise_a + data->chain_noise_a);
 	data->chain_noise_b = (chain_noise_b + data->chain_noise_b);
 	data->chain_noise_c = (chain_noise_c + data->chain_noise_c);
-	IWL_DEBUG_CALIB("chain_noise_a = %d chain_noise_b = %d "
-			"chain_noise_c = %d beacon_count = %d\n",
-			chain_noise_a, chain_noise_b,
-			chain_noise_c, data->beacon_count);
 
 	data->chain_signal_a = (chain_sig_a + data->chain_signal_a);
 	data->chain_signal_b = (chain_sig_b + data->chain_signal_b);
 	data->chain_signal_c = (chain_sig_c + data->chain_signal_c);
 
-	IWL_DEBUG_CALIB("chain_sig_a = %d chain_sig_b = %d chain_sig_c = "
-			" %d beacon_count = %d\n", chain_sig_a, chain_sig_b,
-			chain_sig_c, data->beacon_count);
+	IWL_DEBUG_CALIB("chan=%d, band=%d, beacon=%d\n", chan_num, band,
+			data->beacon_count);
+	IWL_DEBUG_CALIB("chain_sig: a %d b %d c %d\n",
+			chain_sig_a, chain_sig_b, chain_sig_c);
+	IWL_DEBUG_CALIB("chain_noise: a %d b %d c %d\n",
+			chain_noise_a, chain_noise_b, chain_noise_c);
 
+	/* If this is the 20th beacon, determine:
+	 * 1)  Disconnected antennas (using signal strengths)
+	 * 2)  Differential gain (using silence noise) to balance receivers */
 	if (data->beacon_count == CAL_NUM_OF_BEACONS) {
 
+		/* Analyze signal for disconnected antenna */
 		average_sig[0] = (data->chain_signal_a) /
 					CAL_NUM_OF_BEACONS;
 		average_sig[1] = (data->chain_signal_b) /
@@ -1277,18 +1297,19 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 			active_chains = (1 << max_average_sig_antenna_i);
 		}
 
-		IWL_DEBUG_CALIB("average_sigA = %d  average_sigB =  %d  "
-			     "average_sigC = %d\n", average_sig[0],
-			     average_sig[1], average_sig[2]);
-		IWL_DEBUG_CALIB("max_average_sig = %d  "
-			     "max_average_sig_antenna_i= %d\n",
+		IWL_DEBUG_CALIB("average_sig: a %d b %d c %d\n",
+			     average_sig[0], average_sig[1], average_sig[2]);
+		IWL_DEBUG_CALIB("max_average_sig = %d, antenna %d\n",
 			     max_average_sig, max_average_sig_antenna_i);
 
+		/* Compare signal strengths for all 3 receivers. */
 		for (i = 0; i < NUM_RX_CHAINS; i++) {
 			if (i != max_average_sig_antenna_i) {
 				s32 rssiDelta = (max_average_sig -
 						 average_sig[i]);
 
+				/* If signal is very weak, compared with
+				 * strongest, mark it as disconnected. */
 				if (rssiDelta > MAXIMUM_ALLOWED_PATHLOSS)
 					data->disconn_array[i] = 1;
 				else
@@ -1313,8 +1334,10 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 		IWL_DEBUG_CALIB("active_chains (bitwise) = 0x%x\n",
 				active_chains);
 
+		/* Save for use within RXON, TX, SCAN commands, etc. */
 		priv->valid_antenna = active_chains;
 
+		/* Analyze noise for rx balance */
 		average_noise[0] = ((data->chain_noise_a)/CAL_NUM_OF_BEACONS);
 		average_noise[1] = ((data->chain_noise_b)/CAL_NUM_OF_BEACONS);
 		average_noise[2] = ((data->chain_noise_c)/CAL_NUM_OF_BEACONS);
@@ -1331,14 +1354,12 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 
 		data->delta_gain_code[min_average_noise_antenna_i] = 0;
 
-		IWL_DEBUG_CALIB("average_noise_a = %d  average_noise_b =  %d  "
-				"average_noise_c = %d", average_noise[0],
-				average_noise[1], average_noise[2]);
+		IWL_DEBUG_CALIB("average_noise: a %d b %d c %d\n",
+				average_noise[0], average_noise[1],
+				average_noise[2]);
 
-		IWL_DEBUG_CALIB("min_average_noise = %d  "
-				"min_average_noise_antenna_i= %d\n",
-				min_average_noise,
-				min_average_noise_antenna_i);
+		IWL_DEBUG_CALIB("min_average_noise = %d, antenna %d\n",
+				min_average_noise, min_average_noise_antenna_i);
 
 		for (i = 0; i < NUM_RX_CHAINS; i++) {
 			s32 delta_g = 0;
@@ -1364,13 +1385,12 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 					     data->delta_gain_code[i]);
 			}
 		}
-		IWL_DEBUG_CALIB("Final delta gains: delta_gain_code_A = %d  "
-			     "delta_gain_code_B = %d "
-			     "delta_gain_code_C = %d\n",
+		IWL_DEBUG_CALIB("delta_gain_codes: a %d b %d c%d\n",
 			     data->delta_gain_code[0],
 			     data->delta_gain_code[1],
 			     data->delta_gain_code[2]);
 
+		/* Differential gain gets sent to uCode only once */
 		if (!data->radio_write) {
 			struct iwl_calibration_cmd cmd;
 			data->radio_write = 1;
@@ -1389,6 +1409,7 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 			/* TODO we might want recalculate
 			 * rx_chain in rxon cmd */
 
+			/* Mark so we run this algo only once! */
 			data->state = IWL_CHAIN_NOISE_CALIBRATED;
 		}
 		data->chain_noise_a = 0;

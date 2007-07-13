@@ -276,13 +276,18 @@ enum iwl_false_alarm_state {
 
 enum iwl_chain_noise_state {
 	IWL_CHAIN_NOISE_ALIVE = 0,  /* must be 0 */
-	IWL_CHAIN_NOISE_RESET = 1,
+	IWL_CHAIN_NOISE_ACCUMULATE = 1,
 	IWL_CHAIN_NOISE_CALIBRATED = 2,
 };
 
 enum iwl_sensitivity_state {
 	IWL_SENS_CALIB_ALLOWED = 0,
 	IWL_SENS_CALIB_NEED_REINIT = 1,
+};
+
+enum iwl_calib_enabled_state {
+	IWL_CALIB_DISABLED = 0,  /* must be 0 */
+	IWL_CALIB_ENABLED = 1,
 };
 
 struct statistics_general_data {
@@ -320,7 +325,6 @@ struct iwl_sensitivity_data {
 	u32 num_in_cck_no_fa;
 	u32 nrg_th_ofdm;
 
-	u32 cca_th;
 	u8 state;
 };
 
