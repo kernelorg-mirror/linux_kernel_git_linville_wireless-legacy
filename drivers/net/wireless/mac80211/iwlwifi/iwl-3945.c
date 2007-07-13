@@ -386,6 +386,13 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 					priv->timestamp1 = le32_to_cpu(pos[1]);
 					priv->beacon_int = le16_to_cpu(
 					    mgmt->u.beacon.beacon_int);
+					if (priv->call_post_assoc_from_beacon &&
+					    (priv->iw_mode ==
+						IEEE80211_IF_TYPE_STA))
+						queue_work(priv->workqueue,
+						    &priv->post_associate.work);
+
+					priv->call_post_assoc_from_beacon = 0;
 				}
 
 				break;
@@ -410,8 +417,11 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 							      assoc_resp.aid));
 				priv->assoc_capability =
 				    le16_to_cpu(mgnt->u.assoc_resp.capab_info);
-				queue_work(priv->workqueue,
-					   &priv->post_associate.work);
+				if (priv->beacon_int)
+					queue_work(priv->workqueue,
+					    &priv->post_associate.work);
+				else
+					priv->call_post_assoc_from_beacon = 1;
 				break;
 			}
 
