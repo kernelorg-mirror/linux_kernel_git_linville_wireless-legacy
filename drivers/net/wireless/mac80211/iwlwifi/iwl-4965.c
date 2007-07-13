@@ -3796,6 +3796,7 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		.flag = rx_start->phy_flags,
 	};
 	u8 network_packet;
+
 	if ((unlikely(rx_start->cfg_phy_cnt > 20))) {
 		IWL_DEBUG_DROP
 			("dsp size out of range [0,20]: "

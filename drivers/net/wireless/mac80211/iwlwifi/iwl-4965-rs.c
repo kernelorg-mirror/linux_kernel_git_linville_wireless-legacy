@@ -641,6 +641,7 @@ static void rs_tx_status(void *priv_rate,
 	if ((rs_index < 0) || (rs_index >= IWL_RATE_COUNT)) {
 		IWL_DEBUG_RATE("bad rate index at: %d rate 0x%X\n",
 			     rs_index, tx_mcs.rate_n_flags);
+		sta_info_put(sta);
 		return;
 	}
 
