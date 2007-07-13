@@ -963,9 +963,4 @@ struct hw_pairwise_ta_entry {
 	(__txpower));					\
 })
 
-/*
- * Interrupt functions.
- */
-static void rt73usb_interrupt_rxdone(struct urb *urb);
-
 #endif /* RT73USB_H */
