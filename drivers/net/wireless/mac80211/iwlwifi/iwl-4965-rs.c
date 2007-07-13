@@ -842,7 +842,7 @@ static s32 rs_get_best_rate(struct iwl_priv *priv,
 
 	new_rate = high = low = IWL_RATE_INVALID;
 
-	for (;;) {
+	for (; ; ) {
 		high_low = rs_get_adjacent_rate(rate,
 						 rate_mask, tbl->lq_type);
 
@@ -1012,7 +1012,7 @@ static int rs_move_legacy_other(struct iwl_priv *priv,
 	u32 sz = (sizeof(struct iwl_scale_tbl_info) -
 		  (sizeof(struct iwl_rate_scale_data) * IWL_RATE_COUNT));
 	u8 start_action = tbl->action;
-	for (;;) {
+	for (; ; ) {
 		switch (tbl->action) {
 		case IWL_LEGACY_SWITCH_ANTENNA:
 			IWL_DEBUG_HT("LQ Legacy switch Antenna\n");

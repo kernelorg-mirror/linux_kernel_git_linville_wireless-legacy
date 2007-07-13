@@ -457,7 +457,7 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 
 /* iwl_hw_find_station is implemented in iwl-3945 and iwl-4965 for now... */
 
-u8 iwl_sync_station(struct iwl_priv * priv, int sta_id, u16 tx_rate, u8 flags)
+u8 iwl_sync_station(struct iwl_priv *priv, int sta_id, u16 tx_rate, u8 flags)
 {
 	unsigned long flags_spin;
 	struct iwl_station_entry *station;
@@ -2323,8 +2323,7 @@ static int iwl_scan_cancel(struct iwl_priv *priv, unsigned long ms)
 			priv->status |= STATUS_SCAN_ABORTING;
 			queue_work(priv->workqueue, &priv->abort_scan);
 
-		}
-		else
+		} else
 			IWL_DEBUG_SCAN("Scan abort already in progress.\n");
 
 
@@ -2915,7 +2914,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 		txq->dma_addr_cmd + sizeof(struct iwl_cmd) * idx +
 		offsetof(struct iwl_cmd, hdr);
 
-	iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, txcmd_phys,len);
+	iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, txcmd_phys, len);
 
 	if (ctl->key_idx != -1)
 		iwl_build_tx_cmd_hwcrypto(priv, ctl, out_cmd, skb, 0);
@@ -2926,7 +2925,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 		phys_addr = pci_map_single(priv->pci_dev,
 						       skb->data + hdr_len,
 						       len, PCI_DMA_TODEVICE);
-		iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, phys_addr,len);
+		iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, phys_addr, len);
 	}
 
 	out_cmd->cmd.tx.len = skb->len;
@@ -3524,15 +3523,15 @@ static inline int iwl_get_ra_sta_id(struct iwl_priv *priv,
 		return IWL_AP_ID;
 	else {
 		u8 *da = ieee80211_get_DA(hdr);
-		return iwl_hw_find_station(priv,da);
-        }
+		return iwl_hw_find_station(priv, da);
+	}
 }
 
 static struct ieee80211_hdr *iwl_tx_queue_get_hdr(
-        struct iwl_priv *priv,int txq_id, int idx)
+	struct iwl_priv *priv, int txq_id, int idx)
 {
 	if (priv->txq[txq_id].txb[idx].skb[0])
-		return (struct ieee80211_hdr*)priv->txq[txq_id].
+		return (struct ieee80211_hdr *)priv->txq[txq_id].
 				txb[idx].skb[0]->data;
 	return NULL;
 }
@@ -3544,7 +3543,7 @@ int iwl4965_tx_status_reply_tx(struct iwl_priv *priv,
 {
 	u16 status;
 	u16 seq;
-	u32 *frame_status = (u32*)&tx_resp->status;
+	u32 *frame_status = (u32 *)&tx_resp->status;
 
 	int txq_id, idx;
 	struct ieee80211_tx_status *tx_status = NULL;
@@ -3569,7 +3568,7 @@ int iwl4965_tx_status_reply_tx(struct iwl_priv *priv,
 
 /* FIXME: code repetition */
 		IWL_DEBUG_TX_REPLY("FrameCnt = %d, StartIdx=%d idx=%d\n",
-				agg->frame_count,agg->start_idx,idx);
+				agg->frame_count, agg->start_idx, idx);
 
 		tx_status = &(priv->txq[txq_id].txb[idx].status);
 		tx_status->retry_count = tx_resp->failure_frame;
@@ -3586,17 +3585,16 @@ int iwl4965_tx_status_reply_tx(struct iwl_priv *priv,
 
 
 		IWL_DEBUG_TX_REPLY("1 Frame 0x%x idx %d failure :%d\n",
-				    status & 0xff, idx,tx_resp->failure_frame);
+				    status & 0xff, idx, tx_resp->failure_frame);
 		IWL_DEBUG_TX_REPLY("Rate Info rate=%d flags=0x%x extf=0x%x\n",
-				    tx_resp->rate.s.rate,tx_resp->rate.s.flags,
+				    tx_resp->rate.s.rate, tx_resp->rate.s.flags,
 				    tx_resp->rate.s.ext_flags);
 
 		agg->wait_for_ba = 0;
-	}
-	else {
+	} else {
 		u64 bitmap = 0;
 		int start = agg->start_idx;
-		for (i=0; i< agg->frame_count; i++) {
+		for (i = 0; i < agg->frame_count; i++) {
 
 			status = frame_status[i] & 0xff;
 			seq  = frame_status[i] >> 16;
@@ -3626,15 +3624,13 @@ int iwl4965_tx_status_reply_tx(struct iwl_priv *priv,
 				bitmap = bitmap << sh;
 				sh = 0;
 				start = idx;
-			}
-			else if ( sh < -64) {
+			} else if ( sh < -64) {
 				sh  = 0xff - (start - idx);
-			}
-			else if (sh < 0) {
+			} else if (sh < 0) {
 				sh = start - idx;
 				start = idx;
 				bitmap = bitmap << sh;
-				sh=0;
+				sh = 0;
 			}
 			bitmap |= (1 << sh);
 			IWL_DEBUG_TX_REPLY("start=%d bitmap=0x%x\n",
@@ -3671,7 +3667,7 @@ static void iwl_rx_reply_tx(struct iwl_priv *priv,
 #if IWL == 4965
 #ifdef  CONFIG_IWLWIFI_HT
 #ifdef  CONFIG_IWLWIFI_HT_AGG
-	int tid,sta_id;
+	int tid, sta_id;
 #endif
 #endif
 #endif
@@ -3688,21 +3684,21 @@ static void iwl_rx_reply_tx(struct iwl_priv *priv,
 #ifdef  CONFIG_IWLWIFI_HT
 #ifdef  CONFIG_IWLWIFI_HT_AGG
 	if (txq->sched_retry) {
-		const int scd_ssn = *((u32*)&resp->status + resp->frame_count) &
+		const int scd_ssn = *((u32 *)&resp->status + resp->frame_count) &
 				      MAX_SN;
-		struct ieee80211_hdr *hdr = iwl_tx_queue_get_hdr(priv,txq_id,
+		struct ieee80211_hdr *hdr = iwl_tx_queue_get_hdr(priv, txq_id,
 								 index);
 		struct iwl_ht_agg *agg = NULL;
 		__le16 *qc = ieee80211_get_qos_ctrl(hdr);
 
-		if(qc == NULL){
+		if(qc == NULL) {
 			IWL_ERROR("BUG_ON qc is null!!!!");
 			return;
 		}
 
 		tid = le16_to_cpu(*qc) & 0xf;
 
-		sta_id = iwl_get_ra_sta_id(priv,hdr);
+		sta_id = iwl_get_ra_sta_id(priv, hdr);
 		if (unlikely(sta_id == IWL_INVALID_STATION)) {
 			IWL_ERROR("Station not known for\n");
 			return;
@@ -4297,8 +4293,7 @@ int iwl_rx_queue_update_write_ptr(struct iwl_priv *priv, struct iwl_rx_queue *q)
 		iwl_write_restricted(priv,
 				     FH_RSCSR_CHNL0_WPTR, q->write & ~0x7);
 		iwl_release_restricted_access(priv);
-	}
-	else
+	} else
 		iwl_write32(priv, FH_RSCSR_CHNL0_WPTR, q->write & ~0x7);
 
 
@@ -5887,7 +5882,7 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
  * iwl_verify_inst_full - verify runtime uCode image in card vs. host,
  *     looking at all data.
  */
-static int iwl_verify_inst_full(struct iwl_priv *priv, __le32* image, u32 len)
+static int iwl_verify_inst_full(struct iwl_priv *priv, __le32 * image, u32 len)
 {
 	u32 val;
 	u32 save_len = len;
@@ -5934,7 +5929,7 @@ static int iwl_verify_inst_full(struct iwl_priv *priv, __le32* image, u32 len)
  *   using sample data 100 bytes apart.  If these sample points are good,
  *   it's a pretty good bet that everything between them is good, too.
  */
-static int iwl_verify_inst_sparse(struct iwl_priv *priv, __le32* image, u32 len)
+static int iwl_verify_inst_sparse(struct iwl_priv *priv, __le32 * image, u32 len)
 {
 	u32 val;
 	int rc = 0;
@@ -5977,14 +5972,14 @@ static int iwl_verify_inst_sparse(struct iwl_priv *priv, __le32* image, u32 len)
  * iwl_verify_ucode - determine which instruction image is in SRAM,
  *    and verify its contents
  */
-static int iwl_verify_ucode(struct iwl_priv *priv)
+static int iwl_verify_ucode(struct iwl_priv * priv)
 {
 	__le32 *image;
 	u32 len;
 	int rc = 0;
 
 	/* Try bootstrap */
-	image = (__le32*)priv->ucode_boot.v_addr;
+	image = (__le32 *)priv->ucode_boot.v_addr;
 	len = priv->ucode_boot.len;
 	rc = iwl_verify_inst_sparse(priv, image, len);
 	if (rc == 0) {
@@ -5993,7 +5988,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 	}
 
 	/* Try initialize */
-	image = (__le32*)priv->ucode_init.v_addr;
+	image = (__le32 *)priv->ucode_init.v_addr;
 	len = priv->ucode_init.len;
 	rc = iwl_verify_inst_sparse(priv, image, len);
 	if (rc == 0) {
@@ -6002,7 +5997,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 	}
 
 	/* Try runtime/protocol */
-	image = (__le32*)priv->ucode_code.v_addr;
+	image = (__le32 *)priv->ucode_code.v_addr;
 	len = priv->ucode_code.len;
 	rc = iwl_verify_inst_sparse(priv, image, len);
 	if (rc == 0) {
@@ -6014,7 +6009,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 
 	/* Show first several data entries in instruction SRAM.
 	 * Selection of bootstrap image is arbitrary. */
-	image = (__le32*)priv->ucode_boot.v_addr;
+	image = (__le32 *)priv->ucode_boot.v_addr;
 	len = priv->ucode_boot.len;
 	rc = iwl_verify_inst_full(priv, image, len);
 
@@ -6023,7 +6018,7 @@ static int iwl_verify_ucode(struct iwl_priv *priv)
 
 
 /* check contents of special bootstrap uCode SRAM */
-static int iwl_verify_bsm(struct iwl_priv *priv)
+static int iwl_verify_bsm(struct iwl_priv * priv)
 {
 	__le32 *image = priv->ucode_boot.v_addr;
 	u32 len = priv->ucode_boot.len;
@@ -6043,7 +6038,7 @@ static int iwl_verify_bsm(struct iwl_priv *priv)
 				  "addr 0x%08X+%u (of %u), is 0x%x, s/b 0x%x\n",
 				  BSM_SRAM_LOWER_BOUND,
 				  reg - BSM_SRAM_LOWER_BOUND, len,
-				  val, le32_to_cpu(* image));
+				  val, le32_to_cpu( * image));
 			return -EIO;
 		}
 	}
@@ -6085,7 +6080,7 @@ static int iwl_verify_bsm(struct iwl_priv *priv)
  * the runtime uCode instructions and the backup data cache into SRAM,
  * and re-launches the runtime uCode from where it left off.
  */
-static int iwl_load_bsm(struct iwl_priv *priv)
+static int iwl_load_bsm(struct iwl_priv * priv)
 {
 	__le32 *image = priv->ucode_boot.v_addr;
 	u32 len = priv->ucode_boot.len;
@@ -6132,10 +6127,10 @@ static int iwl_load_bsm(struct iwl_priv *priv)
 	for (reg_offset = BSM_SRAM_LOWER_BOUND;
 	     reg_offset < BSM_SRAM_LOWER_BOUND + len;
 	     reg_offset += sizeof(u32), image++)
-		_iwl_write_restricted_reg(priv, reg_offset, le32_to_cpu(*image));
+		_iwl_write_restricted_reg(priv, reg_offset, le32_to_cpu( *image));
 
 	rc = iwl_verify_bsm(priv);
-	if (rc){
+	if (rc) {
 		iwl_release_restricted_access(priv);
 		return rc;
 	}
@@ -6198,7 +6193,7 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 #endif
 	u8 *src;
 	size_t len;
-	u32 ver,inst_size,data_size,init_size,init_data_size,boot_size;
+	u32 ver, inst_size, data_size, init_size, init_data_size, boot_size;
 
 	/* Ask kernel firmware_class module to get the boot firmware off disk.
 	 * request_firmware() is synchronous call, file is in memory on return.
@@ -7867,8 +7862,8 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
 	spin_unlock_irqrestore(&priv->lock, flags);
 #ifdef CONFIG_IWLWIFI_HT_AGG
-//	if (priv->lq_mngr.agg_ctrl.granted_ba)
-//		iwl4965_turn_off_agg(priv, TID_ALL_SPECIFIED);
+/*	if (priv->lq_mngr.agg_ctrl.granted_ba)
+		iwl4965_turn_off_agg(priv, TID_ALL_SPECIFIED);*/
 
 	memset(&(priv->lq_mngr.agg_ctrl), 0, sizeof(struct iwl_agg_control));
 	priv->lq_mngr.agg_ctrl.tid_traffic_load_threshold = 10;
@@ -8116,8 +8111,8 @@ static void d_get_ht_capab(struct ieee80211_hw *hw,
 	union ht_param_info param_info;
 
 	IWL_DEBUG_MAC80211("enter: \n");
-        memset(&cap,0,sizeof(union ht_cap_info));
-        memset(&param_info,0,sizeof(union ht_param_info));
+	memset(&cap, 0, sizeof(union ht_cap_info));
+	memset(&param_info, 0, sizeof(union ht_param_info));
 
 	cap.maximal_amsdu_size = HT_IE_MAX_AMSDU_SIZE_4K;
 	cap.green_field = 1;
@@ -8746,8 +8741,7 @@ static ssize_t store_antenna(struct device *d,
 	if ((ant >= 0) && (ant <= 2)) {
 		IWL_DEBUG_INFO("Setting antenna select to %d.\n", ant);
 		priv->antenna = (enum iwl_antenna)ant;
-	}
-	else
+	} else
 		IWL_DEBUG_INFO("Bad antenna select value %d.\n", ant);
 
 

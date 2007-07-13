@@ -150,7 +150,7 @@ int iwl_hw_rxq_stop(struct iwl_priv *priv)
 	return 0;
 }
 
-u8 iwl_hw_find_station(struct iwl_priv * priv, const u8 * bssid)
+u8 iwl_hw_find_station(struct iwl_priv *priv, const u8 *bssid)
 {
 	int i;
 	int start = 0;
@@ -1228,7 +1228,7 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 
-	data->beacon_count ++;
+	data->beacon_count++;
 
 	data->chain_noise_a = (chain_noise_a + data->chain_noise_a);
 	data->chain_noise_b = (chain_noise_b + data->chain_noise_b);
@@ -1597,7 +1597,7 @@ static int iwl4965_tx_queue_set_status(struct iwl_priv *priv,
 	unsigned long flags;
 	int rc;
 	int txq_id = txq->q.id;
-	int active = test_bit(txq_id,&priv->txq_ctx_active_msk);
+	int active = test_bit(txq_id, &priv->txq_ctx_active_msk);
 
 	tlb_entry.val = cpu_to_le16(0);
 	tlb_entry_mask.val = cpu_to_le16(0);
@@ -1661,14 +1661,14 @@ static const u16 default_ac_to_tx_fifo[] = {
 #define SCHED_WIN_SIZE            64
 #define SCHED_FRAME_LIMIT         10
 
-static inline void iwl4965_txq_ctx_activate(struct iwl_priv* priv,int txq_id)
+static inline void iwl4965_txq_ctx_activate(struct iwl_priv *priv, int txq_id)
 {
-        set_bit(txq_id,&priv->txq_ctx_active_msk);
+	set_bit(txq_id, &priv->txq_ctx_active_msk);
 }
 
-static inline void iwl4965_txq_ctx_deactivate(struct iwl_priv* priv,int txq_id)
+static inline void iwl4965_txq_ctx_deactivate(struct iwl_priv *priv, int txq_id)
 {
-        clear_bit(txq_id,&priv->txq_ctx_active_msk);
+	clear_bit(txq_id, &priv->txq_ctx_active_msk);
 }
 
 int iwl4965_alive_notify(struct iwl_priv *priv)
@@ -1747,7 +1747,7 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 	/* map qos queues to fifos one-to-one */
 	for (i = 0; i < ARRAY_SIZE(default_ac_to_tx_fifo); i++) {
 		int ac = default_ac_to_tx_fifo[i];
-		iwl4965_txq_ctx_activate(priv,ac);
+		iwl4965_txq_ctx_activate(priv, ac);
 		iwl4965_tx_queue_set_status(priv, &priv->txq[ac], ac, 0);
 	}
 	return 0;
@@ -4126,9 +4126,9 @@ static int iwl4965_tx_status_reply_compressed_ba(struct iwl_priv *priv,
 		return -EINVAL;
 	}
 	agg->wait_for_ba = 0;
-	IWL_DEBUG_TX_REPLY("BA %d %d\n",agg->start_idx,ba_resp->ba_seq_ctl);
+	IWL_DEBUG_TX_REPLY("BA %d %d\n", agg->start_idx, ba_resp->ba_seq_ctl);
 	sh = agg->start_idx - SEQ_TO_INDEX(ba_resp->ba_seq_ctl>>4);
-	if (sh < 0) //tbw something is wrong with indeces
+	if (sh < 0) /* tbw something is wrong with indeces */
                 sh += 0x100;
 
 	/* don't use 64 bits for now */
@@ -4146,24 +4146,24 @@ static int iwl4965_tx_status_reply_compressed_ba(struct iwl_priv *priv,
         bitmap0 &= agg->bitmap0;
         bitmap1 &= agg->bitmap1;
 
-	for (i=0; i < agg->frame_count ; i++) {
+	for (i = 0; i < agg->frame_count ; i++) {
 		int idx = (agg->start_idx + i) & 0xff;
 		ack = bitmap0 & (1 << i);
 		IWL_DEBUG_TX_REPLY("%s ON i=%d idx=%d raw=%d\n",
-			ack?"ACK":"NACK",i,idx,agg->start_idx+i);
-		iwl4965_set_tx_status(priv,ba_resp->tid,idx,ack,1,
+			ack? "ACK":"NACK", i, idx, agg->start_idx + i);
+		iwl4965_set_tx_status(priv, ba_resp->tid, idx, ack, 1,
 			agg->rate.rate_n_flags);
 
 	}
 
-	IWL_DEBUG_TX_REPLY("Bitmap %x%x\n",bitmap0,bitmap1);
+	IWL_DEBUG_TX_REPLY("Bitmap %x%x\n", bitmap0, bitmap1);
 
 	return 0;
 }
 
 static inline int iwl_queue_dec_wrap(int index, int n_bd)
 {
-        return (index == 0) ? n_bd - 1 : index - 1;
+	return (index == 0) ? n_bd - 1 : index - 1;
 }
 
 static void iwl4965_rx_reply_compressed_ba(struct iwl_priv *priv,
@@ -4242,26 +4242,26 @@ struct kdrn_sched_queue2ratid_t {
 
 struct kdrn_sched_queue_cnxt_t {
         union {
-                struct {
-                        u32 win_size:7;
-                        u32 na1:1;
-                        u32 credit:16;
-                        u32 super_credit:8;
-                        u32 win_start:12;
-                        u32 na2:4;
-                        u32 frame_limit:7;
-                        u32 na3:9;
-                } __attribute__ ((packed)) fields;
-                struct {
-                        u32 dword1;
-                        u32 dword2;
-                } __attribute__ ((packed)) dwords;
-        } __attribute__ ((packed)) u;
+		struct {
+			u32 win_size:7;
+			u32 na1:1;
+			u32 credit:16;
+			u32 super_credit:8;
+			u32 win_start:12;
+			u32 na2:4;
+			u32 frame_limit:7;
+			u32 na3:9;
+		} __attribute__ ((packed)) fields;
+		struct {
+			u32 dword1;
+			u32 dword2;
+		} __attribute__ ((packed)) dwords;
+	} __attribute__ ((packed)) u;
 } __attribute__ ((packed));
 
 #define STA_MODIFY_ADDBA_TID_MSK   0x08
 #define STA_MODIFY_DELBA_TID_MSK   0x10
-#define BUILD_RAxTID(sta_id, tid) ( ((sta_id) << 4)+ (tid) )
+#define BUILD_RAxTID(sta_id, tid) ( ((sta_id) << 4) + (tid) )
 
 int iwl4965_tx_queue_stop_scheduler(struct iwl_priv *priv, u16 txq_id)
 {
@@ -4295,7 +4295,7 @@ int iwl4965_tx_queue_stop_scheduler(struct iwl_priv *priv, u16 txq_id)
 	return 0;
 }
 
-static int iwl4965_tx_queue_set_queue2ratid(struct iwl_priv* priv, u16 ra_tid,
+static int iwl4965_tx_queue_set_queue2ratid(struct iwl_priv *priv, u16 ra_tid,
 					    u16 txq_id, int valid)
 {
 	u32 tbl_dw_addr;
@@ -4322,7 +4322,7 @@ static int iwl4965_tx_queue_set_queue2ratid(struct iwl_priv* priv, u16 ra_tid,
 	}
 
 	tbl_dw = iwl_read_restricted_mem(priv, tbl_dw_addr);
-	((struct kdrn_sched_queue2ratid_t*)&tbl_dw) \
+	((struct kdrn_sched_queue2ratid_t *)&tbl_dw) \
 		[txq_id % (sizeof(u32) / sizeof(struct kdrn_sched_queue2ratid_t))] =
 			sched_queue2ratid;
 
@@ -4729,7 +4729,7 @@ static const u16 default_tid_to_ac[] = {
 	IWL_TX_QUEUE_AC3
 };
 
-static int iwl_txq_ctx_activate_free(struct iwl_priv* priv)
+static int iwl_txq_ctx_activate_free(struct iwl_priv *priv)
 {
 	int txq_id;
 	for (txq_id = 0; txq_id < IWL4965_NUM_QUEUES; txq_id++)
@@ -4758,7 +4758,7 @@ int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da,
 	IWL_WARNING("iwl-AGG d_ht_tx_agg_start on da=" MAC_FMT " tid=%d\n",
 		    MAC_ARG(da), tid);
 
-	sta_id = iwl_hw_find_station(priv,da);
+	sta_id = iwl_hw_find_station(priv, da);
 	if (sta_id == IWL_INVALID_STATION)
 		return -ENXIO;
 
@@ -4785,8 +4785,7 @@ int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
 
 	struct iwl_priv *priv = hw->priv;
 	int tx_fifo_id, sta_id, ssn = -1;
-	if (!da)
-	{
+	if (!da) {
 		IWL_ERROR("%s: da = NULL\n", __func__);
 		return -EINVAL;
 	}
@@ -4808,7 +4807,7 @@ int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
 
 	iwl4965_ba_status(priv, tid, BA_STATUS_INITIATOR_DELBA);
 	IWL_WARNING("iwl-AGG d_ht_tx_agg_stop on da=" MAC_FMT " tid=%d\n",
-		    MAC_ARG(da),tid);
+		    MAC_ARG(da), tid);
 
 	return 0;
 }

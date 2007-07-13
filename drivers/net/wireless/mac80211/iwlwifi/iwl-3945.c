@@ -517,7 +517,7 @@ int iwl_hw_tx_queue_free_tfd(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 	return 0;
 }
 
-u8 iwl_hw_find_station(struct iwl_priv * priv, const u8 * bssid)
+u8 iwl_hw_find_station(struct iwl_priv *priv, const u8 *bssid)
 {
 	int i;
 	int ret = IWL_INVALID_STATION;
