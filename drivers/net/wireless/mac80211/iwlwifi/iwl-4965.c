@@ -1563,93 +1563,38 @@ static void iwl4965_bg_txpower_work(struct work_struct *work)
 	mutex_unlock(&priv->mutex);
 }
 
-static int iwl4965_set_wr_ptrs(struct iwl_priv *priv, int txq_id, u32 index)
+/*
+ * Acquire priv->lock before calling this function !
+ */
+static void iwl4965_set_wr_ptrs(struct iwl_priv *priv, int txq_id, u32 index)
 {
-	unsigned long flags;
-	int rc;
-
-	spin_lock_irqsave(&priv->lock, flags);
-	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
-		spin_unlock_irqrestore(&priv->lock, flags);
-		return rc;
-	}
-
 	iwl_write_restricted(priv, HBUS_TARG_WRPTR,
 			     (index & 0xff) | (txq_id << 8));
 	iwl_write_restricted_reg(priv, SCD_QUEUE_RDPTR(txq_id), index);
-
-	iwl_release_restricted_access(priv);
-
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	return rc;
 }
 
-static int iwl4965_tx_queue_set_status(struct iwl_priv *priv,
-				       struct iwl_tx_queue *txq,
-				       int tx_fifo_id,
-				       int sched_retry)
+/*
+ * Acquire priv->lock before calling this function !
+ */
+static void iwl4965_tx_queue_set_status(struct iwl_priv *priv, struct iwl_tx_queue *txq,
+                            int tx_fifo_id, int sched_retry)
 {
-	struct iwl4965_sched_search_reg_tbl_entry tlb_entry;
-	struct iwl4965_sched_search_reg_tbl_entry tlb_entry_mask;
-	struct iwl4965_sched_wr_q_stts_bits_reg stts_reg;
-	unsigned long flags;
-	int rc;
-	int txq_id = txq->q.id;
-	int active = test_bit(txq_id, &priv->txq_ctx_active_msk);
+        int txq_id = txq->q.id;
+        int active = test_bit(txq_id,&priv->txq_ctx_active_msk)?1:0;
 
-	tlb_entry.val = cpu_to_le16(0);
-	tlb_entry_mask.val = cpu_to_le16(0);
-	stts_reg.val0 = cpu_to_le16(0);
+        iwl_write_restricted_reg(priv,
+                                 SCD_QUEUE_STATUS_BITS(txq_id),
+                                 (active << SCD_QUEUE_STTS_REG_POS_ACTIVE)|
+                                 (tx_fifo_id << SCD_QUEUE_STTS_REG_POS_TXF)|
+                                 (sched_retry << SCD_QUEUE_STTS_REG_POS_WSL)|
+                                 (sched_retry << SCD_QUEUE_STTS_REG_POS_SCD_ACK)|
+                                 SCD_QUEUE_STTS_REG_MSK);
 
-	/* NOTE:  All bits start at zero from above assignment, so we only
-	 * set the bits if we are flipping them on */
-
-	if (sched_retry) {
-		IWL_SET_BITS(tlb_entry, scd_ack_en, 1);
-		IWL_SET_BITS(tlb_entry, wsl, 1);
-	}
-
-	if (active) {
-		IWL_SET_BITS(tlb_entry, txf_num, tx_fifo_id);
-		IWL_SET_BITS(tlb_entry, active, 1);
-	}
-
-	/* Set the mask for the bits that need are valid -- some of them
-	 * are not explicitely set above and are being cleared to 0 */
-	IWL_SET_BITS(tlb_entry_mask, cr_avail, 1);
-	IWL_SET_BITS(tlb_entry_mask, s_cr_avail, 1);
-	IWL_SET_BITS(tlb_entry_mask, scd_ack_en, 1);
-	IWL_SET_BITS(tlb_entry_mask, wsl, 1);
-	IWL_SET_BITS(tlb_entry_mask, txf_num, 0xf);
-	IWL_SET_BITS(tlb_entry_mask, active, 1);
-
-	IWL_SET_BITS(stts_reg, data, le16_to_cpu(tlb_entry.val));
-	IWL_SET_BITS(stts_reg, data_mask, le16_to_cpu(tlb_entry_mask.val));
-	IWL_SET_BITS(stts_reg, queue_num, 0);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
-		spin_unlock_irqrestore(&priv->lock, flags);
-		return rc;
-	}
-
-	iwl_write_restricted_reg(priv,
-				 SCD_QUEUE_STATUS_BITS(txq_id), stts_reg.val0);
-
-	txq->active = active;
-	txq->sched_retry = sched_retry;
-
-	iwl_release_restricted_access(priv);
-	spin_unlock_irqrestore(&priv->lock, flags);
+        txq->sched_retry = sched_retry;
 
 	IWL_DEBUG_INFO("%s %s Queue %d on AC %d\n",
 		       (active ? "Activete" : "Deactivate"),
 		       sched_retry ? "BA" : "AC", txq_id, tx_fifo_id);
-
-	return rc;
 }
 
 static const u16 default_ac_to_tx_fifo[] = {
@@ -1737,8 +1682,6 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 
 	iwl_write_restricted_reg(priv, SCD_TXFACT,
 				 SCD_TXFACT_REG_TXFIFO_MASK(0, 7));
-	iwl_release_restricted_access(priv);
-	spin_unlock_irqrestore(&priv->lock, flags);
 
 	iwl4965_set_wr_ptrs(priv, IWL_CMD_QUEUE_NUM, 0);
 	iwl4965_txq_ctx_activate(priv,IWL_CMD_QUEUE_NUM);
@@ -1750,6 +1693,10 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 		iwl4965_txq_ctx_activate(priv, ac);
 		iwl4965_tx_queue_set_status(priv, &priv->txq[ac], ac, 0);
 	}
+
+	iwl_release_restricted_access(priv);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
 	return 0;
 }
 

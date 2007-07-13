@@ -703,10 +703,35 @@ struct iwl_link_quality_cmd {
 #define SCD_TXFACT_REG_TXFIFO_MASK(lo, hi) \
        ((1<<(hi))|((1<<(hi))-(1<<(lo))))
 
-#define CSR_HW_IF_CONFIG_REG_BIT_KEDRON_R           (0x00000010)
-#define CSR_HW_IF_CONFIG_REG_MSK_BOARD_VER          (0x00000C00)
-#define CSR_HW_IF_CONFIG_REG_BIT_MAC_SI             (0x00000100)
-#define CSR_HW_IF_CONFIG_REG_BIT_RADIO_SI           (0x00000200)
+
+#define SCD_MODE_REG_BIT_SEARCH_MODE		(1<<0)
+#define SCD_MODE_REG_BIT_SBYP_MODE		(1<<1)
+
+#define SCD_TXFIFO_POS_TID			(0)
+#define SCD_TXFIFO_POS_RA			(4)
+#define SCD_QUEUE_STTS_REG_POS_ACTIVE		(0)
+#define SCD_QUEUE_STTS_REG_POS_TXF		(1)
+#define SCD_QUEUE_STTS_REG_POS_WSL		(5)
+#define SCD_QUEUE_STTS_REG_POS_SCD_ACK		(8)
+#define SCD_QUEUE_STTS_REG_POS_SCD_ACT_EN	(10)
+#define SCD_QUEUE_STTS_REG_MSK			(0x0007FC00)
+
+#define SCD_QUEUE_RA_TID_MAP_RATID_MSK		(0x01FF)
+
+#define SCD_QUEUE_CTX_REG1_WIN_SIZE_POS		(0)
+#define SCD_QUEUE_CTX_REG1_WIN_SIZE_MSK		(0x0000007F)
+#define SCD_QUEUE_CTX_REG1_CREDIT_POS		(8)
+#define SCD_QUEUE_CTX_REG1_CREDIT_MSK		(0x00FFFF00)
+#define SCD_QUEUE_CTX_REG1_SUPER_CREDIT_POS	(24)
+#define SCD_QUEUE_CTX_REG1_SUPER_CREDIT_MSK	(0xFF000000)
+#define SCD_QUEUE_CTX_REG2_FRAME_LIMIT_POS	(16)
+#define SCD_QUEUE_CTX_REG2_FRAME_LIMIT_MSK	(0x007F0000)
+
+#define CSR_HW_IF_CONFIG_REG_BIT_KEDRON_R	(0x00000010)
+#define CSR_HW_IF_CONFIG_REG_MSK_BOARD_VER	(0x00000C00)
+#define CSR_HW_IF_CONFIG_REG_BIT_MAC_SI		(0x00000100)
+#define CSR_HW_IF_CONFIG_REG_BIT_RADIO_SI	(0x00000200)
+
 
  /*IWL4965-END */
 
@@ -839,52 +864,6 @@ struct iwl_tfd_frame {
 	/* __le32 padding:2; */
 	struct iwl_tfd_frame_data pa[10];
 	__le32 reserved;
-} __attribute__ ((packed));
-
-struct iwl4965_sched_wr_q_stts_bits_reg {
-	__le32 val0;
-	/* __le32 data:10; */
-#define IWL_data_POS 0
-#define IWL_data_LEN 10
-#define IWL_data_SYM val0
-	/* __le32 data_mask:10; */
-#define IWL_data_mask_POS 10
-#define IWL_data_mask_LEN 10
-#define IWL_data_mask_SYM val0
-	/* __le32 queue_num:4; */
-#define IWL_queue_num_POS 20
-#define IWL_queue_num_LEN 4
-#define IWL_queue_num_SYM val0
-	/* __le32 rsvd:8; */
-} __attribute__ ((packed));
-
-struct iwl4965_sched_search_reg_tbl_entry {
-	__le16 val;
-	/* __le16 active:1; */
-#define	IWL_active_POS 0
-#define	IWL_active_LEN 1
-#define	IWL_active_SYM val
-	/* __le16 txf_num:4; */
-#define	IWL_txf_num_POS 1
-#define	IWL_txf_num_LEN 4
-#define	IWL_txf_num_SYM val
-	/* __le16 wsl:1; */
-#define	IWL_wsl_POS 5
-#define	IWL_wsl_LEN 1
-#define	IWL_wsl_SYM val
-	/* __le16 cr_avail:1; */
-#define	IWL_cr_avail_POS 6
-#define	IWL_cr_avail_LEN 1
-#define	IWL_cr_avail_SYM val
-	/* __le16 s_cr_avail:1; */
-#define	IWL_s_cr_avail_POS 7
-#define	IWL_s_cr_avail_LEN 1
-#define	IWL_s_cr_avail_SYM val
-	/* __le16 scd_ack_en:1; */
-#define	IWL_scd_ack_en_POS 8
-#define	IWL_scd_ack_en_LEN 1
-#define	IWL_scd_ack_en_SYM val
-	/* __le16 empty:1; */
 } __attribute__ ((packed));
 
 struct iwl4965_sched_queue2ratid {
