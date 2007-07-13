@@ -2402,8 +2402,6 @@ static void iwl_setup_rxon_timing(struct iwl_priv *priv)
 
 	conf = ieee80211_get_hw_conf(priv->hw);
 
-	/* MAC80211 we need to get beacon timestamp from upper stack
-	 * for now we set to 0 TODO */
 	spin_lock_irqsave(&priv->lock, flags);
 	priv->rxon_timing.timestamp.dw[1] = priv->timestamp1;
 	priv->rxon_timing.timestamp.dw[0] = priv->timestamp0;
@@ -7556,6 +7554,13 @@ static int iwl_mac_config_interface(struct ieee80211_hw *hw, int if_id,
 		IWL_DEBUG_MAC80211("bssid: " MAC_FMT "\n",
 				   MAC_ARG(conf->bssid));
 
+	if (unlikely(priv->status & STATUS_SCANNING) &&
+	    !(priv->hw->flags & IEEE80211_HW_NO_PROBE_FILTERING)) {
+		IWL_DEBUG_MAC80211("leave - scanning\n");
+		mutex_unlock(&priv->mutex);
+		return 0;
+	}
+
 	if (priv->interface_id != if_id) {
 		IWL_DEBUG_MAC80211("leave - interface_id != if_id\n");
 		mutex_unlock(&priv->mutex);
@@ -7594,8 +7599,6 @@ static int iwl_mac_config_interface(struct ieee80211_hw *hw, int if_id,
 		 * shouldn't be there, but I haven't scanned the IBSS code
 		 * to verify) - jpk */
 		memcpy(priv->bssid, conf->bssid, ETH_ALEN);
-		priv->timestamp1 = 0;
-		priv->timestamp0 = 0;
 
 		rc = iwl_commit_rxon(priv);
 		if ((priv->iw_mode != IEEE80211_IF_TYPE_AP) && rc)
@@ -7884,12 +7887,6 @@ static void iwl_mac_reset_tsf(struct ieee80211_hw *hw)
 #endif
 
 	cancel_delayed_work(&priv->post_associate);
-	/* Per mac80211.h: This is only used in IBSS mode... */
-	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {
-		IWL_DEBUG_MAC80211("leave - not in IBSS\n");
-		mutex_unlock(&priv->mutex);
-		return;
-	}
 
 	spin_lock_irqsave(&priv->lock, flags);
 	priv->assoc_id = 0;
@@ -7902,12 +7899,19 @@ static void iwl_mac_reset_tsf(struct ieee80211_hw *hw)
 	priv->ibss_beacon = NULL;
 
 	priv->beacon_int = priv->hw->conf.beacon_int;
-	if ((priv->iw_mode == IEEE80211_IF_TYPE_STA)) {
-		priv->timestamp1 = 0;
-		priv->timestamp0 = 0;
+	priv->timestamp1 = 0;
+	priv->timestamp0 = 0;
+	if ((priv->iw_mode == IEEE80211_IF_TYPE_STA))
 		priv->beacon_int = 0;
-	}
+
 	spin_unlock_irqrestore(&priv->lock, flags);
+
+	/* Per mac80211.h: This is only used in IBSS mode... */
+	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {
+		IWL_DEBUG_MAC80211("leave - not in IBSS\n");
+		mutex_unlock(&priv->mutex);
+		return;
+	}
 
 	if (!iwl_is_ready_rf(priv)) {
 		IWL_DEBUG_MAC80211("leave - not ready\n");
