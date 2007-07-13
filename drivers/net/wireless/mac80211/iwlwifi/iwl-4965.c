@@ -1086,13 +1086,17 @@ static int iwl4965_sensitivity_write(struct iwl_priv *priv, u8 flags)
 	return 0;
 }
 
-void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags)
+void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags, u8 force)
 {
 	int rc = 0;
 	int i;
 	struct iwl_sensitivity_data *data = NULL;
 
 	IWL_DEBUG_CALIB("Start iwl4965_init_sensitivity\n");
+
+	if (force)
+		memset(&(priv->sensitivity_tbl[0]), 0,
+			sizeof(u16)*HD_TABLE_SIZE);
 
 	/* Clear driver's sensitivity algo data */
 	data = &(priv->sensitivity_data);
@@ -1127,7 +1131,9 @@ void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags)
 	data->last_fa_cnt_cck = 0;
 
 	/* Clear prior Sensitivity command data to force send to uCode */
-	memset(&(priv->sensitivity_tbl[0]), 0, sizeof(u16)*HD_TABLE_SIZE);
+	if (force)
+		memset(&(priv->sensitivity_tbl[0]), 0,
+		    sizeof(u16)*HD_TABLE_SIZE);
 
 	rc |= iwl4965_sensitivity_write(priv, flags);
 	IWL_DEBUG_CALIB("<<return 0x%X\n", rc);
@@ -1521,7 +1527,7 @@ static void iwl4965_bg_sensitivity_work(struct work_struct *work)
 
 		if (priv->sensitivity_data.state ==
 					IWL_SENS_CALIB_NEED_REINIT) {
-			iwl4965_init_sensitivity(priv, CMD_ASYNC);
+			iwl4965_init_sensitivity(priv, CMD_ASYNC, 0);
 			priv->sensitivity_data.state = IWL_SENS_CALIB_ALLOWED;
 		} else {
 			iwl4965_sensitivity_calibration(priv,

@@ -1168,6 +1168,16 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 		return 0;
 	}
 
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
+	if (!priv->error_recovering)
+		priv->start_calib = 0;
+
+	iwl4965_init_sensitivity(priv, CMD_ASYNC, 1);
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
+
 	/* If we are currently associated and the new config requires
 	 * an RXON_ASSOC and the new config wants the associated mask enabled,
 	 * we must clear the associated from the active configuration
@@ -1200,11 +1210,6 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 		 * driver as well */
 		iwl_clear_stations_table(priv);
 	}
-#if IWL == 4965
-#ifdef CONFIG_IWLWIFI_SENSITIVITY
-	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
-#endif /* CONFIG_IWLWIFI_SENSITIVITY */
-#endif /* IWL == 4965 */
 
 	IWL_DEBUG_INFO("Sending RXON\n"
 		       "* with%s RXON_FILTER_ASSOC_MSK\n"
@@ -1222,6 +1227,16 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 		IWL_ERROR("Error setting new configuration (%d).\n", rc);
 		return rc;
 	}
+
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+	if (!priv->error_recovering)
+		priv->start_calib = 0;
+
+	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
+	iwl4965_init_sensitivity(priv, CMD_ASYNC, 1);
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
 
 	memcpy(active_rxon, &priv->staging_rxon, sizeof(*active_rxon));
 
@@ -7505,20 +7520,9 @@ static int iwl_mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	iwl_set_rate(priv);
 
 	if (memcmp(&priv->active_rxon,
-		   &priv->staging_rxon, sizeof(priv->staging_rxon))) {
-#if IWL == 4965
-#ifdef CONFIG_IWLWIFI_SENSITIVITY
-		priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
-#endif /* CONFIG_IWLWIFI_SENSITIVITY */
-#endif /* IWL == 4965 */
+		   &priv->staging_rxon, sizeof(priv->staging_rxon)))
 		iwl_commit_rxon(priv);
-#if IWL == 4965
-#ifdef CONFIG_IWLWIFI_SENSITIVITY
-		priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
-		iwl4965_init_sensitivity(priv, CMD_ASYNC);
-#endif /* CONFIG_IWLWIFI_SENSITIVITY */
-#endif /* IWL == 4965 */
-	} else
+	else
 		IWL_DEBUG_INFO("No re-sending same RXON configuration.\n");
 
 	IWL_DEBUG_MAC80211("leave\n");
@@ -7856,11 +7860,6 @@ static void iwl_mac_reset_tsf(struct ieee80211_hw *hw)
 	IWL_DEBUG_MAC80211("enter\n");
 
 #if IWL == 4965
-#ifdef CONFIG_IWLWIFI_SENSITIVITY
-	priv->start_calib = 0;
-	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
-	iwl4965_init_sensitivity(priv, CMD_ASYNC);
-#endif /* CONFIG_IWLWIFI_SENSITIVITY */
 #ifdef CONFIG_IWLWIFI_HT
 	spin_lock_irqsave(&priv->lock, flags);
 	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));

@@ -58,7 +58,8 @@ static inline void iwl4965_update_rate_scaling(struct iwl_priv *priv,
 static inline void iwl4965_set_ht_add_station(struct iwl_priv *priv, u8 index,
 					      u8 need_to_lock) {}
 static inline void iwl4965_chain_noise_reset(struct iwl_priv *priv) {}
-static inline void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags) {}
+static inline void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags,
+					    u8 force) {}
 static inline int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
 				int channel,
 				const struct iwl_eeprom_channel *eeprom_ch,
@@ -89,7 +90,8 @@ extern void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 				       u8 index, u8 need_to_lock);
 
 extern void iwl4965_chain_noise_reset(struct iwl_priv *priv);
-extern void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags);
+extern void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags,
+				     u8 force);
 extern int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
 				int channel,
 				const struct iwl_eeprom_channel *eeprom_ch,
