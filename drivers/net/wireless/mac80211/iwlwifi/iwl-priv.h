@@ -136,6 +136,7 @@ struct iwl_priv {
 	u16 active_rate;
 	u16 active_rate_basic;
 
+	u8 call_post_assoc_from_beacon;
 #if IWL == 4965
 	u8 use_ant_b_for_management_frame;
 	/* HT variables */

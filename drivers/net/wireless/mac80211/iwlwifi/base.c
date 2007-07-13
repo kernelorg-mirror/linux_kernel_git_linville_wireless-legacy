@@ -7891,6 +7891,7 @@ static void iwl_mac_reset_tsf(struct ieee80211_hw *hw)
 	spin_lock_irqsave(&priv->lock, flags);
 	priv->assoc_id = 0;
 	priv->assoc_capability = 0;
+	priv->call_post_assoc_from_beacon = 0;
 
 	/* new association get rid of ibss beacon skb */
 	if (priv->ibss_beacon)
@@ -8099,11 +8100,18 @@ static int iwl_mac_conf_ht(struct ieee80211_hw *hw,
 	rs = sta_ht_info_init(ht_cap, ht_extra, NULL, &priv->current_assoc_ht);
 	iwl4965_set_rxon_chain(priv);
 
-	if (priv && priv->beacon_int &&
+	if (priv && priv->assoc_id &&
 	    (priv->iw_mode == IEEE80211_IF_TYPE_STA)) {
-		queue_delayed_work(priv->workqueue,
-		    &priv->post_associate, (HZ/2));
+		unsigned long flags;
+
+		spin_lock_irqsave(&priv->lock, flags);
+		if (priv->beacon_int)
+			queue_work(priv->workqueue, &priv->post_associate.work);
+		else
+			priv->call_post_assoc_from_beacon = 1;
+		spin_unlock_irqrestore(&priv->lock, flags);
 	}
+
 	IWL_DEBUG_MAC80211("leave: control channel %d\n",
 			ht_extra->control_chan);
 	return rs;
