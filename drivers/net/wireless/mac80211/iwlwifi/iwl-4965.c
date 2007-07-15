@@ -4154,47 +4154,6 @@ static void iwl4965_rx_reply_compressed_ba(struct iwl_priv *priv,
 
 }
 
-union iwl4965_sched_search_reg_tbl_entry_union {
-	struct {
-		u16 active:1;
-		u16 txf_num:4;
-		u16 wsl:1;
-		u16 cr_avail:1;
-		u16 s_cr_avail:1;
-		u16 scd_ack_en:1;
-		u16 empty:1;
-	} __attribute__ ((packed)) strct;
-	u16 word;
-} __attribute__ ((packed));
-
-union kdrn_sched_wr_q_stts_bits_reg_u {
-	struct {
-		u32 data:10;
-		u32 data_mask:10;
-		u32 queue_num:4;
-		u32 rsvd:8;
-	} __attribute__ ((packed)) strct;
-	u32 dword;
-} __attribute__ ((packed));
-
-struct kdrn_sched_queue_cnxt_t {
-	union {
-		struct {
-			u32 win_size:7;
-			u32 na1:1;
-			u32 credit:16;
-			u32 super_credit:8;
-			u32 win_start:12;
-			u32 na2:4;
-			u32 frame_limit:7;
-			u32 na3:9;
-		} __attribute__ ((packed)) fields;
-		struct {
-			u32 dword1;
-			u32 dword2;
-		} __attribute__ ((packed)) dwords;
-	} __attribute__ ((packed)) u;
-} __attribute__ ((packed));
 
 #define STA_MODIFY_ADDBA_TID_MSK   0x08
 #define STA_MODIFY_DELBA_TID_MSK   0x10
@@ -4246,7 +4205,6 @@ static int iwl4965_tx_queue_set_q2ratid(struct iwl_priv *priv, u16 ra_tid,
 int iwl4965_tx_queue_agg_enable(struct iwl_priv *priv, int txq_id, int tx_fifo,
 				int sta_id, int tid, u16 ssn_idx)
 {
-	struct kdrn_sched_queue_cnxt_t sched_queue_cnxt;
 	unsigned long flags;
 	int rc;
 	u16 ra_tid;
@@ -4256,11 +4214,6 @@ int iwl4965_tx_queue_agg_enable(struct iwl_priv *priv, int txq_id, int tx_fifo,
 			txq_id, IWL_BACK_QUEUE_FIRST_ID);
 
 	ra_tid = BUILD_RAxTID(sta_id, tid);
-
-	sched_queue_cnxt.u.dwords.dword2 = 0;
-	sched_queue_cnxt.u.dwords.dword1 = 0;
-	sched_queue_cnxt.u.fields.win_size = SCHED_WIN_SIZE;
-	sched_queue_cnxt.u.fields.frame_limit = SCHED_FRAME_LIMIT;
 
 	iwl_sta_modify_enable_tid_tx(priv, sta_id, tid);
 
@@ -4295,20 +4248,22 @@ int iwl4965_tx_queue_agg_enable(struct iwl_priv *priv, int txq_id, int tx_fifo,
 	}
 
 	iwl_write_restricted_mem(priv, priv->scd_base_addr +
-				 SCD_CONTEXT_QUEUE_OFFSET(txq_id),
-				 sched_queue_cnxt.u.dwords.dword1);
+				SCD_CONTEXT_QUEUE_OFFSET(txq_id),
+				(SCD_WIN_SIZE << SCD_QUEUE_CTX_REG1_WIN_SIZE_POS) &
+				SCD_QUEUE_CTX_REG1_WIN_SIZE_MSK);
 
 	iwl_write_restricted_mem(priv, priv->scd_base_addr +
-				 SCD_CONTEXT_QUEUE_OFFSET(txq_id) +
-				 sizeof(u32),
-				 sched_queue_cnxt.u.dwords.dword2);
+				SCD_CONTEXT_QUEUE_OFFSET(txq_id) +
+				sizeof(u32),
+				(SCD_FRAME_LIMIT << SCD_QUEUE_CTX_REG2_FRAME_LIMIT_POS) &
+				SCD_QUEUE_CTX_REG2_FRAME_LIMIT_MSK);
 
-	/* SCD_EMPTY_BITS: not probably needed (vap) */
 	iwl_set_bits_restricted_reg(priv, SCD_INTERRUPT_MASK, (1 << txq_id));
+
+	iwl4965_tx_queue_set_status(priv, &priv->txq[txq_id], tx_fifo, 1);
 
 	iwl_release_restricted_access(priv);
 	spin_unlock_irqrestore(&priv->lock, flags);
-	iwl4965_tx_queue_set_status(priv, &priv->txq[txq_id], tx_fifo, 1);
 
 	return 0;
 }
