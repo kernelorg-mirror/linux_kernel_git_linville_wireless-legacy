@@ -273,7 +273,7 @@ static int iwl4965_kw_init(struct iwl_priv *priv)
 	iwl_write_restricted(priv, IWL_FH_KW_MEM_ADDR_REG,
 			     (priv->kw.dma_addr >> 4));
 	iwl_release_restricted_access(priv);
-out:
+ out:
 	spin_unlock_irqrestore(&priv->lock, flags);
 	return rc;
 }
@@ -1577,24 +1577,24 @@ static void iwl4965_set_wr_ptrs(struct iwl_priv *priv, int txq_id, u32 index)
  * Acquire priv->lock before calling this function !
  */
 static void iwl4965_tx_queue_set_status(struct iwl_priv *priv, struct iwl_tx_queue *txq,
-                            int tx_fifo_id, int sched_retry)
+			    int tx_fifo_id, int scd_retry)
 {
-        int txq_id = txq->q.id;
-        int active = test_bit(txq_id,&priv->txq_ctx_active_msk)?1:0;
+	int txq_id = txq->q.id;
+	int active = test_bit(txq_id, &priv->txq_ctx_active_msk)?1:0;
 
-        iwl_write_restricted_reg(priv,
-                                 SCD_QUEUE_STATUS_BITS(txq_id),
-                                 (active << SCD_QUEUE_STTS_REG_POS_ACTIVE)|
-                                 (tx_fifo_id << SCD_QUEUE_STTS_REG_POS_TXF)|
-                                 (sched_retry << SCD_QUEUE_STTS_REG_POS_WSL)|
-                                 (sched_retry << SCD_QUEUE_STTS_REG_POS_SCD_ACK)|
-                                 SCD_QUEUE_STTS_REG_MSK);
+	iwl_write_restricted_reg(priv,
+				 SCD_QUEUE_STATUS_BITS(txq_id),
+				 (active << SCD_QUEUE_STTS_REG_POS_ACTIVE)|
+				 (tx_fifo_id << SCD_QUEUE_STTS_REG_POS_TXF)|
+				 (scd_retry << SCD_QUEUE_STTS_REG_POS_WSL)|
+				 (scd_retry << SCD_QUEUE_STTS_REG_POS_SCD_ACK)|
+				 SCD_QUEUE_STTS_REG_MSK);
 
-        txq->sched_retry = sched_retry;
+	txq->sched_retry = scd_retry;
 
 	IWL_DEBUG_INFO("%s %s Queue %d on AC %d\n",
 		       (active ? "Activete" : "Deactivate"),
-		       sched_retry ? "BA" : "AC", txq_id, tx_fifo_id);
+		       scd_retry ? "BA" : "AC", txq_id, tx_fifo_id);
 }
 
 static const u16 default_ac_to_tx_fifo[] = {
@@ -1603,8 +1603,6 @@ static const u16 default_ac_to_tx_fifo[] = {
 	IWL_TX_QUEUE_HCCA_1, IWL_TX_QUEUE_HCCA_2
 };
 
-#define SCHED_WIN_SIZE            64
-#define SCHED_FRAME_LIMIT         10
 
 static inline void iwl4965_txq_ctx_activate(struct iwl_priv *priv, int txq_id)
 {
@@ -1618,16 +1616,10 @@ static inline void iwl4965_txq_ctx_deactivate(struct iwl_priv *priv, int txq_id)
 
 int iwl4965_alive_notify(struct iwl_priv *priv)
 {
-	struct iwl4965_sched_queue_cnxt sched_queue_cnxt;
 	u32 a;
 	int i = 0;
 	unsigned long flags;
 	int rc;
-
-	sched_queue_cnxt.val0 = cpu_to_le32(0);
-	sched_queue_cnxt.val1 = cpu_to_le32(0);
-	IWL_SET_BITS(sched_queue_cnxt, win_size, SCHED_WIN_SIZE);
-	IWL_SET_BITS(sched_queue_cnxt, frame_limit, SCHED_FRAME_LIMIT);
 
 	spin_lock_irqsave(&priv->lock, flags);
 
@@ -1653,7 +1645,7 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 	for (; a < priv->scd_base_addr + SCD_TRANSLATE_TBL_OFFSET; a += 4)
 		iwl_write_restricted_mem(priv, a, 0);
 	for (;
-	     a < sizeof(struct iwl4965_sched_queue2ratid) * IWL4965_NUM_QUEUES;
+	     a < sizeof(u16) * IWL4965_NUM_QUEUES;
 	     a += 4)
 		iwl_write_restricted_mem(priv, a, 0);
 
@@ -1669,13 +1661,17 @@ int iwl4965_alive_notify(struct iwl_priv *priv)
 		iwl_write_restricted_reg(priv, SCD_QUEUE_RDPTR(i), 0);
 		iwl_write_restricted(priv, HBUS_TARG_WRPTR, 0 | (i << 8));
 		iwl_write_restricted_mem(priv, priv->scd_base_addr +
-					 SCD_CONTEXT_QUEUE_OFFSET(i),
-					 sched_queue_cnxt.val0);
-
+					SCD_CONTEXT_QUEUE_OFFSET(i),
+					(SCD_WIN_SIZE <<
+					SCD_QUEUE_CTX_REG1_WIN_SIZE_POS) &
+					SCD_QUEUE_CTX_REG1_WIN_SIZE_MSK);
 		iwl_write_restricted_mem(priv, priv->scd_base_addr +
-					 SCD_CONTEXT_QUEUE_OFFSET(i) +
-					 sizeof(u32),
-					 sched_queue_cnxt.val1);
+					SCD_CONTEXT_QUEUE_OFFSET(i) +
+					sizeof(u32),
+					(SCD_FRAME_LIMIT <<
+					SCD_QUEUE_CTX_REG2_FRAME_LIMIT_POS) &
+					SCD_QUEUE_CTX_REG2_FRAME_LIMIT_MSK);
+
 	}
 	iwl_write_restricted_reg(priv, SCD_INTERRUPT_MASK,
 				 (1 << IWL4965_NUM_QUEUES) - 1);
@@ -2855,8 +2851,8 @@ int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
 
 	if (txq->q.first_empty < IWL4965_MAX_WIN_SIZE)
 		IWL_SET_BITS(shared_data->queues_byte_cnt_tbls[txq_id].
-			     tfd_offset[QUEUE_SIZE + txq->q.first_empty],
-			     byte_cnt, len);
+			tfd_offset[IWL4965_QUEUE_SIZE + txq->q.first_empty],
+			byte_cnt, len);
 
 	return 0;
 }
@@ -3106,7 +3102,7 @@ static void iwl4965_turn_on_agg_for_tid(struct iwl_priv *priv,
 			lq->agg_ctrl.wait_for_agg_status |= tid_msk;
 			spin_unlock_irqrestore(&priv->lq_mngr.lock, flags);
 			iwl4965_perform_addba(priv, tid, 0x40,
-				           lq->agg_ctrl.ba_timeout);
+					   lq->agg_ctrl.ba_timeout);
 			spin_lock_irqsave(&priv->lq_mngr.lock, flags);
 		}
 	}
@@ -3126,8 +3122,8 @@ static void iwl4965_turn_on_agg(struct iwl_priv *priv, u8 tid)
 		if (lq->agg_ctrl.requested_ba) {
 			for (tid = 0; tid < TID_MAX_LOAD_COUNT; tid++)
 				iwl4965_turn_on_agg_for_tid(priv, lq,
-				                         lq->agg_ctrl.auto_agg,
-				                         tid);
+							 lq->agg_ctrl.auto_agg,
+							 tid);
 		} else {
 			spin_lock_irqsave(&priv->lq_mngr.lock, flags);
 			lq->agg_ctrl.tid_retry = 0;
@@ -4047,7 +4043,7 @@ static void iwl4965_set_tx_status(struct iwl_priv *priv,int txq_id, int idx,
 
 
 static void iwl_sta_modify_enable_tid_tx(struct iwl_priv *priv, int sta_id,
-                                         int tid)
+						int tid)
 {
 	unsigned long lock_flags;
 
@@ -4076,22 +4072,22 @@ static int iwl4965_tx_status_reply_compressed_ba(struct iwl_priv *priv,
 	IWL_DEBUG_TX_REPLY("BA %d %d\n", agg->start_idx, ba_resp->ba_seq_ctl);
 	sh = agg->start_idx - SEQ_TO_INDEX(ba_resp->ba_seq_ctl>>4);
 	if (sh < 0) /* tbw something is wrong with indeces */
-                sh += 0x100;
+		sh += 0x100;
 
 	/* don't use 64 bits for now */
 	bitmap0 = ba_resp->ba_bitmap0 >> sh;
 	bitmap1 = ba_resp->ba_bitmap1 >> sh;
 	bitmap0 |= (ba_resp->ba_bitmap1 & ((1<<sh)|((1<<sh)-1))) << (32 - sh);
 
-        if (agg->frame_count > (64 - sh)) {
+	if (agg->frame_count > (64 - sh)) {
 		IWL_DEBUG_TX_REPLY("more frames than bitmap size");
 		return -1;
 	}
 
-        /* check for success or failure according to the
+	/* check for success or failure according to the
 	 * transmitted bitmap and back bitmap */
-        bitmap0 &= agg->bitmap0;
-        bitmap1 &= agg->bitmap1;
+	bitmap0 &= agg->bitmap0;
+	bitmap1 &= agg->bitmap1;
 
 	for (i = 0; i < agg->frame_count ; i++) {
 		int idx = (agg->start_idx + i) & 0xff;
@@ -4181,14 +4177,8 @@ union kdrn_sched_wr_q_stts_bits_reg_u {
 	u32 dword;
 } __attribute__ ((packed));
 
-struct kdrn_sched_queue2ratid_t {
-	u16 mapped_ratid:9;
-	u16 valid:1;
-	u16 rsvd:6;
-} __attribute__ ((packed));
-
 struct kdrn_sched_queue_cnxt_t {
-        union {
+	union {
 		struct {
 			u32 win_size:7;
 			u32 na1:1;
@@ -4210,56 +4200,27 @@ struct kdrn_sched_queue_cnxt_t {
 #define STA_MODIFY_DELBA_TID_MSK   0x10
 #define BUILD_RAxTID(sta_id, tid) ( ((sta_id) << 4) + (tid) )
 
-int iwl4965_tx_queue_stop_scheduler(struct iwl_priv *priv, u16 txq_id)
+static void iwl4965_tx_queue_stop_scheduler(struct iwl_priv *priv, u16 txq_id)
 {
-	unsigned long flags;
-	int rc;
-	union iwl4965_sched_search_reg_tbl_entry_union tlb_entry_mask;
-	union kdrn_sched_wr_q_stts_bits_reg_u stts_reg;
-
-	tlb_entry_mask.word = 0;
-	stts_reg.dword = 0;
-
-	tlb_entry_mask.strct.active = 1;
-
-	stts_reg.strct.data = 0;
-	stts_reg.strct.data_mask = tlb_entry_mask.word;
-	stts_reg.strct.queue_num = stts_reg.strct.rsvd = 0;
-
-	spin_lock_irqsave(&priv->lock, flags);
-	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
-		spin_unlock_irqrestore(&priv->lock, flags);
-		return rc;
-	}
-
 	iwl_write_restricted_reg(priv,
-		SCD_QUEUE_STATUS_BITS(txq_id), stts_reg.dword);
-
-	iwl_release_restricted_access(priv);
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	return 0;
+		SCD_QUEUE_STATUS_BITS(txq_id),
+		(0 << SCD_QUEUE_STTS_REG_POS_ACTIVE)|
+		(1 << SCD_QUEUE_STTS_REG_POS_SCD_ACT_EN));
 }
 
-static int iwl4965_tx_queue_set_queue2ratid(struct iwl_priv *priv, u16 ra_tid,
-					    u16 txq_id, int valid)
+static int iwl4965_tx_queue_set_q2ratid(struct iwl_priv *priv, u16 ra_tid,
+						u16 txq_id)
 {
 	u32 tbl_dw_addr;
-	struct kdrn_sched_queue2ratid_t sched_queue2ratid;
 	u32 tbl_dw;
+	u16 scd_q2ratid;
 	unsigned long flags;
 	int rc;
 
-	memset(&sched_queue2ratid, 0, sizeof(struct kdrn_sched_queue2ratid_t));
-
-	if (valid) {
-		sched_queue2ratid.mapped_ratid = ra_tid;
-		sched_queue2ratid.valid = 1;
-        }
+	scd_q2ratid = ra_tid & SCD_QUEUE_RA_TID_MAP_RATID_MSK;
 
 	tbl_dw_addr = priv->scd_base_addr +
-		      SCD_TRANSLATE_TBL_OFFSET_QUEUE(txq_id);
+			SCD_TRANSLATE_TBL_OFFSET_QUEUE(txq_id);
 
 	spin_lock_irqsave(&priv->lock, flags);
 	rc = iwl_grab_restricted_access(priv);
@@ -4269,9 +4230,7 @@ static int iwl4965_tx_queue_set_queue2ratid(struct iwl_priv *priv, u16 ra_tid,
 	}
 
 	tbl_dw = iwl_read_restricted_mem(priv, tbl_dw_addr);
-	((struct kdrn_sched_queue2ratid_t *)&tbl_dw) \
-		[txq_id % (sizeof(u32) / sizeof(struct kdrn_sched_queue2ratid_t))] =
-			sched_queue2ratid;
+	((u16* )&tbl_dw)[txq_id & 0x1] = scd_q2ratid;
 
 	iwl_write_restricted_mem(priv, tbl_dw_addr, tbl_dw);
 
@@ -4280,6 +4239,7 @@ static int iwl4965_tx_queue_set_queue2ratid(struct iwl_priv *priv, u16 ra_tid,
 
 	return 0;
 }
+
 /**
  * txq_id must be greater than IWL_BACK_QUEUE_FIRST_ID
  */
@@ -4292,7 +4252,7 @@ int iwl4965_tx_queue_agg_enable(struct iwl_priv *priv, int txq_id, int tx_fifo,
 	u16 ra_tid;
 
 	if (IWL_BACK_QUEUE_FIRST_ID > txq_id)
-	        IWL_WARNING("queue number too small: %d, must be > %d\n",
+		IWL_WARNING("queue number too small: %d, must be > %d\n",
 			txq_id, IWL_BACK_QUEUE_FIRST_ID);
 
 	ra_tid = BUILD_RAxTID(sta_id, tid);
@@ -4306,7 +4266,7 @@ int iwl4965_tx_queue_agg_enable(struct iwl_priv *priv, int txq_id, int tx_fifo,
 
 	iwl4965_tx_queue_stop_scheduler(priv, txq_id);
 
-	iwl4965_tx_queue_set_queue2ratid(priv, ra_tid, txq_id, 1);
+	iwl4965_tx_queue_set_q2ratid(priv, ra_tid, txq_id);
 
 	spin_lock_irqsave(&priv->lock, flags);
 	rc = iwl_grab_restricted_access(priv);
@@ -4363,7 +4323,7 @@ int iwl4965_tx_queue_agg_disable(struct iwl_priv *priv, u16 txq_id,
 	int rc;
 
 	if (IWL_BACK_QUEUE_FIRST_ID > txq_id)
-	        IWL_WARNING("queue number too small: %d, must be > %d\n",
+		IWL_WARNING("queue number too small: %d, must be > %d\n",
 				txq_id, IWL_BACK_QUEUE_FIRST_ID);
 
 	iwl4965_tx_queue_stop_scheduler(priv, txq_id);
@@ -4371,8 +4331,8 @@ int iwl4965_tx_queue_agg_disable(struct iwl_priv *priv, u16 txq_id,
 	spin_lock_irqsave(&priv->lock, flags);
 	rc = iwl_grab_restricted_access(priv);
 	if (rc) {
-	        spin_unlock_irqrestore(&priv->lock, flags);
-	        return rc;
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
 	}
 	iwl_clear_bits_restricted_reg(priv, SCD_QUEUECHAIN_SEL, (1 << txq_id));
 	iwl_release_restricted_access(priv);

@@ -8060,9 +8060,9 @@ static int sta_ht_info_init(struct ieee80211_ht_capability *ht_cap,
 			   ht_info_ap->extension_chan_offset;
 			ht_info->tx_chan_width = ht_info_ap->tx_chan_width;
 			ht_info->operating_mode = ht_info_ap->operating_mode;
-                }
+		}
 
-                if (ht_extra) {
+		if (ht_extra) {
 			extra_param_info.val = ht_extra->ht_param;
 			ht_info->control_chan = ht_extra->control_chan;
 			ht_info->extension_chan_offset =
@@ -8073,7 +8073,7 @@ static int sta_ht_info_init(struct ieee80211_ht_capability *ht_cap,
 			ht_info->operating_mode = op_mode.op_mode;
 			IWL_DEBUG_MAC80211("control channel %d\n",
 					    ht_extra->control_chan);
-                }
+		}
 	} else
 		ht_info->is_ht = 0;
 
@@ -8088,7 +8088,7 @@ static int d_conf_ht(struct ieee80211_hw *hw,
 	struct iwl_priv *priv = hw->priv;
 	int rs;
 
-        IWL_DEBUG_MAC80211("enter: \n");
+	IWL_DEBUG_MAC80211("enter: \n");
 
 	rs = sta_ht_info_init(ht_cap, ht_extra, NULL, &priv->current_assoc_ht);
 	iwl4965_set_rxon_chain(priv);
@@ -8100,7 +8100,7 @@ static int d_conf_ht(struct ieee80211_hw *hw,
 	}
 	IWL_DEBUG_MAC80211("leave: control channel %d\n",
 			ht_extra->control_chan);
-        return rs;
+	return rs;
 
 }
 

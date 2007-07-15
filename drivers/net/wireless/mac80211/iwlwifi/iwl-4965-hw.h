@@ -657,10 +657,8 @@ struct iwl_link_quality_cmd {
 #define FH_RX_RB_NUM_BITSHIFT			(0)
 #define FH_RX_FRAME_NUM_BITSHIFT		(16)
 
-#define NUM_FIFOS                               7
-#define NUM_QUEUES                              16
-#define MAX_WIN_SIZE                            64
-#define QUEUE_SIZE                              256
+#define SCD_WIN_SIZE				64
+#define SCD_FRAME_LIMIT				10
 
 /* memory mapped registers */
 #define SCD_START_OFFSET		0xa02c00
@@ -866,19 +864,6 @@ struct iwl_tfd_frame {
 	__le32 reserved;
 } __attribute__ ((packed));
 
-struct iwl4965_sched_queue2ratid {
-	__le16 val;
-	/* __le16 mapped_ratid:9; */
-#define IWL_mapped_ratid_POS 0
-#define IWL_mapped_ratid_LEN 9
-#define IWL_mapped_ratid_SYM val
-	/* __le16 valid:1; */
-#define IWL_valid_POS 9
-#define IWL_valid_LEN 1
-#define IWL_valid_SYM val;
-	/* __le16 rsvd:6; */
-} __attribute__ ((packed));
-
 #define IWL4965_MAX_WIN_SIZE              64
 #define IWL4965_QUEUE_SIZE               256
 #define IWL4965_NUM_FIFOS                  7
@@ -899,44 +884,6 @@ struct iwl4965_sched_queue_byte_cnt_tbl {
 	u8 dont_care[1024 -
 		     (IWL4965_QUEUE_SIZE + IWL4965_MAX_WIN_SIZE) *
 		     sizeof(__le16)];
-} __attribute__ ((packed));
-
-struct iwl4965_sched_queue_cnxt {
-	__le32 val0;
-	/* __le32 win_size:7; */
-#define IWL_win_size_POS 0
-#define IWL_win_size_LEN 7
-#define IWL_win_size_SYM val0
-	/* __le32 na1:1; */
-#define IWL_na1_POS 7
-#define IWL_na1_LEN 1
-#define IWL_na1_SYM val0
-	/* __le32 credit:16; */
-#define IWL_credit_POS 8
-#define IWL_credit_LEN 16
-#define IWL_credit_SYM val0
-	/* __le32 super_credit:8; */
-#define IWL_super_credit_POS 24
-#define IWL_super_credit_LEN 8
-#define IWL_super_credit_SYM val0
-
-	__le32 val1;
-	/* __le32 win_start:12; */
-#define IWL_win_start_POS 0
-#define IWL_win_start_LEN 12
-#define IWL_win_start_SYM val1
-	/* __le32 na2:4; */
-#define IWL_na2_POS 12
-#define IWL_na2_LEN 4
-#define IWL_na2_SYM val1
-	/* __le32 frame_limit:7; */
-#define IWL_frame_limit_POS 16
-#define IWL_frame_limit_LEN 7
-#define IWL_frame_limit_SYM val1
-	/* __le32 na3:9; */
-#define IWL_na3_POS 23
-#define IWL_na3_LEN 9
-#define IWL_na3_SYM val1
 } __attribute__ ((packed));
 
 /* Base physical address of iwl_shared is provided to SCD_DRAM_BASE_ADDR
