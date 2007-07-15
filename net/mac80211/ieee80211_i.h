@@ -893,6 +893,8 @@ struct sta_info *dls_info_get(struct ieee80211_local *local, u8 *addr);
 void dls_info_add(struct ieee80211_if_sta *ifsta, struct sta_info *dls);
 void dls_info_stop(struct ieee80211_if_sta *ifsta);
 int dls_link_status(struct ieee80211_local *local, u8 *addr);
+void ieee80211_erp_info_change_notify(struct net_device *dev, u8 changes);
+void ieee80211_reset_erp_info(struct net_device *dev);
 
 /* ieee80211_iface.c */
 int ieee80211_if_add(struct net_device *dev, const char *name,
