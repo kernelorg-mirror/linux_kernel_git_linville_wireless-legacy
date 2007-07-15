@@ -57,11 +57,11 @@ static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 	skb_put(skb, size);
 
 	if (control->flags & IEEE80211_TXCTL_USE_CTS_PROTECT)
-		ieee80211_ctstoself_get(rt2x00dev->hw,
+		ieee80211_ctstoself_get(rt2x00dev->hw, rt2x00dev->interface.if_id,
 			frag_skb->data, frag_skb->len, control,
 			(struct ieee80211_cts*)(skb->data));
 	else
-		ieee80211_rts_get(rt2x00dev->hw,
+		ieee80211_rts_get(rt2x00dev->hw, rt2x00dev->interface.if_id,
 			frag_skb->data, frag_skb->len, control,
 			(struct ieee80211_rts*)(skb->data));
 
