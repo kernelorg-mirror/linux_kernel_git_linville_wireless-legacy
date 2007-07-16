@@ -98,17 +98,25 @@ static u8 is_single_stream(struct iwl_priv *priv)
 	return 0;
 }
 
+/*
+ * Determine how many receiver/antenna chains to use.
+ * More provides better reception via diversity.  Fewer saves power.
+ * MIMO (dual stream) requires at least 2, but works better with 3.
+ * This does not determine *which* chains to use, just how many.
+ */
 static int iwl4965_get_rx_chain_counter(struct iwl_priv *priv,
 					u8 * idle_state, u8 * rx_state)
 {
 	u8 is_single = is_single_stream(priv);
-	u8 is_cam = (priv->status & STATUS_POWER_PMI) ? 1 : 0;
+	u8 is_cam = (priv->status & STATUS_POWER_PMI) ? 0 : 1;
 
+	/* # of Rx chains to use when expecting MIMO. */
 	if (is_single || (!is_cam && (priv->ps_mode == IWL_MIMO_PS_STATIC)))
 		*rx_state = 2;
 	else
 		*rx_state = 3;
 
+	/* # Rx chains when idling and maybe trying to save power */
 	switch (priv->ps_mode) {
 	case IWL_MIMO_PS_STATIC:
 	case IWL_MIMO_PS_DYNAMIC:
@@ -2902,6 +2910,8 @@ int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
 
 #define IWL4965_RATE_SCALE_SWITCH  (10880)
 
+/* Set up Rx receiver/antenna/chain usage in "staging" RXON image.
+ * This should not be used for scan command ... it puts data in wrong place.  */
 void iwl4965_set_rxon_chain(struct iwl_priv *priv)
 {
 	u8 is_single = is_single_stream(priv);
@@ -2910,10 +2920,15 @@ void iwl4965_set_rxon_chain(struct iwl_priv *priv)
 	priv->staging_rxon.rx_chain = 0;
 	rx_state = idle_state = 3;
 
-	iwl4965_get_rx_chain_counter(priv, &idle_state, &rx_state);
-
+	/* Tell uCode which antennas are actually connected.
+	 * Before first association, we assume all antennas are connected.
+	 * Just after first association, iwl4965_noise_calibration()
+	 *    checks which antennas actually *are* connected. */
 	priv->staging_rxon.rx_chain |=
 	    (priv->valid_antenna << RXON_RX_CHAIN_VALID_POS);
+
+	/* How many receivers should we use? */
+	iwl4965_get_rx_chain_counter(priv, &idle_state, &rx_state);
 	priv->staging_rxon.rx_chain |= (rx_state << RXON_RX_CHAIN_MIMO_CNT_POS);
 	priv->staging_rxon.rx_chain |= (idle_state << RXON_RX_CHAIN_CNT_POS);
 
@@ -3317,6 +3332,7 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 	tx->initial_rate_index = LINK_QUAL_MAX_RETRY_NUM - 1;
 	tx->rate.s.rate = iwl_rates[rate_index].plcp;
 
+	/* Alternate between antenna A and B for successive frames */
 	if (priv->use_ant_b_for_management_frame) {
 		priv->use_ant_b_for_management_frame = 0;
 		tx->rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
@@ -3326,6 +3342,7 @@ int iwl4965_tx_cmd(struct iwl_priv *priv, struct iwl_cmd *out_cmd,
 		tx->rate.rate_n_flags |= RATE_MCS_ANT_A_MSK;
 		tx->rate.rate_n_flags &= ~RATE_MCS_ANT_B_MSK;
 	}
+
 	if (!unicast || !is_data ) {
 		if ((rate_index >= IWL_FIRST_CCK_RATE) &&
 		    (rate_index <= IWL_LAST_CCK_RATE))
@@ -3648,7 +3665,7 @@ static void iwl4965_handle_data_packet(struct iwl_priv *priv, int is_data,
 static int iwl4965_calc_rssi(struct iwl4965_rx_phy_res *rx_resp)
 {
 	/* data from PHY/DSP regarding signal strength, etc.,
-	 *   contents always there, not configurable by host.  */
+	 *   contents are always there, not configurable by host.  */
 	struct iwl4965_rx_non_cfg_phy *ncphy =
 	    (struct iwl4965_rx_non_cfg_phy *)rx_resp->non_cfg_phy;
 	u32 agc = (ncphy->agc_info & IWL_AGC_DB_MASK) >> IWL_AGC_DB_POS;

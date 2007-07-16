@@ -192,15 +192,15 @@ struct iwl_power_vec_entry {
 #define IWL_POWER_RANGE_0  (0)
 #define IWL_POWER_RANGE_1  (1)
 
-#define IWL_POWER_MODE_CAM           0x00	/*(always on) */
-#define IWL_POWER_INDEX_3            0x03
-#define IWL_POWER_INDEX_5            0x05
-#define IWL_POWER_AC                 0x06
-#define IWL_POWER_BATTERY            0x07
-#define IWL_POWER_LIMIT              0x07
-#define IWL_POWER_MASK               0x0F
-#define IWL_POWER_ENABLED            0x10
-#define IWL_POWER_LEVEL(x)           ((x) & IWL_POWER_MASK)
+#define IWL_POWER_MODE_CAM	0x00	/* Continuously Aware Mode, always on */
+#define IWL_POWER_INDEX_3	0x03
+#define IWL_POWER_INDEX_5	0x05
+#define IWL_POWER_AC		0x06
+#define IWL_POWER_BATTERY	0x07
+#define IWL_POWER_LIMIT		0x07
+#define IWL_POWER_MASK		0x0F
+#define IWL_POWER_ENABLED	0x10
+#define IWL_POWER_LEVEL(x)	((x) & IWL_POWER_MASK)
 
 struct iwl_power_mgr {
 	spinlock_t lock;

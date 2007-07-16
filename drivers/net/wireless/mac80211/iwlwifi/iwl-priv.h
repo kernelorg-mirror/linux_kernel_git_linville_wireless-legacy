@@ -138,13 +138,13 @@ struct iwl_priv {
 
 	u8 call_post_assoc_from_beacon;
 #if IWL == 4965
-	u8 use_ant_b_for_management_frame;
+	u8 use_ant_b_for_management_frame;	/* Tx antenna selection */
 	/* HT variables */
 	u8 is_dup;
 	u8 is_ht_enabled;
 	u8 channel_width;	/* 0=20MHZ, 1=40MHZ */
 	u8 current_channel_width;
-	u8 valid_antenna;
+	u8 valid_antenna;	/* Bit mask of antennas actually connected */
 #ifdef CONFIG_IWLWIFI_SENSITIVITY
 	struct iwl_sensitivity_data sensitivity_data;
 	struct iwl_chain_noise_data chain_noise_data;

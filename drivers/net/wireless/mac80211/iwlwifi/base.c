@@ -933,9 +933,9 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 	/* make sure basic rates 6Mbps and 1Mbps are supported */
 	error |= (((rxon->ofdm_basic_rates & IWL_RATE_6M_MASK) == 0) &&
 		  ((rxon->cck_basic_rates & IWL_RATE_1M_MASK) == 0));
-
 	if (error)
 		IWL_WARNING("check basic rate %d | %d\n", counter++, error);
+
 	error |= (rxon->assoc_id > 2007);
 	if (error)
 		IWL_WARNING("check assoc id %d | %d\n", counter++, error);
@@ -943,31 +943,34 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 	error |= ((rxon->flags &
 		   (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK)) ==
 		  (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK));
-
 	if (error)
 		IWL_WARNING("check CCK and short slot %d | %d\n",
 			    counter++, error);
+
 	error |= ((rxon->flags & (RXON_FLG_CCK_MSK | RXON_FLG_AUTO_DETECT_MSK))
 		  == (RXON_FLG_CCK_MSK | RXON_FLG_AUTO_DETECT_MSK));
-
 	if (error)
 		IWL_WARNING("check CCK & auto detect %d | %d\n",
 			    counter++, error);
+
 	error |= ((rxon->flags &
 		   (RXON_FLG_AUTO_DETECT_MSK | RXON_FLG_TGG_PROTECT_MSK)) ==
 		  RXON_FLG_TGG_PROTECT_MSK);
-
 	if (error)
 		IWL_WARNING("check TGG %d | %d\n", counter++, error);
+
+#if IWL == 3945
 	if ((rxon->flags & RXON_FLG_DIS_DIV_MSK))
 		error |= ((rxon->flags &
 			   (RXON_FLG_ANT_B_MSK | RXON_FLG_ANT_A_MSK)) == 0);
-
 	if (error)
 		IWL_WARNING("check antenna %d %d\n", counter++, error);
+#endif
+
 	if (error)
 		IWL_WARNING("Tuning to channel %d\n",
 			    le16_to_cpu(rxon->channel));
+
 	if (error) {
 		IWL_ERROR
 		    ("Error not a valid iwl_rxon_assoc_cmd field values\n");
@@ -988,6 +991,7 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
  * IWL_ANTENNA_MAIN      - Force MAIN antenna
  * IWL_ANTENNA_AUX       - Force AUX antenna
  *
+ * TODO:  THIS IS 3945-SPECIFIC, SHOULD BE IN iwl-3945.c
  */
 static int iwl_get_antenna_flags(const struct iwl_priv *priv)
 {
@@ -1141,10 +1145,12 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 	/* always get timestamp with Rx frame */
 	priv->staging_rxon.flags |= RXON_FLG_TSF2HOST_MSK;
 
+#if IWL == 3945
 	/* select antenna */
 	priv->staging_rxon.flags &=
 	    ~(RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_SEL_MSK);
 	priv->staging_rxon.flags |= iwl_get_antenna_flags(priv);
+#endif
 
 	rc = iwl_check_rxon_cmd(&priv->staging_rxon);
 	if (rc) {
@@ -2225,8 +2231,9 @@ static int iwl_send_power_mode(struct iwl_priv *priv, u32 mode)
 	unsigned long flags;
 	struct iwl_powertable_cmd cmd;
 
-	/* If on battery, set to 3, if AC set to CAM, else user
-	 * level */
+	/* If on battery, set to 3,
+	 * if plugged into AC power, set to CAM ("continuosly aware mode"),
+	 * else user level */
 	switch (mode) {
 	case IWL_POWER_BATTERY:
 		final_mode = IWL_POWER_INDEX_3;
@@ -7069,7 +7076,6 @@ static void iwl_bg_request_scan(struct work_struct *data)
 	/* flags + rate selection */
 
 #if IWL == 4965
-	scan->rx_chain = 0x3bf;	/* ??? */
 	scan->tx_cmd.tx_flags |= 0x200;
 #endif
 
@@ -7102,7 +7108,19 @@ static void iwl_bg_request_scan(struct work_struct *data)
 		goto done;
 	}
 
+	/* select Rx antennas/chains */
+#if IWL == 3945
 	scan->flags |= iwl_get_antenna_flags(priv);
+
+#elif IWL == 4965
+	/* Force use of chains B and C (0x6) for scan Rx.
+	 * Avoid A (0x1) because of its off-channel reception on A-band.
+	 * MIMO is not used here, but value is required to make uCode happy. */
+	scan->rx_chain = RXON_RX_CHAIN_DRIVER_FORCE_MSK |
+			(0x7 << RXON_RX_CHAIN_VALID_POS) |
+			(0x6 << RXON_RX_CHAIN_FORCE_SEL_POS) |
+			(0x7 << RXON_RX_CHAIN_FORCE_MIMO_SEL_POS);
+#endif
 
 	if (priv->iw_mode == IEEE80211_IF_TYPE_MNTR)
 		scan->filter_flags = RXON_FILTER_PROMISC_MSK;
@@ -9028,12 +9046,11 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	    (priv->pci_dev->device << 16) | priv->pci_dev->subsystem_device;
 
 #if IWL == 4965
-	priv->valid_antenna = 0x3;
 	priv->ps_mode = 0;
-	priv->use_ant_b_for_management_frame = 1;
+	priv->use_ant_b_for_management_frame = 1; /* start with ant B */
 	priv->is_ht_enabled = 1;
 	priv->channel_width = IWL_CHANNEL_WIDTH_40MHZ;
-	priv->valid_antenna = 0x7;
+	priv->valid_antenna = 0x7;	/* assume all 3 connected */
 	priv->ps_mode = IWL_MIMO_PS_NONE;
 	priv->cck_power_index_compensation = iwl_read32(
 		priv, CSR_HW_REV_WA_REG);
