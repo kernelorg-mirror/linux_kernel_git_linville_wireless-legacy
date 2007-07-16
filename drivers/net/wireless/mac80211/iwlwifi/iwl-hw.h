@@ -121,7 +121,7 @@ union tsf {
  * Alive Command & Response
  */
 
-#define UCODE_VALID_OK      (0x1)
+#define UCODE_VALID_OK	__constant_cpu_to_le32(0x1)
 #define INITIALIZE_SUBTYPE    (9)
 
 struct iwl_alive_resp {

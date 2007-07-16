@@ -727,13 +727,13 @@ void iwl4965_rf_kill_ct_config(struct iwl_priv *priv)
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	if (priv->statistics.flag & STATISTICS_REPLY_FLG_FAT_MODE_MSK) {
-		R1 = priv->card_alive_init.therm_r1[1];
-		R2 = priv->card_alive_init.therm_r2[1];
-		R3 = priv->card_alive_init.therm_r3[1];
+		R1 = (s32)le32_to_cpu(priv->card_alive_init.therm_r1[1]);
+		R2 = (s32)le32_to_cpu(priv->card_alive_init.therm_r2[1]);
+		R3 = (s32)le32_to_cpu(priv->card_alive_init.therm_r3[1]);
 	} else {
-		R1 = priv->card_alive_init.therm_r1[0];
-		R2 = priv->card_alive_init.therm_r2[0];
-		R3 = priv->card_alive_init.therm_r3[0];
+		R1 = (s32)le32_to_cpu(priv->card_alive_init.therm_r1[0]);
+		R2 = (s32)le32_to_cpu(priv->card_alive_init.therm_r2[0]);
+		R3 = (s32)le32_to_cpu(priv->card_alive_init.therm_r3[0]);
 	}
 
 	temp_th = CELSIUS_TO_KELVIN(TM_CT_KILL_THRESHOLD);
@@ -1830,8 +1830,8 @@ static s32 iwl4965_math_div_round(s32 num, s32 denom, s32 * res)
 	return 1;
 }
 
-static s32 iwl4965_get_voltage_compensation(u32 eeprom_voltage,
-					    u32 current_voltage)
+static s32 iwl4965_get_voltage_compensation(s32 eeprom_voltage,
+					    s32 current_voltage)
 {
 	s32 comp = 0;
 
@@ -2275,6 +2275,7 @@ static int iwl4965_fill_txpower_tbl(struct iwl_priv *priv, u8 band, u8 channel,
 	struct iwl_eeprom_calib_channel_info ch_eeprom_info;
 	const struct iwl_eeprom_calib_measurement *measurement;
 	s16 voltage;
+	s32 init_voltage;
 	s32 voltage_compensation;
 	s32 degrees_per_05db_num;
 	s32 degrees_per_05db_denom;
@@ -2362,9 +2363,9 @@ static int iwl4965_fill_txpower_tbl(struct iwl_priv *priv, u8 band, u8 channel,
 
 	/* calculate tx gain adjustment based on power supply voltage */
 	voltage = (s16)le16_to_cpu(priv->eeprom.calib_info.voltage);
+	init_voltage = (s32)le32_to_cpu(priv->card_alive_init.voltage);
 	voltage_compensation =
-	    iwl4965_get_voltage_compensation(voltage,
-					     priv->card_alive_init.voltage);
+	    iwl4965_get_voltage_compensation(voltage, init_voltage);
 
 	IWL_DEBUG_TXPOWER("curr volt %d eeprom volt %d volt comp %d\n",
 			  priv->card_alive_init.voltage,
@@ -3383,16 +3384,16 @@ int iwl4965_get_temperature(const struct iwl_priv *priv)
 	if ((priv->status & STATUS_TEMPERATURE) &&
 		(priv->statistics.flag & STATISTICS_REPLY_FLG_FAT_MODE_MSK)) {
 		IWL_DEBUG_TEMP("Running FAT temperature calibration\n");
-		R1 = priv->card_alive_init.therm_r1[1];
-		R2 = priv->card_alive_init.therm_r2[1];
-		R3 = priv->card_alive_init.therm_r3[1];
-		R4 = priv->card_alive_init.therm_r4[1];
+		R1 = (s32)le32_to_cpu(priv->card_alive_init.therm_r1[1]);
+		R2 = (s32)le32_to_cpu(priv->card_alive_init.therm_r2[1]);
+		R3 = (s32)le32_to_cpu(priv->card_alive_init.therm_r3[1]);
+		R4 = (s32)le32_to_cpu(priv->card_alive_init.therm_r4[1]);
 	} else {
 		IWL_DEBUG_TEMP("Running temperature calibration\n");
-		R1 = priv->card_alive_init.therm_r1[0];
-		R2 = priv->card_alive_init.therm_r2[0];
-		R3 = priv->card_alive_init.therm_r3[0];
-		R4 = priv->card_alive_init.therm_r4[0];
+		R1 = (s32)le32_to_cpu(priv->card_alive_init.therm_r1[0]);
+		R2 = (s32)le32_to_cpu(priv->card_alive_init.therm_r2[0]);
+		R3 = (s32)le32_to_cpu(priv->card_alive_init.therm_r3[0]);
+		R4 = (s32)le32_to_cpu(priv->card_alive_init.therm_r4[0]);
 	}
 
 	/*

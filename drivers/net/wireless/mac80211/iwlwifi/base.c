@@ -4765,7 +4765,7 @@ static void iwl_dump_nic_error_log(struct iwl_priv *priv)
 	u32 blink1, blink2, ilink1, ilink2;
 	int rc;
 
-	base = priv->card_alive.error_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.error_event_table_ptr);
 
 	if (!VALID_RTC_DATA_ADDR(base)) {
 		IWL_ERROR("Not valid error log pointer 0x%08X\n", base);
@@ -4856,7 +4856,7 @@ static void iwl_print_event_log(struct iwl_priv *priv, u32 start_idx,
 	if (num_events == 0)
 		return;
 
-	base = priv->card_alive.log_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.log_event_table_ptr);
 
 	if (mode == 0)
 		event_size = 2 * sizeof(u32);
@@ -4892,7 +4892,7 @@ static void iwl_dump_nic_event_log(struct iwl_priv *priv)
 	u32 next_entry; /* index of next entry to be written by uCode */
 	u32 size;       /* # entries that we'll print */
 
-	base = priv->card_alive.log_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.log_event_table_ptr);
 	if (!VALID_RTC_DATA_ADDR(base)) {
 		IWL_ERROR("Invalid event log pointer 0x%08X\n", base);
 		return;
@@ -6467,7 +6467,7 @@ static int iwl_set_ucode_ptrs(struct iwl_priv *priv)
 static void iwl_init_alive_start(struct iwl_priv *priv)
 {
 	/* Check alive response for "valid" sign from uCode */
-	if (priv->card_alive_init.is_valid != 1) {
+	if (priv->card_alive_init.is_valid != UCODE_VALID_OK) {
 		/* We had an error bringing up the hardware, so take it
 		 * all the way back down so we can try again */
 		IWL_DEBUG_INFO("Initialize Alive failed.\n");
@@ -6521,7 +6521,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 
 	IWL_DEBUG_INFO("Runtime Alive received.\n");
 
-	if (priv->card_alive.is_valid != 1) {
+	if (priv->card_alive.is_valid != UCODE_VALID_OK) {
 		/* We had an error bringing up the hardware, so take it
 		 * all the way back down so we can try again */
 		IWL_DEBUG_INFO("Alive failed.\n");

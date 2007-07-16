@@ -148,7 +148,7 @@ void iwl_disable_events(struct iwl_priv *priv)
 		0x00000000,	/* 1503 - 1472 */
 	};
 
-	base = priv->card_alive.log_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.log_event_table_ptr);
 	if (!VALID_RTC_DATA_ADDR(base)) {
 		IWL_ERROR("Invalid event log pointer 0x%08X\n", base);
 		return;
