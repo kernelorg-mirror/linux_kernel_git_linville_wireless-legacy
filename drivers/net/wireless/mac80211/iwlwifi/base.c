@@ -4476,7 +4476,7 @@ void iwl_rx_queue_reset(struct iwl_priv *priv, struct iwl_rx_queue *rxq)
 }
 
 /* Convert linear signal-to-noise ratio into dB */
-u8 ratio2dB[100] = {
+static u8 ratio2dB[100] = {
 /*	 0   1   2   3   4   5   6   7   8   9 */
 	 0,  0,  6, 10, 12, 14, 16, 17, 18, 19, /* 00 - 09 */
 	20, 21, 22, 22, 23, 23, 24, 25, 26, 26, /* 10 - 19 */
