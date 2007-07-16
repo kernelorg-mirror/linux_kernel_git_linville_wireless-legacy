@@ -49,7 +49,7 @@
 
 #define NUM_TRY_BEFORE_ANTENNA_TOGGLE 1
 #define IWL_NUMBER_TRY      1
-#define IWL_HT_NUMBER_TRY   1
+#define IWL_HT_NUMBER_TRY   3
 
 #define IWL_RATE_MAX_WINDOW		62
 #define IWL_RATE_HIGH_TH		10880
