@@ -981,41 +981,6 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 }
 
 /**
- * iwl_get_antenna_flags - Get antenna flags for RXON command
- * @priv: eeprom and antenna fields are used to determine antenna flags
- *
- * priv->eeprom  is used to determine if antenna AUX/MAIN are reversed
- * priv->antenna specifies the antenna diversity mode:
- *
- * IWL_ANTENNA_DIVERISTY - NIC selects best antenna by itself
- * IWL_ANTENNA_MAIN      - Force MAIN antenna
- * IWL_ANTENNA_AUX       - Force AUX antenna
- *
- * TODO:  THIS IS 3945-SPECIFIC, SHOULD BE IN iwl-3945.c
- */
-static int iwl_get_antenna_flags(const struct iwl_priv *priv)
-{
-	switch (priv->antenna) {
-	case IWL_ANTENNA_DIVERSITY:
-		return 0;
-
-	case IWL_ANTENNA_MAIN:
-		if (priv->eeprom.antenna_switch_type)
-			return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_B_MSK;
-		return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_A_MSK;
-
-	case IWL_ANTENNA_AUX:
-		if (priv->eeprom.antenna_switch_type)
-			return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_A_MSK;
-		return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_B_MSK;
-	}
-
-	/* bad antenna selector value */
-	IWL_ERROR("Bad antenna selector value (0x%x)\n", priv->antenna);
-	return 0;		/* "diversity" is default if error */
-}
-
-/**
  * iwl_full_rxon_required - determine if RXON_ASSOC can be used in RXON commit
  * @priv: staging_rxon is comapred to active_rxon
  *
@@ -1149,7 +1114,7 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 	/* select antenna */
 	priv->staging_rxon.flags &=
 	    ~(RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_SEL_MSK);
-	priv->staging_rxon.flags |= iwl_get_antenna_flags(priv);
+	priv->staging_rxon.flags |= iwl3945_get_antenna_flags(priv);
 #endif
 
 	rc = iwl_check_rxon_cmd(&priv->staging_rxon);
@@ -7110,7 +7075,7 @@ static void iwl_bg_request_scan(struct work_struct *data)
 
 	/* select Rx antennas/chains */
 #if IWL == 3945
-	scan->flags |= iwl_get_antenna_flags(priv);
+	scan->flags |= iwl3945_get_antenna_flags(priv);
 
 #elif IWL == 4965
 	/* Force use of chains B and C (0x6) for scan Rx.
