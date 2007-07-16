@@ -1401,18 +1401,9 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 
 			memset(&cmd, 0, sizeof(cmd));
 			cmd.opCode = PHY_CALIBRATE_DIFF_GAIN_CMD;
-
-#if 0 /* TODO:  Temporary work-around for problems with certain values,
-	* e.g. 4:4:0, 4:5:0 */
 			cmd.diff_gain_a = data->delta_gain_code[0];
 			cmd.diff_gain_b = data->delta_gain_code[1];
 			cmd.diff_gain_c = data->delta_gain_code[2];
-#else
-			cmd.diff_gain_a = 0; // 4 bad if b is 4 or 5
-			cmd.diff_gain_b = 0; // 4 or 5 bad if a is 4
-			cmd.diff_gain_c = 0;
-			IWL_DEBUG_CALIB("temporarily sending: a 0 b 0 c 0\n");
-#endif
 			rc = iwl_send_cmd_pdu(priv, REPLY_PHY_CALIBRATION_CMD,
 					      sizeof(cmd), &cmd);
 			if (rc)
