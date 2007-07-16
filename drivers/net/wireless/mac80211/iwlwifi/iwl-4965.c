@@ -3588,7 +3588,7 @@ static void iwl4965_handle_data_packet(struct iwl_priv *priv, int is_data,
 
 	/* We only process data packets if the interface is open */
 	if (unlikely(!priv->is_open)) {
-		IWL_DEBUG_DROP
+		IWL_DEBUG_DROP_LIMIT
 		    ("Dropping packet while interface is not open.\n");
 		return;
 	}
