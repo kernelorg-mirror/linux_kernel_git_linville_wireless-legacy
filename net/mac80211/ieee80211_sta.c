@@ -110,6 +110,8 @@ struct ieee802_11_elems {
 	u8 wpa_len;
 	u8 rsn_len;
 	u8 erp_info_len;
+	u8 ht_cap_param_len;
+	u8 ht_extra_param_len;
 	u8 ext_supp_rates_len;
 	u8 wmm_info_len;
 	u8 wmm_param_len;
