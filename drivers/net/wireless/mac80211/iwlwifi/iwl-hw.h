@@ -1084,8 +1084,8 @@ struct statistics {
 #define RFD_SIZE                              4
 #define NUM_TFD_CHUNKS                        4
 
-#define RX_QUEUE_SIZE                        64
-#define RX_QUEUE_SIZE_LOG                     6
+#define RX_QUEUE_SIZE                         256
+#define RX_QUEUE_SIZE_LOG                     8
 
 /*
  * TX Queue Flag Definitions
