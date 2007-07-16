@@ -1387,13 +1387,9 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 					(data->delta_gain_code[i] | (1 << 2));
 			} else {
 				data->delta_gain_code[i] = 0;
-				IWL_DEBUG_CALIB("i = %d  delta_gain = %d  "
-					     "delta_gain_code[i] = %d\n",
-					     i, delta_g,
-					     data->delta_gain_code[i]);
 			}
 		}
-		IWL_DEBUG_CALIB("delta_gain_codes: a %d b %d c%d\n",
+		IWL_DEBUG_CALIB("delta_gain_codes: a %d b %d c %d\n",
 			     data->delta_gain_code[0],
 			     data->delta_gain_code[1],
 			     data->delta_gain_code[2]);
@@ -1405,9 +1401,18 @@ static void iwl4965_noise_calibration(struct iwl_priv *priv,
 
 			memset(&cmd, 0, sizeof(cmd));
 			cmd.opCode = PHY_CALIBRATE_DIFF_GAIN_CMD;
+
+#if 0 /* TODO:  Temporary work-around for problems with certain values,
+	* e.g. 4:4:0, 4:5:0 */
 			cmd.diff_gain_a = data->delta_gain_code[0];
 			cmd.diff_gain_b = data->delta_gain_code[1];
 			cmd.diff_gain_c = data->delta_gain_code[2];
+#else
+			cmd.diff_gain_a = 0; // 4 bad if b is 4 or 5
+			cmd.diff_gain_b = 0; // 4 or 5 bad if a is 4
+			cmd.diff_gain_c = 0;
+			IWL_DEBUG_CALIB("temporarily sending: a 0 b 0 c 0\n");
+#endif
 			rc = iwl_send_cmd_pdu(priv, REPLY_PHY_CALIBRATION_CMD,
 					      sizeof(cmd), &cmd);
 			if (rc)
@@ -3868,6 +3873,9 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 	/* Find max signal strength (dBm) among 3 antenna/receiver chains */
 	stats.ssi = iwl4965_calc_rssi(rx_start);
 
+	IWL_DEBUG_RX("Rssi %d, TSF %lu\n", stats.ssi,
+		 (long unsigned int)le64_to_cpu(rx_start->timestamp));
+
 	/* Sensitivity algo, if used (only while associated, not scanning),
 	 * calculates signal-to-noise ratio in dB.  Use this if available,
 	 * else calculate signal quality using only the signal strength. */
@@ -4069,8 +4077,11 @@ static void iwl4965_rx_missed_beacon_notif (struct iwl_priv *priv,
 
 	missed_beacon = &pkt->u.missed_beacon;
 	if (missed_beacon->consequtive_missed_beacons > 5) {
-		IWL_DEBUG_CALIB("Need to init sensitivity missed beacon: %d\n",
-			    missed_beacon->consequtive_missed_beacons);
+		IWL_DEBUG_CALIB("missed bcn cnsq %d totl %d rcd %d expctd %d\n",
+			    missed_beacon->consequtive_missed_beacons,
+			    missed_beacon->total_missed_becons,
+			    missed_beacon->num_recvd_beacons,
+			    missed_beacon->num_expected_beacons);
 		priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
 		if (unlikely(!(priv->status & STATUS_SCANNING)))
 			queue_work(priv->workqueue, &priv->sensitivity_work);

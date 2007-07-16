@@ -200,15 +200,6 @@ struct iwl_lq_mngr {
 #define IN_BAND_FILTER			0xFF
 #define MAXIMUM_ALLOWED_PATHLOSS	15
 
-#define CFG_MODE_CCK_BOTH           0
-#define CFG_MODE_CCK_ENERGY         1
-#define CFG_MODE_CCK_AOTU_CORR      2
-
-#define MODULATION_TYPE_CCK	0
-#define MODULATION_TYPE_OFDM	1
-#define MODULATION_TYPE_MIXED	2
-#define MODULATION_TYPE_MAX 	3
-
 /* Param table within SENSITIVITY_CMD */
 #define HD_MIN_ENERGY_CCK_DET_INDEX                 (0)
 #define HD_MIN_ENERGY_OFDM_DET_INDEX                (1)
