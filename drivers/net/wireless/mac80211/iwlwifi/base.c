@@ -3744,9 +3744,11 @@ static void iwl_rx_reply_tx(struct iwl_priv *priv,
 
 	status->control.tx_rate = (u16) resp->rate.rate_n_flags;
 
-	IWL_DEBUG_TX("Tx queue %d Status %s (0x%08x) plcp rate %d retries %d\n",
+	IWL_DEBUG_TX("Tx queue %d Status %s (0x%08x) plcp rate 0x%x%02x	"
+			"retries %d\n",
 		     txq_id, iwl_get_tx_fail_reason(resp->status),
-		     resp->status, resp->rate.s.rate, resp->failure_frame);
+		     resp->status, resp->rate.s.flags,
+		     resp->rate.s.rate, resp->failure_frame);
 #endif
 
 	IWL_DEBUG_TX_REPLY("Tx queue reclaim %d\n", index);
@@ -8998,7 +9000,7 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	}
 
 	IWL_DEBUG_INFO("pci_resource_len = 0x%08x\n",
-		       pci_resource_len(pdev, 0));
+			pci_resource_len(pdev, 0));
 	IWL_DEBUG_INFO("pci_resource_base = %p\n", priv->hw_base);
 
 	/* Initialize module parameter values here */

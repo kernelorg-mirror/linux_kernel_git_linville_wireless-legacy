@@ -1287,9 +1287,10 @@ static void rs_stay_in_table(struct iwl_rate_scale_priv *lq_data)
 		    (lq_data->total_success > lq_data->max_success_limit) ||
 		    ((!lq_data->search_better_tbl) && (lq_data->flush_timer)
 		     && (flush_interval_passed))) {
-			IWL_DEBUG_HT("LQ: stay is expired %d %d \n:",
+			IWL_DEBUG_HT("LQ: stay is expired %d %d %d\n:",
 				     lq_data->total_failed,
-				     lq_data->total_success);
+				     lq_data->total_success,
+				     flush_interval_passed);
 			lq_data->stay_in_tbl = 0;
 			lq_data->total_failed = 0;
 			lq_data->total_success = 0;
