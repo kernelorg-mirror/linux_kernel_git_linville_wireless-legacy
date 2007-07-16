@@ -4173,28 +4173,16 @@ static int iwl4965_tx_queue_set_q2ratid(struct iwl_priv *priv, u16 ra_tid,
 	u32 tbl_dw_addr;
 	u32 tbl_dw;
 	u16 scd_q2ratid;
-	unsigned long flags;
-	int rc;
 
 	scd_q2ratid = ra_tid & SCD_QUEUE_RA_TID_MAP_RATID_MSK;
 
 	tbl_dw_addr = priv->scd_base_addr +
 			SCD_TRANSLATE_TBL_OFFSET_QUEUE(txq_id);
 
-	spin_lock_irqsave(&priv->lock, flags);
-	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
-		spin_unlock_irqrestore(&priv->lock, flags);
-		return rc;
-	}
-
 	tbl_dw = iwl_read_restricted_mem(priv, tbl_dw_addr);
 	((u16* )&tbl_dw)[txq_id & 0x1] = scd_q2ratid;
 
 	iwl_write_restricted_mem(priv, tbl_dw_addr, tbl_dw);
-
-	iwl_release_restricted_access(priv);
-	spin_unlock_irqrestore(&priv->lock, flags);
 
 	return 0;
 }
@@ -4217,35 +4205,25 @@ int iwl4965_tx_queue_agg_enable(struct iwl_priv *priv, int txq_id, int tx_fifo,
 
 	iwl_sta_modify_enable_tid_tx(priv, sta_id, tid);
 
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+
 	iwl4965_tx_queue_stop_scheduler(priv, txq_id);
 
 	iwl4965_tx_queue_set_q2ratid(priv, ra_tid, txq_id);
 
-	spin_lock_irqsave(&priv->lock, flags);
-	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
-		spin_unlock_irqrestore(&priv->lock, flags);
-		return rc;
-	}
 
-	iwl_set_bits_restricted_reg(priv, SCD_QUEUECHAIN_SEL, (1 <<txq_id));
-
-	iwl_release_restricted_access(priv);
-	spin_unlock_irqrestore(&priv->lock, flags);
+	iwl_set_bits_restricted_reg(priv, SCD_QUEUECHAIN_SEL, (1<<txq_id));
 
 	priv->txq[txq_id].q.last_used = (ssn_idx & 0xff);
 	priv->txq[txq_id].q.first_empty = (ssn_idx & 0xff);
 
-
 	/* supposes that ssn_idx is valid (!= 0xFFF) */
 	iwl4965_set_wr_ptrs(priv, txq_id, ssn_idx);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
-		spin_unlock_irqrestore(&priv->lock, flags);
-		return rc;
-	}
 
 	iwl_write_restricted_mem(priv, priv->scd_base_addr +
 				SCD_CONTEXT_QUEUE_OFFSET(txq_id),
