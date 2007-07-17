@@ -931,6 +931,7 @@ struct statistics {
 				BIT_INT_ERR     |  \
 				BIT_INT_FH_TX   |  \
 				BIT_INT_SWERROR |  \
+				BIT_INT_RF_KILL |  \
 				BIT_INT_SW_RX   |  \
 				BIT_INT_WAKEUP  |  \
 				BIT_INT_ALIVE )

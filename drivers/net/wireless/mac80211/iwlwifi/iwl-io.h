@@ -170,7 +170,7 @@ static inline int _iwl_grab_restricted_access(struct iwl_priv *priv)
 
 	if (priv->status & STATUS_RF_KILL_MASK) {
 		IWL_WARNING("WARNING: Requesting MAC access during RFKILL "
-			"wakes up NIC");
+			"wakes up NIC\n");
 
 		/* 10 msec allows time for NIC to complete its data save */
 		gp_ctl = _iwl_read32(priv, CSR_GP_CNTRL);

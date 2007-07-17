@@ -5027,8 +5027,28 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 		return;
 	}
 
+	if (inta & BIT_INT_RF_KILL) {
+		int hw_rf_kill = 0;
+		if (!(iwl_read32(priv, CSR_GP_CNTRL) &
+				CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+			hw_rf_kill = 1;
+
+		IWL_DEBUG(IWL_DL_INFO | IWL_DL_RF_KILL | IWL_DL_ISR,
+				"RF_KILL bit toggled to %s.\n",
+				hw_rf_kill ? "disable radio":"enable radio");
+
+		/* Queue restart only if RF_KILL switch was set to "kill"
+		 *   when we loaded driver, and is now set to "enable".
+		 * After we're Alive, RF_KILL gets handled by
+		 *   iwl_rx_card_state_notif() */
+		if (!hw_rf_kill && !(priv->status & STATUS_ALIVE))
+			queue_work(priv->workqueue, &priv->restart);
+
+		handled |= BIT_INT_RF_KILL;
+	}
+
 	if (inta & BIT_INT_CT_KILL) {
-		IWL_ERROR("Microcode CT kill error detected. \n");
+		IWL_ERROR("Microcode CT kill error detected.\n");
 		handled |= BIT_INT_CT_KILL;
 	}
 
@@ -6736,15 +6756,6 @@ static int iwl_up(struct iwl_priv *priv)
 		return 0;
 	}
 
-	if (!(iwl_read32(priv, CSR_GP_CNTRL) &
-	     CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
-		hw_rf_kill = 1;
-
-	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
-		IWL_WARNING("Radio disabled by HW RF Kill switch\n");
-		return 0;
-	}
-
 	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
 
 	rc = iwl_hw_nic_init(priv);
@@ -6771,6 +6782,17 @@ static int iwl_up(struct iwl_priv *priv)
 	 * data SRAM for a clean start when the runtime program first loads. */
 	memcpy(priv->ucode_data_backup.v_addr, priv->ucode_data.v_addr,
 			priv->ucode_data.len);
+
+	/* If platform's RF_KILL switch is set to KILL, wait for BIT_INT_RF_KILL
+	 *   interrupt before loading uCode and getting things started */
+	if (!(iwl_read32(priv, CSR_GP_CNTRL) &
+	     CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+		hw_rf_kill = 1;
+
+	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
+		IWL_WARNING("Radio disabled by HW RF Kill switch\n");
+		return 0;
+	}
 
 	for (i = 0; i < MAX_HW_RESTARTS; i++) {
 
