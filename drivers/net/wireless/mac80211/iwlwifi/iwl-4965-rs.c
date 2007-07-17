@@ -529,7 +529,7 @@ static u16 rs_get_adjacent_rate(u8 index, u16 rate_mask, int rate_type)
 
 static int rs_get_lower_rate(struct iwl_rate_scale_priv *lq_data,
 			     struct iwl_scale_tbl_info *tbl, u8 scale_index,
-			     u8 ht_possible, struct iwl_rate *msc_rate)
+			     u8 ht_possible, struct iwl_rate *mcs_rate)
 {
 	u8 is_green = lq_data->is_green;
 	s32 low, high;
@@ -548,12 +548,12 @@ static int rs_get_lower_rate(struct iwl_rate_scale_priv *lq_data,
 		if (low == IWL_RATE_INVALID) {
 			if (is_legacy(tbl->lq_type)) {
 				low = scale_index;
-				rs_mcs_from_tbl(msc_rate, tbl,
+				rs_mcs_from_tbl(mcs_rate, tbl,
 						     low, is_green);
 				return 0;
 			}
 		} else {
-			rs_mcs_from_tbl(msc_rate, tbl, low, is_green);
+			rs_mcs_from_tbl(mcs_rate, tbl, low, is_green);
 			return 0;
 		}
 	}
@@ -571,7 +571,7 @@ static int rs_get_lower_rate(struct iwl_rate_scale_priv *lq_data,
 	tbl->is_fat = 0;
 	tbl->is_SGI = 0;
 
-	rs_mcs_from_tbl(msc_rate, tbl, low, is_green);
+	rs_mcs_from_tbl(mcs_rate, tbl, low, is_green);
 	return 0;
 }
 
