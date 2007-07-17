@@ -98,14 +98,14 @@ extern void iwl4965_rf_kill_ct_config(struct iwl_priv *priv);
 
 #ifdef CONFIG_IWLWIFI_HT
 #ifdef CONFIG_IWLWIFI_HT_AGG
-extern int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da,
-			     u16 tid, u16 *start_seq_num);
-extern int d_ht_rx_agg_start(struct ieee80211_hw *hw, u8 *da,
-			     u16 tid, u16 start_seq_num);
-extern int d_ht_rx_agg_stop(struct ieee80211_hw *hw, u8 *da,
-			    u16 tid, int generator);
-extern int d_ht_tx_agg_stop(struct ieee80211_hw *hw, u8 *da,
-			    u16 tid, int generator);
+extern int iwl_mac_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da,
+				   u16 tid, u16 *start_seq_num);
+extern int iwl_mac_ht_rx_agg_start(struct ieee80211_hw *hw, u8 *da,
+				   u16 tid, u16 start_seq_num);
+extern int iwl_mac_ht_rx_agg_stop(struct ieee80211_hw *hw, u8 *da,
+				  u16 tid, int generator);
+extern int iwl_mac_ht_tx_agg_stop(struct ieee80211_hw *hw, u8 *da,
+				  u16 tid, int generator);
 extern void iwl4965_turn_off_agg(struct iwl_priv *priv, u8 tid);
 #endif /* CONFIG_IWLWIFI_HT_AGG */
 #endif /*CONFIG_IWLWIFI_HT */

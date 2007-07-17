@@ -1819,8 +1819,8 @@ static u16 iwl_supported_rate_to_ie(u8 * ie, u16 supported_rate,
 
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_HT
-void static d_get_ht_capab (struct ieee80211_hw *hw,
-		     struct ieee80211_ht_capability *ht_cap);
+void static iwl_mac_get_ht_capab(struct ieee80211_hw *hw,
+				 struct ieee80211_ht_capability *ht_cap);
 #endif
 #endif
 
@@ -1910,7 +1910,7 @@ static int iwl_fill_probe_req(struct iwl_priv *priv,
 		pos += (*pos) + 1;
 		*pos++ = WLAN_EID_HT_CAPABILITY;
 		*pos++ = sizeof(struct ieee80211_ht_capability);
-		d_get_ht_capab(NULL, (struct ieee80211_ht_capability *)pos);
+		iwl_mac_get_ht_capab(NULL, (struct ieee80211_ht_capability *)pos);
 		len += 2 + sizeof(struct ieee80211_ht_capability);
 	}
 #endif  /*CONFIG_IWLWIFI_HT */
@@ -7332,7 +7332,7 @@ static void iwl_bg_scan_completed(struct work_struct *work)
  *
  *****************************************************************************/
 
-static int d_open(struct ieee80211_hw *hw)
+static int iwl_mac_open(struct ieee80211_hw *hw)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -7351,7 +7351,7 @@ static int d_open(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static int d_stop(struct ieee80211_hw *hw)
+static int iwl_mac_stop(struct ieee80211_hw *hw)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -7364,8 +7364,8 @@ static int d_stop(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static int d_tx(struct ieee80211_hw *hw,
-		struct sk_buff *skb, struct ieee80211_tx_control *ctl)
+static int iwl_mac_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
+		      struct ieee80211_tx_control *ctl)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -7386,8 +7386,8 @@ static int d_tx(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static int d_add_interface(struct ieee80211_hw *hw,
-			   struct ieee80211_if_init_conf *conf)
+static int iwl_mac_add_interface(struct ieee80211_hw *hw,
+				 struct ieee80211_if_init_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
@@ -7415,13 +7415,13 @@ static int d_add_interface(struct ieee80211_hw *hw,
 }
 
 /**
- * d_config - mac80211 config callback
+ * iwl_mac_config - mac80211 config callback
  *
  * We ignore conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME since it seems to
  * be set inappropriately and the driver currently sets the hardware up to
  * use it whenever needed.
  */
-static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
+static int iwl_mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 	const struct iwl_channel_info *ch_info;
@@ -7525,8 +7525,8 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	return 0;
 }
 
-static int d_config_interface(struct ieee80211_hw *hw,
-			      int if_id, struct ieee80211_if_conf *conf)
+static int iwl_mac_config_interface(struct ieee80211_hw *hw, int if_id,
+				    struct ieee80211_if_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
@@ -7622,8 +7622,8 @@ static int d_config_interface(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static void d_remove_interface(struct ieee80211_hw *hw,
-			       struct ieee80211_if_init_conf *conf)
+static void iwl_mac_remove_interface(struct ieee80211_hw *hw,
+				     struct ieee80211_if_init_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -7643,7 +7643,7 @@ static void d_remove_interface(struct ieee80211_hw *hw,
 }
 
 #define IWL_DELAY_NEXT_SCAN (HZ*2)
-static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
+static int iwl_mac_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 {
 	int rc = 0;
 	unsigned long flags;
@@ -7693,9 +7693,8 @@ static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 	return rc;
 }
 
-static int d_set_key(struct ieee80211_hw *hw,
-		     set_key_cmd cmd,
-		     u8 * addr, struct ieee80211_key_conf *key, int aid)
+static int iwl_mac_set_key(struct ieee80211_hw *hw, set_key_cmd cmd, u8 * addr,
+			   struct ieee80211_key_conf *key, int aid)
 {
 	struct iwl_priv *priv = hw->priv;
 	int rc = 0;
@@ -7742,8 +7741,8 @@ static int d_set_key(struct ieee80211_hw *hw,
 	return rc;
 }
 
-static int d_conf_tx(struct ieee80211_hw *hw, int queue,
-		     const struct ieee80211_tx_queue_params *params)
+static int iwl_mac_conf_tx(struct ieee80211_hw *hw, int queue,
+			   const struct ieee80211_tx_queue_params *params)
 {
 	struct iwl_priv *priv = hw->priv;
 #ifdef CONFIG_IWLWIFI_QOS
@@ -7793,8 +7792,8 @@ static int d_conf_tx(struct ieee80211_hw *hw, int queue,
 	return 0;
 }
 
-static int d_get_tx_stats(struct ieee80211_hw *hw,
-			  struct ieee80211_tx_queue_stats *stats)
+static int iwl_mac_get_tx_stats(struct ieee80211_hw *hw,
+				struct ieee80211_tx_queue_stats *stats)
 {
 	struct iwl_priv *priv = hw->priv;
 	int i, avail;
@@ -7828,8 +7827,8 @@ static int d_get_tx_stats(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static int d_get_stats(struct ieee80211_hw *hw,
-		       struct ieee80211_low_level_stats *stats)
+static int iwl_mac_get_stats(struct ieee80211_hw *hw,
+			     struct ieee80211_low_level_stats *stats)
 {
 	IWL_DEBUG_MAC80211("enter\n");
 	IWL_DEBUG_MAC80211("leave\n");
@@ -7837,7 +7836,7 @@ static int d_get_stats(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static u64 d_get_tsf(struct ieee80211_hw *hw)
+static u64 iwl_mac_get_tsf(struct ieee80211_hw *hw)
 {
 	IWL_DEBUG_MAC80211("enter\n");
 	IWL_DEBUG_MAC80211("leave\n");
@@ -7845,7 +7844,7 @@ static u64 d_get_tsf(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static void d_reset_tsf(struct ieee80211_hw *hw)
+static void iwl_mac_reset_tsf(struct ieee80211_hw *hw)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
@@ -7924,9 +7923,8 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 
 }
 
-static int d_beacon_update(struct ieee80211_hw *hw,
-			   struct sk_buff *skb,
-			   struct ieee80211_tx_control *control)
+static int iwl_mac_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
+				 struct ieee80211_tx_control *control)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
@@ -8083,9 +8081,9 @@ static int sta_ht_info_init(struct ieee80211_ht_capability *ht_cap,
 	return 0;
 }
 
-static int d_conf_ht(struct ieee80211_hw *hw,
-		     struct ieee80211_ht_capability *ht_cap,
-		     struct ieee80211_ht_additional_info *ht_extra)
+static int iwl_mac_conf_ht(struct ieee80211_hw *hw,
+			   struct ieee80211_ht_capability *ht_cap,
+			   struct ieee80211_ht_additional_info *ht_extra)
 {
 	struct iwl_priv *priv = hw->priv;
 	int rs;
@@ -8106,8 +8104,8 @@ static int d_conf_ht(struct ieee80211_hw *hw,
 
 }
 
-static void d_get_ht_capab(struct ieee80211_hw *hw,
-			   struct ieee80211_ht_capability *ht_cap)
+static void iwl_mac_get_ht_capab(struct ieee80211_hw *hw,
+				 struct ieee80211_ht_capability *ht_cap)
 {
 	union ht_cap_info cap;
 	union ht_param_info param_info;
@@ -8860,33 +8858,33 @@ static struct attribute_group iwl_attribute_group = {
 };
 
 static struct ieee80211_ops iwl_hw_ops = {
-	.tx = d_tx,
-	.open = d_open,
-	.stop = d_stop,
-	.add_interface = d_add_interface,
-	.remove_interface = d_remove_interface,
-	.config = d_config,
-	.config_interface = d_config_interface,
-	.set_key = d_set_key,
-	.get_stats = d_get_stats,
-	.get_tx_stats = d_get_tx_stats,
-	.conf_tx = d_conf_tx,
-	.get_tsf = d_get_tsf,
-	.reset_tsf = d_reset_tsf,
-	.beacon_update = d_beacon_update,
+	.tx = iwl_mac_tx,
+	.open = iwl_mac_open,
+	.stop = iwl_mac_stop,
+	.add_interface = iwl_mac_add_interface,
+	.remove_interface = iwl_mac_remove_interface,
+	.config = iwl_mac_config,
+	.config_interface = iwl_mac_config_interface,
+	.set_key = iwl_mac_set_key,
+	.get_stats = iwl_mac_get_stats,
+	.get_tx_stats = iwl_mac_get_tx_stats,
+	.conf_tx = iwl_mac_conf_tx,
+	.get_tsf = iwl_mac_get_tsf,
+	.reset_tsf = iwl_mac_reset_tsf,
+	.beacon_update = iwl_mac_beacon_update,
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_HT
-	.conf_ht = d_conf_ht,
-	.get_ht_capab = d_get_ht_capab,
+	.conf_ht = iwl_mac_conf_ht,
+	.get_ht_capab = iwl_mac_get_ht_capab,
 #ifdef CONFIG_IWLWIFI_HT_AGG
-	.ht_tx_agg_start = d_ht_tx_agg_start,
-	.ht_tx_agg_stop = d_ht_tx_agg_stop,
-	.ht_rx_agg_start = d_ht_rx_agg_start,
-	.ht_rx_agg_stop = d_ht_rx_agg_stop,
+	.ht_tx_agg_start = iwl_mac_ht_tx_agg_start,
+	.ht_tx_agg_stop = iwl_mac_ht_tx_agg_stop,
+	.ht_rx_agg_start = iwl_mac_ht_rx_agg_start,
+	.ht_rx_agg_stop = iwl_mac_ht_rx_agg_stop,
 #endif  /* CONFIG_IWLWIFI_HT_AGG */
 #endif  /* CONFIG_IWLWIFI_HT */
 #endif
-	.hw_scan = d_hw_scan
+	.hw_scan = iwl_mac_hw_scan
 
 };
 
@@ -9180,7 +9178,7 @@ static void iwl_pci_remove(struct pci_dev *pdev)
 		iwl_rate_control_unregister();
 	}
 
-	/* ieee80211_unregister_hw calls d_stop, which flushes
+	/* ieee80211_unregister_hw calls iwl_mac_stop, which flushes
 	 * priv->workqueue... so we can't take down the workqueue
 	 * until now... */
 	destroy_workqueue(priv->workqueue);

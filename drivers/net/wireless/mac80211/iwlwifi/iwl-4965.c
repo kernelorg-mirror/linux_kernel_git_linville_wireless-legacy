@@ -4579,8 +4579,8 @@ static int iwl_txq_ctx_activate_free(struct iwl_priv *priv)
 	return -1;
 }
 
-int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da,
-			     u16 tid, u16 *start_seq_num)
+int iwl_mac_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da, u16 tid,
+			    u16 *start_seq_num)
 {
 
 	struct iwl_priv *priv = hw->priv;
@@ -4596,7 +4596,7 @@ int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da,
 	else
 		return -EINVAL;
 
-	IWL_WARNING("iwl-AGG d_ht_tx_agg_start on da=" MAC_FMT " tid=%d\n",
+	IWL_WARNING("iwl-AGG iwl_mac_ht_tx_agg_start on da=" MAC_FMT " tid=%d\n",
 		    MAC_ARG(da), tid);
 
 	sta_id = iwl_hw_find_station(priv, da);
@@ -4620,8 +4620,8 @@ int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da,
 }
 
 
-int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
-		     u8 *da, u16 tid, int generator)
+int iwl_mac_ht_tx_agg_stop(struct ieee80211_hw *hw, u8 *da, u16 tid,
+			   int generator)
 {
 
 	struct iwl_priv *priv = hw->priv;
@@ -4647,32 +4647,32 @@ int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
 	iwl4965_tx_queue_agg_disable(priv, 7, ssn, tx_fifo_id);
 
 	iwl4965_ba_status(priv, tid, BA_STATUS_INITIATOR_DELBA);
-	IWL_WARNING("iwl-AGG d_ht_tx_agg_stop on da=" MAC_FMT " tid=%d\n",
+	IWL_WARNING("iwl-AGG iwl_mac_ht_tx_agg_stop on da=" MAC_FMT " tid=%d\n",
 		    MAC_ARG(da), tid);
 
 	return 0;
 }
 
-int d_ht_rx_agg_start(struct ieee80211_hw *hw, u8 *da,
-		      u16 tid, u16 start_seq_num)
+int iwl_mac_ht_rx_agg_start(struct ieee80211_hw *hw, u8 *da,
+			    u16 tid, u16 start_seq_num)
 {
 	struct iwl_priv *priv = hw->priv;
 	int sta_id;
 
-	IWL_WARNING("iwl-AGG d_ht_rx_agg_start on da=" MAC_FMT " tid=%d\n",
-		     MAC_ARG(da), tid);
+	IWL_WARNING("iwl-AGG iwl_mac_ht_rx_agg_start on da=" MAC_FMT
+		    " tid=%d\n", MAC_ARG(da), tid);
 	sta_id = iwl_hw_find_station(priv, da);
 	iwl4965_sta_modify_add_ba_tid(priv, sta_id, tid, start_seq_num);
 	return 0;
 }
 
-int d_ht_rx_agg_stop(struct ieee80211_hw *hw, u8 *da,
-		     u16 tid, int generator)
+int iwl_mac_ht_rx_agg_stop(struct ieee80211_hw *hw, u8 *da,
+			   u16 tid, int generator)
 {
 	struct iwl_priv *priv = hw->priv;
 	int sta_id;
 
-	IWL_WARNING("iwl-AGG d_ht_rx_agg_stop on da=" MAC_FMT " tid=%d\n",
+	IWL_WARNING("iwl-AGG iwl_mac_ht_rx_agg_stop on da=" MAC_FMT " tid=%d\n",
 		     MAC_ARG(da), tid);
 	sta_id = iwl_hw_find_station(priv, da);
 	iwl4965_sta_modify_del_ba_tid(priv, sta_id, tid);

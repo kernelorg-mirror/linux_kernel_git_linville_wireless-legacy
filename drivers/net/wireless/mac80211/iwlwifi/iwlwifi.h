@@ -671,7 +671,7 @@ extern void iwl_down(struct iwl_priv *priv);
  * iwl_hw_      <-- Hardware specific (implemented in iwl-XXXX.c by all HW)
  * iwlXXXX_     <-- Hardware specific (implemented in iwl-XXXX.c for XXXX)
  * iwl_bg_      <-- Called from work queue context
- * d_           <-- mac80211 callback
+ * iwl_mac_     <-- mac80211 callback
  *
  ****************************************************************************/
 extern void iwl_hw_rx_handler_setup(struct iwl_priv *priv);
