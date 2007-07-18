@@ -44,7 +44,8 @@ void p54_parse_firmware(struct ieee80211_hw *dev, const struct firmware *fw)
 
 	bootrec = (struct bootrec *) data;
 
-	while ((bootrec->data + le32_to_cpu(bootrec->len)) < end_data) {
+	while (bootrec->data <= end_data &&
+	       (bootrec->data + le32_to_cpu(bootrec->len)) <= end_data) {
 		u32 code = le32_to_cpu(bootrec->code);
 		switch (code) {
 		case BR_CODE_COMPONENT_ID:
@@ -85,8 +86,6 @@ void p54_parse_firmware(struct ieee80211_hw *dev, const struct firmware *fw)
 			break;
 		}
 		bootrec = (struct bootrec *)&bootrec->data[le32_to_cpu(bootrec->len)];
-		if ((u32 *)bootrec > end_data)
-			break;
 	}
 }
 EXPORT_SYMBOL_GPL(p54_parse_firmware);
