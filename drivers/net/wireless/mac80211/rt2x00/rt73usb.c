@@ -203,37 +203,37 @@ rf_write:
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
 static void rt73usb_read_csr(struct rt2x00_dev *rt2x00dev,
-	const unsigned long word, void *data)
+	const unsigned int word, void *data)
 {
 	rt73usb_register_read(rt2x00dev, CSR_OFFSET(word), data);
 }
 
 static void rt73usb_write_csr(struct rt2x00_dev *rt2x00dev,
-	const unsigned long word, void *data)
+	const unsigned int word, void *data)
 {
 	rt73usb_register_write(rt2x00dev, CSR_OFFSET(word), *((u32*)data));
 }
 
 static void rt73usb_read_eeprom(struct rt2x00_dev *rt2x00dev,
-	const unsigned long word, void *data)
+	const unsigned int word, void *data)
 {
 	rt2x00_eeprom_read(rt2x00dev, word, data);
 }
 
 static void rt73usb_write_eeprom(struct rt2x00_dev *rt2x00dev,
-	const unsigned long word, void *data)
+	const unsigned int word, void *data)
 {
 	rt2x00_eeprom_write(rt2x00dev, word, *((u16*)data));
 }
 
 static void rt73usb_read_bbp(struct rt2x00_dev *rt2x00dev,
-	const unsigned long word, void *data)
+	const unsigned int word, void *data)
 {
 	rt73usb_bbp_read(rt2x00dev, word, data);
 }
 
 static void rt73usb_write_bbp(struct rt2x00_dev *rt2x00dev,
-	const unsigned long word, void *data)
+	const unsigned int word, void *data)
 {
 	rt73usb_bbp_write(rt2x00dev, word, *((u8*)data));
 }

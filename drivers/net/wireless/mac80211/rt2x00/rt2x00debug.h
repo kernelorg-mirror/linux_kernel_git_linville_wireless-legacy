@@ -31,7 +31,7 @@
 #include <net/wireless.h>
 
 typedef void (debug_access_t)(struct rt2x00_dev *rt2x00dev,
-	const unsigned long word, void *data);
+	const unsigned int word, void *data);
 
 struct rt2x00debug_reg {
 	debug_access_t *read;
