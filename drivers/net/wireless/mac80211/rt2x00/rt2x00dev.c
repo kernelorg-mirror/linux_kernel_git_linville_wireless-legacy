@@ -752,23 +752,13 @@ int rt2x00lib_suspend(struct rt2x00_dev *rt2x00dev,
 	if (retval)
 		return retval;
 
-	rt2x00lib_remove_dev(rt2x00dev);
-
 	return 0;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_suspend);
 
 int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev)
 {
-	int retval;
-
 	NOTICE(rt2x00dev, "Waking up.\n");
-
-	retval = rt2x00lib_probe_dev(rt2x00dev);
-	if (retval) {
-		ERROR(rt2x00dev, "Failed to allocate device.\n");
-		return retval;
-	}
 
 	return 0;
 }
