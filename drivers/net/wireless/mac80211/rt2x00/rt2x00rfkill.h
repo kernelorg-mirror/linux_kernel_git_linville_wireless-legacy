@@ -35,6 +35,13 @@ void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev);
 #else /* CONFIG_RT2X00_LIB_RFKILL */
 static inline int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
 {
+	/*
+	 * Force enable this flag, this will assure that
+	 * devices with a hardware button but without rfkill support
+	 * can still use their hardware.
+	 */
+	__set_bit(DEVICE_ENABLED_RADIO_HW, &rt2x00dev->flags);
+
 	return 0;
 }
 
