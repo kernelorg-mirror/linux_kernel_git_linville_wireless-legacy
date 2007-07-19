@@ -990,9 +990,21 @@ static inline void rt2x00_update_link_rssi(struct link *link, int rssi)
 		link->avg_rssi = ((link->avg_rssi * 7) + rssi) / 8;
 }
 
+/* This needs to be less than -80 by a small card
+ * dependent margin so all the link tuners select
+ * their maximum  sensitivity. */
+
+#define MIN_RX_SSI -128
+
 static inline int rt2x00_get_link_rssi(struct link *link)
 {
-	return link->avg_rssi;
+	if (!link->avg_rssi) {
+		return MIN_RX_SSI;
+	} else {
+		int rssi=link->avg_rssi;
+		link->avg_rssi=0;
+		return rssi;
+	}
 }
 
 /*
