@@ -27,7 +27,6 @@
 #include "aes_ccm.h"
 #include "debugfs_key.h"
 
-
 static int ieee80211_ioctl_set_beacon(struct net_device *dev,
 				      struct prism2_hostapd_param *param,
 				      int param_len,
