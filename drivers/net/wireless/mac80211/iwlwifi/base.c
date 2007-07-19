@@ -74,7 +74,6 @@ u32 iwl_debug_level;
 /* module parameters */
 int iwl_param_disable_hw_scan = 0;
 int iwl_param_debug = 0;
-int iwl_param_mode = 0;
 int iwl_param_disable = 0;      /* def: enable radio */
 int iwl_param_antenna = 0;      /* def: 0 = both antennas (use diversity) */
 int iwl_param_hwcrypto = 0;     /* def: using software encryption */
@@ -9367,9 +9366,6 @@ MODULE_PARM_DESC(disable_hw_scan, "disable hardware scanning (default 0)");
 /* QoS */
 module_param_named(qos_enable, iwl_param_qos_enable, int, 0444);
 MODULE_PARM_DESC(qos_enable, "enable all QoS functionality");
-
-module_param_named(mode, iwl_param_mode, int, 0444);
-MODULE_PARM_DESC(mode, "network mode (0=BSS,1=IBSS,2=Monitor)");
 
 module_exit(iwl_exit);
 module_init(iwl_init);
