@@ -977,7 +977,7 @@ static inline void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
 
 static inline void rt2x00_stop_link_tune(struct rt2x00_dev *rt2x00dev)
 {
-	if (work_pending(&rt2x00dev->link.work.work))
+	if (delayed_work_pending(&rt2x00dev->link.work))
 		cancel_rearming_delayed_workqueue(
 			rt2x00dev->hw->workqueue, &rt2x00dev->link.work);
 }
