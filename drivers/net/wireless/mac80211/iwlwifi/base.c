@@ -4565,6 +4565,7 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 	struct iwl_rx_queue *rxq = &priv->rxq;
 	u32 r, i;
 	int reclaim;
+	unsigned long flags;
 
 	r = iwl_hw_get_rx_read(priv);
 	i = rxq->read;
@@ -4627,7 +4628,9 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 
 		pci_unmap_single(priv->pci_dev, rxb->dma_addr,
 				 IWL_RX_BUF_SIZE, PCI_DMA_FROMDEVICE);
+		spin_lock_irqsave(&rxq->lock, flags);
 		list_add_tail(&rxb->list, &priv->rxq.rx_used);
+		spin_unlock_irqrestore(&rxq->lock, flags);
 		i = (i + 1) % RX_QUEUE_SIZE;
 	}
 
