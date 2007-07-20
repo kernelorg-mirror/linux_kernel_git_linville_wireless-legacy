@@ -27,7 +27,6 @@
 #include "aes_ccm.h"
 #include "debugfs_key.h"
 
-
 static int ieee80211_ioctl_set_beacon(struct net_device *dev,
 				      struct prism2_hostapd_param *param,
 				      int param_len,
@@ -1022,43 +1021,6 @@ static int ieee80211_ioctl_remove_if(struct net_device *dev,
 	return ieee80211_if_remove(dev, param->u.if_info.name, type);
 }
 
-static int ieee80211_ioctl_update_if(struct net_device *dev,
-				     struct prism2_hostapd_param *param,
-				     int param_len)
-{
-	u8 *pos = param->u.if_info.data;
-	int left = param_len - ((u8 *) pos - (u8 *) param);
-
-	if (param->u.if_info.type == HOSTAP_IF_WDS) {
-		struct hostapd_if_wds *wds =
-			(struct hostapd_if_wds *) param->u.if_info.data;
-		struct ieee80211_local *local = wdev_priv(dev->ieee80211_ptr);
-		struct net_device *wds_dev = NULL;
-		struct ieee80211_sub_if_data *sdata;
-
-		if (left < sizeof(struct ieee80211_if_wds))
-			return -EPROTO;
-
-		read_lock(&local->sub_if_lock);
-		list_for_each_entry(sdata, &local->sub_if_list, list) {
-			if (strcmp(param->u.if_info.name,
-				   sdata->dev->name) == 0) {
-				wds_dev = sdata->dev;
-				break;
-			}
-		}
-		read_unlock(&local->sub_if_lock);
-
-		if (!wds_dev || sdata->type != IEEE80211_IF_TYPE_WDS)
-			return -ENODEV;
-
-		return ieee80211_if_update_wds(wds_dev, wds->remote_addr);
-	} else {
-		return -EOPNOTSUPP;
-	}
-}
-
-
 static int ieee80211_ioctl_scan_req(struct net_device *dev,
 				    struct prism2_hostapd_param *param,
 				    int param_len)
@@ -1432,9 +1394,6 @@ static int ieee80211_ioctl_priv_hostapd(struct net_device *dev,
 		break;
 	case PRISM2_HOSTAPD_GET_TX_STATS:
 		ret = ieee80211_ioctl_get_tx_stats(dev, param);
-		break;
-	case PRISM2_HOSTAPD_UPDATE_IF:
-		ret = ieee80211_ioctl_update_if(dev, param, p->length);
 		break;
 	case PRISM2_HOSTAPD_SCAN_REQ:
 		ret = ieee80211_ioctl_scan_req(dev, param, p->length);
@@ -2226,14 +2185,6 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		local->bridge_packets = value;
 		break;
 
-	case PRISM2_PARAM_AP_AUTH_ALGS:
-		if (sdata->type == IEEE80211_IF_TYPE_STA ||
-		    sdata->type == IEEE80211_IF_TYPE_IBSS) {
-			sdata->u.sta.auth_algs = value;
-		} else
-			ret = -EOPNOTSUPP;
-		break;
-
 	case PRISM2_PARAM_DTIM_PERIOD:
 		if (value < 1)
 			ret = -EINVAL;
@@ -2255,14 +2206,21 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		break;
 
 	case PRISM2_PARAM_CTS_PROTECT_ERP_FRAMES:
-		if (sdata->type != IEEE80211_IF_TYPE_AP)
+		if (sdata->type == IEEE80211_IF_TYPE_AP) {
+			sdata->use_protection = !!value;
+			ieee80211_erp_info_change_notify(dev, IEEE80211_ERP_CHANGE_PROTECTION);
+		} else {
 			ret = -ENOENT;
-		else
-			sdata->use_protection = value;
+		}
 		break;
 
 	case PRISM2_PARAM_PREAMBLE:
-		local->short_preamble = value;
+		if (sdata->type != IEEE80211_IF_TYPE_AP) {
+			sdata->short_preamble = !!value;
+			ieee80211_erp_info_change_notify(dev, IEEE80211_ERP_CHANGE_PREAMBLE);
+		} else {
+			ret = -ENOENT;
+		}
 		break;
 
 	case PRISM2_PARAM_STAT_TIME:
@@ -2436,14 +2394,6 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 		*param = local->bridge_packets;
 		break;
 
-	case PRISM2_PARAM_AP_AUTH_ALGS:
-		if (sdata->type == IEEE80211_IF_TYPE_STA ||
-		    sdata->type == IEEE80211_IF_TYPE_IBSS) {
-			*param = sdata->u.sta.auth_algs;
-		} else
-			ret = -EOPNOTSUPP;
-		break;
-
 	case PRISM2_PARAM_DTIM_PERIOD:
 		if (sdata->type != IEEE80211_IF_TYPE_AP)
 			ret = -ENOENT;
@@ -2460,7 +2410,7 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 		break;
 
 	case PRISM2_PARAM_PREAMBLE:
-		*param = local->short_preamble;
+		*param = sdata->short_preamble;
 		break;
 
 	case PRISM2_PARAM_STAT_TIME:
