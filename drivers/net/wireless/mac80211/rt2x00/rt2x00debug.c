@@ -152,6 +152,9 @@ static ssize_t rt2x00debug_file_write(void *device, const char __user *buf,
 	int size;
 	char *line;
 
+	if (!capable(CAP_NET_ADMIN))
+		return -EPERM;
+
 	line = kzalloc(length, GFP_KERNEL);
 	if (!line)
 		return -ENOMEM;
