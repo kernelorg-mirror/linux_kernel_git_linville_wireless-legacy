@@ -36,12 +36,33 @@
 #include "rt2x00.h"
 #include "rt2x00firmware.h"
 
-static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
-	void *context)
+int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 {
-	struct rt2x00_dev *rt2x00dev = context;
+	struct device *device = wiphy_dev(rt2x00dev->hw->wiphy);
+	const struct firmware *fw;
+	char *fw_name;
+	int status;
 	u16 crc;
 	u16 tmp;
+
+	/*
+	 * Read correct firmware from harddisk.
+	 */
+	fw_name = rt2x00dev->ops->lib->get_fw_name(rt2x00dev);
+	if (!fw_name) {
+		ERROR(rt2x00dev,
+			"Invalid firmware filename.\n"
+			"Please file bug report to %s.\n", DRV_PROJECT);
+		return -EINVAL;
+	}
+
+	INFO(rt2x00dev, "Loading firmware file '%s'.\n", fw_name);
+
+	status = request_firmware(&fw, fw_name, device);
+	if (status) {
+		ERROR(rt2x00dev, "Failed to request Firmware.\n");
+		return status;
+	}
 
 	if (!fw || !fw->size || !fw->data) {
 		ERROR(rt2x00dev, "Failed to read Firmware.\n");
@@ -72,54 +93,12 @@ static void rt2x00lib_load_firmware_continued(const struct firmware *fw,
 	INFO(rt2x00dev, "Firmware detected - version: %d.%d.\n",
 		fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
-	__set_bit(FIRMWARE_LOADED, &rt2x00dev->flags);
+	release_firmware(fw);
 
-	return;
+	return 0;
 
 exit_failed:
-	rt2x00debug_deregister(rt2x00dev);
+	release_firmware(fw);
 
-	__set_bit(FIRMWARE_FAILED, &rt2x00dev->flags);
-}
-
-int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
-{
-	char *fw_name;
-	int status = -EINVAL;
-
-	/*
-	 * Read correct firmware from harddisk.
-	 */
-	fw_name = rt2x00dev->ops->lib->get_fw_name(rt2x00dev);
-	BUG_ON(fw_name == NULL);
-
-	INFO(rt2x00dev, "Loading firmware file '%s'.\n", fw_name);
-
-	status = request_firmware_nowait(THIS_MODULE, FW_ACTION_HOTPLUG,
-		fw_name, rt2x00dev->device, rt2x00dev,
-		&rt2x00lib_load_firmware_continued);
-
-	if (status)
-		ERROR(rt2x00dev, "Failed to request Firmware.\n");
-
-	return status;
-}
-
-int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
-{
-	unsigned int i;
-
-	if (!test_bit(FIRMWARE_REQUIRED, &rt2x00dev->flags))
-		return 0;
-
-	for (i = 0; i < 150; i++) {
-		if (test_bit(FIRMWARE_FAILED, &rt2x00dev->flags))
-			return -EIO;
-		if (test_bit(FIRMWARE_LOADED, &rt2x00dev->flags))
-			return 0;
-		msleep(20);
-	}
-
-	ERROR(rt2x00dev, "Firmware loading timed out.\n");
-	return -ETIMEDOUT;
+	return -ENOENT;
 }

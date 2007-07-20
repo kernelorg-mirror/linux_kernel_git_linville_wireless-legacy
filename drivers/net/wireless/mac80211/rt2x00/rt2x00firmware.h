@@ -29,7 +29,6 @@
 
 #ifdef CONFIG_RT2X00_LIB_FIRMWARE
 int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev);
-int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev);
 #else /* CONFIG_RT2X00_LIB_FIRMWARE */
 static inline int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 {
@@ -37,11 +36,6 @@ static inline int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 	 * This shouldn't happen.
 	 */
 	BUG();
-	return 0;
-}
-
-static inline int rt2x00lib_load_firmware_wait(struct rt2x00_dev *rt2x00dev)
-{
 	return 0;
 }
 #endif /* CONFIG_RT2X00_LIB_FIRMWARE */
