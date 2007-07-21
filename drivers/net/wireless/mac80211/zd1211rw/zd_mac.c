@@ -313,6 +313,34 @@ static int init_tx_skb_control_block(struct sk_buff *skb,
 }
 
 /**
+ * tx_status - reports tx status of a packet if required
+ * @dev - a &struct ieee80211_hw pointer
+ * @skb - a sk-buffer
+ * @status - the tx status of the packet without control information
+ *
+ * This information calls ieee80211_tx_status_irqsafe() if required by the
+ * control information. It copies the control information into the status
+ * information.
+ *
+ * If no status information has been requested, the skb is freed.
+ */
+static void tx_status(struct ieee80211_hw *dev, struct sk_buff *skb,
+	              struct ieee80211_tx_status *status)
+{
+	struct zd_tx_skb_control_block *cb = (struct zd_tx_skb_control_block *)
+		skb->cb;
+
+	ZD_ASSERT(cb->control != NULL);
+	if ((cb->control->flags & IEEE80211_TXCTL_REQ_TX_STATUS)) {
+		memcpy(&status->control, cb->control, sizeof(status->control));
+		clear_tx_skb_control_block(skb);
+		ieee80211_tx_status_irqsafe(dev, skb, status);
+	} else {
+		kfree_tx_skb(skb);
+	}
+}
+
+/**
  * zd_mac_tx_failed - callback for failed frames
  * @dev: the mac80211 wireless device
  *
@@ -322,20 +350,14 @@ static int init_tx_skb_control_block(struct sk_buff *skb,
  */
 void zd_mac_tx_failed(struct ieee80211_hw *dev)
 {
-	struct sk_buff_head *ack_wait_queue = &zd_dev_mac(dev)->ack_wait_queue;
+	struct sk_buff_head *q = &zd_dev_mac(dev)->ack_wait_queue;
 	struct sk_buff *skb;
-	struct ieee80211_tx_status status;
-	struct zd_tx_skb_control_block *cb;
+	struct ieee80211_tx_status status = {{0}};
 
-	skb = skb_dequeue(ack_wait_queue);
+	skb = skb_dequeue(q);
 	if (skb == NULL)
 		return;
-	cb = (struct zd_tx_skb_control_block *)skb->cb;
-	ZD_ASSERT(cb->control != NULL);
-	memset(&status, 0, sizeof(status));
-	memcpy(&status.control, cb->control, sizeof(status.control));
-	clear_tx_skb_control_block(skb);
-	ieee80211_tx_status_irqsafe(dev, skb, &status);
+	tx_status(dev, skb, &status);
 }
 
 /**
@@ -358,11 +380,7 @@ void zd_mac_tx_to_dev(struct sk_buff *skb, int error)
 		skb_pull(skb, sizeof(struct zd_ctrlset));
 		if (unlikely(error)) {
 			struct ieee80211_tx_status status = {{0}};
-
-			memcpy(&status.control,
-				cb->control, sizeof(status.control));
-			clear_tx_skb_control_block(skb);
-			ieee80211_tx_status_irqsafe(dev, skb, &status);
+			tx_status(dev, skb, &status);
 		} else {
 			struct sk_buff_head *q =
 				&zd_dev_mac(dev)->ack_wait_queue;
@@ -370,7 +388,6 @@ void zd_mac_tx_to_dev(struct sk_buff *skb, int error)
 			skb_queue_tail(q, skb);
 			while (skb_queue_len(q) > ZD_MAC_MAX_ACK_WAITERS)
 				zd_mac_tx_failed(dev);
-			return;
 		}
 	} else {
 		kfree_tx_skb(skb);
@@ -636,21 +653,15 @@ static int filter_ack(struct ieee80211_hw *dev, struct ieee80211_hdr *rx_hdr,
 	spin_lock_irqsave(&q->lock, flags);
 	for (skb = q->next; skb != (struct sk_buff *)q; skb = skb->next) {
 		struct ieee80211_hdr *tx_hdr;
-		struct zd_tx_skb_control_block *cb =
-			(struct zd_tx_skb_control_block *)skb->cb;
 
-		ZD_ASSERT(cb->control != NULL);
 		tx_hdr = (struct ieee80211_hdr *)skb->data;
 		if (likely(!compare_ether_addr(tx_hdr->addr2, rx_hdr->addr1)))
 		{
 			struct ieee80211_tx_status status = {{0}};
-			memcpy(&status.control,
-		               cb->control, sizeof(status.control));
 			status.flags = IEEE80211_TX_STATUS_ACK;
 			status.ack_signal = stats->ssi;
 			__skb_unlink(skb, q);
-			clear_tx_skb_control_block(skb);
-			ieee80211_tx_status_irqsafe(dev, skb, &status);
+			tx_status(dev, skb, &status);
 			goto out;
 		}
 	}
