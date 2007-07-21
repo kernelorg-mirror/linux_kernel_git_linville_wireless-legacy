@@ -31,12 +31,12 @@
 #include "zd_util.h"
 
 void zd_chip_init(struct zd_chip *chip,
-	         struct ieee80211_hw *dev,
+	         struct ieee80211_hw *hw,
 		 struct usb_interface *intf)
 {
 	memset(chip, 0, sizeof(*chip));
 	mutex_init(&chip->mutex);
-	zd_usb_init(&chip->usb, dev, intf);
+	zd_usb_init(&chip->usb, hw, intf);
 	zd_rf_init(&chip->rf);
 }
 

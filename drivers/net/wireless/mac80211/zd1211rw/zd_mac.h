@@ -134,7 +134,7 @@ struct housekeeping {
  */
 struct zd_tx_skb_control_block {
 	struct ieee80211_tx_control *control;
-	struct ieee80211_hw *dev;
+	struct ieee80211_hw *hw;
 	void *context;
 };
 
@@ -145,7 +145,7 @@ struct zd_tx_skb_control_block {
 struct zd_mac {
 	struct zd_chip chip;
 	spinlock_t lock;
-	struct ieee80211_hw *dev;
+	struct ieee80211_hw *hw;
 	struct housekeeping housekeeping;
 	struct work_struct set_multicast_hash_work;
 	struct zd_mc_hash multicast_hash;
@@ -160,9 +160,9 @@ struct zd_mac {
 	struct ieee80211_hw_mode modes[2];
 };
 
-static inline struct zd_mac *zd_dev_mac(struct ieee80211_hw *dev)
+static inline struct zd_mac *zd_hw_mac(struct ieee80211_hw *hw)
 {
-	return dev->priv;
+	return hw->priv;
 }
 
 static inline struct zd_mac *zd_chip_to_mac(struct zd_chip *chip)
@@ -177,14 +177,14 @@ static inline struct zd_mac *zd_usb_to_mac(struct zd_usb *usb)
 
 #define zd_mac_dev(mac) (zd_chip_dev(&(mac)->chip))
 
-struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf);
+struct ieee80211_hw *zd_mac_alloc_hw(struct usb_interface *intf);
 void zd_mac_clear(struct zd_mac *mac);
 
-int zd_mac_preinit_hw(struct ieee80211_hw *dev);
-int zd_mac_init_hw(struct ieee80211_hw *dev);
+int zd_mac_preinit_hw(struct ieee80211_hw *hw);
+int zd_mac_init_hw(struct ieee80211_hw *hw);
 
-int zd_mac_rx(struct ieee80211_hw *dev, const u8 *buffer, unsigned int length);
-void zd_mac_tx_failed(struct ieee80211_hw *dev);
+int zd_mac_rx(struct ieee80211_hw *hw, const u8 *buffer, unsigned int length);
+void zd_mac_tx_failed(struct ieee80211_hw *hw);
 void zd_mac_tx_to_dev(struct sk_buff *skb, int error);
 
 #ifdef DEBUG

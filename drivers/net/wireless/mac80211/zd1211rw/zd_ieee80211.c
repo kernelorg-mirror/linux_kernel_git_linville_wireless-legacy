@@ -60,7 +60,7 @@ const struct channel_range *zd_channel_range(u8 regdomain)
 
 #define CHAN_TO_IDX(chan) ((chan) - 1)
 
-static void unmask_bg_channels(struct ieee80211_hw *dev,
+static void unmask_bg_channels(struct ieee80211_hw *hw,
 	const struct channel_range *range,
 	struct ieee80211_hw_mode *mode)
 {
@@ -75,9 +75,9 @@ static void unmask_bg_channels(struct ieee80211_hw *dev,
 	}
 }
 
-void zd_geo_init(struct ieee80211_hw *dev, u8 regdomain)
+void zd_geo_init(struct ieee80211_hw *hw, u8 regdomain)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 	const struct channel_range *range;
 
 	dev_dbg(zd_mac_dev(mac), "regdomain %#02x\n", regdomain);
@@ -94,7 +94,7 @@ void zd_geo_init(struct ieee80211_hw *dev, u8 regdomain)
 		range = zd_channel_range(ZD_REGDOMAIN_FCC);
 	}
 
-	unmask_bg_channels(dev, range, &mac->modes[0]);
-	unmask_bg_channels(dev, range, &mac->modes[1]);
+	unmask_bg_channels(hw, range, &mac->modes[0]);
+	unmask_bg_channels(hw, range, &mac->modes[1]);
 }
 

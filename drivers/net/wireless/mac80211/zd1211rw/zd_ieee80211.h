@@ -19,7 +19,7 @@ enum {
 	MAX_CHANNEL24 = 14,
 };
 
-void zd_geo_init(struct ieee80211_hw *dev, u8 regdomain);
+void zd_geo_init(struct ieee80211_hw *hw, u8 regdomain);
 
 #define ZD_PLCP_SERVICE_LENGTH_EXTENSION 0x80
 
