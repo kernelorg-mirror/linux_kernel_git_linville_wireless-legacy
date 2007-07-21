@@ -736,7 +736,10 @@ void zd_usb_disable_tx(struct zd_usb *usb)
 		usb_free_urb(list_entry(pos, struct urb, urb_list));
 	}
 	tx->enabled = 0;
-	atomic_set(&tx->submitted_urbs, 0);
+	tx->submitted_urbs = 0;
+	/* The stopped state is ignored, relying on ieee80211_wake_queues()
+	 * in a potentionally following zd_usb_enable_tx().
+	 */
 	spin_unlock_irqrestore(&tx->lock, flags);
 }
 
@@ -754,7 +757,9 @@ void zd_usb_enable_tx(struct zd_usb *usb)
 
 	spin_lock_irqsave(&tx->lock, flags);
 	tx->enabled = 1;
-	atomic_set(&tx->submitted_urbs, 0);
+	tx->submitted_urbs = 0;
+	ieee80211_wake_queues(zd_usb_to_dev(usb));
+	tx->stopped = 0;
 	spin_unlock_irqrestore(&tx->lock, flags);
 }
 
@@ -808,6 +813,34 @@ out:
 	spin_unlock_irqrestore(&tx->lock, flags);
 }
 
+static void tx_dec_submitted_urbs(struct zd_usb *usb)
+{
+	struct zd_usb_tx *tx = &usb->tx;
+	unsigned long flags;
+
+	spin_lock_irqsave(&tx->lock, flags);
+	--tx->submitted_urbs;
+	if (tx->stopped && tx->submitted_urbs <= ZD_USB_TX_LOW) {
+		ieee80211_wake_queues(zd_usb_to_dev(usb));
+		tx->stopped = 0;
+	}
+	spin_unlock_irqrestore(&tx->lock, flags);
+}
+
+static void tx_inc_submitted_urbs(struct zd_usb *usb)
+{
+	struct zd_usb_tx *tx = &usb->tx;
+	unsigned long flags;
+
+	spin_lock_irqsave(&tx->lock, flags);
+	++tx->submitted_urbs;
+	if (!tx->stopped && tx->submitted_urbs > ZD_USB_TX_HIGH) {
+		ieee80211_stop_queues(zd_usb_to_dev(usb));
+		tx->stopped = 1;
+	}
+	spin_unlock_irqrestore(&tx->lock, flags);
+}
+
 /**
  * tx_urb_complete - completes the execution of an URB
  * @urb: a URB
@@ -842,8 +875,8 @@ free_urb:
 	zd_mac_tx_to_dev(skb, urb->status);
 	cb = (struct zd_tx_skb_control_block *)skb->cb;
 	usb = &zd_dev_mac(cb->dev)->chip.usb;
-	atomic_dec(&usb->tx.submitted_urbs);
 	free_tx_urb(usb, urb);
+	tx_dec_submitted_urbs(usb);
 	return;
 resubmit:
 	r = usb_submit_urb(urb, GFP_ATOMIC);
@@ -883,7 +916,7 @@ int zd_usb_tx(struct zd_usb *usb, struct sk_buff *skb)
 	r = usb_submit_urb(urb, GFP_ATOMIC);
 	if (r)
 		goto error;
-	atomic_inc(&usb->tx.submitted_urbs);
+	tx_inc_submitted_urbs(usb);
 	return 0;
 error:
 	free_tx_urb(usb, urb);
@@ -918,8 +951,9 @@ static inline void init_usb_tx(struct zd_usb *usb)
 	struct zd_usb_tx *tx = &usb->tx;
 	spin_lock_init(&tx->lock);
 	tx->enabled = 0;
+	tx->stopped = 0;
 	INIT_LIST_HEAD(&tx->free_urb_list);
-	atomic_set(&tx->submitted_urbs, 0);
+	tx->submitted_urbs = 0;
 }
 
 void zd_usb_init(struct zd_usb *usb, struct ieee80211_hw *dev,
