@@ -170,11 +170,29 @@ void zd_mac_clear(struct zd_mac *mac)
 	ZD_MEMCLEAR(mac, sizeof(struct zd_mac));
 }
 
-static int reset_mode(struct zd_mac *mac)
+static int set_rx_filter(struct zd_mac *mac)
 {
-	u32 filter = mac->mode == IEEE80211_IF_TYPE_MNTR ? ~0 : STA_RX_FILTER;
+	u32 filter = mac->type == IEEE80211_IF_TYPE_MNTR ? ~0 : STA_RX_FILTER;
 
 	return zd_iowrite32(&mac->chip, CR_RX_FILTER, filter);
+}
+
+static int set_sniffer(struct zd_mac *mac)
+{
+	return zd_iowrite32(&mac->chip, CR_SNIFFER_ON,
+		mac->type == IEEE80211_IF_TYPE_MNTR ? 1 : 0);
+	return 0;
+}
+
+static int set_mc_hash(struct zd_mac *mac)
+{
+	struct zd_mc_hash hash;
+
+	zd_mc_clear(&hash);
+	if (mac->type == IEEE80211_IF_TYPE_MNTR)
+		zd_mc_add_all(&hash);
+
+	return zd_chip_set_multicast_hash(&mac->chip, &hash);
 }
 
 static int zd_mac_open(struct ieee80211_hw *hw)
@@ -200,7 +218,13 @@ static int zd_mac_open(struct ieee80211_hw *hw)
 	r = zd_chip_set_basic_rates(chip, CR_RATES_80211B | CR_RATES_80211G);
 	if (r < 0)
 		goto disable_int;
-	r = reset_mode(mac);
+	r = set_rx_filter(mac);
+	if (r)
+		goto disable_int;
+	r = set_sniffer(mac);
+	if (r)
+		goto disable_int;
+	r = set_mc_hash(mac);
 	if (r)
 		goto disable_int;
 	r = zd_chip_switch_radio_on(chip);
@@ -660,9 +684,8 @@ int zd_mac_rx(struct ieee80211_hw *hw, const u8 *buffer, unsigned int length)
 	length -= ZD_PLCP_HEADER_SIZE + sizeof(struct rx_status);
 	buffer += ZD_PLCP_HEADER_SIZE;
 
-	if (length == (10 /* IEEE80211_1ADDR_LEN */ + FCS_LEN) &&
-	    filter_ack(hw, (struct ieee80211_hdr *)buffer, &stats) &&
-	    mac->mode != IEEE80211_IF_TYPE_MNTR)
+	if (filter_ack(hw, (struct ieee80211_hdr *)buffer, &stats) &&
+	    mac->type != IEEE80211_IF_TYPE_MNTR)
 		return 0;
 
 	skb = dev_alloc_skb(length);
@@ -680,13 +703,13 @@ static int zd_mac_add_interface(struct ieee80211_hw *hw,
 	struct zd_mac *mac = zd_hw_mac(hw);
 
 	/* NOTE: using IEEE80211_IF_TYPE_MGMT to indicate no mode selected */
-	if (mac->mode != IEEE80211_IF_TYPE_MGMT)
+	if (mac->type != IEEE80211_IF_TYPE_MGMT)
 		return -1;
 
 	switch (conf->type) {
 	case IEEE80211_IF_TYPE_MNTR:
 	case IEEE80211_IF_TYPE_STA:
-		mac->mode = conf->type;
+		mac->type = conf->type;
 		break;
 	default:
 		return -EOPNOTSUPP;
@@ -701,7 +724,7 @@ static void zd_mac_remove_interface(struct ieee80211_hw *hw,
 				    struct ieee80211_if_init_conf *conf)
 {
 	struct zd_mac *mac = zd_hw_mac(hw);
-	mac->mode = IEEE80211_IF_TYPE_MGMT;
+	mac->type = IEEE80211_IF_TYPE_MGMT;
 }
 
 static int zd_mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
@@ -741,7 +764,9 @@ static void zd_mac_set_multicast_list(struct ieee80211_hw *hw,
 	struct zd_mac *mac = zd_hw_mac(hw);
 	unsigned long flags;
 
-	if (dev_flags & (IFF_PROMISC|IFF_ALLMULTI)) {
+	if ((dev_flags & (IFF_PROMISC|IFF_ALLMULTI)) ||
+            mac->type == IEEE80211_IF_TYPE_MNTR)
+	{
 		zd_mc_add_all(&hash);
 	} else {
 		struct dev_mc_list *mc = NULL;
@@ -789,7 +814,7 @@ struct ieee80211_hw *zd_mac_alloc_hw(struct usb_interface *intf)
 	spin_lock_init(&mac->lock);
 	mac->hw = hw;
 
-	mac->mode = IEEE80211_IF_TYPE_MGMT;
+	mac->type = IEEE80211_IF_TYPE_MGMT;
 	mac->hwaddr = hw->wiphy->perm_addr;
 
 	memcpy(mac->channels, zd_channels, sizeof(zd_channels));

@@ -151,7 +151,7 @@ struct zd_mac {
 	struct zd_mc_hash multicast_hash;
 	u8 regdomain;
 	u8 default_regdomain;
-	int mode;
+	int type;
 	int associated;
 	u8 *hwaddr;
 	struct sk_buff_head ack_wait_queue;
