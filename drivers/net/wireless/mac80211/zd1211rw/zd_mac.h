@@ -140,9 +140,6 @@ struct zd_tx_skb_control_block {
 
 #define ZD_MAC_STATS_BUFFER_SIZE 16
 
-#define ZD_MAC_TX_HIGH 6
-#define ZD_MAC_TX_LOW 2
-
 struct zd_mac {
 	struct zd_chip chip;
 	spinlock_t lock;
@@ -155,10 +152,7 @@ struct zd_mac {
 	int mode;
 	int associated;
 	u8 *hwaddr;
-	struct sk_buff_head tx_queue;
-	int tx_high;
-	int tx_low;
-	int tx_stopped;
+	struct sk_buff_head ack_wait_queue;
 	struct ieee80211_channel channels[14];
 	struct ieee80211_rate rates[12];
 	struct ieee80211_hw_mode modes[2];
