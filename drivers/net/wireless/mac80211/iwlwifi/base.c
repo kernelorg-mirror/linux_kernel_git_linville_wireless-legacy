@@ -415,29 +415,23 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	station = &priv->stations[i];
 
 	station->used = 1;
-	station->current_rate.s.rate = IWL_RATE_1M_PLCP;
 	memset(&station->sta, 0, sizeof(struct iwl_addsta_cmd));
 	memcpy(station->sta.sta.addr, bssid, ETH_ALEN);
 	station->sta.mode = 0;
 	station->sta.sta.sta_id = i;
 	station->sta.station_flags = 0;
-
-	if ((priv->phymode == MODE_IEEE80211A) ||
-	    (priv->phymode == MODE_ATHEROS_TURBO))
-		station->sta.tx_rate.rate_n_flags = IWL_RATE_6M_PLCP;
-	else
-		station->sta.tx_rate.rate_n_flags = IWL_RATE_1M_PLCP |
-						    priv->hw_setting.cck_flag;
+#if IWL == 3945
+	station->sta.tx_rate.rate_n_flags =
+		(priv->phymode == MODE_IEEE80211A) ? IWL_RATE_6M_PLCP :
+			IWL_RATE_1M_PLCP | priv->hw_setting.cck_flag;
 
 	/* Turn on both antennas for the station... */
 	station->sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_AB_MSK;
 
-	/*
-	 * priv->stations[i].sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
-	 * priv->stations[i].sta.tx_rate.rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
-	 */
-
 	station->sta.station_flags |= STA_MODIFY_TX_RATE_MSK;
+	station->current_rate.rate_n_flags = station->sta.tx_rate.rate_n_flags;
+#endif
+
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_HT
 	if (is_ap) {
@@ -446,7 +440,6 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	}
 #endif /*CONFIG_IWLWIFI_HT*/
 #endif
-	station->current_rate.rate_n_flags = station->sta.tx_rate.rate_n_flags;
 
 	priv->num_stations++;
 	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
@@ -456,32 +449,6 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
  done:
 	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
 	return index;
-}
-
-/* iwl_hw_find_station is implemented in iwl-3945 and iwl-4965 for now... */
-
-u8 iwl_sync_station(struct iwl_priv *priv, int sta_id, u16 tx_rate, u8 flags)
-{
-	unsigned long flags_spin;
-	struct iwl_station_entry *station;
-
-	if (sta_id == IWL_INVALID_STATION)
-		return IWL_INVALID_STATION;
-
-	spin_lock_irqsave(&priv->sta_lock, flags_spin);
-	station = &priv->stations[sta_id];
-
-	station->sta.sta.modify_mask = STA_CONTROL_MODIFY_MSK;
-	station->sta.tx_rate.rate_n_flags = tx_rate;
-	station->current_rate.rate_n_flags = tx_rate;
-	station->sta.mode = STA_CONTROL_MODIFY_MSK;
-
-	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
-
-	iwl_send_add_station(priv, &station->sta, flags);
-	IWL_DEBUG_RATE("SCALE sync station %d to rate %d\n",
-			sta_id, tx_rate);
-	return sta_id;
 }
 
 /*************** DRIVER STATUS FUNCTIONS   *****/
@@ -7275,13 +7242,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 
 	switch (priv->iw_mode) {
 	case IEEE80211_IF_TYPE_STA:
-		iwl_sync_station(priv, IWL_AP_ID,
-				 ((priv->phymode == MODE_IEEE80211A) ||
-				  (priv->phymode == MODE_ATHEROS_TURBO)) ?
-				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
-				 CMD_ASYNC);
 		iwl_rate_scale_init(priv->hw, IWL_AP_ID);
-
 		break;
 
 	case IEEE80211_IF_TYPE_IBSS:
@@ -7291,10 +7252,8 @@ static void iwl_bg_post_associate(struct work_struct *data)
 
 		iwl_rxon_add_station(priv, BROADCAST_ADDR, 0);
 		iwl_rxon_add_station(priv, priv->bssid, 0);
-
-		iwl_sync_station(priv, IWL_STA_ID,
-				 ((priv->phymode == MODE_IEEE80211A) ||
-				  (priv->phymode == MODE_ATHEROS_TURBO)) ?
+		iwl3945_sync_sta(priv, IWL_STA_ID,
+				 (priv->phymode == MODE_IEEE80211A)?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
 				 CMD_ASYNC);
 		iwl_rate_scale_init(priv->hw, IWL_STA_ID);
@@ -7793,7 +7752,7 @@ static int iwl_mac_conf_tx(struct ieee80211_hw *hw, int queue,
 	}
 
 	if (queue >= AC_NUM) {
-		IWL_DEBUG_MAC80211("leave - queue >= AC_NUM\n");
+		IWL_DEBUG_MAC80211("leave - queue >= AC_NUM %d\n", queue);
 		return 0;
 	}
 
@@ -8496,7 +8455,7 @@ static ssize_t store_measurement(struct device *d,
 static DEVICE_ATTR(measurement, S_IRUSR | S_IWUSR,
 		   show_measurement, store_measurement);
 #endif /* CONFIG_IWLWIFI_SPECTRUM_MEASUREMENT */
-
+#if IWL == 3945
 static ssize_t show_rate(struct device *d,
 			 struct device_attribute *attr, char *buf)
 {
@@ -8505,10 +8464,10 @@ static ssize_t show_rate(struct device *d,
 	int i;
 
 	spin_lock_irqsave(&priv->sta_lock, flags);
-	if (priv->iw_mode == IEEE80211_IF_TYPE_IBSS)
-		i = priv->stations[IWL_STA_ID].current_rate.s.rate;
-	else
+	if (priv->iw_mode == IEEE80211_IF_TYPE_STA)
 		i = priv->stations[IWL_AP_ID].current_rate.s.rate;
+	else
+		i = priv->stations[IWL_STA_ID].current_rate.s.rate;
 	spin_unlock_irqrestore(&priv->sta_lock, flags);
 
 	i = iwl_rate_index_from_plcp(i);
@@ -8521,6 +8480,7 @@ static ssize_t show_rate(struct device *d,
 }
 
 static DEVICE_ATTR(rate, S_IRUSR, show_rate, NULL);
+#endif
 
 static ssize_t store_retry_rate(struct device *d,
 				struct device_attribute *attr,
@@ -8878,7 +8838,9 @@ static struct attribute *iwl_sysfs_entries[] = {
 	&dev_attr_measurement.attr,
 #endif
 	&dev_attr_power_level.attr,
+#if IWL == 3945
 	&dev_attr_rate.attr,
+#endif
 	&dev_attr_retry_rate.attr,
 	&dev_attr_rf_kill.attr,
 	&dev_attr_rs_window.attr,

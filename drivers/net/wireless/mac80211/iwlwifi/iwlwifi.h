@@ -496,6 +496,7 @@ struct iwl_qos_info {
 struct iwl_station_entry {
 	struct iwl_addsta_cmd sta;
 	struct iwl_tid_data tid[MAX_TID_COUNT];
+#if IWL == 3945
 	union {
 		struct {
 			u8 rate;
@@ -503,6 +504,7 @@ struct iwl_station_entry {
 		} s;
 		u16 rate_n_flags;
 	} current_rate;
+#endif
 	u8 used;
 	u8 ps_status;
 	struct iwl_hw_key keyinfo;

@@ -301,7 +301,11 @@ enum {
 };
 #endif
 
-#define STA_CONTROL_MODIFY_MSK             0x01
+#if IWL == 3945
+#define STA_MODIFY_TX_RATE_MSK		0x04
+#endif
+
+#define STA_CONTROL_MODIFY_MSK		0x01
 
 /* key flags */
 enum {
@@ -319,7 +323,6 @@ enum {
 enum {
 	STA_MODIFY_KEY_MASK = 0x01,
 	STA_MODIFY_TID_DISABLE_TX = 0x02,
-	STA_MODIFY_TX_RATE_MSK = 0x04
 };
 
 /*

@@ -603,6 +603,7 @@ struct iwl_addsta_cmd {
 	__le32 station_flags;
 	__le32 station_flags_msk;
 	__le16 tid_disable_tx;
+#if IWL == 3945
 	union {
 		struct {
 			u8 rate;
@@ -610,11 +611,14 @@ struct iwl_addsta_cmd {
 		} s;
 		__le16 rate_n_flags;
 	} tx_rate;
+#else
+	__le16	reserved1;
+#endif
 	u8 add_immediate_ba_tid;
 	u8 remove_immediate_ba_tid;
 	__le16 add_immediate_ba_start_seq;
 #if IWL == 4965
-	__le32 reserved1;
+	__le32 reserved2;
 #endif
 } __attribute__ ((packed));
 

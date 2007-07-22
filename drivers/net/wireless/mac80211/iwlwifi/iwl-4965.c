@@ -2646,7 +2646,6 @@ void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 			      struct ieee80211_hdr *hdr, int sta_id,
 			      int is_hcca)
 {
-	unsigned long flags;
 	int rate = ctrl->tx_rate;
 	u8 rts_retry_limit = 0;
 	u8 data_retry_limit = 0;
@@ -2655,16 +2654,6 @@ void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 	tx_flags = cmd->cmd.tx.tx_flags;
 
 	rate = iwl_rates[ctrl->tx_rate].plcp;
-
-	spin_lock_irqsave(&priv->sta_lock, flags);
-
-	priv->stations[sta_id].current_rate.rate_n_flags = rate;
-
-	if ((priv->iw_mode == IEEE80211_IF_TYPE_IBSS) &&
-	    (sta_id != IWL_BROADCAST_ID) && (sta_id != IWL_MULTICAST_ID))
-		priv->stations[IWL_STA_ID].current_rate.rate_n_flags = rate;
-
-	spin_unlock_irqrestore(&priv->sta_lock, flags);
 
 	rts_retry_limit = (is_hcca) ?
 	    RTS_HCCA_RETRY_LIMIT : RTS_DFAULT_RETRY_LIMIT;
@@ -4506,7 +4495,6 @@ void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 				u8 index, u8 need_to_lock)
 {
 	u32 val;
-	u32 sta_rate;
 	u32 sta_flag;
 	unsigned long flags = 0;
 	u8 i = index;
@@ -4519,7 +4507,6 @@ void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 	if (!ht_info->is_ht)
 		goto done;
 
-	sta_rate = priv->stations[i].sta.tx_rate.rate_n_flags;
 	sta_flag = priv->stations[i].sta.station_flags;
 
 	if (ht_info->tx_mimo_ps_mode == IWL_MIMO_PS_DYNAMIC)
@@ -4532,17 +4519,6 @@ void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 
 	val = (u32) ht_info->mpdu_density;
 	sta_flag |= val << STA_FLG_AGG_MPDU_DENSITY_POS;
-
-	if ((ht_info->sgf & HT_SHORT_GI_20MHZ_ONLY) &&
-	    (ht_info->sgf & HT_SHORT_GI_40MHZ_ONLY)) {
-		val = 1;
-		sta_rate |= ((val << RATE_MCS_SGI_POS) & RATE_MCS_SGI_MSK);
-	}
-
-	val = ht_info->is_green_field;
-	sta_rate |= ((val << RATE_MCS_GF_POS) & RATE_MCS_GF_MSK);
-
-	sta_rate &= (~RATE_MCS_FAT_MSK);
 	sta_flag &= (~STA_FLG_FAT_EN_MSK);
 
 	ht_info->tx_chan_width = IWL_CHANNEL_WIDTH_20MHZ;
@@ -4553,14 +4529,12 @@ void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 		ht_info->chan_width_cap = IWL_CHANNEL_WIDTH_40MHZ;
 
 		if (ht_info->supported_chan_width == IWL_CHANNEL_WIDTH_40MHZ) {
-			sta_rate |= RATE_MCS_FAT_MSK;
 			ht_info->tx_chan_width = IWL_CHANNEL_WIDTH_40MHZ;
 		}
 	}
 
 	priv->current_channel_width = ht_info->tx_chan_width;
 
-	priv->stations[i].sta.tx_rate.rate_n_flags = sta_rate;
 	priv->stations[i].sta.station_flags = sta_flag;
 
  done:
