@@ -302,27 +302,27 @@ enum {
 #endif
 
 #if IWL == 3945
-#define STA_MODIFY_TX_RATE_MSK		0x04
+#define STA_FLG_TX_RATE_MSK		__constant_cpu_to_le32(1<<2);
 #endif
+#define STA_FLG_PWR_SAVE_MSK		__constant_cpu_to_le32(1<<8);
 
 #define STA_CONTROL_MODIFY_MSK		0x01
 
-/* key flags */
-enum {
-	STA_KEY_FLG_ENCRYPT_MSK = 0x7,
-	STA_KEY_FLG_NO_ENC = 0x0,
-	STA_KEY_FLG_WEP = 0x1,
-	STA_KEY_FLG_CCMP = 0x2,
-	STA_KEY_FLG_TKIP = 0x3,
+/* key flags __le16*/
+#define STA_KEY_FLG_ENCRYPT_MSK	__constant_cpu_to_le16(0x7)
+#define STA_KEY_FLG_NO_ENC	__constant_cpu_to_le16(0x0)
+#define STA_KEY_FLG_WEP		__constant_cpu_to_le16(0x1)
+#define STA_KEY_FLG_CCMP	__constant_cpu_to_le16(0x2)
+#define STA_KEY_FLG_TKIP	__constant_cpu_to_le16(0x3)
 
-	STA_KEY_FLG_KEYID_POS = 8,
-	STA_KEY_FLG_INVALID = 0x0800,
-};
+#define STA_KEY_FLG_KEYID_POS	8
+#define STA_KEY_FLG_INVALID 	__constant_cpu_to_le16(0x0800)
 
 /* modify flags  */
 enum {
 	STA_MODIFY_KEY_MASK = 0x01,
 	STA_MODIFY_TID_DISABLE_TX = 0x02,
+	STA_MODIFY_TX_RATE_MSK = 0x04
 };
 
 /*
@@ -333,9 +333,9 @@ enum {
  */
 #define RATE_MCS_ANT_A_POS 14
 #define RATE_MCS_ANT_B_POS 15
-#define RATE_MCS_ANT_A_MSK 0x4000
-#define RATE_MCS_ANT_B_MSK 0x8000
-#define RATE_MCS_ANT_AB_MSK 0xc000
+#define RATE_MCS_ANT_A_MSK 	__constant_cpu_to_le16(0x4000)
+#define RATE_MCS_ANT_B_MSK 	__constant_cpu_to_le16(0x8000)
+#define RATE_MCS_ANT_AB_MSK 	__constant_cpu_to_le16(0xc000)
 
 /*
  * WEP/CKIP group key command
@@ -378,25 +378,23 @@ enum {
 	RX_RES_STATUS_NO_RXE_OVERFLOW = (1 << 1),
 };
 
-enum {
-	RX_RES_PHY_FLAGS_BAND_24_MSK = (1 << 0),
-	RX_RES_PHY_FLAGS_MOD_CCK_MSK = (1 << 1),
-	RX_RES_PHY_FLAGS_SHORT_PREAMBLE_MSK = (1 << 2),
-	RX_RES_PHY_FLAGS_NARROW_BAND_MSK = (1 << 3),
-	RX_RES_PHY_FLAGS_ANTENNA_MSK = 0xf0,
+#define	RX_RES_PHY_FLAGS_BAND_24_MSK		(1 << 0)
+#define	RX_RES_PHY_FLAGS_MOD_CCK_MSK		(1 << 1)
+#define	RX_RES_PHY_FLAGS_SHORT_PREAMBLE_MSK	(1 << 2)
+#define	RX_RES_PHY_FLAGS_NARROW_BAND_MSK	(1 << 3)
+#define	RX_RES_PHY_FLAGS_ANTENNA_MSK		0xf0
 
-	RX_RES_STATUS_SEC_TYPE_MSK = (0x7 << 8),
-	RX_RES_STATUS_SEC_TYPE_NONE = (STA_KEY_FLG_NO_ENC << 8),
-	RX_RES_STATUS_SEC_TYPE_WEP = (STA_KEY_FLG_WEP << 8),
-	RX_RES_STATUS_SEC_TYPE_TKIP = (STA_KEY_FLG_TKIP << 8),
-	RX_RES_STATUS_SEC_TYPE_CCMP = (STA_KEY_FLG_CCMP << 8),
+#define	RX_RES_STATUS_SEC_TYPE_MSK	(0x7 << 8)
+#define	RX_RES_STATUS_SEC_TYPE_NONE	(0x0 << 8)
+#define	RX_RES_STATUS_SEC_TYPE_WEP	(0x1 << 8)
+#define	RX_RES_STATUS_SEC_TYPE_CCMP	(0x2 << 8)
+#define	RX_RES_STATUS_SEC_TYPE_TKIP	(0x3 << 8)
 
-	RX_RES_STATUS_DECRYPT_TYPE_MSK = (0x3 << 11),
-	RX_RES_STATUS_NOT_DECRYPT = (0x0 << 11),
-	RX_RES_STATUS_DECRYPT_OK = (0x3 << 11),
-	RX_RES_STATUS_BAD_ICV_MIC = (0x1 << 11),
-	RX_RES_STATUS_BAD_KEY_TTAK = (0x2 << 11),
-};
+#define	RX_RES_STATUS_DECRYPT_TYPE_MSK	(0x3 << 11)
+#define	RX_RES_STATUS_NOT_DECRYPT	(0x0 << 11)
+#define	RX_RES_STATUS_DECRYPT_OK	(0x3 << 11)
+#define	RX_RES_STATUS_BAD_ICV_MIC	(0x1 << 11)
+#define	RX_RES_STATUS_BAD_KEY_TTAK	(0x2 << 11)
 
 struct iwl_rx_frame_end {
 	__le32 status;

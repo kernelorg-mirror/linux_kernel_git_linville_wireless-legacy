@@ -4090,7 +4090,7 @@ static void iwl_sta_modify_enable_tid_tx(struct iwl_priv *priv, int sta_id,
 
 	spin_lock_irqsave(&priv->sta_lock, lock_flags);
 	priv->stations[sta_id].sta.sta.modify_mask |= STA_MODIFY_TID_DISABLE_TX;
-	priv->stations[sta_id].sta.tid_disable_tx &= ~(1 << tid);
+	priv->stations[sta_id].sta.tid_disable_tx &= cpu_to_le32(~(1 << tid));
 	priv->stations[sta_id].sta.mode |= STA_CONTROL_MODIFY_MSK;
 	spin_unlock_irqrestore(&priv->sta_lock, lock_flags);
 	iwl_send_add_station(priv, &priv->stations[sta_id].sta, CMD_ASYNC);
@@ -4494,8 +4494,7 @@ void iwl4965_set_rxon_ht(struct iwl_priv *priv,
 void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 				u8 index, u8 need_to_lock)
 {
-	u32 val;
-	u32 sta_flag;
+	__le32 sta_flags;
 	unsigned long flags = 0;
 	u8 i = index;
 	struct sta_ht_info *ht_info = &priv->current_assoc_ht;
@@ -4507,35 +4506,32 @@ void iwl4965_set_ht_add_station(struct iwl_priv *priv,
 	if (!ht_info->is_ht)
 		goto done;
 
-	sta_flag = priv->stations[i].sta.station_flags;
+	sta_flags = priv->stations[i].sta.station_flags;
 
 	if (ht_info->tx_mimo_ps_mode == IWL_MIMO_PS_DYNAMIC)
-		sta_flag |= STA_FLG_RTS_MIMO_PROT_MSK;
+		sta_flags |= STA_FLG_RTS_MIMO_PROT_MSK;
 	else
-		sta_flag &= ~STA_FLG_RTS_MIMO_PROT_MSK;
+		sta_flags &= ~STA_FLG_RTS_MIMO_PROT_MSK;
 
-	val = (u32) ht_info->ampdu_factor;
-	sta_flag |= val << STA_FLG_MAX_AGG_SIZE_POS;
+	sta_flags |= cpu_to_le32(
+		(u32)ht_info->ampdu_factor << STA_FLG_MAX_AGG_SIZE_POS);
 
-	val = (u32) ht_info->mpdu_density;
-	sta_flag |= val << STA_FLG_AGG_MPDU_DENSITY_POS;
-	sta_flag &= (~STA_FLG_FAT_EN_MSK);
+	sta_flags |= cpu_to_le32(
+		(u32)ht_info->mpdu_density << STA_FLG_AGG_MPDU_DENSITY_POS);
 
+	sta_flags &= (~STA_FLG_FAT_EN_MSK);
 	ht_info->tx_chan_width = IWL_CHANNEL_WIDTH_20MHZ;
 	ht_info->chan_width_cap = IWL_CHANNEL_WIDTH_20MHZ;
 
 	if (iwl_is_fat_tx_allowed(priv, ht_info)) {
-		sta_flag |= STA_FLG_FAT_EN_MSK;
+		sta_flags |= STA_FLG_FAT_EN_MSK;
 		ht_info->chan_width_cap = IWL_CHANNEL_WIDTH_40MHZ;
-
-		if (ht_info->supported_chan_width == IWL_CHANNEL_WIDTH_40MHZ) {
+		if (ht_info->supported_chan_width == IWL_CHANNEL_WIDTH_40MHZ)
 			ht_info->tx_chan_width = IWL_CHANNEL_WIDTH_40MHZ;
-		}
 	}
-
 	priv->current_channel_width = ht_info->tx_chan_width;
 
-	priv->stations[i].sta.station_flags = sta_flag;
+	priv->stations[i].sta.station_flags = sta_flags;
 
  done:
 	if (need_to_lock)
@@ -4555,7 +4551,7 @@ static void iwl4965_sta_modify_add_ba_tid(struct iwl_priv *priv,
 	priv->stations[sta_id].sta.station_flags_msk = 0;
 	priv->stations[sta_id].sta.sta.modify_mask = STA_MODIFY_ADDBA_TID_MSK;
 	priv->stations[sta_id].sta.add_immediate_ba_tid = (u8)tid;
-	priv->stations[sta_id].sta.add_immediate_ba_start_seq = ssn;
+	priv->stations[sta_id].sta.add_immediate_ba_ssn = cpu_to_le16(ssn);
 	priv->stations[sta_id].sta.mode |= STA_CONTROL_MODIFY_MSK;
 	spin_unlock_irqrestore(&priv->sta_lock, lock_flags);
 	iwl_send_add_station(priv, &priv->stations[sta_id].sta, CMD_ASYNC);

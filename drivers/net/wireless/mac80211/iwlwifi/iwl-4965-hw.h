@@ -318,8 +318,6 @@ struct iwl_link_quality_cmd {
 	__le32 reserved2;
 } __attribute__ ((packed));
 
-#define STA_FLG_PWR_SAVE_MSK                0x100
-
 /* Flow Handler Definitions */
 
 /**********************/

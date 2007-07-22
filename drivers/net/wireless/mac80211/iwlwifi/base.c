@@ -421,15 +421,16 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	station->sta.sta.sta_id = i;
 	station->sta.station_flags = 0;
 #if IWL == 3945
-	station->sta.tx_rate.rate_n_flags =
+	station->sta.rate_n_flags = cpu_to_le16(
 		(priv->phymode == MODE_IEEE80211A) ? IWL_RATE_6M_PLCP :
-			IWL_RATE_1M_PLCP | priv->hw_setting.cck_flag;
+			IWL_RATE_1M_PLCP | priv->hw_setting.cck_flag);
 
 	/* Turn on both antennas for the station... */
-	station->sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_AB_MSK;
+	station->sta.rate_n_flags |= RATE_MCS_ANT_AB_MSK;
 
-	station->sta.station_flags |= STA_MODIFY_TX_RATE_MSK;
-	station->current_rate.rate_n_flags = station->sta.tx_rate.rate_n_flags;
+	station->sta.station_flags |= STA_FLG_TX_RATE_MSK;
+	station->current_rate.rate_n_flags = le16_to_cpu(
+		station->sta.rate_n_flags);
 #endif
 
 #if IWL == 4965
@@ -1381,12 +1382,13 @@ static int iwl_update_sta_key_info(struct iwl_priv *priv,
 				   u8 sta_id)
 {
 	unsigned long flags;
-	u16 key_flags = 0;
+	__le16 key_flags = 0;
 
 	switch (keyconf->alg) {
 	case ALG_CCMP:
 		key_flags |= STA_KEY_FLG_CCMP;
-		key_flags |= keyconf->keyidx << STA_KEY_FLG_KEYID_POS;
+		key_flags |= cpu_to_le16(
+				keyconf->keyidx << STA_KEY_FLG_KEYID_POS);
 		key_flags &= ~STA_KEY_FLG_INVALID;
 		break;
 	case ALG_TKIP:
