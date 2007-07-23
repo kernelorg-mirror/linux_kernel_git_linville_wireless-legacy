@@ -5363,7 +5363,7 @@ static int iwl_init_channel_map(struct iwl_priv *priv)
 
 			if (!(is_channel_valid(ch_info))) {
 				IWL_DEBUG_INFO("Ch. %d Flags %x [%sGHz] - "
-					       "No Tx\n",
+					       "No traffic\n",
 					       ch_info->channel,
 					       ch_info->flags,
 					       is_channel_a_band(ch_info) ?
@@ -5739,7 +5739,7 @@ static int iwl_init_geos(struct iwl_priv *priv)
 		ch = &priv->channel_info[i];
 
 		if (!is_channel_valid(ch)) {
-			IWL_WARNING("Channel %d [%sGHz] is Tx only -- "
+			IWL_DEBUG_INFO("Channel %d [%sGHz] is restricted -- "
 				    "skipping.\n",
 				    ch->channel, is_channel_a_band(ch) ?
 				    "5.2" : "2.4");
