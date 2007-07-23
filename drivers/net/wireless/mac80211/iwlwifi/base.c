@@ -2768,7 +2768,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	u8 sta_id;
 	u16 seq_number = 0;
 	u16 fc;
-	u16 *qc;
+	__le16 *qc;
 	u8 wait_write_ptr = 0;
 	unsigned long flags;
 	int rc;
@@ -2824,9 +2824,9 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 
 	qc = ieee80211_get_qos_ctrl(hdr);
 	if (qc) {
-		u8 tid = (u8)(*qc & 0xf);
+		u8 tid = (u8)(le16_to_cpu(*qc) & 0xf);
 		seq_number = priv->stations[sta_id].tid[tid].seq_number &
-			IEEE80211_SCTL_SEQ;
+				IEEE80211_SCTL_SEQ;
 		hdr->seq_ctrl = cpu_to_le16(seq_number) |
 			(hdr->seq_ctrl & IEEE80211_SCTL_FRAG);
 		seq_number += 0x10;
@@ -2926,7 +2926,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	if (!(ieee80211_get_morefrag(hdr))) {
 		txq->need_update = 1;
 		if ( qc ) {
-			u8 tid = (u8)(*qc & 0xf);
+			u8 tid = (u8)(le16_to_cpu(*qc) & 0xf);
 			priv->stations[sta_id].tid[tid].seq_number =
 				seq_number;
 		}
