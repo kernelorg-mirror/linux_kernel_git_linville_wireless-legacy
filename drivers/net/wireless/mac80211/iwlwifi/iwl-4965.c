@@ -3796,6 +3796,9 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		.antenna = 0,
 		.rate = rx_start->rate.s.rate,
 		.flag = rx_start->phy_flags,
+#ifdef CONFIG_IWLWIFI_HT
+		.ordered = 0
+#endif
 	};
 	u8 network_packet;
 
@@ -3987,6 +3990,18 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		break;
 
 	case IEEE80211_FTYPE_CTL:
+#ifdef CONFIG_IWLWIFI_HT_AGG
+		switch (WLAN_FC_GET_STYPE(fc)) {
+		case IEEE80211_STYPE_BACK_REQ:
+			IWL_DEBUG_HT("IEEE80211_STYPE_BACK_REQ arrived\n");
+			iwl4965_handle_data_packet(priv, 0, include_phy,
+						rxb, &stats);
+			break;
+		default:
+			break;
+		}
+#endif
+
 		break;
 
 	case IEEE80211_FTYPE_DATA:
