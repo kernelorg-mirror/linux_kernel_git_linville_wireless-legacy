@@ -3799,20 +3799,19 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		(struct iwl4965_rx_phy_res *)&(pkt->u.raw[0]) :
 		(struct iwl4965_rx_phy_res *)&priv->last_phy_res[1];
 
-	u32 *rx_end;
+	__le32 *rx_end;
 	unsigned int len = 0;
 	struct ieee80211_hdr *header;
 	u16 fc;
 	struct ieee80211_rx_status stats = {
-		.mactime = rx_start->beacon_time_stamp,
-		.freq = ieee80211chan2mhz(le16_to_cpu(rx_start->channel)),
-		.channel = rx_start->channel,
+		.mactime = le32_to_cpu(rx_start->beacon_time_stamp),
+		.channel = le16_to_cpu(rx_start->channel),
 		.phymode =
 			(rx_start->phy_flags & RX_RES_PHY_FLAGS_BAND_24_MSK) ?
 			MODE_IEEE80211G : MODE_IEEE80211A,
 		.antenna = 0,
-		.rate = rx_start->rate.s.rate,
-		.flag = rx_start->phy_flags,
+		.rate = iwl4965_get_rate(rx_start->rate_n_flags),
+		.flag = le16_to_cpu(rx_start->phy_flags),
 #ifdef CONFIG_IWLWIFI_HT
 		.ordered = 0
 #endif
@@ -3842,39 +3841,36 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		header = (struct ieee80211_hdr *)((u8 *) & rx_start[1]
 						  + rx_start->cfg_phy_cnt);
 
-		len = rx_start->byte_count;
-		rx_end = (u32 *) (pkt->u.raw + rx_start->cfg_phy_cnt +
-				  sizeof(struct iwl4965_rx_phy_res) +
-				  rx_start->byte_count);
+		len = le16_to_cpu(rx_start->byte_count);
+		rx_end = (__le32 *) (pkt->u.raw + rx_start->cfg_phy_cnt +
+				  sizeof(struct iwl4965_rx_phy_res) + len);
 	} else {
 		struct iwl4965_rx_mpdu_res_start *amsdu =
 			(struct iwl4965_rx_mpdu_res_start *)pkt->u.raw;
 
 		header = (void *)(pkt->u.raw +
-				  sizeof(struct iwl4965_rx_mpdu_res_start));
-		len = amsdu->byte_count;
-		rx_end =
-			(u32 *) (pkt->u.raw +
-				 sizeof(struct iwl4965_rx_mpdu_res_start) +
-				 amsdu->byte_count);
+			sizeof(struct iwl4965_rx_mpdu_res_start));
+		len = le16_to_cpu(amsdu->byte_count);
+		rx_end = (__le32 *) (pkt->u.raw +
+			sizeof(struct iwl4965_rx_mpdu_res_start) + len);
 	}
 
 	if (!(*rx_end & RX_RES_STATUS_NO_CRC32_ERROR) ||
 	    !(*rx_end & RX_RES_STATUS_NO_RXE_OVERFLOW)) {
-		IWL_DEBUG_RX("Bad CRC or FIFO: 0x%08X.\n", *rx_end);
+		IWL_DEBUG_RX("Bad CRC or FIFO: 0x%08X.\n",
+				le32_to_cpu(*rx_end));
 		return;
 	}
 
 	priv->ucode_beacon_time = le32_to_cpu(rx_start->beacon_time_stamp);
 
-	stats.freq = ieee80211chan2mhz((stats.channel));
-	stats.flag = 0;
+	stats.freq = ieee80211chan2mhz(stats.channel);
 
 	/* Find max signal strength (dBm) among 3 antenna/receiver chains */
 	stats.ssi = iwl4965_calc_rssi(rx_start);
 
-	IWL_DEBUG_RX("Rssi %d, TSF %lu\n", stats.ssi,
-		 (long unsigned int)le64_to_cpu(rx_start->timestamp));
+	IWL_DEBUG_RX("Rssi %d, TSF %llu\n", stats.ssi,
+			le64_to_cpu(rx_start->timestamp));
 
 	/* Sensitivity algo, if used (only while associated, not scanning),
 	 * calculates signal-to-noise ratio in dB.  Use this if available,
@@ -3913,8 +3909,8 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 	if (network_packet) {
 		priv->last_rx_rssi = stats.ssi;
 		priv->last_rx_noise = stats.noise;
-		priv->last_beacon_time = rx_start->beacon_time_stamp;
-		priv->last_tsf = rx_start->timestamp;
+		priv->last_beacon_time =  priv->ucode_beacon_time;
+		priv->last_tsf = le64_to_cpu(rx_start->timestamp);
 	}
 
 	fc = le16_to_cpu(header->frame_control);

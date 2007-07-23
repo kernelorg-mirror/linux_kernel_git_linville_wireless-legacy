@@ -373,12 +373,10 @@ struct iwl_rx_frame_hdr {
 	u8 payload[0];
 } __attribute__ ((packed));
 
-enum {
-	RX_RES_STATUS_NO_CRC32_ERROR = (1 << 0),
-	RX_RES_STATUS_NO_RXE_OVERFLOW = (1 << 1),
-};
+#define	RX_RES_STATUS_NO_CRC32_ERROR	__constant_cpu_to_le32(1 << 0)
+#define	RX_RES_STATUS_NO_RXE_OVERFLOW	__constant_cpu_to_le32(1 << 1)
 
-#define	RX_RES_PHY_FLAGS_BAND_24_MSK		(1 << 0)
+#define	RX_RES_PHY_FLAGS_BAND_24_MSK	__constant_cpu_to_le16(1 << 0)
 #define	RX_RES_PHY_FLAGS_MOD_CCK_MSK		(1 << 1)
 #define	RX_RES_PHY_FLAGS_SHORT_PREAMBLE_MSK	(1 << 2)
 #define	RX_RES_PHY_FLAGS_NARROW_BAND_MSK	(1 << 3)

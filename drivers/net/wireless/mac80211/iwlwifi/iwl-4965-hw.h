@@ -745,6 +745,8 @@ struct iwl_link_quality_cmd {
 #define RX_PHY_FLAGS_ANTENNAE_OFFSET		(4)
 #define RX_PHY_FLAGS_ANTENNAE_MASK		(0x70)
 
+
+
 struct iwl4965_rx_phy_res {
 	u8 non_cfg_phy_cnt;     /* non configurable DSP phy data byte count */
 	u8 cfg_phy_cnt;		/* configurable DSP phy data byte count */
@@ -756,7 +758,7 @@ struct iwl4965_rx_phy_res {
 	__le16 channel;		/* channel number */
 	__le16 non_cfg_phy[RX_RES_PHY_CNT];	/* upto 14 phy entries */
 	__le32 reserved2;
-	struct iwl_rate rate;	/* rate in ucode internal format */
+	__le32 rate_n_flags;
 	__le16 byte_count;		/* frame's byte-count */
 	__le16 reserved3;
 } __attribute__ ((packed));
@@ -766,6 +768,10 @@ struct iwl4965_rx_mpdu_res_start {
 	__le16 reserved;
 } __attribute__ ((packed));
 
+static inline u8 iwl4965_get_rate(__le32 rate_n_flags)
+{
+	return le32_to_cpu(rate_n_flags) & 0xFF;
+}
 #if 0
 
 union iwl_dram_scratch_union {
