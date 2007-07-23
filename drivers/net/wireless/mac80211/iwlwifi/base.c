@@ -7481,11 +7481,13 @@ static int iwl_mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 
+#ifdef IEEE80211_CONF_CHANNEL_SWITCH
 	if (conf->flags & IEEE80211_CONF_CHANNEL_SWITCH) {
 		iwl_hw_channel_switch(priv, conf->channel);
 		mutex_unlock(&priv->mutex);
 		return 0;
 	}
+#endif
 
 	iwl_radio_kill_sw(priv, !conf->radio_enabled);
 
