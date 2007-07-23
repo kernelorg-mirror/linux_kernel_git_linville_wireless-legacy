@@ -3767,6 +3767,23 @@ static void iwl4965_sta_modify_ps_wake(struct iwl_priv *priv, int sta_id)
 			     CMD_ASYNC | CMD_NO_LOCK);
 }
 
+static void iwl4965_update_ps_mode(struct iwl_priv *priv, u16 ps_bit, u8 *addr)
+{
+	/* FIXME: need locking over ps_status ??? */
+	u8 sta_id = iwl_hw_find_station(priv, addr);
+	if (sta_id != IWL_INVALID_STATION) {
+		u8 sta_awake = priv->stations[sta_id].
+				ps_status == STA_PS_STATUS_WAKE;
+		if (sta_awake && ps_bit) {
+			priv->stations[sta_id].ps_status = STA_PS_STATUS_SLEEP;
+		} else if (!sta_awake && !ps_bit) {
+			iwl4965_sta_modify_ps_wake(priv, sta_id);
+			priv->stations[sta_id].ps_status = STA_PS_STATUS_WAKE;
+		}
+	}
+
+}
+
 /* Called for REPLY_4965_RX (legacy ABG frames), or
  * REPLY_RX_MPDU_CMD (HT high-throughput N frames). */
 static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
@@ -3903,6 +3920,10 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 	fc = le16_to_cpu(header->frame_control);
 	switch (WLAN_FC_GET_TYPE(fc)) {
 	case IEEE80211_FTYPE_MGMT:
+
+		if (priv->iw_mode == IEEE80211_IF_TYPE_AP)
+			iwl4965_update_ps_mode(priv, fc  & IEEE80211_FCTL_PM,
+						header->addr2);
 		switch (WLAN_FC_GET_STYPE(fc)) {
 		case IEEE80211_STYPE_PROBE_RESP:
 		case IEEE80211_STYPE_BEACON:
@@ -4005,28 +4026,9 @@ static void iwl4965_rx_reply_rx(struct iwl_priv *priv,
 		break;
 
 	case IEEE80211_FTYPE_DATA:
-		/* FIXME - patch for PS in AP mode */
-		if (priv->iw_mode == IEEE80211_IF_TYPE_AP) {
-			u8 sta_id = iwl_hw_find_station(priv, header->addr2);
-			u8 sta_awake;
-			u16 ps_bit;
-
-			if (sta_id == IWL_INVALID_STATION)
-				break;
-
-			sta_awake = (priv->stations[sta_id].ps_status ==
-				     STA_PS_STATUS_WAKE);
-			ps_bit = (header->frame_control  &
-				  cpu_to_le16(IEEE80211_FCTL_PM));
-			if (sta_awake && ps_bit) {
-				priv->stations[sta_id].ps_status =
-					STA_PS_STATUS_SLEEP;
-			} else if (!sta_awake && !ps_bit) {
-				iwl4965_sta_modify_ps_wake(priv, sta_id);
-				priv->stations[sta_id].ps_status =
-						STA_PS_STATUS_WAKE;
-			}
-		}
+		if (priv->iw_mode == IEEE80211_IF_TYPE_AP)
+			iwl4965_update_ps_mode(priv, fc  & IEEE80211_FCTL_PM,
+						header->addr2);
 
 		if (unlikely(!network_packet))
 			IWL_DEBUG_DROP("Dropping (non network): "
