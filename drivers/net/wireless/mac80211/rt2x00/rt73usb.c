@@ -56,7 +56,7 @@
  */
 static inline void rt73usb_register_read(
 	const struct rt2x00_dev *rt2x00dev,
-	const u16 offset, u32 *value)
+	const unsigned int offset, u32 *value)
 {
 	__le32 reg;
 	rt2x00usb_vendor_request(
@@ -67,7 +67,7 @@ static inline void rt73usb_register_read(
 
 static inline void rt73usb_register_multiread(
 	const struct rt2x00_dev *rt2x00dev,
-	const u16 offset, void *value, const u32 length)
+	const unsigned int offset, void *value, const u32 length)
 {
 	rt2x00usb_vendor_request(
 		rt2x00dev, USB_MULTI_READ, USB_VENDOR_REQUEST_IN,
@@ -77,7 +77,7 @@ static inline void rt73usb_register_multiread(
 
 static inline void rt73usb_register_write(
 	const struct rt2x00_dev *rt2x00dev,
-	const u16 offset, u32 value)
+	const unsigned int offset, u32 value)
 {
 	__le32 reg = cpu_to_le32(value);
 	rt2x00usb_vendor_request(
@@ -87,7 +87,7 @@ static inline void rt73usb_register_write(
 
 static inline void rt73usb_register_multiwrite(
 	const struct rt2x00_dev *rt2x00dev,
-	const u16 offset, void *value, const u32 length)
+	const unsigned int offset, void *value, const u32 length)
 {
 	rt2x00usb_vendor_request(
 		rt2x00dev, USB_MULTI_WRITE, USB_VENDOR_REQUEST_OUT,
@@ -111,7 +111,7 @@ static u32 rt73usb_bbp_check(const struct rt2x00_dev *rt2x00dev)
 }
 
 static void rt73usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
-	const u8 reg_id, const u8 value)
+	const unsigned int word, const u8 value)
 {
 	u32 reg;
 
@@ -129,7 +129,7 @@ static void rt73usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
 	 */
 	reg = 0;
 	rt2x00_set_field32(&reg, PHY_CSR3_VALUE, value);
-	rt2x00_set_field32(&reg, PHY_CSR3_REGNUM, reg_id);
+	rt2x00_set_field32(&reg, PHY_CSR3_REGNUM, word);
 	rt2x00_set_field32(&reg, PHY_CSR3_BUSY, 1);
 	rt2x00_set_field32(&reg, PHY_CSR3_READ_CONTROL, 0);
 
@@ -137,7 +137,7 @@ static void rt73usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
-	const u8 reg_id, u8 *value)
+	const unsigned int word, u8 *value)
 {
 	u32 reg;
 
@@ -154,7 +154,7 @@ static void rt73usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	 * Write the request into the BBP.
 	 */
 	reg =0;
-	rt2x00_set_field32(&reg, PHY_CSR3_REGNUM, reg_id);
+	rt2x00_set_field32(&reg, PHY_CSR3_REGNUM, word);
 	rt2x00_set_field32(&reg, PHY_CSR3_BUSY, 1);
 	rt2x00_set_field32(&reg, PHY_CSR3_READ_CONTROL, 1);
 
@@ -202,59 +202,35 @@ rf_write:
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
-static void rt73usb_read_csr(struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, void *data)
+static void rt73usb_read_csr(const struct rt2x00_dev *rt2x00dev,
+	const unsigned int word, u32 *data)
 {
 	rt73usb_register_read(rt2x00dev, CSR_OFFSET(word), data);
 }
 
-static void rt73usb_write_csr(struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, void *data)
+static void rt73usb_write_csr(const struct rt2x00_dev *rt2x00dev,
+	const unsigned int word, u32 data)
 {
-	rt73usb_register_write(rt2x00dev, CSR_OFFSET(word), *((u32*)data));
-}
-
-static void rt73usb_read_eeprom(struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, void *data)
-{
-	rt2x00_eeprom_read(rt2x00dev, word, data);
-}
-
-static void rt73usb_write_eeprom(struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, void *data)
-{
-	rt2x00_eeprom_write(rt2x00dev, word, *((u16*)data));
-}
-
-static void rt73usb_read_bbp(struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, void *data)
-{
-	rt73usb_bbp_read(rt2x00dev, word, data);
-}
-
-static void rt73usb_write_bbp(struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, void *data)
-{
-	rt73usb_bbp_write(rt2x00dev, word, *((u8*)data));
+	rt73usb_register_write(rt2x00dev, CSR_OFFSET(word), data);
 }
 
 static const struct rt2x00debug rt73usb_rt2x00debug = {
 	.owner 		= THIS_MODULE,
-	.reg_csr	= {
+	.csr	= {
 		.read		= rt73usb_read_csr,
 		.write		= rt73usb_write_csr,
 		.word_size	= sizeof(u32),
 		.word_count	= CSR_REG_SIZE / sizeof(u32),
 	},
-	.reg_eeprom	= {
-		.read		= rt73usb_read_eeprom,
-		.write		= rt73usb_write_eeprom,
+	.eeprom	= {
+		.read		= rt2x00_eeprom_read,
+		.write		= rt2x00_eeprom_write,
 		.word_size	= sizeof(u16),
 		.word_count	= EEPROM_SIZE / sizeof(u16),
 	},
-	.reg_bbp	= {
-		.read		= rt73usb_read_bbp,
-		.write		= rt73usb_write_bbp,
+	.bbp	= {
+		.read		= rt73usb_bbp_read,
+		.write		= rt73usb_bbp_write,
 		.word_size	= sizeof(u8),
 		.word_count	= BBP_SIZE / sizeof(u8),
 	},
