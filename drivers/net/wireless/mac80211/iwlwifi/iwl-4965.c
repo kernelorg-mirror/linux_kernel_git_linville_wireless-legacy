@@ -4659,7 +4659,9 @@ int iwl_mac_ht_tx_agg_stop(struct ieee80211_hw *hw, u8 *da, u16 tid,
 {
 
 	struct iwl_priv *priv = hw->priv;
-	int tx_fifo_id, sta_id, ssn = -1;
+	int tx_fifo_id, txq_id, sta_id, ssn = -1;
+	struct iwl_tid_data *tid_data;
+
 	if (!da) {
 		IWL_ERROR("%s: da = NULL\n", __func__);
 		return -EINVAL;
@@ -4675,13 +4677,14 @@ int iwl_mac_ht_tx_agg_stop(struct ieee80211_hw *hw, u8 *da, u16 tid,
 	if (sta_id == IWL_INVALID_STATION)
 		return -ENXIO;
 
-	ssn = (priv->stations[sta_id].tid[tid].seq_number &
-	       IEEE80211_SCTL_SEQ) >> 4;
+	tid_data = &priv->stations[sta_id].tid[tid];
+	ssn = (tid_data->seq_number & IEEE80211_SCTL_SEQ) >> 4;
+	txq_id = tid_data->agg.txq_id;
 
-	iwl4965_tx_queue_agg_disable(priv, 7, ssn, tx_fifo_id);
+	iwl4965_tx_queue_agg_disable(priv, txq_id, ssn, tx_fifo_id);
 
 	iwl4965_ba_status(priv, tid, BA_STATUS_INITIATOR_DELBA);
-	IWL_WARNING("iwl-AGG iwl_mac_ht_tx_agg_stop on da=" MAC_FMT " tid=%d\n",
+	IWL_DEBUG_INFO("iwl_mac_ht_tx_agg_stop on da=" MAC_FMT " tid=%d\n",
 		    MAC_ARG(da), tid);
 
 	return 0;
