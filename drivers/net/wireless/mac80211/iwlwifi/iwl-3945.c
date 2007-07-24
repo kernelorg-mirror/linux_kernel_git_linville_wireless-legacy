@@ -1110,7 +1110,7 @@ int iwl_hw_nic_reset(struct iwl_priv *priv)
 			  CSR_GP_CNTRL_REG_FLAG_MAC_CLOCK_READY, 25000);
 
 	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
+	if (!rc) {
 		iwl_write_restricted_reg(priv, APMG_CLK_CTRL_REG,
 					 APMG_CLK_REG_VAL_BSM_CLK_RQT);
 
