@@ -1344,7 +1344,7 @@ static int rt73usb_fill_rxdone(struct data_entry *entry,
 	 * TODO: Don't we need to keep statistics
 	 * updated about these errors?
 	 */
-	if (rt2x00_get_field32(word0, RXD_W0_CRC) ||
+	if (rt2x00_get_field32(word0, RXD_W0_CRC_ERROR) ||
 	    rt2x00_get_field32(word0, RXD_W0_CIPHER_ERROR))
 		return -EINVAL;
 
