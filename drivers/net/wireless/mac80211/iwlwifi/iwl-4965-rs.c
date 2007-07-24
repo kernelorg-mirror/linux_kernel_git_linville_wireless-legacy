@@ -1262,7 +1262,7 @@ static int rs_move_mimo_to_other(struct iwl_priv *priv,
 
 		}
 		tbl->action++;
-		if (tbl->action > IWL_MIMO_SWITCH_ANTENNA_B)
+		if (tbl->action > IWL_MIMO_SWITCH_GI)
 			tbl->action = IWL_MIMO_SWITCH_ANTENNA_A;
 
 		if (tbl->action == start_action)
@@ -1272,7 +1272,7 @@ static int rs_move_mimo_to_other(struct iwl_priv *priv,
 	return 0;
  out:
 	tbl->action++;
-	if (tbl->action > IWL_MIMO_SWITCH_ANTENNA_B)
+	if (tbl->action > IWL_MIMO_SWITCH_GI)
 		tbl->action = IWL_MIMO_SWITCH_ANTENNA_A;
 	return 0;
 
