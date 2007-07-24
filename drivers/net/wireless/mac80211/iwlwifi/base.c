@@ -6732,7 +6732,6 @@ void iwl_down(struct iwl_priv *priv)
 static int iwl_up(struct iwl_priv *priv)
 {
 	int rc, i;
-	u32 hw_rf_kill = 0;
 
 	if (priv->status & STATUS_EXIT_PENDING) {
 		IWL_WARNING("Exit pending; will not bring the NIC up\n");
@@ -6772,16 +6771,23 @@ static int iwl_up(struct iwl_priv *priv)
 	memcpy(priv->ucode_data_backup.v_addr, priv->ucode_data.v_addr,
 			priv->ucode_data.len);
 
-	/* If platform's RF_KILL switch is set to KILL, wait for BIT_INT_RF_KILL
-	 *   interrupt before loading uCode and getting things started */
-	if (!(iwl_read32(priv, CSR_GP_CNTRL) &
-	     CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
-		hw_rf_kill = 1;
+#if IWL == 4965
+	{
+		u32 hw_rf_kill = 0;
 
-	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
-		IWL_WARNING("Radio disabled by HW RF Kill switch\n");
-		return 0;
+		/* If platform's RF_KILL switch is set to KILL,
+		 * wait for BIT_INT_RF_KILL interrupt before loading uCode
+		 * and getting things started */
+		if (!(iwl_read32(priv, CSR_GP_CNTRL) &
+					CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+			hw_rf_kill = 1;
+
+		if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
+			IWL_WARNING("Radio disabled by HW RF Kill switch\n");
+			return 0;
+		}
 	}
+#endif
 
 	for (i = 0; i < MAX_HW_RESTARTS; i++) {
 
