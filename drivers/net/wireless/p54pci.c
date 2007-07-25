@@ -20,12 +20,13 @@
 #include <linux/completion.h>
 #include <net/mac80211.h>
 
-#include "prism54.h"
-#include "prism54pci.h"
+#include "p54.h"
+#include "p54pci.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_DESCRIPTION("Prism54 PCI wireless driver");
 MODULE_LICENSE("GPL");
+MODULE_ALIAS("prism54pci");
 
 static struct pci_device_id p54p_table[] __devinitdata = {
 	/* Intersil PRISM Duette/Prism GT Wireless LAN adapter */

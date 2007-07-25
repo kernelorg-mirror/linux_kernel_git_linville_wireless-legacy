@@ -19,12 +19,13 @@
 
 #include <net/mac80211.h>
 
-#include "prism54.h"
-#include "prism54common.h"
+#include "p54.h"
+#include "p54common.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_DESCRIPTION("Softmac Prism54 common code");
 MODULE_LICENSE("GPL");
+MODULE_ALIAS("prism54common");
 
 void p54_parse_firmware(struct ieee80211_hw *dev, const struct firmware *fw)
 {

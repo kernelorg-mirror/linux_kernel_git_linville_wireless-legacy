@@ -50,5 +50,9 @@ obj-$(CONFIG_RTL8187)	+= rtl8187.o
 
 obj-$(CONFIG_ADM8211)		+= adm8211.o
 
+obj-$(CONFIG_P54_COMMON)	+= p54common.o
+obj-$(CONFIG_P54_USB)		+= p54usb.o
+obj-$(CONFIG_P54_PCI)		+= p54pci.o
+
 # Drivers using Devicescape IEEE 802.11 stack (net/mac80211)
 obj-y				+= mac80211/

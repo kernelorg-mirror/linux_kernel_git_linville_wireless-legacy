@@ -15,7 +15,7 @@
  */
 
 /* for isl3886 register definitions used on ver 1 devices */
-#include "prism54pci.h"
+#include "p54pci.h"
 #include "net2280.h"
 
 /* pci */

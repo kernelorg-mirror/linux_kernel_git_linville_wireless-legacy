@@ -21,12 +21,13 @@
 #include <linux/crc32.h>
 #include <net/mac80211.h>
 
-#include "prism54.h"
-#include "prism54usb.h"
+#include "p54.h"
+#include "p54usb.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_DESCRIPTION("Prism54 USB wireless driver");
 MODULE_LICENSE("GPL");
+MODULE_ALIAS("prism54usb");
 
 static struct usb_device_id p54u_table[] __devinitdata = {
 	/* Version 1 devices (pci chip + net2280) */
