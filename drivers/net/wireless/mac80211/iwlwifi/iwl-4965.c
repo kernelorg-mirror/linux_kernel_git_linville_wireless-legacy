@@ -401,9 +401,8 @@ static int iwl4965_txq_ctx_reset(struct iwl_priv *priv)
 
 	/* Tx queue(s) */
 	for (txq_id = 0; txq_id < priv->hw_setting.max_queue_number; txq_id++) {
-		num_slots =
-		    (txq_id ==
-		     IWL_CMD_QUEUE_NUM) ? TFD_CMD_SLOTS : TFD_TX_CMD_SLOTS;
+		num_slots = (txq_id == IWL_CMD_QUEUE_NUM) ?
+					TFD_CMD_SLOTS : TFD_TX_CMD_SLOTS;
 		rc = iwl_tx_queue_init(priv, &priv->txq[txq_id], num_slots,
 				       txq_id);
 		if (rc) {
@@ -2753,46 +2752,6 @@ int iwl_hw_tx_queue_init(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 	iwl_release_restricted_access(priv);
 	spin_unlock_irqrestore(&priv->lock, flags);
 	return 0;
-}
-
-int iwl_hw_tx_queue_alloc(struct iwl_priv *priv,
-			  struct iwl_tx_queue *txq, int count, u32 id)
-{
-	struct pci_dev *dev = priv->pci_dev;
-
-	if (id != IWL_CMD_QUEUE_NUM) {
-		txq->txb = kmalloc(sizeof(txq->txb[0]) *
-				   TFD_QUEUE_SIZE_MAX, GFP_ATOMIC);
-		if (!txq->txb) {
-			IWL_ERROR("kmalloc for auxilary BD "
-				  "structures failed\n");
-			goto error;
-		}
-	} else
-		txq->txb = NULL;
-
-	txq->bd = (u8 *)
-	    pci_alloc_consistent(dev,
-				 sizeof(struct iwl_tfd_frame) *
-				 TFD_QUEUE_SIZE_MAX, &txq->q.dma_addr);
-
-	txq->q.element_size = sizeof(struct iwl_tfd_frame);
-	if (!txq->bd) {
-		IWL_ERROR("pci_alloc_consistent(%zd) failed\n",
-			  sizeof(txq->bd[0]) * count);
-		goto error;
-	}
-	txq->q.id = id;
-
-	return 0;
-
- error:
-	if (txq->txb) {
-		kfree(txq->txb);
-		txq->txb = NULL;
-	}
-
-	return -ENOMEM;
 }
 
 static inline u32 iwl4965_get_dma_lo_address(dma_addr_t addr)

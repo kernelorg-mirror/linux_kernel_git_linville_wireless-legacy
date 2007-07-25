@@ -214,10 +214,9 @@ static int iwl_tx_queue_alloc(struct iwl_priv *priv,
 	} else
 		txq->txb = NULL;
 
-	txq->bd = (u8 *)
-	    pci_alloc_consistent(dev,
-				 sizeof(struct iwl_tfd_frame) *
-				 TFD_QUEUE_SIZE_MAX, &txq->q.dma_addr);
+	txq->bd = pci_alloc_consistent(dev,
+			sizeof(struct iwl_tfd_frame) * TFD_QUEUE_SIZE_MAX,
+			&txq->q.dma_addr);
 
 	txq->q.element_size = sizeof(struct iwl_tfd_frame);
 	if (!txq->bd) {
