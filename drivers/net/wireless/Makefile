@@ -48,5 +48,7 @@ obj-$(CONFIG_LIBERTAS_USB)     += libertas/
 rtl8187-objs		:= rtl8187_dev.o rtl8187_rtl8225.o
 obj-$(CONFIG_RTL8187)	+= rtl8187.o
 
+obj-$(CONFIG_ADM8211)		+= adm8211.o
+
 # Drivers using Devicescape IEEE 802.11 stack (net/mac80211)
 obj-y				+= mac80211/
