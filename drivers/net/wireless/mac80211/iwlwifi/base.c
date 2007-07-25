@@ -7595,7 +7595,7 @@ static int iwl_mac_config_interface(struct ieee80211_hw *hw, int if_id,
 		memcpy(priv->bssid, conf->bssid, ETH_ALEN);
 
 		rc = iwl_commit_rxon(priv);
-		if ((priv->iw_mode != IEEE80211_IF_TYPE_AP) && rc)
+		if ((priv->iw_mode == IEEE80211_IF_TYPE_STA) && rc)
 			iwl_rxon_add_station(
 				priv, priv->active_rxon.bssid_addr, 1);
 

@@ -111,6 +111,7 @@ struct iwl_rate_scale_priv {
 	u8 is_dup;
 	u8 phymode;
 	u8 ready;
+	u8 ibss_sta_added;
 	u16 active_rate;
 	u16 active_siso_rate;
 	u16 active_mimo_rate;
@@ -633,6 +634,10 @@ static void rs_tx_status(void *priv_rate,
 	}
 
 	lq = (struct iwl_rate_scale_priv *)sta->rate_ctrl_priv;
+
+	if ((priv->iw_mode == IEEE80211_IF_TYPE_IBSS) && !lq->ibss_sta_added)
+		return;
+
 	table = &lq->lq;
 	active_index = lq->active_tbl;
 
@@ -1748,14 +1753,37 @@ static struct ieee80211_rate *rs_get_rate(void *priv_rate,
 		return rs_get_lowest_rate(local);
 	}
 
+	lq = (struct iwl_rate_scale_priv *)sta->rate_ctrl_priv;
 	i = sta->last_txrate;
 
-	lq = (struct iwl_rate_scale_priv *)sta->rate_ctrl_priv;
+	if ((priv->iw_mode == IEEE80211_IF_TYPE_IBSS) && !lq->ibss_sta_added) {
+		u8 sta_id = iwl_hw_find_station(priv, hdr->addr1);
+
+		if (sta_id == IWL_INVALID_STATION) {
+			IWL_DEBUG_RATE("LQ: ADD station " MAC_FMT "\n",
+					MAC_ARG(hdr->addr1));
+			sta_id = iwl_add_station(priv,
+						 hdr->addr1, 0, CMD_ASYNC);
+		}
+		if ((sta_id != IWL_INVALID_STATION)) {
+			lq->lq.sta_id = sta_id;
+			lq->lq.rate_scale_table[0].rate_n_flags = 0;
+			lq->ibss_sta_added = 1;
+			lq->ready = 1;
+			lq->commit_lq = 1;
+			rs_initialize_lq(priv, sta, CMD_ASYNC);
+		}
+		if (!lq->ibss_sta_added)
+			goto done;
+	}
+
+
 	if (lq->commit_lq && lq->ready) {
 		lq->commit_lq = 0;
 		rs_send_lq_cmd(priv, &lq->lq, CMD_ASYNC);
 	}
 
+ done:
 	sta_info_put(sta);
 	if ((i < 0) || (i > IWL_RATE_COUNT)) {
 		return rs_get_lowest_rate(local);
@@ -1770,6 +1798,7 @@ static void *rs_alloc_sta(void *priv, gfp_t gfp)
 	int i, j;
 
 	IWL_DEBUG_RATE("create station rate scale window\n");
+
 	crl = kzalloc(sizeof(struct iwl_rate_scale_priv), gfp);
 
 	if (crl == NULL)
@@ -1809,8 +1838,8 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 	 * previous packets? Need to have IEEE 802.1X auth succeed immediately
 	 * after assoc.. */
 
-	if (((priv->iw_mode == IEEE80211_IF_TYPE_IBSS) ||
-		(priv->iw_mode == IEEE80211_IF_TYPE_AP))) {
+	crl->ibss_sta_added = 0;
+	if (priv->iw_mode == IEEE80211_IF_TYPE_AP) {
 		u8 sta_id = iwl_hw_find_station(priv, sta->addr);
 		/* for IBSS the call are from tasklet */
 		IWL_DEBUG_HT("LQ: ADD station " MAC_FMT " \n",
