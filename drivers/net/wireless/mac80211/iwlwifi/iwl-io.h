@@ -170,7 +170,7 @@ static inline int _iwl_grab_restricted_access(struct iwl_priv *priv)
 
 	if (priv->status & STATUS_RF_KILL_MASK) {
 		IWL_WARNING("WARNING: Requesting MAC access during RFKILL "
-			"wakes up NIC");
+			"wakes up NIC\n");
 
 		/* 10 msec allows time for NIC to complete its data save */
 		gp_ctl = _iwl_read32(priv, CSR_GP_CNTRL);
@@ -461,7 +461,7 @@ static inline void iwl_write_restricted_reg_buffer(struct iwl_priv *priv,
  *
  * NOTE: This function has 3945 and 4965 specific code paths in it.
  */
-static inline u32 iwl_dma_addr2rbd_ptr(struct iwl_priv *priv,
+static inline __le32 iwl_dma_addr2rbd_ptr(struct iwl_priv *priv,
 				       dma_addr_t dma_addr)
 {
 #if IWL == 3945

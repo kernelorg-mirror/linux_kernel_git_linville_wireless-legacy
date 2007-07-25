@@ -44,7 +44,11 @@ struct iwl_rate_info {
 };
 
 enum {
-	IWL_RATE_6M_INDEX = 0,
+	IWL_RATE_1M_INDEX = 0,
+	IWL_RATE_2M_INDEX,
+	IWL_RATE_5M_INDEX,
+	IWL_RATE_11M_INDEX,
+	IWL_RATE_6M_INDEX,
 	IWL_RATE_9M_INDEX,
 	IWL_RATE_12M_INDEX,
 	IWL_RATE_18M_INDEX,
@@ -53,10 +57,6 @@ enum {
 	IWL_RATE_48M_INDEX,
 	IWL_RATE_54M_INDEX,
 	IWL_RATE_60M_INDEX,
-	IWL_RATE_1M_INDEX,
-	IWL_RATE_2M_INDEX,
-	IWL_RATE_5M_INDEX,
-	IWL_RATE_11M_INDEX,
 	IWL_RATE_COUNT,
 	IWL_RATE_INVM_INDEX = IWL_RATE_COUNT,
 	IWL_RATE_INVALID = IWL_RATE_INVM_INDEX
@@ -201,6 +201,7 @@ static inline int iwl_rate_index_from_plcp(int plcp)
 		if (i >= IWL_RATE_MIMO_6M_PLCP)
 			i = i - IWL_RATE_MIMO_6M_PLCP;
 
+		i += IWL_FIRST_OFDM_RATE;
 		/* skip 9M not supported in ht*/
 		if (i >= IWL_RATE_9M_INDEX)
 			i += 1;

@@ -52,8 +52,8 @@ struct iwl_priv {
 	u8 phymode;
 	int alloc_rxb_skb;
 
-	void (*rx_handlers[REPLY_MAX])(struct iwl_priv * priv,
-				       struct iwl_rx_mem_buffer * rxb);
+	void (*rx_handlers[REPLY_MAX])(struct iwl_priv *priv,
+				       struct iwl_rx_mem_buffer *rxb);
 
 	const struct ieee80211_hw_mode *modes;
 
@@ -62,6 +62,8 @@ struct iwl_priv {
 	struct iwl_spectrum_notification measure_report;
 	u8 measurement_status;
 #endif
+	/* ucode beacon time */
+	u32 ucode_beacon_time;
 
 	/* we allocate array of iwl_channel_info for NIC's valid channels.
 	 *    Access via channel # using indirect index array */
@@ -97,18 +99,13 @@ struct iwl_priv {
 
 	/* pci hardware address support */
 	void __iomem *hw_base;
-	unsigned long hw_len;
 
 	/* uCode images, save to reload in case of failure */
 	struct fw_image_desc ucode_code;	/* runtime inst */
 	struct fw_image_desc ucode_data;	/* runtime data original */
 	struct fw_image_desc ucode_data_backup;	/* runtime data save/restore */
-#if IWL == 4965
 	struct fw_image_desc ucode_init;	/* initialization inst */
 	struct fw_image_desc ucode_init_data;	/* initialization data */
-#elif IWL == 3945
-	struct fw_image_desc ucode_boot_data;
-#endif
 	struct fw_image_desc ucode_boot;	/* bootstrap inst */
 
 
@@ -124,10 +121,9 @@ struct iwl_priv {
 	int error_recovering;
 	struct iwl_rxon_cmd recovery_rxon;
 
-#if IWL == 4965
-	/* 1st responses from initialize and runtime uCode images */
-	struct iwl_init_alive_resp card_alive_init; /* includes calib info */
-#endif
+	/* 1st responses from initialize and runtime uCode images.
+	 * 4965's initialize alive response contains some calibration data. */
+	struct iwl_init_alive_resp card_alive_init;
 	struct iwl_alive_resp card_alive;
 
 #ifdef LED
@@ -140,18 +136,21 @@ struct iwl_priv {
 	u16 active_rate;
 	u16 active_rate_basic;
 
+	u8 call_post_assoc_from_beacon;
 #if IWL == 4965
+	u8 use_ant_b_for_management_frame;	/* Tx antenna selection */
 	/* HT variables */
 	u8 is_dup;
 	u8 is_ht_enabled;
 	u8 channel_width;	/* 0=20MHZ, 1=40MHZ */
-	u8 operation_mode;
-	u8 mimo_ps_mode;
-	u8 ext_channel_offset;
 	u8 current_channel_width;
-	u8 valid_antenna;
+	u8 valid_antenna;	/* Bit mask of antennas actually connected */
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	struct iwl_sensitivity_data sensitivity_data;
 	struct iwl_chain_noise_data chain_noise_data;
+	u8 start_calib;
+	__le16 sensitivity_tbl[HD_TABLE_SIZE];
+#endif /*CONFIG_IWLWIFI_SENSITIVITY*/
 
 #ifdef CONFIG_IWLWIFI_HT
 	struct sta_ht_info current_assoc_ht;
@@ -175,6 +174,7 @@ struct iwl_priv {
 	struct iwl_rx_queue rxq;
 	struct iwl_tx_queue txq[IWL_MAX_NUM_QUEUES];
 #if IWL == 4965
+	unsigned long txq_ctx_active_msk;
 	struct iwl_kw kw;	/* keep warm address */
 	u32 scd_base_addr;	/* scheduler sram base address */
 #endif
@@ -184,6 +184,8 @@ struct iwl_priv {
 
 	int quality;
 	int last_rx_rssi;
+	int last_rx_noise;
+	int last_rx_snr;
 
 	struct iwl_power_mgr power_data;
 
@@ -234,7 +236,7 @@ struct iwl_priv {
 	/* Last Rx'd beacon timestamp */
 	u32 timestamp0;
 	u32 timestamp1;
-
+	u16 beacon_int;
 	struct iwl_driver_hw_info hw_setting;
 	int interface_id;
 
@@ -243,6 +245,10 @@ struct iwl_priv {
 	u16 assoc_id;
 	u16 assoc_capability;
 	u8 ps_mode;
+
+#ifdef CONFIG_IWLWIFI_QOS
+	struct iwl_qos_info qos_data;
+#endif /*CONFIG_IWLWIFI_QOS */
 
 	struct workqueue_struct *workqueue;
 
@@ -255,18 +261,18 @@ struct iwl_priv {
 	struct work_struct abort_scan;
 	struct work_struct update_link_led;
 	struct work_struct auth_work;
-	struct work_struct post_associate;
 	struct work_struct report_work;
 	struct work_struct request_scan;
 
 	struct tasklet_struct irq_tasklet;
 
+	struct delayed_work init_alive_start;
 	struct delayed_work alive_start;
 	struct delayed_work activity_timer;
 	struct delayed_work thermal_periodic;
 	struct delayed_work gather_stats;
 	struct delayed_work scan_check;
-	struct delayed_work resume_work;
+	struct delayed_work post_associate;
 
 #define IWL_DEFAULT_TX_POWER 0x0F
 	s8 user_txpower_limit;
@@ -277,20 +283,15 @@ struct iwl_priv {
 	u32 pm_state[16];
 #endif
 
-	/* Used to pass the current INTA value from ISR to Tasklet */
-	u32 isr_inta;
-
 	/* debugging info */
 	u32 framecnt_to_us;
 
-
-
 #if IWL == 4965
 	struct work_struct txpower_work;
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
 	struct work_struct sensitivity_work;
+#endif
 	struct work_struct statistics_work;
-	struct delayed_work init_alive_start;
-
 	struct timer_list statistics_periodic;
 
 #ifdef CONFIG_IWLWIFI_HT_AGG

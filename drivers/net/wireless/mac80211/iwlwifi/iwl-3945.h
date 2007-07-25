@@ -32,6 +32,8 @@
  * In non IWL == 3945 builds, these must build to nothing in order to allow
  * the common code to not have several #if IWL == XXXX / #endif blocks
  */
+static inline int iwl3945_get_antenna_flags(const struct iwl_priv *priv)
+{ return 0; }
 static inline int iwl3945_init_hw_rate_table(struct iwl_priv *priv)
 { return 0; }
 static inline void iwl3945_reg_txpower_periodic(struct iwl_priv *priv) {}
@@ -39,14 +41,19 @@ static inline void iwl3945_bg_reg_txpower_periodic(struct work_struct *work)
 {}
 static inline int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 { return 0; }
+static inline u8 iwl3945_sync_sta(struct iwl_priv *priv, int sta_id,
+		 u16 tx_rate, u8 flags) { return 0; }
 #else				/* IWL == 3945 */
 /*
  * Forward declare iwl-3945.c functions for base.c
  */
+extern int iwl3945_get_antenna_flags(const struct iwl_priv *priv);
 extern int iwl3945_init_hw_rate_table(struct iwl_priv *priv);
 extern void iwl3945_reg_txpower_periodic(struct iwl_priv *priv);
 extern void iwl3945_bg_reg_txpower_periodic(struct work_struct *work);
 extern int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv);
+extern u8 iwl3945_sync_sta(struct iwl_priv *priv, int sta_id,
+		 u16 tx_rate, u8 flags);
 #endif				/* IWL == 3945 */
 
 #endif

@@ -210,6 +210,22 @@ struct iwl_tx_power_table_cmd {
 	struct iwl_tx_power_db tx_power;
 } __attribute__ ((packed));
 
+struct iwl_channel_switch_cmd {
+	u8 band;
+	u8 expect_beacon;
+	__le16 channel;
+	__le32 rxon_flags;
+	__le32 rxon_filter_flags;
+	__le32 switch_time;
+	struct iwl_tx_power_db tx_power;
+} __attribute__ ((packed));
+
+struct iwl_channel_switch_notif {
+	__le16 band;
+	__le16 channel;
+	__le32 status;
+} __attribute__ ((packed));
+
 /********************* END TXPOWER *****************************************/
 
 /* HT flags */
@@ -301,8 +317,6 @@ struct iwl_link_quality_cmd {
 	struct iwl_rate rate_scale_table[LINK_QUAL_MAX_RETRY_NUM];
 	__le32 reserved2;
 } __attribute__ ((packed));
-
-#define STA_FLG_PWR_SAVE_MSK                0x100
 
 /* Flow Handler Definitions */
 
@@ -641,10 +655,8 @@ struct iwl_link_quality_cmd {
 #define FH_RX_RB_NUM_BITSHIFT			(0)
 #define FH_RX_FRAME_NUM_BITSHIFT		(16)
 
-#define NUM_FIFOS                               7
-#define NUM_QUEUES                              16
-#define MAX_WIN_SIZE                            64
-#define QUEUE_SIZE                              256
+#define SCD_WIN_SIZE				64
+#define SCD_FRAME_LIMIT				10
 
 /* memory mapped registers */
 #define SCD_START_OFFSET		0xa02c00
@@ -687,16 +699,41 @@ struct iwl_link_quality_cmd {
 #define SCD_TXFACT_REG_TXFIFO_MASK(lo, hi) \
        ((1<<(hi))|((1<<(hi))-(1<<(lo))))
 
-#define CSR_HW_IF_CONFIG_REG_BIT_KEDRON_R           (0x00000010)
-#define CSR_HW_IF_CONFIG_REG_MSK_BOARD_VER          (0x00000C00)
-#define CSR_HW_IF_CONFIG_REG_BIT_MAC_SI             (0x00000100)
-#define CSR_HW_IF_CONFIG_REG_BIT_RADIO_SI           (0x00000200)
+
+#define SCD_MODE_REG_BIT_SEARCH_MODE		(1<<0)
+#define SCD_MODE_REG_BIT_SBYP_MODE		(1<<1)
+
+#define SCD_TXFIFO_POS_TID			(0)
+#define SCD_TXFIFO_POS_RA			(4)
+#define SCD_QUEUE_STTS_REG_POS_ACTIVE		(0)
+#define SCD_QUEUE_STTS_REG_POS_TXF		(1)
+#define SCD_QUEUE_STTS_REG_POS_WSL		(5)
+#define SCD_QUEUE_STTS_REG_POS_SCD_ACK		(8)
+#define SCD_QUEUE_STTS_REG_POS_SCD_ACT_EN	(10)
+#define SCD_QUEUE_STTS_REG_MSK			(0x0007FC00)
+
+#define SCD_QUEUE_RA_TID_MAP_RATID_MSK		(0x01FF)
+
+#define SCD_QUEUE_CTX_REG1_WIN_SIZE_POS		(0)
+#define SCD_QUEUE_CTX_REG1_WIN_SIZE_MSK		(0x0000007F)
+#define SCD_QUEUE_CTX_REG1_CREDIT_POS		(8)
+#define SCD_QUEUE_CTX_REG1_CREDIT_MSK		(0x00FFFF00)
+#define SCD_QUEUE_CTX_REG1_SUPER_CREDIT_POS	(24)
+#define SCD_QUEUE_CTX_REG1_SUPER_CREDIT_MSK	(0xFF000000)
+#define SCD_QUEUE_CTX_REG2_FRAME_LIMIT_POS	(16)
+#define SCD_QUEUE_CTX_REG2_FRAME_LIMIT_MSK	(0x007F0000)
+
+#define CSR_HW_IF_CONFIG_REG_BIT_KEDRON_R	(0x00000010)
+#define CSR_HW_IF_CONFIG_REG_MSK_BOARD_VER	(0x00000C00)
+#define CSR_HW_IF_CONFIG_REG_BIT_MAC_SI		(0x00000100)
+#define CSR_HW_IF_CONFIG_REG_BIT_RADIO_SI	(0x00000200)
+
 
  /*IWL4965-END */
 
 #define IWL4965_BROADCAST_ID    (31)
 
-#define RX_RES_MIB_CNT 14
+#define RX_RES_PHY_CNT 14
 
 #define STATISTICS_FLG_CLEAR                      (0x1)
 #define STATISTICS_FLG_DISABLE_NOTIFICATION       (0x2)
@@ -708,18 +745,20 @@ struct iwl_link_quality_cmd {
 #define RX_PHY_FLAGS_ANTENNAE_OFFSET		(4)
 #define RX_PHY_FLAGS_ANTENNAE_MASK		(0x70)
 
+
+
 struct iwl4965_rx_phy_res {
-	u8 non_cfg_mib_cnt;     /* non configurable DSP MIB byte count */
-	u8 cfg_mib_cnt;		/* configurable DSP MIB byte count */
-	u8 stat_id;		/* configurable DSP MIB set ID */
+	u8 non_cfg_phy_cnt;     /* non configurable DSP phy data byte count */
+	u8 cfg_phy_cnt;		/* configurable DSP phy data byte count */
+	u8 stat_id;		/* configurable DSP phy data set ID */
 	u8 reserved1;
 	__le64 timestamp;	/* TSF at on air rise */
 	__le32 beacon_time_stamp; /* beacon at on-air rise */
 	__le16 phy_flags;	/* general phy flags: band, modulation, ... */
 	__le16 channel;		/* channel number */
-	__le16 non_cfg_mib[RX_RES_MIB_CNT];	/* upto 14 mib entries */
+	__le16 non_cfg_phy[RX_RES_PHY_CNT];	/* upto 14 phy entries */
 	__le32 reserved2;
-	struct iwl_rate rate;	/* rate in ucode internal format */
+	__le32 rate_n_flags;
 	__le16 byte_count;		/* frame's byte-count */
 	__le16 reserved3;
 } __attribute__ ((packed));
@@ -729,6 +768,10 @@ struct iwl4965_rx_mpdu_res_start {
 	__le16 reserved;
 } __attribute__ ((packed));
 
+static inline u8 iwl4965_get_rate(__le32 rate_n_flags)
+{
+	return le32_to_cpu(rate_n_flags) & 0xFF;
+}
 #if 0
 
 union iwl_dram_scratch_union {
@@ -774,11 +817,13 @@ enum HT_STATUS {
 };
 #endif
 
-#define IWL_AGC_INFO_MASK 	(0x3f)	/*MASK(0,5) */
-struct iwl4965_rx_non_cfg_mib {
-	__le16 ant_selection;
-	__le16 agc_info;
-	u8 rssi_info[6];
+#define IWL_AGC_DB_MASK 	(0x3f80)	/* MASK(7,13) */
+#define IWL_AGC_DB_POS		(7)
+/* Fixed (non-configurable) rx data from phy */
+struct iwl4965_rx_non_cfg_phy {
+	__le16 ant_selection;	/* ant A bit 4, ant B bit 5, ant C bit 6 */
+	__le16 agc_info;	/* agc code 0:6, agc dB 7:13, reserved 14:15 */
+	u8 rssi_info[6];	/* we use even entries, 0/2/4 for A/B/C rssi */
 	u8 pad[0];
 } __attribute__ ((packed));
 
@@ -823,65 +868,6 @@ struct iwl_tfd_frame {
 	__le32 reserved;
 } __attribute__ ((packed));
 
-struct iwl4965_sched_wr_q_stts_bits_reg {
-	__le32 val0;
-	/* __le32 data:10; */
-#define IWL_data_POS 0
-#define IWL_data_LEN 10
-#define IWL_data_SYM val0
-	/* __le32 data_mask:10; */
-#define IWL_data_mask_POS 10
-#define IWL_data_mask_LEN 10
-#define IWL_data_mask_SYM val0
-	/* __le32 queue_num:4; */
-#define IWL_queue_num_POS 20
-#define IWL_queue_num_LEN 4
-#define IWL_queue_num_SYM val0
-	/* __le32 rsvd:8; */
-} __attribute__ ((packed));
-
-struct iwl4965_sched_search_reg_tbl_entry {
-	__le16 val;
-	/* __le16 active:1; */
-#define	IWL_active_POS 0
-#define	IWL_active_LEN 1
-#define	IWL_active_SYM val
-	/* __le16 txf_num:4; */
-#define	IWL_txf_num_POS 1
-#define	IWL_txf_num_LEN 4
-#define	IWL_txf_num_SYM val
-	/* __le16 wsl:1; */
-#define	IWL_wsl_POS 5
-#define	IWL_wsl_LEN 1
-#define	IWL_wsl_SYM val
-	/* __le16 cr_avail:1; */
-#define	IWL_cr_avail_POS 6
-#define	IWL_cr_avail_LEN 1
-#define	IWL_cr_avail_SYM val
-	/* __le16 s_cr_avail:1; */
-#define	IWL_s_cr_avail_POS 7
-#define	IWL_s_cr_avail_LEN 1
-#define	IWL_s_cr_avail_SYM val
-	/* __le16 scd_ack_en:1; */
-#define	IWL_scd_ack_en_POS 8
-#define	IWL_scd_ack_en_LEN 1
-#define	IWL_scd_ack_en_SYM val
-	/* __le16 empty:1; */
-} __attribute__ ((packed));
-
-struct iwl4965_sched_queue2ratid {
-	__le16 val;
-	/* __le16 mapped_ratid:9; */
-#define IWL_mapped_ratid_POS 0
-#define IWL_mapped_ratid_LEN 9
-#define IWL_mapped_ratid_SYM val
-	/* __le16 valid:1; */
-#define IWL_valid_POS 9
-#define IWL_valid_LEN 1
-#define IWL_valid_SYM val;
-	/* __le16 rsvd:6; */
-} __attribute__ ((packed));
-
 #define IWL4965_MAX_WIN_SIZE              64
 #define IWL4965_QUEUE_SIZE               256
 #define IWL4965_NUM_FIFOS                  7
@@ -902,44 +888,6 @@ struct iwl4965_sched_queue_byte_cnt_tbl {
 	u8 dont_care[1024 -
 		     (IWL4965_QUEUE_SIZE + IWL4965_MAX_WIN_SIZE) *
 		     sizeof(__le16)];
-} __attribute__ ((packed));
-
-struct iwl4965_sched_queue_cnxt {
-	__le32 val0;
-	/* __le32 win_size:7; */
-#define IWL_win_size_POS 0
-#define IWL_win_size_LEN 7
-#define IWL_win_size_SYM val0
-	/* __le32 na1:1; */
-#define IWL_na1_POS 7
-#define IWL_na1_LEN 1
-#define IWL_na1_SYM val0
-	/* __le32 credit:16; */
-#define IWL_credit_POS 8
-#define IWL_credit_LEN 16
-#define IWL_credit_SYM val0
-	/* __le32 super_credit:8; */
-#define IWL_super_credit_POS 24
-#define IWL_super_credit_LEN 8
-#define IWL_super_credit_SYM val0
-
-	__le32 val1;
-	/* __le32 win_start:12; */
-#define IWL_win_start_POS 0
-#define IWL_win_start_LEN 12
-#define IWL_win_start_SYM val1
-	/* __le32 na2:4; */
-#define IWL_na2_POS 12
-#define IWL_na2_LEN 4
-#define IWL_na2_SYM val1
-	/* __le32 frame_limit:7; */
-#define IWL_frame_limit_POS 16
-#define IWL_frame_limit_LEN 7
-#define IWL_frame_limit_SYM val1
-	/* __le32 na3:9; */
-#define IWL_na3_POS 23
-#define IWL_na3_LEN 9
-#define IWL_na3_SYM val1
 } __attribute__ ((packed));
 
 /* Base physical address of iwl_shared is provided to SCD_DRAM_BASE_ADDR

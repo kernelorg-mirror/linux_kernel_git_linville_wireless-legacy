@@ -68,6 +68,7 @@ struct iwl_rate_scale_priv {
 	u8 tgg;
 	u32 tx_packets;
 	u8 start_rate;
+	u8 ibss_sta_added;
 	struct timer_list rate_scale_flush;
 	struct iwl_rate_scale_data win[IWL_RATE_COUNT];
 };
@@ -145,18 +146,18 @@ static u8 iwl_get_rate_index_by_rssi(s32 rssi, u8 mode)
 	switch (mode) {
 	case MODE_IEEE80211G:
 		tpt_table = iwl_tpt_table_g;
-		table_size = GLOBAL_ARRAY_SIZE(iwl_tpt_table_g);
+		table_size = ARRAY_SIZE(iwl_tpt_table_g);
 		break;
 
 	case MODE_IEEE80211A:
 		tpt_table = iwl_tpt_table_a;
-		table_size = GLOBAL_ARRAY_SIZE(iwl_tpt_table_a);
+		table_size = ARRAY_SIZE(iwl_tpt_table_a);
 		break;
 
 	default:
 	case MODE_IEEE80211B:
 		tpt_table = iwl_tpt_table_b;
-		table_size = GLOBAL_ARRAY_SIZE(iwl_tpt_table_b);
+		table_size = ARRAY_SIZE(iwl_tpt_table_b);
 		break;
 	}
 
@@ -393,6 +394,7 @@ static void *rs_alloc_sta(void *priv, gfp_t gfp)
 	rs_priv->last_flush = jiffies;
 	rs_priv->flush_time = IWL_RATE_FLUSH;
 	rs_priv->last_tx_packets = 0;
+	rs_priv->ibss_sta_added = 0;
 
 	init_timer(&rs_priv->rate_scale_flush);
 	rs_priv->rate_scale_flush.data = (unsigned long)rs_priv;
@@ -678,6 +680,20 @@ static struct ieee80211_rate *rs_get_rate(void *priv_rate,
 	index = min(sta->txrate & 0xffff, IWL_RATE_COUNT - 1);
 
 	rs_priv = (void *)sta->rate_ctrl_priv;
+
+	if ((priv->iw_mode == IEEE80211_IF_TYPE_IBSS) &&
+	    !rs_priv->ibss_sta_added) {
+		u8 sta_id = iwl_hw_find_station(priv, hdr->addr1);
+
+		if (sta_id == IWL_INVALID_STATION) {
+			IWL_DEBUG_RATE("LQ: ADD station " MAC_FMT "\n",
+					MAC_ARG(hdr->addr1));
+			sta_id = iwl_add_station(priv,
+				    hdr->addr1, 0, CMD_ASYNC);
+		}
+		if (sta_id != IWL_INVALID_STATION)
+			rs_priv->ibss_sta_added = 1;
+	}
 
 	spin_lock_irqsave(&rs_priv->lock, flags);
 

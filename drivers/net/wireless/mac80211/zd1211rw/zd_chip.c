@@ -31,12 +31,12 @@
 #include "zd_util.h"
 
 void zd_chip_init(struct zd_chip *chip,
-	         struct ieee80211_hw *dev,
+	         struct ieee80211_hw *hw,
 		 struct usb_interface *intf)
 {
 	memset(chip, 0, sizeof(*chip));
 	mutex_init(&chip->mutex);
-	zd_usb_init(&chip->usb, dev, intf);
+	zd_usb_init(&chip->usb, hw, intf);
 	zd_rf_init(&chip->rf);
 }
 
@@ -1464,36 +1464,35 @@ u8 zd_rx_qual_percent(const void *rx_frame, unsigned int size,
 		cck_qual_percent(status->signal_quality_cck);
 }
 
+/**
+ * zd_rx_rate - report rate as expected by mac80211
+ * @rx_frame - received frame
+ * @rx_status - rx_status as given by the device
+ *
+ * This function converts the rate as provided in struct rx_status to the
+ * format expected by the mac80211 stack. The stack expects the reported rate
+ * to use the same format as used in the rates table. This driver has to use
+ * the same values as used in the tx control set.
+ */
 u16 zd_rx_rate(const void *rx_frame, const struct rx_status *status)
 {
-	static const u16 ofdm_rates[] = {
-		[ZD_OFDM_RATE_6M]  = 60,
-		[ZD_OFDM_RATE_9M]  = 90,
-		[ZD_OFDM_RATE_12M] = 120,
-		[ZD_OFDM_RATE_18M] = 180,
-		[ZD_OFDM_RATE_24M] = 240,
-		[ZD_OFDM_RATE_36M] = 360,
-		[ZD_OFDM_RATE_48M] = 480,
-		[ZD_OFDM_RATE_54M] = 540,
-	};
 	u16 rate;
 	if (status->frame_status & ZD_RX_OFDM) {
-		u8 ofdm_rate = zd_ofdm_plcp_header_rate(rx_frame);
-		rate = ofdm_rates[ofdm_rate & 0xf];
+		rate = ZD_CS_OFDM | zd_ofdm_plcp_header_rate(rx_frame);
 	} else {
 		u8 cck_rate = zd_cck_plcp_header_rate(rx_frame);
 		switch (cck_rate) {
 		case ZD_CCK_SIGNAL_1M:
-			rate = 10;
+			rate = ZD_CS_CCK | ZD_CS_CCK_RATE_1M;
 			break;
 		case ZD_CCK_SIGNAL_2M:
-			rate = 20;
+			rate = ZD_CS_CCK | ZD_CS_CCK_RATE_2M;
 			break;
 		case ZD_CCK_SIGNAL_5M5:
-			rate = 55;
+			rate = ZD_CS_CCK | ZD_CS_CCK_RATE_5_5M;
 			break;
 		case ZD_CCK_SIGNAL_11M:
-			rate = 110;
+			rate = ZD_CS_CCK | ZD_CS_CCK_RATE_11M;
 			break;
 		default:
 			rate = 0;

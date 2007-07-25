@@ -70,6 +70,8 @@ static struct usb_device_id usb_ids[] = {
 	{ USB_DEVICE(0x0586, 0x3413), .driver_info = DEVICE_ZD1211B },
 	{ USB_DEVICE(0x0053, 0x5301), .driver_info = DEVICE_ZD1211B },
 	{ USB_DEVICE(0x0411, 0x00da), .driver_info = DEVICE_ZD1211B },
+	{ USB_DEVICE(0x2019, 0x5303), .driver_info = DEVICE_ZD1211B },
+	{ USB_DEVICE(0x129b, 0x1667), .driver_info = DEVICE_ZD1211B },
 	/* "Driverless" devices that need ejecting */
 	{ USB_DEVICE(0x0ace, 0x2011), .driver_info = DEVICE_INSTALLER },
 	{ USB_DEVICE(0x0ace, 0x20ff), .driver_info = DEVICE_INSTALLER },
@@ -381,7 +383,7 @@ static void int_urb_complete(struct urb *urb)
 		handle_regs_int(urb);
 		break;
 	case USB_INT_ID_RETRY_FAILED:
-		zd_mac_tx_failed(zd_usb_to_dev(urb->context));
+		zd_mac_tx_failed(zd_usb_to_hw(urb->context));
 		break;
 	default:
 		dev_dbg_f(urb_dev(urb), "error: urb %p unknown id %x\n", urb,
@@ -538,13 +540,13 @@ static void handle_rx_packet(struct zd_usb *usb, const u8 *buffer,
 			n = l+k;
 			if (n > length)
 				return;
-			zd_mac_rx(zd_usb_to_dev(usb), buffer+l, k);
+			zd_mac_rx(zd_usb_to_hw(usb), buffer+l, k);
 			if (i >= 2)
 				return;
 			l = (n+3) & ~3;
 		}
 	} else {
-		zd_mac_rx(zd_usb_to_dev(usb), buffer, length);
+		zd_mac_rx(zd_usb_to_hw(usb), buffer, length);
 	}
 }
 
@@ -736,7 +738,10 @@ void zd_usb_disable_tx(struct zd_usb *usb)
 		usb_free_urb(list_entry(pos, struct urb, urb_list));
 	}
 	tx->enabled = 0;
-	atomic_set(&tx->submitted_urbs, 0);
+	tx->submitted_urbs = 0;
+	/* The stopped state is ignored, relying on ieee80211_wake_queues()
+	 * in a potentionally following zd_usb_enable_tx().
+	 */
 	spin_unlock_irqrestore(&tx->lock, flags);
 }
 
@@ -754,7 +759,9 @@ void zd_usb_enable_tx(struct zd_usb *usb)
 
 	spin_lock_irqsave(&tx->lock, flags);
 	tx->enabled = 1;
-	atomic_set(&tx->submitted_urbs, 0);
+	tx->submitted_urbs = 0;
+	ieee80211_wake_queues(zd_usb_to_hw(usb));
+	tx->stopped = 0;
 	spin_unlock_irqrestore(&tx->lock, flags);
 }
 
@@ -808,6 +815,34 @@ out:
 	spin_unlock_irqrestore(&tx->lock, flags);
 }
 
+static void tx_dec_submitted_urbs(struct zd_usb *usb)
+{
+	struct zd_usb_tx *tx = &usb->tx;
+	unsigned long flags;
+
+	spin_lock_irqsave(&tx->lock, flags);
+	--tx->submitted_urbs;
+	if (tx->stopped && tx->submitted_urbs <= ZD_USB_TX_LOW) {
+		ieee80211_wake_queues(zd_usb_to_hw(usb));
+		tx->stopped = 0;
+	}
+	spin_unlock_irqrestore(&tx->lock, flags);
+}
+
+static void tx_inc_submitted_urbs(struct zd_usb *usb)
+{
+	struct zd_usb_tx *tx = &usb->tx;
+	unsigned long flags;
+
+	spin_lock_irqsave(&tx->lock, flags);
+	++tx->submitted_urbs;
+	if (!tx->stopped && tx->submitted_urbs > ZD_USB_TX_HIGH) {
+		ieee80211_stop_queues(zd_usb_to_hw(usb));
+		tx->stopped = 1;
+	}
+	spin_unlock_irqrestore(&tx->lock, flags);
+}
+
 /**
  * tx_urb_complete - completes the execution of an URB
  * @urb: a URB
@@ -841,9 +876,9 @@ free_urb:
 	skb = (struct sk_buff *)urb->context;
 	zd_mac_tx_to_dev(skb, urb->status);
 	cb = (struct zd_tx_skb_control_block *)skb->cb;
-	usb = &zd_dev_mac(cb->dev)->chip.usb;
-	atomic_dec(&usb->tx.submitted_urbs);
+	usb = &zd_hw_mac(cb->hw)->chip.usb;
 	free_tx_urb(usb, urb);
+	tx_dec_submitted_urbs(usb);
 	return;
 resubmit:
 	r = usb_submit_urb(urb, GFP_ATOMIC);
@@ -883,7 +918,7 @@ int zd_usb_tx(struct zd_usb *usb, struct sk_buff *skb)
 	r = usb_submit_urb(urb, GFP_ATOMIC);
 	if (r)
 		goto error;
-	atomic_inc(&usb->tx.submitted_urbs);
+	tx_inc_submitted_urbs(usb);
 	return 0;
 error:
 	free_tx_urb(usb, urb);
@@ -918,16 +953,17 @@ static inline void init_usb_tx(struct zd_usb *usb)
 	struct zd_usb_tx *tx = &usb->tx;
 	spin_lock_init(&tx->lock);
 	tx->enabled = 0;
+	tx->stopped = 0;
 	INIT_LIST_HEAD(&tx->free_urb_list);
-	atomic_set(&tx->submitted_urbs, 0);
+	tx->submitted_urbs = 0;
 }
 
-void zd_usb_init(struct zd_usb *usb, struct ieee80211_hw *dev,
+void zd_usb_init(struct zd_usb *usb, struct ieee80211_hw *hw,
 	         struct usb_interface *intf)
 {
 	memset(usb, 0, sizeof(*usb));
 	usb->intf = usb_get_intf(intf);
-	usb_set_intfdata(usb->intf, dev);
+	usb_set_intfdata(usb->intf, hw);
 	init_usb_interrupt(usb);
 	init_usb_tx(usb);
 	init_usb_rx(usb);
@@ -1053,7 +1089,7 @@ int zd_usb_init_hw(struct zd_usb *usb)
 		return r;
 	}
 
-	r = zd_mac_init_hw(mac->dev);
+	r = zd_mac_init_hw(mac->hw);
 	if (r) {
 		dev_dbg_f(zd_usb_dev(usb),
 		         "couldn't initialize mac. Error number %d\n", r);
@@ -1069,7 +1105,7 @@ static int probe(struct usb_interface *intf, const struct usb_device_id *id)
 	int r;
 	struct usb_device *udev = interface_to_usbdev(intf);
 	struct zd_usb *usb;
-	struct ieee80211_hw *dev = NULL;
+	struct ieee80211_hw *hw = NULL;
 
 	print_id(udev);
 
@@ -1094,23 +1130,23 @@ static int probe(struct usb_interface *intf, const struct usb_device_id *id)
 		goto error;
 	}
 
-	dev = zd_mac_alloc(intf);
-	if (dev == NULL) {
+	hw = zd_mac_alloc_hw(intf);
+	if (hw == NULL) {
 		r = -ENOMEM;
 		goto error;
 	}
 
-	usb = &zd_dev_mac(dev)->chip.usb;
+	usb = &zd_hw_mac(hw)->chip.usb;
 	usb->is_zd1211b = (id->driver_info == DEVICE_ZD1211B) != 0;
 
-	r = zd_mac_preinit_hw(dev);
+	r = zd_mac_preinit_hw(hw);
 	if (r) {
 		dev_dbg_f(&intf->dev,
 		         "couldn't initialize mac. Error number %d\n", r);
 		goto error;
 	}
 
-	r = ieee80211_register_hw(dev);
+	r = ieee80211_register_hw(hw);
 	if (r) {
 		dev_dbg_f(&intf->dev,
 			 "couldn't register device. Error number %d\n", r);
@@ -1118,34 +1154,34 @@ static int probe(struct usb_interface *intf, const struct usb_device_id *id)
 	}
 
 	dev_dbg_f(&intf->dev, "successful\n");
-	dev_info(&intf->dev, "%s\n", wiphy_name(dev->wiphy));
+	dev_info(&intf->dev, "%s\n", wiphy_name(hw->wiphy));
 	return 0;
 error:
 	usb_reset_device(interface_to_usbdev(intf));
-	if (dev) {
-		zd_mac_clear(zd_dev_mac(dev));
-		ieee80211_free_hw(dev);
+	if (hw) {
+		zd_mac_clear(zd_hw_mac(hw));
+		ieee80211_free_hw(hw);
 	}
 	return r;
 }
 
 static void disconnect(struct usb_interface *intf)
 {
-	struct ieee80211_hw *dev = zd_intf_to_dev(intf);
+	struct ieee80211_hw *hw = zd_intf_to_hw(intf);
 	struct zd_mac *mac;
 	struct zd_usb *usb;
 
 	/* Either something really bad happened, or we're just dealing with
 	 * a DEVICE_INSTALLER. */
-	if (dev == NULL)
+	if (hw == NULL)
 		return;
 
-	mac = zd_dev_mac(dev);
+	mac = zd_hw_mac(hw);
 	usb = &mac->chip.usb;
 
 	dev_dbg_f(zd_usb_dev(usb), "\n");
 
-	ieee80211_unregister_hw(dev);
+	ieee80211_unregister_hw(hw);
 
 	/* Just in case something has gone wrong! */
 	zd_usb_disable_rx(usb);
@@ -1159,7 +1195,7 @@ static void disconnect(struct usb_interface *intf)
 	usb_reset_device(interface_to_usbdev(intf));
 
 	zd_mac_clear(mac);
-	ieee80211_free_hw(dev);
+	ieee80211_free_hw(hw);
 	dev_dbg(&intf->dev, "disconnected\n");
 }
 

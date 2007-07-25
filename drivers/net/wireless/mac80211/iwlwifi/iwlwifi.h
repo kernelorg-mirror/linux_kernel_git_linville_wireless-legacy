@@ -31,6 +31,7 @@
 #define __iwlwifi_h__
 
 #include <linux/pci.h> /* for struct pci_device_id */
+#include <linux/kernel.h>
 #include <net/ieee80211_radiotap.h>
 
 struct iwl_priv;
@@ -60,13 +61,13 @@ extern struct pci_device_id iwl_hw_card_ids[];
 
 
 /* Module parameters accessible from iwl-*.c */
-extern int param_disable_hw_scan;
-extern int param_debug;
-extern int param_mode;
-extern int param_disable;
-extern int param_antenna;
-extern int param_hwcrypto;
-extern int param_qos_enable;
+extern int iwl_param_disable_hw_scan;
+extern int iwl_param_debug;
+extern int iwl_param_mode;
+extern int iwl_param_disable;
+extern int iwl_param_antenna;
+extern int iwl_param_hwcrypto;
+extern int iwl_param_qos_enable;
 
 
 enum iwl_antenna {
@@ -191,15 +192,15 @@ struct iwl_power_vec_entry {
 #define IWL_POWER_RANGE_0  (0)
 #define IWL_POWER_RANGE_1  (1)
 
-#define IWL_POWER_MODE_CAM           0x00	/*(always on) */
-#define IWL_POWER_INDEX_3            0x03
-#define IWL_POWER_INDEX_5            0x05
-#define IWL_POWER_AC                 0x06
-#define IWL_POWER_BATTERY            0x07
-#define IWL_POWER_LIMIT              0x07
-#define IWL_POWER_MASK               0x0F
-#define IWL_POWER_ENABLED            0x10
-#define IWL_POWER_LEVEL(x)           ((x) & IWL_POWER_MASK)
+#define IWL_POWER_MODE_CAM	0x00	/* Continuously Aware Mode, always on */
+#define IWL_POWER_INDEX_3	0x03
+#define IWL_POWER_INDEX_5	0x05
+#define IWL_POWER_AC		0x06
+#define IWL_POWER_BATTERY	0x07
+#define IWL_POWER_LIMIT		0x07
+#define IWL_POWER_MASK		0x0F
+#define IWL_POWER_ENABLED	0x10
+#define IWL_POWER_LEVEL(x)	((x) & IWL_POWER_MASK)
 
 struct iwl_power_mgr {
 	spinlock_t lock;
@@ -253,8 +254,8 @@ struct iwl_cmd_meta {
 	struct iwl_cmd_meta *source;
 	union {
 		struct sk_buff *skb;
-		int (*callback)(struct iwl_priv * priv,
-				struct iwl_cmd * cmd, struct sk_buff * skb);
+		int (*callback)(struct iwl_priv *priv,
+				struct iwl_cmd *cmd, struct sk_buff *skb);
 	} __attribute__ ((packed)) u;
 
 	u16 len;
@@ -324,7 +325,7 @@ struct iwl_host_cmd {
  * NOTE:  rx_free and rx_used are used as a FIFO for iwl_rx_mem_buffers
  */
 struct iwl_rx_queue {
-	void *bd;
+	__le32 *bd;
 	dma_addr_t dma_addr;
 	struct iwl_rx_mem_buffer pool[RX_QUEUE_SIZE + RX_FREE_BUFFERS];
 	struct iwl_rx_mem_buffer *queue[RX_QUEUE_SIZE];
@@ -380,19 +381,39 @@ struct iwl_rx_queue {
 
 #define STATUS_TX_MEASURE       (1<<28)
 
-/*todoG need to support adding adhoc station MAX_STATION should be 25 */
+/*TODO need to support adding adhoc station MAX_STATION should be 25 */
 #define IWL_INVALID_STATION     (0xff)
 
 #define MAX_TID_COUNT        9
 
 #define IWL_INVALID_RATE     0xFF
 #define IWL_INVALID_VALUE    -1
+
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+#ifdef CONFIG_IWLWIFI_HT_AGG
+struct iwl_ht_agg {
+	u16 txq_id;
+	u16 frame_count;
+	u16 wait_for_ba;
+	u16 start_idx;
+	u32 bitmap0;
+	u32 bitmap1;
+	struct iwl_rate rate;
+};
+#endif /* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+#endif
+
 struct iwl_tid_data {
 	u16 seq_number;
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
 #ifdef CONFIG_IWLWIFI_HT_AGG
-	s8 txq_id;
-	u8 ht_agg_active;
-#endif				/* CONFIG_IWLWIFI_HT_AGG */
+	struct iwl_ht_agg agg;
+#endif	/* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+#endif
 };
 
 struct iwl_hw_key {
@@ -434,12 +455,48 @@ struct sta_ht_info {
 };
 #endif				/*CONFIG_IWLWIFI_HT */
 
+#ifdef CONFIG_IWLWIFI_QOS
+
+#define IPW_QOS_NONE      0
+#define IPW_QOS_11H       1
+#define IPW_QOS_WMM       2
+
+union iwl_qos_capabity {
+	struct {
+		u8 edca_count:4;	/* bit 0-3 */
+		u8 q_ack:1;		/* bit 4 */
+		u8 queue_request:1;	/* bit 5 */
+		u8 txop_request:1;	/* bit 6 */
+		u8 reserved:1;		/* bit 7 */
+	} q_AP;
+	struct {
+		u8 acvo_APSD:1;		/* bit 0 */
+		u8 acvi_APSD:1;		/* bit 1 */
+		u8 ac_bk_APSD:1;	/* bit 2 */
+		u8 ac_be_APSD:1;	/* bit 3 */
+		u8 q_ack:1;		/* bit 4 */
+		u8 max_len:2;		/* bit 5-6 */
+		u8 more_data_ack:1;	/* bit 7 */
+	} q_STA;
+	u8 val;
+};
+
+/* QoS sturctures */
+struct iwl_qos_info {
+	int qos_enable;
+	int qos_active;
+	union iwl_qos_capabity qos_cap;
+	struct iwl_qosparam_cmd def_qos_parm;
+};
+#endif /*CONFIG_IWLWIFI_QOS */
+
 #define STA_PS_STATUS_WAKE             0
 #define STA_PS_STATUS_SLEEP            1
 
 struct iwl_station_entry {
 	struct iwl_addsta_cmd sta;
 	struct iwl_tid_data tid[MAX_TID_COUNT];
+#if IWL == 3945
 	union {
 		struct {
 			u8 rate;
@@ -447,15 +504,28 @@ struct iwl_station_entry {
 		} s;
 		u16 rate_n_flags;
 	} current_rate;
+#endif
 	u8 used;
 	u8 ps_status;
 	struct iwl_hw_key keyinfo;
 };
 
+/* one for each uCode image (inst/data, boot/init/runtime) */
 struct fw_image_desc {
-	void *v_addr;
-	dma_addr_t p_addr;
-	u32 len;
+	void *v_addr;		/* access by driver */
+	dma_addr_t p_addr;	/* access by card's busmaster DMA */
+	u32 len;		/* bytes */
+};
+
+/* uCode file layout */
+struct iwl_ucode {
+	__le32 ver;		/* major/minor/subminor */
+	__le32 inst_size;		/* bytes of runtime instructions */
+	__le32 data_size;		/* bytes of runtime data */
+	__le32 init_size;		/* bytes of initialization instructions */
+	__le32 init_data_size;	/* bytes of initialization data */
+	__le32 boot_size;		/* bytes of bootstrap instructions */
+	u8 data[0];		/* data in same order as "size" elements */
 };
 
 #define IWL_IBSS_MAC_HASH_SIZE 31
@@ -481,18 +551,14 @@ struct iwl_driver_hw_info {
 };
 
 
-#define STA_FLG_RTS_MIMO_PROT_POS	(17)
-#define STA_FLG_RTS_MIMO_PROT_MSK	(1 << STA_FLG_RTS_MIMO_PROT_POS)
-#define STA_FLG_AGG_MPDU_8US_POS	(18)
-#define STA_FLG_AGG_MPDU_8US_MSK	(1 << STA_FLG_AGG_MPDU_8US_POS)
+#define STA_FLG_RTS_MIMO_PROT_MSK	__constant_cpu_to_le32(1 << 17)
+#define STA_FLG_AGG_MPDU_8US_MSK	__constant_cpu_to_le32(1 << 18)
 #define STA_FLG_MAX_AGG_SIZE_POS	(19)
-#define STA_FLG_MAX_AGG_SIZE_MSK	(3 << STA_FLG_MAX_AGG_SIZE_POS)
-#define STA_FLG_FAT_EN_POS		(21)
-#define STA_FLG_FAT_EN_MSK		(1 << STA_FLG_FAT_EN_POS)
-#define STA_FLG_MIMO_DIS_POS		(22)
-#define STA_FLG_MIMO_DIS_MSK		(1 << STA_FLG_MIMO_DIS_POS)
+#define STA_FLG_MAX_AGG_SIZE_MSK	__constant_cpu_to_le32(3 << 19)
+#define STA_FLG_FAT_EN_MSK		__constant_cpu_to_le32(1 << 21)
+#define STA_FLG_MIMO_DIS_MSK		__constant_cpu_to_le32(1 << 22)
 #define STA_FLG_AGG_MPDU_DENSITY_POS	(23)
-#define STA_FLG_AGG_MPDU_DENSITY_MSK	(7 << STA_FLG_AGG_MPDU_DENSITY_POS)
+#define STA_FLG_AGG_MPDU_DENSITY_MSK	__constant_cpu_to_le32(7 << 23)
 #define HT_SHORT_GI_20MHZ_ONLY          (1 << 0)
 #define HT_SHORT_GI_40MHZ_ONLY          (1 << 1)
 
@@ -506,12 +572,13 @@ struct iwl_driver_hw_info {
 
 #define IWL_RX_HDR(x) ((struct iwl_rx_frame_hdr *)(\
 		       x->u.rx_frame.stats.payload + \
-		       x->u.rx_frame.stats.mib_count))
+		       x->u.rx_frame.stats.phy_count))
 #define IWL_RX_END(x) ((struct iwl_rx_frame_end *)(\
 		       IWL_RX_HDR(x)->payload + \
 		       le16_to_cpu(IWL_RX_HDR(x)->len)))
 #define IWL_RX_STATS(x) (&x->u.rx_frame.stats)
 #define IWL_RX_DATA(x) (IWL_RX_HDR(x)->payload)
+
 
 /******************************************************************************
  *
@@ -552,6 +619,8 @@ extern void iwl_rx_queue_free(struct iwl_priv *priv, struct iwl_rx_queue *rxq);
 extern int iwl_rx_queue_alloc(struct iwl_priv *priv);
 extern void iwl_rx_queue_reset(struct iwl_priv *priv,
 			       struct iwl_rx_queue *rxq);
+extern int iwl_calc_db_from_ratio(int sig_ratio);
+extern int iwl_calc_sig_qual(int rssi_dbm, int noise_dbm);
 extern int iwl_tx_queue_init(struct iwl_priv *priv,
 			     struct iwl_tx_queue *txq, int count, u32 id);
 extern int iwl_rx_queue_restock(struct iwl_priv *priv);
@@ -566,8 +635,6 @@ extern int iwl_fill_beacon_frame(struct iwl_priv *priv,
 				 int left);
 extern int iwl_rx_queue_update_write_ptr(struct iwl_priv *priv,
 					 struct iwl_rx_queue *q);
-extern int iwl_load_bsm(struct iwl_priv *priv, u8 * image, u32 len);
-extern int iwl_verify_ucode(struct iwl_priv *priv);
 extern int iwl_send_statistics_request(struct iwl_priv *priv);
 extern void iwl_set_decrypted_flag(struct iwl_priv *priv, struct sk_buff *skb,
 				   u32 decrypt_res,
@@ -602,7 +669,7 @@ extern void iwl_down(struct iwl_priv *priv);
  * iwl_hw_      <-- Hardware specific (implemented in iwl-XXXX.c by all HW)
  * iwlXXXX_     <-- Hardware specific (implemented in iwl-XXXX.c for XXXX)
  * iwl_bg_      <-- Called from work queue context
- * d_           <-- mac80211 callback
+ * iwl_mac_     <-- mac80211 callback
  *
  ****************************************************************************/
 extern void iwl_hw_rx_handler_setup(struct iwl_priv *priv);
@@ -612,8 +679,6 @@ extern int iwl_hw_rxq_stop(struct iwl_priv *priv);
 extern int iwl_hw_set_hw_setting(struct iwl_priv *priv);
 extern int iwl_hw_nic_init(struct iwl_priv *priv);
 extern void iwl_hw_card_show_info(struct iwl_priv *priv);
-extern void iwl_hw_nic_start(struct iwl_priv *priv);
-extern int iwl_hw_setup_bootstrap(struct iwl_priv *priv);
 extern int iwl_hw_nic_stop_master(struct iwl_priv *priv);
 extern void iwl_hw_txq_ctx_free(struct iwl_priv *priv);
 extern void iwl_hw_txq_ctx_stop(struct iwl_priv *priv);
@@ -625,8 +690,6 @@ extern int iwl_hw_tx_queue_free_tfd(struct iwl_priv *priv,
 extern int iwl_hw_get_temperature(struct iwl_priv *priv);
 extern int iwl_tx_queue_free_tfd(struct iwl_priv *priv,
 				 struct iwl_tx_queue *txq);
-extern int iwl_hw_tx_queue_alloc(struct iwl_priv *priv,
-				 struct iwl_tx_queue *q, int count, u32 id);
 extern int iwl_hw_tx_queue_init(struct iwl_priv *priv,
 				struct iwl_tx_queue *txq);
 extern int iwl_hw_get_beacon_cmd(struct iwl_priv *priv,
@@ -639,10 +702,10 @@ extern void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 				     int sta_id, int tx_id);
 extern int iwl_hw_reg_send_txpower(struct iwl_priv *priv);
 extern int iwl_hw_reg_set_txpower(struct iwl_priv *priv, s8 power);
-extern void iwl_hw_rx_reply_alive(struct iwl_priv *priv,
-				  struct iwl_rx_mem_buffer *rxb);
 extern void iwl_hw_rx_statistics(struct iwl_priv *priv,
 				 struct iwl_rx_mem_buffer *rxb);
+extern void iwl_disable_events(struct iwl_priv *priv);
+extern int iwl4965_get_temperature(const struct iwl_priv *priv);
 
 /**
  * iwl_hw_find_station - Find station id for a given BSSID
@@ -654,5 +717,6 @@ extern void iwl_hw_rx_statistics(struct iwl_priv *priv,
  */
 extern u8 iwl_hw_find_station(struct iwl_priv *priv, const u8 * bssid);
 
-
+extern int iwl_hw_channel_switch(struct iwl_priv *priv, u8 channel);
+extern int iwl_tx_queue_reclaim(struct iwl_priv *priv, int txq_id, int index);
 #endif

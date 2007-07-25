@@ -91,7 +91,7 @@ const struct iwl_rate_info iwl_rates[IWL_RATE_COUNT] = {
  * Use for only special debugging.  This function is just a placeholder as-is,
  *   you'll need to provide the special bits! ...
  *   ... and set IWL_EVT_DISABLE to 1. */
-static void iwl_disable_events(struct iwl_priv *priv)
+void iwl_disable_events(struct iwl_priv *priv)
 {
 	int rc;
 	int i;
@@ -148,7 +148,7 @@ static void iwl_disable_events(struct iwl_priv *priv)
 		0x00000000,	/* 1503 - 1472 */
 	};
 
-	base = priv->card_alive.log_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.log_event_table_ptr);
 	if (!VALID_RTC_DATA_ADDR(base)) {
 		IWL_ERROR("Invalid event log pointer 0x%08X\n", base);
 		return;
@@ -184,6 +184,39 @@ static void iwl_disable_events(struct iwl_priv *priv)
 
 }
 
+/**
+ * iwl3945_get_antenna_flags - Get antenna flags for RXON command
+ * @priv: eeprom and antenna fields are used to determine antenna flags
+ *
+ * priv->eeprom  is used to determine if antenna AUX/MAIN are reversed
+ * priv->antenna specifies the antenna diversity mode:
+ *
+ * IWL_ANTENNA_DIVERISTY - NIC selects best antenna by itself
+ * IWL_ANTENNA_MAIN      - Force MAIN antenna
+ * IWL_ANTENNA_AUX       - Force AUX antenna
+ */
+int iwl3945_get_antenna_flags(const struct iwl_priv *priv)
+{
+	switch (priv->antenna) {
+	case IWL_ANTENNA_DIVERSITY:
+		return 0;
+
+	case IWL_ANTENNA_MAIN:
+		if (priv->eeprom.antenna_switch_type)
+			return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_B_MSK;
+		return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_A_MSK;
+
+	case IWL_ANTENNA_AUX:
+		if (priv->eeprom.antenna_switch_type)
+			return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_A_MSK;
+		return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_B_MSK;
+	}
+
+	/* bad antenna selector value */
+	IWL_ERROR("Bad antenna selector value (0x%x)\n", priv->antenna);
+	return 0;		/* "diversity" is default if error */
+}
+
 /*****************************************************************************
  *
  * Intel PRO/Wireless 3945ABG/BG Network Connection
@@ -193,29 +226,6 @@ static void iwl_disable_events(struct iwl_priv *priv)
  *  Used by base.c
  *
  *****************************************************************************/
-
-void iwl_hw_rx_reply_alive(struct iwl_priv *priv,
-			   struct iwl_rx_mem_buffer *rxb)
-{
-	struct iwl_rx_packet *pkt = (void *)rxb->skb->data;
-	memcpy(&priv->card_alive, &pkt->u.alive_frame,
-	       sizeof(struct iwl_alive_resp));
-
-	iwl_disable_events(priv);
-
-	IWL_DEBUG_INFO("Alive ucode status 0x%08X revision "
-		       "0x%01X 0x%01X\n",
-		       priv->card_alive.is_valid,
-		       priv->card_alive.ver_type,
-		       priv->card_alive.ver_subtype);
-	/* We delay the ALIVE response by 5ms to
-	 * give the HW RF Kill time to activate... */
-	if (priv->card_alive.is_valid == UCODE_VALID_OK)
-		queue_delayed_work(priv->workqueue,
-				   &priv->alive_start, msecs_to_jiffies(5));
-	else
-		IWL_WARNING("uCode did not respond OK.\n");
-}
 
 void iwl_hw_rx_statistics(struct iwl_priv *priv, struct iwl_rx_mem_buffer *rxb)
 {
@@ -248,12 +258,12 @@ static void iwl3945_handle_data_packet(struct iwl_priv *priv, int is_data,
 
 	/* We only process data packets if the interface is open */
 	if (unlikely(!priv->is_open)) {
-		IWL_DEBUG_DROP
+		IWL_DEBUG_DROP_LIMIT
 		    ("Dropping packet while interface is not open.\n");
 		return;
 	}
 	if (priv->iw_mode == IEEE80211_IF_TYPE_MNTR) {
-		if (param_hwcrypto)
+		if (iwl_param_hwcrypto)
 			iwl_set_decrypted_flag(priv, rxb->skb,
 					       le32_to_cpu(rx_end->status),
 					       stats);
@@ -268,16 +278,13 @@ static void iwl3945_handle_data_packet(struct iwl_priv *priv, int is_data,
 
 	hdr = (void *)rxb->skb->data;
 
-	if (param_hwcrypto)
+	if (iwl_param_hwcrypto)
 		iwl_set_decrypted_flag(priv, rxb->skb,
 				       le32_to_cpu(rx_end->status), stats);
 
 	ieee80211_rx_irqsafe(priv->hw, rxb->skb, stats);
 	rxb->skb = NULL;
 }
-
-#define PERFECT_RSSI -20
-#define WORST_RSSI -95
 
 static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 				struct iwl_rx_mem_buffer *rxb)
@@ -294,17 +301,18 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 		.channel = le16_to_cpu(rx_hdr->channel),
 		.phymode = (rx_hdr->phy_flags & RX_RES_PHY_FLAGS_BAND_24_MSK) ?
 		MODE_IEEE80211G : MODE_IEEE80211A,
-		.ssi = rx_stats->rssi - IWL_RSSI_OFFSET,
 		.antenna = 0,
 		.rate = rx_hdr->rate,
 		.flag = 0,
 	};
 
 	u8 network_packet;
-	if ((unlikely(rx_stats->mib_count > 20))) {
+	int snr;
+
+	if ((unlikely(rx_stats->phy_count > 20))) {
 		IWL_DEBUG_DROP
 		    ("dsp size out of range [0,20]: "
-		     "%d/n", rx_stats->mib_count);
+		     "%d/n", rx_stats->phy_count);
 		return;
 	}
 
@@ -320,16 +328,43 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 		return;
 	}
 
-	stats.signal =
-		(100 * (PERFECT_RSSI - WORST_RSSI) *
-		 (PERFECT_RSSI - WORST_RSSI) - (PERFECT_RSSI - stats.ssi) *
-		 (15 * (PERFECT_RSSI - WORST_RSSI) +
-		  62 * (PERFECT_RSSI - stats.ssi))) /
-		((PERFECT_RSSI - WORST_RSSI) * (PERFECT_RSSI - WORST_RSSI));
-	if (stats.signal > 100)
-		stats.signal = 100;
-	else if (stats.signal < 1)
-		stats.signal = 0;
+	/* Convert 3945's rssi indicator to dBm */
+	stats.ssi = rx_stats->rssi - IWL_RSSI_OFFSET;
+
+	/* Set default noise value to -127 ... this works better than 0 when
+	 *   averaging frames with/without noise info; measured values are
+	 *   always negative ... using a negative value as the default value
+	 *   keeps all averages within an s8's range of negative values. */
+	if (priv->last_rx_noise == 0)
+		priv->last_rx_noise = -127;
+
+	/* 3945 provides noise info for OFDM frames only.
+	 * sig_avg and noise_diff are measured by the 3945's digital signal
+	 *   processor (DSP), and indicate linear levels of signal level and
+	 *   distortion/noise within the packet preamble after
+	 *   automatic gain control (AGC).  sig_avg should stay fairly
+	 *   constant if the radio's AGC is working well.
+	 * Since these values are linear (not dB or dBm), linear
+	 *   signal-to-noise ratio (SNR) is (sig_avg / noise_diff).
+	 * Convert linear SNR to dB SNR, then subtract that from rssi dBm
+	 *   to obtain noise level in dBm.
+	 * Calculate stats.signal (quality indicator in %) based on SNR. */
+	if (rx_stats->noise_diff) {
+		snr = rx_stats->sig_avg / rx_stats->noise_diff;
+		stats.noise = stats.ssi - iwl_calc_db_from_ratio(snr);
+		stats.signal = iwl_calc_sig_qual(stats.ssi, stats.noise);
+
+	/* If noise info not available, calculate signal quality indicator (%)
+	 *   using just the dBm signal level. */
+	} else {
+		stats.noise = priv->last_rx_noise;
+		stats.signal = iwl_calc_sig_qual(stats.ssi, 0);
+	}
+
+
+	IWL_DEBUG_STATS("Rssi %d noise %d qual %d sig_avg %d noise_diff %d\n",
+			stats.ssi, stats.noise, stats.signal,
+			rx_stats->sig_avg, rx_stats->noise_diff);
 
 	stats.freq = ieee80211chan2mhz(stats.channel);
 
@@ -357,6 +392,7 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 		priv->last_beacon_time = le32_to_cpu(rx_end->beacon_timestamp);
 		priv->last_tsf = le64_to_cpu(rx_end->timestamp);
 		priv->last_rx_rssi = stats.ssi;
+		priv->last_rx_noise = stats.noise;
 	}
 
 	switch (WLAN_FC_GET_TYPE(le16_to_cpu(header->frame_control))) {
@@ -381,6 +417,15 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 					    timestamp;
 					priv->timestamp0 = le64_to_cpu(pos[0]);
 					priv->timestamp1 = le32_to_cpu(pos[1]);
+					priv->beacon_int = le16_to_cpu(
+					    mgmt->u.beacon.beacon_int);
+					if (priv->call_post_assoc_from_beacon &&
+					    (priv->iw_mode ==
+						IEEE80211_IF_TYPE_STA))
+						queue_work(priv->workqueue,
+						    &priv->post_associate.work);
+
+					priv->call_post_assoc_from_beacon = 0;
 				}
 
 				break;
@@ -405,8 +450,11 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 							      assoc_resp.aid));
 				priv->assoc_capability =
 				    le16_to_cpu(mgnt->u.assoc_resp.capab_info);
-				queue_work(priv->workqueue,
-					   &priv->post_associate);
+				if (priv->beacon_int)
+					queue_work(priv->workqueue,
+					    &priv->post_associate.work);
+				else
+					priv->call_post_assoc_from_beacon = 1;
 				break;
 			}
 
@@ -512,7 +560,7 @@ int iwl_hw_tx_queue_free_tfd(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 	return 0;
 }
 
-u8 iwl_hw_find_station(struct iwl_priv * priv, const u8 * bssid)
+u8 iwl_hw_find_station(struct iwl_priv *priv, const u8 *bssid)
 {
 	int i;
 	int ret = IWL_INVALID_STATION;
@@ -617,6 +665,30 @@ void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 		       cmd->cmd.tx.rate,
 		       BIT_ARG16(cmd->cmd.tx.tx_flags),
 		       cmd->cmd.tx.supp_rates[1], cmd->cmd.tx.supp_rates[0]);
+}
+
+u8 iwl3945_sync_sta(struct iwl_priv *priv, int sta_id, u16 tx_rate, u8 flags)
+{
+	unsigned long flags_spin;
+	struct iwl_station_entry *station;
+
+	if (sta_id == IWL_INVALID_STATION)
+		return IWL_INVALID_STATION;
+
+	spin_lock_irqsave(&priv->sta_lock, flags_spin);
+	station = &priv->stations[sta_id];
+
+	station->sta.sta.modify_mask = STA_MODIFY_TX_RATE_MSK;
+	station->sta.rate_n_flags = cpu_to_le16(tx_rate);
+	station->current_rate.rate_n_flags = tx_rate;
+	station->sta.mode = STA_CONTROL_MODIFY_MSK;
+
+	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
+
+	iwl_send_add_station(priv, &station->sta, flags);
+	IWL_DEBUG_RATE("SCALE sync station %d to rate %d\n",
+			sta_id, tx_rate);
+	return sta_id;
 }
 
 void iwl_hw_card_show_info(struct iwl_priv *priv)
@@ -946,230 +1018,6 @@ int iwl_hw_nic_init(struct iwl_priv *priv)
 }
 
 /**
- * iwl3945_load_ucode - Load uCode image
- *
- * Loads uCode image via 3945's Transmit Frame Descriptor DMA channel
- */
-static int iwl3945_load_ucode(struct iwl_priv *priv,
-			      struct fw_image_desc *desc,
-			      u32 mem_size, dma_addr_t dst_addr)
-{
-	dma_addr_t phy_addr;
-	u32 len;
-	u32 count;
-	u32 pad;
-	struct iwl_tfd_frame tfd;
-	u32 tx_config;
-	int rc;
-
-	memset(&tfd, 0, sizeof(struct iwl_tfd_frame));
-
-	phy_addr = desc->p_addr;
-	len = desc->len;
-
-	if (mem_size < len) {
-		IWL_ERROR("invalid image size, too big %d %d\n",
-			  mem_size, len);
-		return -EINVAL;
-	}
-
-	while (len > 0) {
-		if (ALM_TB_MAX_BYTES_COUNT < len) {
-			iwl_hw_tx_queue_attach_buffer_to_tfd(
-				priv, &tfd, phy_addr,
-				ALM_TB_MAX_BYTES_COUNT);
-			len -= ALM_TB_MAX_BYTES_COUNT;
-			phy_addr += ALM_TB_MAX_BYTES_COUNT;
-		} else {
-			iwl_hw_tx_queue_attach_buffer_to_tfd(
-				priv, &tfd, phy_addr, len);
-			break;
-		}
-	}
-
-	pad = U32_PAD(len);
-	count = TFD_CTL_COUNT_GET(le32_to_cpu(tfd.control_flags));
-	tfd.control_flags = cpu_to_le32(TFD_CTL_COUNT_SET(count) |
-					TFD_CTL_PAD_SET(pad));
-
-	rc = iwl_grab_restricted_access(priv);
-	if (rc)
-		return rc;
-
-	iwl_write_restricted(priv, FH_TCSR_CONFIG(ALM_FH_SRVC_CHNL),
-			     ALM_FH_TCSR_TX_CONFIG_REG_VAL_DMA_CHNL_PAUSE);
-	iwl_write_buffer_restricted(priv,
-				    ALM_FH_TFDB_CHNL_BUF_CTRL_REG
-				    (ALM_FH_SRVC_CHNL),
-				    sizeof(struct iwl_tfd_frame),
-				    (u32 *) & tfd);
-	iwl_write_restricted(priv, HBUS_TARG_MEM_WADDR, dst_addr);
-	iwl_write_restricted(priv, FH_TCSR_CREDIT(ALM_FH_SRVC_CHNL),
-			     0x000FFFFF);
-	iwl_write_restricted(priv,
-			     FH_TCSR_BUFF_STTS(ALM_FH_SRVC_CHNL),
-			     ALM_FH_TCSR_CHNL_TX_BUF_STS_REG_VAL_TFDB_VALID
-			     | ALM_FH_TCSR_CHNL_TX_BUF_STS_REG_BIT_TFDB_WPTR);
-
-	tx_config = ALM_FH_TCSR_TX_CONFIG_REG_VAL_DMA_CHNL_ENABLE |
-	    ALM_FH_TCSR_TX_CONFIG_REG_VAL_DMA_CREDIT_DISABLE_VAL |
-	    ALM_FH_TCSR_TX_CONFIG_REG_VAL_MSG_MODE_DRIVER;
-
-	iwl_write_restricted(priv, FH_TCSR_CONFIG(ALM_FH_SRVC_CHNL),
-			     tx_config);
-
-	rc = iwl_poll_restricted_bit(priv, FH_TSSR_TX_STATUS,
-				     ALM_FH_TSSR_TX_STATUS_REG_MSK_CHNL_IDLE
-				     (ALM_FH_SRVC_CHNL), 1000);
-	if (rc < 0) {
-		IWL_WARNING("3945ABG card ucode DOWNLOAD FAILED \n");
-		goto done;
-	}
-
-	rc = 0;
-
-	IWL_DEBUG_INFO("3945ABG card ucode download is good \n");
-
-	iwl_write_restricted(priv, FH_TCSR_CREDIT(ALM_FH_SRVC_CHNL), 0x0);
-
- done:
-	iwl_release_restricted_access(priv);
-	return rc;
-}
-
-/**
- * iwl_verify_bootstrap - verify bootstrap uCode image in card vs. host
- */
-static int iwl_verify_bootstrap(struct iwl_priv *priv)
-{
-	u32 *image;
-	u32 len, val;
-	int rc1;
-	int rc2 = 0;
-	u32 errcnt;
-
-	len = priv->ucode_boot_data.len;
-	image = (u32 *) priv->ucode_boot_data.v_addr;
-
-	IWL_DEBUG_INFO("bootstrap data image size is %u\n", len);
-
-	rc1 = iwl_grab_restricted_access(priv);
-	if (rc1)
-		return rc1;
-
-	/* read from card's data memory to verify */
-	iwl_write_restricted(priv, HBUS_TARG_MEM_RADDR, RTC_DATA_LOWER_BOUND);
-
-	for (errcnt = 0; len > 0; len -= sizeof(u32), image++) {
-		/* read data comes through single port, auto-incr addr */
-		val = iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
-		if (val != *image) {
-			IWL_ERROR("bootstrap DATA section is invalid at "
-				  "offset  0x%x\n",
-				  priv->ucode_boot_data.len - len);
-			rc2 = -EIO;
-			errcnt++;
-			if (errcnt >= 20)
-				break;
-		}
-	}
-
-	iwl_release_restricted_access(priv);
-
-	if (!errcnt)
-		IWL_DEBUG_INFO("bootstrap image in DATA memory is good\n");
-
-	/* check instruction image */
-	len = priv->ucode_boot.len;
-	image = (u32 *) priv->ucode_boot.v_addr;
-
-	IWL_DEBUG_INFO("bootstrap instruction image size is %u\n", len);
-
-	rc1 = iwl_grab_restricted_access(priv);
-	if (rc1)
-		return rc1;
-
-	/* read from card's instruction memory to verify */
-	iwl_write_restricted(priv, HBUS_TARG_MEM_RADDR, RTC_INST_LOWER_BOUND);
-
-	for (errcnt = 0; len > 0; len -= sizeof(u32), image++) {
-		/* read data comes through single port, auto-incr addr */
-		val = iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
-		if (val != *image) {
-			IWL_ERROR("bootstrap INST section is invalid at "
-				  "offset 0x%x\n", priv->ucode_boot.len - len);
-			rc2 = -EIO;
-			errcnt++;
-			if (errcnt >= 20)
-				break;
-		}
-	}
-
-	iwl_release_restricted_access(priv);
-
-	if (!errcnt)
-		IWL_DEBUG_INFO
-		    ("bootstrap image in INSTRUCTION memory is good\n");
-
-	return rc2;
-}
-
-/**
- * iwl_hw_setup_bootstrap -  Load bootstrap uCode and prepare to start it
- */
-int iwl_hw_setup_bootstrap(struct iwl_priv *priv)
-{
-	int rc;
-
-	/* Load bootstrap uCode data into card via card's TFD DMA channel */
-	rc = iwl3945_load_ucode(priv, &(priv->ucode_boot_data),
-				ALM_RTC_DATA_SIZE, RTC_DATA_LOWER_BOUND);
-	if (rc)
-		goto error;
-
-	/* Load bootstrap uCode instructions, same way */
-	rc = iwl3945_load_ucode(priv, &(priv->ucode_boot),
-				ALM_RTC_INST_SIZE, RTC_INST_LOWER_BOUND);
-	if (rc)
-		goto error;
-
-	/* verify bootstrap in-place in DATA and INSTRUCTION SRAM */
-	iwl_verify_bootstrap(priv);
-
-	/* tell bootstrap uCode where to find the runtime uCode in host DRAM */
-	rc = iwl_grab_restricted_access(priv);
-	if (rc)
-		goto error;
-
-	iwl_write_restricted_reg(priv, BSM_DRAM_INST_PTR_REG,
-				 priv->ucode_code.p_addr);
-	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_PTR_REG,
-				 priv->ucode_data.p_addr);
-	iwl_write_restricted_reg(priv, BSM_DRAM_INST_BYTECOUNT_REG,
-				 priv->ucode_code.len);
-	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_BYTECOUNT_REG,
-				 priv->ucode_data.len);
-	iwl_release_restricted_access(priv);
-
-	return 0;
-
- error:
-	return rc;
-}
-
-void iwl_hw_nic_start(struct iwl_priv *priv)
-{
-	unsigned long flags;
-
-	spin_lock_irqsave(&priv->lock, flags);
-	iwl_clear_bit(priv, CSR_RESET,
-		      CSR_RESET_REG_FLAG_MASTER_DISABLED |
-		      CSR_RESET_REG_FLAG_STOP_MASTER |
-		      CSR_RESET_REG_FLAG_NEVO_RESET);
-	spin_unlock_irqrestore(&priv->lock, flags);
-}
-
-/**
  * iwl_hw_txq_ctx_free - Free TXQ Context
  *
  * Destroy all TX DMA queues and structures
@@ -1262,7 +1110,7 @@ int iwl_hw_nic_reset(struct iwl_priv *priv)
 			  CSR_GP_CNTRL_REG_FLAG_MAC_CLOCK_READY, 25000);
 
 	rc = iwl_grab_restricted_access(priv);
-	if (rc) {
+	if (!rc) {
 		iwl_write_restricted_reg(priv, APMG_CLK_CTRL_REG,
 					 APMG_CLK_REG_VAL_BSM_CLK_RQT);
 
@@ -1300,17 +1148,17 @@ int iwl_hw_nic_reset(struct iwl_priv *priv)
 }
 
 /**
- * reg_adjust_power_by_temp - return index delta into power gain settings table
+ * iwl_hw_reg_adjust_power_by_temp - return index delta into power gain settings table
  */
-static int reg_adjust_power_by_temp(int new_reading, int old_reading)
+static int iwl_hw_reg_adjust_power_by_temp(int new_reading, int old_reading)
 {
 	return (new_reading - old_reading) * (-11) / 100;
 }
 
 /**
- * reg_temp_out_of_range - Keep temperature in sane range
+ * iwl_hw_reg_temp_out_of_range - Keep temperature in sane range
  */
-static inline int reg_temp_out_of_range(int temperature)
+static inline int iwl_hw_reg_temp_out_of_range(int temperature)
 {
 	return (((temperature < -260) || (temperature > 25)) ? 1 : 0);
 }
@@ -1321,9 +1169,9 @@ int iwl_hw_get_temperature(struct iwl_priv *priv)
 }
 
 /**
- * reg_txpower_get_temperature - get current temperature by reading from NIC
+ * iwl_hw_reg_txpower_get_temperature - get current temperature by reading from NIC
  */
-static int reg_txpower_get_temperature(struct iwl_priv *priv)
+static int iwl_hw_reg_txpower_get_temperature(struct iwl_priv *priv)
 {
 	int temperature;
 
@@ -1334,14 +1182,14 @@ static int reg_txpower_get_temperature(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("Temperature: %d\n", temperature + IWL_TEMP_CONVERT);
 
 	/* handle insane temp reading */
-	if (reg_temp_out_of_range(temperature)) {
+	if (iwl_hw_reg_temp_out_of_range(temperature)) {
 		IWL_ERROR("Error bad temperature value  %d\n", temperature);
 
 		/* if really really hot(?),
 		 *   substitute the 3rd band/group's temp measured at factory */
 		if (priv->last_temperature > 100)
 			temperature =
-			    le16_to_cpu(priv->eeprom.groups[2].temperature);
+				(s16)le16_to_cpu(priv->eeprom.groups[2].temperature);
 		else /* else use most recent "sane" value from driver */
 			temperature = priv->last_temperature;
 	}
@@ -1364,7 +1212,7 @@ static int is_temp_calib_needed(struct iwl_priv *priv)
 {
 	int temp_diff;
 
-	priv->temperature = reg_txpower_get_temperature(priv);
+	priv->temperature = iwl_hw_reg_txpower_get_temperature(priv);
 	temp_diff = priv->temperature - priv->last_temperature;
 
 	/* get absolute value */
@@ -1557,7 +1405,7 @@ static struct iwl_tx_power power_gain_table[2][IWL_MAX_GAIN_ENTRIES] = {
 	 {3, 120}}		/* 5.x GHz, lowest power */
 };
 
-static inline u8 reg_fix_power_index(int index)
+static inline u8 iwl_hw_reg_fix_power_index(int index)
 {
 	if (index < 0)
 		return 0;
@@ -1570,12 +1418,12 @@ static inline u8 reg_fix_power_index(int index)
 #define REG_RECALIB_PERIOD (60)
 
 /**
- * reg_set_scan_power - Set Tx power for scan probe requests
+ * iwl_hw_reg_set_scan_power - Set Tx power for scan probe requests
  *
  * Set (in our channel info database) the direct scan Tx power for 1 Mbit (CCK)
  * or 6 Mbit (OFDM) rates.
  */
-static void reg_set_scan_power(struct iwl_priv *priv, u32 scan_tbl_index,
+static void iwl_hw_reg_set_scan_power(struct iwl_priv *priv, u32 scan_tbl_index,
 			       s32 rate_index, const s8 * clip_pwrs,
 			       struct iwl_channel_info *ch_info,
 			       int band_index)
@@ -1621,7 +1469,7 @@ static void reg_set_scan_power(struct iwl_priv *priv, u32 scan_tbl_index,
 	 *   of the table. */
 
 	/* don't exceed table bounds for "real" setting */
-	power_index = reg_fix_power_index(power_index);
+	power_index = iwl_hw_reg_fix_power_index(power_index);
 
 	scan_power_info->power_table_index = power_index;
 	scan_power_info->tpc.tx_gain =
@@ -1680,7 +1528,7 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
 }
 
 /**
- * reg_set_new_power - Configures power tables at new levels
+ * iwl_hw_reg_set_new_power - Configures power tables at new levels
  * @ch_info: Channel to update.  Uses power_info.requested_power.
  *
  * Replace requested_power and base_power_index ch_info fields for
@@ -1695,7 +1543,7 @@ int iwl_hw_reg_send_txpower(struct iwl_priv *priv)
  *	properly fill out the scan powers, and actual h/w gain settings,
  *	and send changes to NIC
  */
-static int reg_set_new_power(struct iwl_priv *priv,
+static int iwl_hw_reg_set_new_power(struct iwl_priv *priv,
 			     struct iwl_channel_info *ch_info)
 {
 	struct iwl_channel_power_info *power_info;
@@ -1752,12 +1600,12 @@ static int reg_set_new_power(struct iwl_priv *priv,
 }
 
 /**
- * reg_get_channel_txpower_limit - returns new power limit for channel
+ * iwl_hw_reg_get_channel_txpower_limit - returns new power limit for channel
  *
  * NOTE:  Returned power limit may be less (but not more) than requested,
  *   based strictly on regulatory (eeprom and spectrum mgt) limitations
  *   (no consideration for h/w clipping limitations). */
-static int reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
+static int iwl_hw_reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
 {
 	s8 max_power;
 
@@ -1775,7 +1623,7 @@ static int reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
 }
 
 /**
- * reg_txpower_compensate_for_temperature_dif - Compensate for temperature
+ * iwl_hw_reg_comp_txpower_temp - Compensate for temperature
  *
  * Compensate txpower settings of *all* channels for temperature.
  * This only accounts for the difference between current temperature
@@ -1784,7 +1632,7 @@ static int reg_get_channel_txpower_limit(struct iwl_channel_info *ch_info)
  *
  * If RxOn is "associated", this sends the new Txpower to NIC!
  */
-static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
+static int iwl_hw_reg_comp_txpower_temp(struct iwl_priv *priv)
 {
 	struct iwl_channel_info *ch_info = NULL;
 	int delta_index;
@@ -1802,12 +1650,12 @@ static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
 		a_band = is_channel_a_band(ch_info);
 
 		/* Get this chnlgrp's factory calibration temperature */
-		ref_temp = priv->eeprom.groups[ch_info->group_index].
+		ref_temp = (s16)priv->eeprom.groups[ch_info->group_index].
 		    temperature;
 
 		/* get power index adjustment based on curr and factory
 		 * temps */
-		delta_index = reg_adjust_power_by_temp(temperature, ref_temp);
+		delta_index = iwl_hw_reg_adjust_power_by_temp(temperature, ref_temp);
 
 		/* set tx power value for all rates, OFDM and CCK */
 		for (rate_index = 0; rate_index < IWL_RATE_COUNT;
@@ -1819,7 +1667,7 @@ static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
 			power_idx += delta_index;
 
 			/* stay within table range */
-			power_idx = reg_fix_power_index(power_idx);
+			power_idx = iwl_hw_reg_fix_power_index(power_idx);
 			ch_info->power_info[rate_index].
 			    power_table_index = (u8) power_idx;
 			ch_info->power_info[rate_index].tpc =
@@ -1834,7 +1682,7 @@ static int reg_txpower_compensate_for_temperature_dif(struct iwl_priv *priv)
 		     scan_tbl_index < IWL_NUM_SCAN_RATES; scan_tbl_index++) {
 			s32 actual_index = (scan_tbl_index == 0) ?
 			    IWL_RATE_1M_INDEX : IWL_RATE_6M_INDEX;
-			reg_set_scan_power(priv, scan_tbl_index,
+			iwl_hw_reg_set_scan_power(priv, scan_tbl_index,
 					   actual_index, clip_pwrs,
 					   ch_info, a_band);
 		}
@@ -1870,21 +1718,27 @@ int iwl_hw_reg_set_txpower(struct iwl_priv *priv, s8 power)
 
 		/* find minimum power of all user and regulatory constraints
 		 *    (does not consider h/w clipping limitations) */
-		max_power = reg_get_channel_txpower_limit(ch_info);
+		max_power = iwl_hw_reg_get_channel_txpower_limit(ch_info);
 		max_power = min(power, max_power);
 		if (max_power != ch_info->curr_txpow) {
 			ch_info->curr_txpow = max_power;
 
 			/* this considers the h/w clipping limitations */
-			reg_set_new_power(priv, ch_info);
+			iwl_hw_reg_set_new_power(priv, ch_info);
 		}
 	}
 
 	/* update txpower settings for all channels,
 	 *   send to NIC if associated. */
 	is_temp_calib_needed(priv);
-	reg_txpower_compensate_for_temperature_dif(priv);
+	iwl_hw_reg_comp_txpower_temp(priv);
 
+	return 0;
+}
+
+/* will add 3945 channel switch cmd handling later */
+int iwl_hw_channel_switch(struct iwl_priv *priv, u8 channel)
+{
 	return 0;
 }
 
@@ -1901,14 +1755,14 @@ int iwl_hw_reg_set_txpower(struct iwl_priv *priv, s8 power)
 void iwl3945_reg_txpower_periodic(struct iwl_priv *priv)
 {
 	/* This will kick in the "brute force"
-	 *   reg_txpower_compensate_for_temperature_dif() below */
+	 * iwl_hw_reg_comp_txpower_temp() below */
 	if (!is_temp_calib_needed(priv))
 		goto reschedule;
 
 	/* Set up a new set of temp-adjusted TxPowers, send to NIC.
 	 * This is based *only* on current temperature,
 	 * ignoring any previous power measurements */
-	reg_txpower_compensate_for_temperature_dif(priv);
+	iwl_hw_reg_comp_txpower_temp(priv);
 
  reschedule:
 	queue_delayed_work(priv->workqueue,
@@ -1928,14 +1782,14 @@ void iwl3945_bg_reg_txpower_periodic(struct work_struct *work)
 	mutex_unlock(&priv->mutex);
 }
 
-/* reg_get_chnl_grp_index - find the channel-group index (0-4) for the channel.
+/* iwl_hw_reg_get_chnl_grp_index - find the channel-group index (0-4) for the channel.
  *
  *  ... used when initializing channel-info structs.
  * NOTE:  These channel groups do *NOT* match the bands above!
  *   These channel groups are based on factory-tested channels;
  *   on A-band, EEPROM's "group frequency" entries represent the top channel
  *   in each group 1-4.  Group 5 All B/G channels are in group 0.  */
-static u16 reg_get_chnl_grp_index(struct iwl_priv *priv,
+static u16 iwl_hw_reg_get_chnl_grp_index(struct iwl_priv *priv,
 				  const struct iwl_channel_info *ch_info)
 {
 	struct iwl_eeprom_txpower_group *ch_grp = &priv->eeprom.groups[0];
@@ -1964,12 +1818,12 @@ static u16 reg_get_chnl_grp_index(struct iwl_priv *priv,
 }
 
 /**
- * reg_get_matched_power_index - Interpolate to get nominal index
+ * iwl_hw_reg_get_matched_power_index - Interpolate to get nominal index
  *
  * Interpolate to get nominal (i.e. at factory calibration temperature) index
  *   into radio/DSP gain settings table for requested power.
  */
-static int reg_get_matched_power_index(struct iwl_priv *priv,
+static int iwl_hw_reg_get_matched_power_index(struct iwl_priv *priv,
 				       s8 requested_power,
 				       s32 setting_index, s32 * new_index)
 {
@@ -2017,7 +1871,7 @@ static int reg_get_matched_power_index(struct iwl_priv *priv,
 	return 0;
 }
 
-static void reg_init_channel_groups(struct iwl_priv *priv)
+static void iwl_hw_reg_init_channel_groups(struct iwl_priv *priv)
 {
 	u32 i;
 	s32 rate_index;
@@ -2113,10 +1967,10 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 	/* save temperature reference,
 	 *   so we can determine next time to calibrate */
-	temperature = reg_txpower_get_temperature(priv);
+	temperature = iwl_hw_reg_txpower_get_temperature(priv);
 	priv->last_temperature = temperature;
 
-	reg_init_channel_groups(priv);
+	iwl_hw_reg_init_channel_groups(priv);
 
 	/* initialize Tx power info for each and every channel, 2.4 and 5.x */
 	for (i = 0, ch_info = priv->channel_info; i < priv->channel_count;
@@ -2126,16 +1980,18 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 			continue;
 
 		/* find this channel's channel group (*not* "band") index */
-		ch_info->group_index = reg_get_chnl_grp_index(priv, ch_info);
+		ch_info->group_index = iwl_hw_reg_get_chnl_grp_index(priv, ch_info);
 
 		/* Get this chnlgrp's rate->max/clip-powers table */
 		clip_pwrs = priv->clip_groups[ch_info->group_index].clip_powers;
 
 		/* calculate power index *adjustment* value according to
 		 *  diff between current temperature and factory temperature */
-		delta_index = reg_adjust_power_by_temp(
+		delta_index = iwl_hw_reg_adjust_power_by_temp(
 			temperature,
-			priv->eeprom.groups[ch_info->group_index].temperature);
+			(s16)le16_to_cpu(
+				priv->eeprom.groups[ch_info->group_index].temperature));
+
 		IWL_DEBUG_POWER("Delta index for channel %d: %d [%d]\n",
 				ch_info->channel, delta_index, temperature +
 				IWL_TEMP_CONVERT);
@@ -2144,7 +2000,6 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		for (rate_index = 0; rate_index < IWL_OFDM_RATES;
 		     rate_index++) {
 			s32 power_idx;
-			s32 old_power_idx;
 			int rc;
 
 			/* use channel group's clip-power table,
@@ -2156,7 +2011,7 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 			/* get base (i.e. at factory-measured temperature)
 			 *    power table index for this rate's power */
-			rc = reg_get_matched_power_index(priv, pwr,
+			rc = iwl_hw_reg_get_matched_power_index(priv, pwr,
 							 ch_info->group_index,
 							 &power_idx);
 			if (rc) {
@@ -2167,10 +2022,9 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 			/* temperature compensate */
 			power_idx += delta_index;
-			old_power_idx = power_idx;
 
 			/* stay within range of gain table */
-			power_idx = reg_fix_power_index(power_idx);
+			power_idx = iwl_hw_reg_fix_power_index(power_idx);
 
 			/* fill 1 OFDM rate's iwl_channel_power_info struct */
 			pwr_info->requested_power = pwr;
@@ -2191,7 +2045,7 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		    + IWL_CCK_FROM_OFDM_INDEX_DIFF;
 
 		/* stay within table range */
-		pwr_index = reg_fix_power_index(pwr_index);
+		pwr_index = iwl_hw_reg_fix_power_index(pwr_index);
 		gain = power_gain_table[a_band][pwr_index].tx_gain;
 		dsp_atten = power_gain_table[a_band][pwr_index].dsp_atten;
 
@@ -2213,7 +2067,7 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		     scan_tbl_index < IWL_NUM_SCAN_RATES; scan_tbl_index++) {
 			s32 actual_index = (scan_tbl_index == 0) ?
 			    IWL_RATE_1M_INDEX : IWL_RATE_6M_INDEX;
-			reg_set_scan_power(priv, scan_tbl_index,
+			iwl_hw_reg_set_scan_power(priv, scan_tbl_index,
 					   actual_index, clip_pwrs,
 					   ch_info, a_band);
 		}
@@ -2301,7 +2155,7 @@ int iwl3945_init_hw_rate_table(struct iwl_priv *priv)
 	};
 	struct iwl_rate_scaling_info *table = rate_cmd.table;
 
-	for (i = 0; i < GLOBAL_ARRAY_SIZE(iwl_rates); i++) {
+	for (i = 0; i < ARRAY_SIZE(iwl_rates); i++) {
 		table[i].rate_n_flags = iwl_rates[i].plcp;
 		table[i].try_cnt = priv->retry_rate;
 		table[i].next_rate_index = iwl_get_prev_ieee_rate(i);

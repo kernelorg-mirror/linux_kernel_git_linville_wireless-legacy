@@ -106,28 +106,28 @@ static void housekeeping_init(struct zd_mac *mac);
 static void housekeeping_enable(struct zd_mac *mac);
 static void housekeeping_disable(struct zd_mac *mac);
 
-int zd_mac_preinit_hw(struct ieee80211_hw *dev)
+int zd_mac_preinit_hw(struct ieee80211_hw *hw)
 {
 	int r;
 	u8 addr[ETH_ALEN];
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 
 	r = zd_chip_read_mac_addr_fw(&mac->chip, addr);
 	if (r)
 		return r;
 
 	spin_lock_irq(&mac->lock);
-	SET_IEEE80211_PERM_ADDR(dev, addr);
+	SET_IEEE80211_PERM_ADDR(hw, addr);
 	memcpy(mac->hwaddr, addr, ETH_ALEN);
 	spin_unlock_irq(&mac->lock);
 
 	return 0;
 }
 
-int zd_mac_init_hw(struct ieee80211_hw *dev)
+int zd_mac_init_hw(struct ieee80211_hw *hw)
 {
 	int r;
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 	struct zd_chip *chip = &mac->chip;
 	u8 default_regdomain;
 
@@ -153,7 +153,7 @@ int zd_mac_init_hw(struct ieee80211_hw *dev)
 	if (r)
 		goto disable_int;
 
-	zd_geo_init(dev, mac->regdomain);
+	zd_geo_init(hw, mac->regdomain);
 
 	r = 0;
 disable_int:
@@ -170,16 +170,34 @@ void zd_mac_clear(struct zd_mac *mac)
 	ZD_MEMCLEAR(mac, sizeof(struct zd_mac));
 }
 
-static int reset_mode(struct zd_mac *mac)
+static int set_rx_filter(struct zd_mac *mac)
 {
-	u32 filter = mac->mode == IEEE80211_IF_TYPE_MNTR ? ~0 : STA_RX_FILTER;
+	u32 filter = mac->type == IEEE80211_IF_TYPE_MNTR ? ~0 : STA_RX_FILTER;
 
 	return zd_iowrite32(&mac->chip, CR_RX_FILTER, filter);
 }
 
-static int zd_mac_open(struct ieee80211_hw *dev)
+static int set_sniffer(struct zd_mac *mac)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
+	return zd_iowrite32(&mac->chip, CR_SNIFFER_ON,
+		mac->type == IEEE80211_IF_TYPE_MNTR ? 1 : 0);
+	return 0;
+}
+
+static int set_mc_hash(struct zd_mac *mac)
+{
+	struct zd_mc_hash hash;
+
+	zd_mc_clear(&hash);
+	if (mac->type == IEEE80211_IF_TYPE_MNTR)
+		zd_mc_add_all(&hash);
+
+	return zd_chip_set_multicast_hash(&mac->chip, &hash);
+}
+
+static int zd_mac_open(struct ieee80211_hw *hw)
+{
+	struct zd_mac *mac = zd_hw_mac(hw);
 	struct zd_chip *chip = &mac->chip;
 	struct zd_usb *usb = &chip->usb;
 	int r;
@@ -200,7 +218,13 @@ static int zd_mac_open(struct ieee80211_hw *dev)
 	r = zd_chip_set_basic_rates(chip, CR_RATES_80211B | CR_RATES_80211G);
 	if (r < 0)
 		goto disable_int;
-	r = reset_mode(mac);
+	r = set_rx_filter(mac);
+	if (r)
+		goto disable_int;
+	r = set_sniffer(mac);
+	if (r)
+		goto disable_int;
+	r = set_mc_hash(mac);
 	if (r)
 		goto disable_int;
 	r = zd_chip_switch_radio_on(chip);
@@ -255,17 +279,16 @@ static void kfree_tx_skb(struct sk_buff *skb)
 	dev_kfree_skb_any(skb);
 }
 
-static int zd_mac_stop(struct ieee80211_hw *dev)
+static int zd_mac_stop(struct ieee80211_hw *hw)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 	struct zd_chip *chip = &mac->chip;
 	struct sk_buff *skb;
-	struct sk_buff_head *tx_queue = &mac->tx_queue;
+	struct sk_buff_head *ack_wait_queue = &mac->ack_wait_queue;
 
-	/*
-	 * The order here deliberately is a little different from the open()
+	/* The order here deliberately is a little different from the open()
 	 * method, since we need to make sure there is no opportunity for RX
-	 * frames to be processed by softmac after we have stopped it.
+	 * frames to be processed by mac80211 after we have stopped it.
 	 */
 
 	zd_chip_disable_rxtx(chip);
@@ -276,65 +299,10 @@ static int zd_mac_stop(struct ieee80211_hw *dev)
 	zd_chip_disable_int(chip);
 
 
-	while ((skb = skb_dequeue(tx_queue)))
+	while ((skb = skb_dequeue(ack_wait_queue)))
 		kfree_tx_skb(skb);
 
 	return 0;
-}
-
-/**
- * tx_frames - returns the number of incompleted frames
- * @mac: a &struct zd_mac pointer
- *
- * This is the number of frames, which have not been completed so far.
- * Packets without ACKs are completed if the have been transmitted to the
- * decice and all others if they have been removed from the tx_queue.
- */
-static int tx_frames(struct zd_mac *mac)
-{
-	return skb_queue_len(&mac->tx_queue) + zd_usb_tx_frames(&mac->chip.usb);
-}
-
-/**
- * try_stop - if necessary closes the incoming network queues
- * @dev: a &struct ieee80211_hw pointer
- *
- * If the number of incompleted frames is higher than @tx_high, the function
- * stops the incoming queues of the mac80211 stack. Nothing happens if the
- * queues have already been stopped.
- */
-static void try_stop(struct ieee80211_hw *dev)
-{
-	unsigned long flags;
-	struct zd_mac *mac = zd_dev_mac(dev);
-
-	spin_lock_irqsave(&mac->lock, flags);
-	if (!mac->tx_stopped && tx_frames(mac) > mac->tx_high) {
-		ieee80211_stop_queues(dev);
-		mac->tx_stopped = 1;
-	}
-	spin_unlock_irqrestore(&mac->lock, flags);
-}
-
-/**
- * try_wakeup - wake queue
- * @dev: a &struct ieee80211_hw pointer
- *
- * If the number of incompleted frames drops under the the low level and the
- * upper-layer transfer queues have been stopped, the queues will be wakened
- * again.
- */
-static void try_wakeup(struct ieee80211_hw *dev)
-{
-	unsigned long flags;
-	struct zd_mac *mac = zd_dev_mac(dev);
-
-	spin_lock_irqsave(&mac->lock, flags);
-	if (mac->tx_stopped && tx_frames(mac) <= mac->tx_low) {
-		ieee80211_wake_queues(dev);
-		mac->tx_stopped = 0;
-	}
-	spin_unlock_irqrestore(&mac->lock, flags);
 }
 
 /**
@@ -343,12 +311,10 @@ static void try_wakeup(struct ieee80211_hw *dev)
  * @dev: pointer to the mac80221 device
  * @control: mac80211 tx control applying for the frame in @skb
  *
- * Initializes the control block of the skbuff to be transmitted. Notify that
- * the control parameter will be only copied into the control block, if ACKs
- * are requieed.
+ * Initializes the control block of the skbuff to be transmitted.
  */
 static int init_tx_skb_control_block(struct sk_buff *skb,
-				     struct ieee80211_hw *dev,
+				     struct ieee80211_hw *hw,
 	                             struct ieee80211_tx_control *control)
 {
 	struct zd_tx_skb_control_block *cb =
@@ -356,15 +322,61 @@ static int init_tx_skb_control_block(struct sk_buff *skb,
 
 	ZD_ASSERT(sizeof(*cb) <= sizeof(skb->cb));
 	memset(cb, 0, sizeof(*cb));
-	cb->dev = dev;
-	if (!(control->flags & IEEE80211_TXCTL_NO_ACK)) {
-		cb->control = kmalloc(sizeof(*control), GFP_ATOMIC);
-		if (cb->control == NULL)
-			return -ENOMEM;
-		memcpy(cb->control, control, sizeof(*control));
-	}
+	cb->hw= hw;
+	cb->control = kmalloc(sizeof(*control), GFP_ATOMIC);
+	if (cb->control == NULL)
+		return -ENOMEM;
+	memcpy(cb->control, control, sizeof(*control));
 
 	return 0;
+}
+
+/**
+ * tx_status - reports tx status of a packet if required
+ * @hw - a &struct ieee80211_hw pointer
+ * @skb - a sk-buffer
+ * @status - the tx status of the packet without control information
+ *
+ * This information calls ieee80211_tx_status_irqsafe() if required by the
+ * control information. It copies the control information into the status
+ * information.
+ *
+ * If no status information has been requested, the skb is freed.
+ */
+static void tx_status(struct ieee80211_hw *hw, struct sk_buff *skb,
+	              struct ieee80211_tx_status *status)
+{
+	struct zd_tx_skb_control_block *cb = (struct zd_tx_skb_control_block *)
+		skb->cb;
+
+	ZD_ASSERT(cb->control != NULL);
+	if ((cb->control->flags & IEEE80211_TXCTL_REQ_TX_STATUS)) {
+		memcpy(&status->control, cb->control, sizeof(status->control));
+		clear_tx_skb_control_block(skb);
+		ieee80211_tx_status_irqsafe(hw, skb, status);
+	} else {
+		kfree_tx_skb(skb);
+	}
+}
+
+/**
+ * zd_mac_tx_failed - callback for failed frames
+ * @dev: the mac80211 wireless device
+ *
+ * This function is called if a frame couldn't be succesfully be
+ * transferred. The first frame from the tx queue, will be selected and
+ * reported as error to the upper layers.
+ */
+void zd_mac_tx_failed(struct ieee80211_hw *hw)
+{
+	struct sk_buff_head *q = &zd_hw_mac(hw)->ack_wait_queue;
+	struct sk_buff *skb;
+	struct ieee80211_tx_status status = {{0}};
+
+	skb = skb_dequeue(q);
+	if (skb == NULL)
+		return;
+	tx_status(hw, skb, &status);
 }
 
 /**
@@ -374,32 +386,33 @@ static int init_tx_skb_control_block(struct sk_buff *skb,
  *
  * Informs the MAC layer that the frame has successfully transferred to the
  * device. If an ACK is required and the transfer to the device has been
- * successful, the packets are put on the @tx_queue with
+ * successful, the packets are put on the @ack_wait_queue with
  * the control set removed.
  */
 void zd_mac_tx_to_dev(struct sk_buff *skb, int error)
 {
 	struct zd_tx_skb_control_block *cb =
 		(struct zd_tx_skb_control_block *)skb->cb;
-	struct ieee80211_hw *dev = cb->dev;
+	struct ieee80211_hw *hw = cb->hw;
 
 	if (likely(cb->control)) {
 		skb_pull(skb, sizeof(struct zd_ctrlset));
-		if (unlikely(error)) {
+		if (unlikely(error ||
+		    (cb->control->flags & IEEE80211_TXCTL_NO_ACK)))
+		{
 			struct ieee80211_tx_status status = {{0}};
-
-			memcpy(&status.control,
-				cb->control, sizeof(status.control));
-			clear_tx_skb_control_block(skb);
-			ieee80211_tx_status_irqsafe(dev, skb, &status);
+			tx_status(hw, skb, &status);
 		} else {
-			skb_queue_tail(&zd_dev_mac(dev)->tx_queue, skb);
-			return;
+			struct sk_buff_head *q =
+				&zd_hw_mac(hw)->ack_wait_queue;
+
+			skb_queue_tail(q, skb);
+			while (skb_queue_len(q) > ZD_MAC_MAX_ACK_WAITERS)
+				zd_mac_tx_failed(hw);
 		}
 	} else {
 		kfree_tx_skb(skb);
 	}
-	try_wakeup(dev);
 }
 
 static int zd_calc_tx_length_us(u8 *service, u8 cs_rate, u16 tx_length)
@@ -477,7 +490,8 @@ static void cs_set_control(struct zd_mac *mac, struct zd_ctrlset *cs,
 		cs->control |= ZD_CS_MULTICAST;
 
 	/* PS-POLL */
-	if ((fctl & IEEE80211_FCTL_STYPE) == IEEE80211_STYPE_PSPOLL)
+	if ((fctl & (IEEE80211_FCTL_FTYPE|IEEE80211_FCTL_STYPE)) ==
+	    (IEEE80211_FTYPE_CTL|IEEE80211_STYPE_PSPOLL))
 		cs->control |= ZD_CS_PS_POLL_FRAME;
 
 	if (flags & IEEE80211_TXCTL_USE_RTS_CTS)
@@ -551,17 +565,17 @@ static int fill_ctrlset(struct zd_mac *mac,
  * control block of the skbuff will be initialized. If necessary the incoming
  * mac80211 queues will be stopped.
  */
-static int zd_mac_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
+static int zd_mac_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 		     struct ieee80211_tx_control *control)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 	int r;
 
 	r = fill_ctrlset(mac, skb, control);
 	if (r)
 		return r;
 
-	r = init_tx_skb_control_block(skb, dev, control);
+	r = init_tx_skb_control_block(skb, hw, control);
 	if (r)
 		return r;
 	r = zd_usb_tx(&mac->chip.usb, skb);
@@ -569,35 +583,7 @@ static int zd_mac_tx(struct ieee80211_hw *dev, struct sk_buff *skb,
 		clear_tx_skb_control_block(skb);
 		return r;
 	}
-	try_stop(dev);
 	return 0;
-}
-
-/**
- * zd_mac_tx_failed - callback for failed frames
- * @dev: the mac80211 wireless device
- *
- * This function is called if a frame couldn't be succesfully be
- * transferred. The first frame from the tx queue, will be selected and
- * reported as error to the upper layers.
- */
-void zd_mac_tx_failed(struct ieee80211_hw *dev)
-{
-	struct sk_buff_head *tx_queue = &zd_dev_mac(dev)->tx_queue;
-	struct sk_buff *skb;
-	struct ieee80211_tx_status status;
-	struct zd_tx_skb_control_block *cb;
-
-	skb = skb_dequeue(tx_queue);
-	if (skb == NULL)
-		return;
-	cb = (struct zd_tx_skb_control_block *)skb->cb;
-	ZD_ASSERT(cb->control != NULL);
-	memset(&status, 0, sizeof(status));
-	memcpy(&status.control, cb->control, sizeof(status.control));
-	clear_tx_skb_control_block(skb);
-	ieee80211_tx_status_irqsafe(dev, skb, &status);
-	try_wakeup(dev);
 }
 
 struct zd_rt_hdr {
@@ -607,33 +593,6 @@ struct zd_rt_hdr {
 	__le16 rt_channel;
 	__le16 rt_chbitmask;
 } __attribute__((packed));
-
-static void fill_rt_header(void *buffer, struct zd_mac *mac,
-	                   const struct ieee80211_rx_status *stats,
-			   const struct rx_status *status)
-{
-	struct zd_rt_hdr *hdr = buffer;
-
-	hdr->rt_hdr.it_version = PKTHDR_RADIOTAP_VERSION;
-	hdr->rt_hdr.it_pad = 0;
-	hdr->rt_hdr.it_len = cpu_to_le16(sizeof(struct zd_rt_hdr));
-	hdr->rt_hdr.it_present = cpu_to_le32((1 << IEEE80211_RADIOTAP_FLAGS) |
-		                 (1 << IEEE80211_RADIOTAP_CHANNEL) |
-				 (1 << IEEE80211_RADIOTAP_RATE));
-
-	hdr->rt_flags = 0;
-	if (status->decryption_type & (ZD_RX_WEP64|ZD_RX_WEP128|ZD_RX_WEP256))
-		hdr->rt_flags |= IEEE80211_RADIOTAP_F_WEP;
-
-	hdr->rt_rate = stats->rate / 5;
-
-	/* FIXME: 802.11a */
-	hdr->rt_channel = cpu_to_le16(ieee80211chan2mhz(
-		                             _zd_chip_get_channel(&mac->chip)));
-	hdr->rt_chbitmask = cpu_to_le16(IEEE80211_CHAN_2GHZ |
-		((status->frame_status & ZD_RX_FRAME_MODULATION_MASK) ==
-		ZD_RX_OFDM ? IEEE80211_CHAN_OFDM : IEEE80211_CHAN_CCK));
-}
 
 static int fill_rx_stats(struct ieee80211_rx_status *stats,
 	                 const struct rx_status **pstatus,
@@ -673,52 +632,43 @@ static int fill_rx_stats(struct ieee80211_rx_status *stats,
  * mac80211 queues have been stopped and the number of frames still to be
  * transmitted is low the queues will be opened again.
  */
-static int filter_ack(struct ieee80211_hw *dev, struct ieee80211_hdr *rx_hdr,
+static int filter_ack(struct ieee80211_hw *hw, struct ieee80211_hdr *rx_hdr,
 		      struct ieee80211_rx_status *stats)
 {
 	u16 fc = le16_to_cpu(rx_hdr->frame_control);
 	struct sk_buff *skb;
-	struct sk_buff_head *tx_queue;
+	struct sk_buff_head *q;
 	unsigned long flags;
 
 	if ((fc & (IEEE80211_FCTL_FTYPE | IEEE80211_FCTL_STYPE)) !=
 	    (IEEE80211_FTYPE_CTL | IEEE80211_STYPE_ACK))
 		return 0;
 
-	tx_queue = &zd_dev_mac(dev)->tx_queue;
-	spin_lock_irqsave(&tx_queue->lock, flags);
-	for (skb = tx_queue->next; skb != (struct sk_buff *)tx_queue;
-	     skb = skb->next)
-	{
+	q = &zd_hw_mac(hw)->ack_wait_queue;
+	spin_lock_irqsave(&q->lock, flags);
+	for (skb = q->next; skb != (struct sk_buff *)q; skb = skb->next) {
 		struct ieee80211_hdr *tx_hdr;
-		struct zd_tx_skb_control_block *cb =
-			(struct zd_tx_skb_control_block *)skb->cb;
 
-		ZD_ASSERT(cb->control != NULL);
 		tx_hdr = (struct ieee80211_hdr *)skb->data;
 		if (likely(!compare_ether_addr(tx_hdr->addr2, rx_hdr->addr1)))
 		{
 			struct ieee80211_tx_status status = {{0}};
-			memcpy(&status.control,
-		               cb->control, sizeof(status.control));
 			status.flags = IEEE80211_TX_STATUS_ACK;
 			status.ack_signal = stats->ssi;
-			__skb_unlink(skb, tx_queue);
-			clear_tx_skb_control_block(skb);
-			ieee80211_tx_status_irqsafe(dev, skb, &status);
-			try_wakeup(dev);
+			__skb_unlink(skb, q);
+			tx_status(hw, skb, &status);
 			goto out;
 		}
 	}
 out:
-	spin_unlock_irqrestore(&tx_queue->lock, flags);
+	spin_unlock_irqrestore(&q->lock, flags);
 	return 1;
 }
 
-int zd_mac_rx(struct ieee80211_hw *dev, const u8 *buffer, unsigned int length)
+int zd_mac_rx(struct ieee80211_hw *hw, const u8 *buffer, unsigned int length)
 {
 	int r;
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 	struct ieee80211_rx_status stats;
 	const struct rx_status *status;
 	struct sk_buff *skb;
@@ -731,41 +681,35 @@ int zd_mac_rx(struct ieee80211_hw *dev, const u8 *buffer, unsigned int length)
 	if (r)
 		return r;
 
-	length -= ZD_PLCP_HEADER_SIZE+
-		  sizeof(struct rx_status);
+	length -= ZD_PLCP_HEADER_SIZE + sizeof(struct rx_status);
 	buffer += ZD_PLCP_HEADER_SIZE;
 
-	if (length == (10 /* IEEE80211_1ADDR_LEN */ + FCS_LEN) &&
-	    filter_ack(dev, (struct ieee80211_hdr *)buffer, &stats) &&
-	    mac->mode != IEEE80211_IF_TYPE_MNTR)
+	if (filter_ack(hw, (struct ieee80211_hdr *)buffer, &stats) &&
+	    mac->type != IEEE80211_IF_TYPE_MNTR)
 		return 0;
 
-	skb = dev_alloc_skb(sizeof(struct zd_rt_hdr) + length);
-	if (!skb)
+	skb = dev_alloc_skb(length);
+	if (skb == NULL)
 		return -ENOMEM;
-	/* FIXME: reenable when mac80211 has support */
-	/*if (mac->mode == IEEE80211_IF_TYPE_MNTR)
-		fill_rt_header(skb_put(skb, sizeof(struct zd_rt_hdr)), mac,
-			       &stats, status);*/
 	memcpy(skb_put(skb, length), buffer, length);
 
-	ieee80211_rx_irqsafe(dev, skb, &stats);
+	ieee80211_rx_irqsafe(hw, skb, &stats);
 	return 0;
 }
 
-static int zd_mac_add_interface(struct ieee80211_hw *dev,
+static int zd_mac_add_interface(struct ieee80211_hw *hw,
 				struct ieee80211_if_init_conf *conf)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 
 	/* NOTE: using IEEE80211_IF_TYPE_MGMT to indicate no mode selected */
-	if (mac->mode != IEEE80211_IF_TYPE_MGMT)
+	if (mac->type != IEEE80211_IF_TYPE_MGMT)
 		return -1;
 
 	switch (conf->type) {
 	case IEEE80211_IF_TYPE_MNTR:
 	case IEEE80211_IF_TYPE_STA:
-		mac->mode = conf->type;
+		mac->type = conf->type;
 		break;
 	default:
 		return -EOPNOTSUPP;
@@ -776,23 +720,23 @@ static int zd_mac_add_interface(struct ieee80211_hw *dev,
 	return 0;
 }
 
-static void zd_mac_remove_interface(struct ieee80211_hw *dev,
+static void zd_mac_remove_interface(struct ieee80211_hw *hw,
 				    struct ieee80211_if_init_conf *conf)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
-	mac->mode = IEEE80211_IF_TYPE_MGMT;
+	struct zd_mac *mac = zd_hw_mac(hw);
+	mac->type = IEEE80211_IF_TYPE_MGMT;
 }
 
-static int zd_mac_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
+static int zd_mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 	return zd_chip_set_channel(&mac->chip, conf->channel);
 }
 
-static int zd_mac_config_interface(struct ieee80211_hw *dev, int if_id,
+static int zd_mac_config_interface(struct ieee80211_hw *hw, int if_id,
 				   struct ieee80211_if_conf *conf)
 {
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 
 	mac->associated = is_valid_ether_addr(conf->bssid);
 
@@ -813,20 +757,22 @@ static void set_multicast_hash_handler(struct work_struct *work)
 	zd_chip_set_multicast_hash(&mac->chip, &hash);
 }
 
-static void zd_mac_set_multicast_list(struct ieee80211_hw *dev,
+static void zd_mac_set_multicast_list(struct ieee80211_hw *hw,
 				      unsigned short dev_flags, int mc_count)
 {
 	struct zd_mc_hash hash;
-	struct zd_mac *mac = zd_dev_mac(dev);
+	struct zd_mac *mac = zd_hw_mac(hw);
 	unsigned long flags;
 
-	if (dev_flags & (IFF_PROMISC|IFF_ALLMULTI)) {
+	if ((dev_flags & (IFF_PROMISC|IFF_ALLMULTI)) ||
+            mac->type == IEEE80211_IF_TYPE_MNTR)
+	{
 		zd_mc_add_all(&hash);
 	} else {
 		struct dev_mc_list *mc = NULL;
 		void *tmp = NULL;
 		zd_mc_clear(&hash);
-		while ((mc = ieee80211_get_mc_list_item(dev, mc, &tmp))) {
+		while ((mc = ieee80211_get_mc_list_item(hw, mc, &tmp))) {
 			dev_dbg_f(zd_mac_dev(mac), "mc addr " MAC_FMT "\n",
 				  MAC_ARG(mc->dmi_addr));
 			zd_mc_add_addr(&hash, mc->dmi_addr);
@@ -850,26 +796,26 @@ static const struct ieee80211_ops zd_ops = {
 	.set_multicast_list	= zd_mac_set_multicast_list
 };
 
-struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
+struct ieee80211_hw *zd_mac_alloc_hw(struct usb_interface *intf)
 {
 	struct zd_mac *mac;
-	struct ieee80211_hw *dev;
+	struct ieee80211_hw *hw;
 	int i;
 
-	dev = ieee80211_alloc_hw(sizeof(struct zd_mac), &zd_ops);
-	if (!dev) {
+	hw = ieee80211_alloc_hw(sizeof(struct zd_mac), &zd_ops);
+	if (!hw) {
 		dev_dbg_f(&intf->dev, "out of memory\n");
 		return NULL;
 	}
 
-	mac = zd_dev_mac(dev);
+	mac = zd_hw_mac(hw);
 
 	memset(mac, 0, sizeof(*mac));
 	spin_lock_init(&mac->lock);
-	mac->dev = dev;
+	mac->hw = hw;
 
-	mac->mode = IEEE80211_IF_TYPE_MGMT;
-	mac->hwaddr = dev->wiphy->perm_addr;
+	mac->type = IEEE80211_IF_TYPE_MGMT;
+	mac->hwaddr = hw->wiphy->perm_addr;
 
 	memcpy(mac->channels, zd_channels, sizeof(zd_channels));
 	memcpy(mac->rates, zd_rates, sizeof(zd_rates));
@@ -884,33 +830,31 @@ struct ieee80211_hw *zd_mac_alloc(struct usb_interface *intf)
 	mac->modes[1].num_channels = ARRAY_SIZE(zd_channels);
 	mac->modes[1].channels = mac->channels;
 
-	dev->flags = IEEE80211_HW_RX_INCLUDES_FCS |
+	hw->flags = IEEE80211_HW_RX_INCLUDES_FCS |
 		     IEEE80211_HW_WEP_INCLUDE_IV |
 		     IEEE80211_HW_DEFAULT_REG_DOMAIN_CONFIGURED;
-	dev->max_rssi = 100;
-	dev->max_signal = 100;
+	hw->max_rssi = 100;
+	hw->max_signal = 100;
 
-	dev->queues = 1;
-	dev->extra_tx_headroom = sizeof(struct zd_ctrlset);
+	hw->queues = 1;
+	hw->extra_tx_headroom = sizeof(struct zd_ctrlset);
 
-	mac->tx_low = ZD_MAC_TX_LOW;
-	mac->tx_high = ZD_MAC_TX_HIGH;
-	skb_queue_head_init(&mac->tx_queue);
+	skb_queue_head_init(&mac->ack_wait_queue);
 
 	for (i = 0; i < 2; i++) {
-		if (ieee80211_register_hwmode(dev, &mac->modes[i])) {
+		if (ieee80211_register_hwmode(hw, &mac->modes[i])) {
 			dev_dbg_f(&intf->dev, "cannot register hwmode\n");
-			ieee80211_free_hw(dev);
+			ieee80211_free_hw(hw);
 			return NULL;
 		}
 	}
 
-	zd_chip_init(&mac->chip, dev, intf);
+	zd_chip_init(&mac->chip, hw, intf);
 	housekeeping_init(mac);
 	INIT_WORK(&mac->set_multicast_hash_work, set_multicast_hash_handler);
 
-	SET_IEEE80211_DEV(dev, &intf->dev);
-	return dev;
+	SET_IEEE80211_DEV(hw, &intf->dev);
+	return hw;
 }
 
 #define LINK_LED_WORK_DELAY HZ

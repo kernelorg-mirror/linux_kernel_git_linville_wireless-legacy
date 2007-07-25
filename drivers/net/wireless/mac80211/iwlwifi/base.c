@@ -72,13 +72,12 @@ u32 iwl_debug_level;
  ******************************************************************************/
 
 /* module parameters */
-int param_disable_hw_scan = 0;
-int param_debug = 0;
-int param_mode = 0;
-int param_disable = 0;      /* def: enable radio */
-int param_antenna = 0;      /* def: 0 = both antennas (use diversity) */
-int param_hwcrypto = 0;     /* def: using software encryption */
-int param_qos_enable = 0;
+int iwl_param_disable_hw_scan = 0;
+int iwl_param_debug = 0;
+int iwl_param_disable = 0;      /* def: enable radio */
+int iwl_param_antenna = 0;      /* def: 0 = both antennas (use diversity) */
+int iwl_param_hwcrypto = 0;     /* def: using software encryption */
+int iwl_param_qos_enable = 1;
 
 /*
  * module name, copyright, version, etc.
@@ -107,7 +106,7 @@ BUILD_BUG()
 #define VS
 #endif
 
-#define IWLWIFI_VERSION "0.0.25k" VD VS
+#define IWLWIFI_VERSION "0.1.3k" VD VS
 #define DRV_COPYRIGHT	"Copyright(c) 2003-2007 Intel Corporation"
 #define DRV_VERSION     IWLWIFI_VERSION
 
@@ -215,10 +214,9 @@ static int iwl_tx_queue_alloc(struct iwl_priv *priv,
 	} else
 		txq->txb = NULL;
 
-	txq->bd = (u8 *)
-	    pci_alloc_consistent(dev,
-				 sizeof(struct iwl_tfd_frame) *
-				 TFD_QUEUE_SIZE_MAX, &txq->q.dma_addr);
+	txq->bd = pci_alloc_consistent(dev,
+			sizeof(struct iwl_tfd_frame) * TFD_QUEUE_SIZE_MAX,
+			&txq->q.dma_addr);
 
 	txq->q.element_size = sizeof(struct iwl_tfd_frame);
 	if (!txq->bd) {
@@ -240,7 +238,7 @@ static int iwl_tx_queue_alloc(struct iwl_priv *priv,
 }
 
 int iwl_tx_queue_init(struct iwl_priv *priv,
-		      struct iwl_tx_queue *txq, int count, u32 id)
+		      struct iwl_tx_queue *txq, int count, u32 txq_id)
 {
 	struct pci_dev *dev = priv->pci_dev;
 	int len;
@@ -249,12 +247,14 @@ int iwl_tx_queue_init(struct iwl_priv *priv,
 	/* alocate command space + one big command for scan since scan
 	 * command is very huge the system will not have two scan at the
 	 * same time */
-	len = (sizeof(struct iwl_cmd) * count) + IWL_MAX_SCAN_SIZE;
+	len = sizeof(struct iwl_cmd) * count;
+	if (txq_id == IWL_CMD_QUEUE_NUM);
+		len +=  IWL_MAX_SCAN_SIZE;
 	txq->cmd = pci_alloc_consistent(dev, len, &txq->dma_addr_cmd);
 	if (!txq->cmd)
 		return -ENOMEM;
 
-	rc = iwl_tx_queue_alloc(priv, txq, count, id);
+	rc = iwl_tx_queue_alloc(priv, txq, count, txq_id);
 	if (rc) {
 		pci_free_consistent(dev, len, txq->cmd, txq->dma_addr_cmd);
 
@@ -262,7 +262,7 @@ int iwl_tx_queue_init(struct iwl_priv *priv,
 	}
 
 	txq->need_update = 0;
-	iwl_queue_init(priv, &txq->q, TFD_QUEUE_SIZE_MAX, count, id);
+	iwl_queue_init(priv, &txq->q, TFD_QUEUE_SIZE_MAX, count, txq_id);
 	iwl_hw_tx_queue_init(priv, txq);
 
 	return 0;
@@ -291,7 +291,9 @@ void iwl_tx_queue_free(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 		iwl_hw_tx_queue_free_tfd(priv, txq);
 	}
 
-	len = (sizeof(txq->cmd[0]) * q->n_window) + IWL_MAX_SCAN_SIZE;
+	len = sizeof(txq->cmd[0]) * q->n_window;
+	if (q->id == IWL_CMD_QUEUE_NUM);
+                len +=  IWL_MAX_SCAN_SIZE;
 	pci_free_consistent(dev, len, txq->cmd, txq->dma_addr_cmd);
 
 	/* free buffers belonging to queue itself */
@@ -412,32 +414,24 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	station = &priv->stations[i];
 
 	station->used = 1;
-	station->current_rate.s.rate = IWL_RATE_1M_PLCP;
 	memset(&station->sta, 0, sizeof(struct iwl_addsta_cmd));
 	memcpy(station->sta.sta.addr, bssid, ETH_ALEN);
 	station->sta.mode = 0;
 	station->sta.sta.sta_id = i;
 	station->sta.station_flags = 0;
-
-	/* todoG do we need this
-	 * all TID's disabled
-	 *  priv->stations[i].sta.tid_disable_tx = 0xffff;
-	 */
-	if (priv->phymode == MODE_IEEE80211A)
-		station->sta.tx_rate.rate_n_flags = IWL_RATE_6M_PLCP;
-	else
-		station->sta.tx_rate.rate_n_flags = IWL_RATE_1M_PLCP |
-						    priv->hw_setting.cck_flag;
+#if IWL == 3945
+	station->sta.rate_n_flags = cpu_to_le16(
+		(priv->phymode == MODE_IEEE80211A) ? IWL_RATE_6M_PLCP :
+			IWL_RATE_1M_PLCP | priv->hw_setting.cck_flag);
 
 	/* Turn on both antennas for the station... */
-	station->sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_AB_MSK;
+	station->sta.rate_n_flags |= RATE_MCS_ANT_AB_MSK;
 
-	/*
-	 * priv->stations[i].sta.tx_rate.rate_n_flags |= RATE_MCS_ANT_B_MSK;
-	 * priv->stations[i].sta.tx_rate.rate_n_flags &= ~RATE_MCS_ANT_A_MSK;
-	 */
+	station->sta.station_flags |= STA_FLG_TX_RATE_MSK;
+	station->current_rate.rate_n_flags = le16_to_cpu(
+		station->sta.rate_n_flags);
+#endif
 
-	station->sta.station_flags |= STA_MODIFY_TX_RATE_MSK;
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_HT
 	if (is_ap) {
@@ -446,7 +440,6 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
 	}
 #endif /*CONFIG_IWLWIFI_HT*/
 #endif
-	station->current_rate.rate_n_flags = station->sta.tx_rate.rate_n_flags;
 
 	priv->num_stations++;
 	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
@@ -456,32 +449,6 @@ u8 iwl_add_station(struct iwl_priv *priv, const u8 * bssid, int is_ap, u8 flags)
  done:
 	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
 	return index;
-}
-
-/* iwl_hw_find_station is implemented in iwl-3945 and iwl-4965 for now... */
-
-u8 iwl_sync_station(struct iwl_priv * priv, int sta_id, u16 tx_rate, u8 flags)
-{
-	unsigned long flags_spin;
-	struct iwl_station_entry *station;
-
-	if (sta_id == IWL_INVALID_STATION)
-		return IWL_INVALID_STATION;
-
-	spin_lock_irqsave(&priv->sta_lock, flags_spin);
-	station = &priv->stations[sta_id];
-
-	station->sta.sta.modify_mask = STA_CONTROL_MODIFY_MSK;
-	station->sta.tx_rate.rate_n_flags = tx_rate;
-	station->current_rate.rate_n_flags = tx_rate;
-	station->sta.mode = STA_CONTROL_MODIFY_MSK;
-
-	spin_unlock_irqrestore(&priv->sta_lock, flags_spin);
-
-	iwl_send_add_station(priv, &station->sta, flags);
-	IWL_DEBUG_RATE("SCALE sync station %d to rate %d\n",
-			sta_id, tx_rate);
-	return sta_id;
 }
 
 /*************** DRIVER STATUS FUNCTIONS   *****/
@@ -517,15 +484,6 @@ static inline int iwl_is_ready_rf(struct iwl_priv *priv)
 
 /*************** HOST COMMAND QUEUE FUNCTIONS   *****/
 
-#define IWL_RX_HDR(x) ((struct iwl_rx_frame_hdr *)(\
-		       x->u.rx_frame.stats.payload + \
-		       x->u.rx_frame.stats.mib_count))
-#define IWL_RX_END(x) ((struct iwl_rx_frame_end *)(\
-		       IWL_RX_HDR(x)->payload + \
-		       le16_to_cpu(IWL_RX_HDR(x)->len)))
-#define IWL_RX_STATS(x) (&x->u.rx_frame.stats)
-#define IWL_RX_DATA(x) (IWL_RX_HDR(x)->payload)
-
 #define IWL_CMD(x) case x : return #x
 
 static const char *get_cmd_string(u8 cmd)
@@ -557,6 +515,9 @@ static const char *get_cmd_string(u8 cmd)
 #if IWL == 3945
 		IWL_CMD(REPLY_3945_RX);
 #elif IWL == 4965
+		IWL_CMD(MISSED_BEACONS_NOTIFICATION_TH_CMD);
+		IWL_CMD(REPLY_CT_KILL_CONFIG_CMD);
+		IWL_CMD(SENSITIVITY_CMD);
 		IWL_CMD(REPLY_RX_MPDU_CMD);
 		IWL_CMD(REPLY_RX_PHY_CMD);
 		IWL_CMD(REPLY_4965_RX);
@@ -889,7 +850,8 @@ static int iwl_set_rxon_channel(struct iwl_priv *priv, u8 phymode, u8 channel)
 		return 0;
 
 	priv->staging_rxon.channel = channel;
-	if (phymode == MODE_IEEE80211A)
+	if ((phymode == MODE_IEEE80211A) ||
+	    (phymode == MODE_ATHEROS_TURBO))
 		priv->staging_rxon.flags &= ~RXON_FLG_BAND_24G_MSK;
 	else
 		priv->staging_rxon.flags |= RXON_FLG_BAND_24G_MSK;
@@ -938,9 +900,9 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 	/* make sure basic rates 6Mbps and 1Mbps are supported */
 	error |= (((rxon->ofdm_basic_rates & IWL_RATE_6M_MASK) == 0) &&
 		  ((rxon->cck_basic_rates & IWL_RATE_1M_MASK) == 0));
-
 	if (error)
 		IWL_WARNING("check basic rate %d | %d\n", counter++, error);
+
 	error |= (rxon->assoc_id > 2007);
 	if (error)
 		IWL_WARNING("check assoc id %d | %d\n", counter++, error);
@@ -948,31 +910,34 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 	error |= ((rxon->flags &
 		   (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK)) ==
 		  (RXON_FLG_CCK_MSK | RXON_FLG_SHORT_SLOT_MSK));
-
 	if (error)
 		IWL_WARNING("check CCK and short slot %d | %d\n",
 			    counter++, error);
+
 	error |= ((rxon->flags & (RXON_FLG_CCK_MSK | RXON_FLG_AUTO_DETECT_MSK))
 		  == (RXON_FLG_CCK_MSK | RXON_FLG_AUTO_DETECT_MSK));
-
 	if (error)
 		IWL_WARNING("check CCK & auto detect %d | %d\n",
 			    counter++, error);
+
 	error |= ((rxon->flags &
 		   (RXON_FLG_AUTO_DETECT_MSK | RXON_FLG_TGG_PROTECT_MSK)) ==
 		  RXON_FLG_TGG_PROTECT_MSK);
-
 	if (error)
 		IWL_WARNING("check TGG %d | %d\n", counter++, error);
+
+#if IWL == 3945
 	if ((rxon->flags & RXON_FLG_DIS_DIV_MSK))
 		error |= ((rxon->flags &
 			   (RXON_FLG_ANT_B_MSK | RXON_FLG_ANT_A_MSK)) == 0);
-
 	if (error)
 		IWL_WARNING("check antenna %d %d\n", counter++, error);
+#endif
+
 	if (error)
 		IWL_WARNING("Tuning to channel %d\n",
 			    le16_to_cpu(rxon->channel));
+
 	if (error) {
 		IWL_ERROR
 		    ("Error not a valid iwl_rxon_assoc_cmd field values\n");
@@ -980,40 +945,6 @@ static int iwl_check_rxon_cmd(struct iwl_rxon_cmd *rxon)
 	}
 
 	return 0;
-}
-
-/**
- * iwl_get_antenna_flags - Get antenna flags for RXON command
- * @priv: eeprom and antenna fields are used to determine antenna flags
- *
- * priv->eeprom  is used to determine if antenna AUX/MAIN are reversed
- * priv->antenna specifies the antenna diversity mode:
- *
- * IWL_ANTENNA_DIVERISTY - NIC selects best antenna by itself
- * IWL_ANTENNA_MAIN      - Force MAIN antenna
- * IWL_ANTENNA_AUX       - Force AUX antenna
- *
- */
-static int iwl_get_antenna_flags(const struct iwl_priv *priv)
-{
-	switch (priv->antenna) {
-	case IWL_ANTENNA_DIVERSITY:
-		return 0;
-
-	case IWL_ANTENNA_MAIN:
-		if (priv->eeprom.antenna_switch_type)
-			return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_B_MSK;
-		return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_A_MSK;
-
-	case IWL_ANTENNA_AUX:
-		if (priv->eeprom.antenna_switch_type)
-			return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_A_MSK;
-		return RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_B_MSK;
-	}
-
-	/* bad antenna selector value */
-	IWL_ERROR("Bad antenna selector value (0x%x)\n", priv->antenna);
-	return 0;		/* "diversity" is default if error */
 }
 
 /**
@@ -1028,7 +959,8 @@ static int iwl_full_rxon_required(struct iwl_priv *priv)
 {
 
 	/* These items are only settable from the full RXON command */
-	if (compare_ether_addr(priv->staging_rxon.bssid_addr,
+	if (!(priv->active_rxon.filter_flags & RXON_FILTER_ASSOC_MSK) ||
+	    compare_ether_addr(priv->staging_rxon.bssid_addr,
 			       priv->active_rxon.bssid_addr) ||
 	    compare_ether_addr(priv->staging_rxon.node_addr,
 			       priv->active_rxon.node_addr) ||
@@ -1145,10 +1077,12 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 	/* always get timestamp with Rx frame */
 	priv->staging_rxon.flags |= RXON_FLG_TSF2HOST_MSK;
 
+#if IWL == 3945
 	/* select antenna */
 	priv->staging_rxon.flags &=
 	    ~(RXON_FLG_DIS_DIV_MSK | RXON_FLG_ANT_SEL_MSK);
-	priv->staging_rxon.flags |= iwl_get_antenna_flags(priv);
+	priv->staging_rxon.flags |= iwl3945_get_antenna_flags(priv);
+#endif
 
 	rc = iwl_check_rxon_cmd(&priv->staging_rxon);
 	if (rc) {
@@ -1171,6 +1105,16 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 
 		return 0;
 	}
+
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
+	if (!priv->error_recovering)
+		priv->start_calib = 0;
+
+	iwl4965_init_sensitivity(priv, CMD_ASYNC, 1);
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
 
 	/* If we are currently associated and the new config requires
 	 * an RXON_ASSOC and the new config wants the associated mask enabled,
@@ -1221,6 +1165,16 @@ static int iwl_commit_rxon(struct iwl_priv *priv)
 		IWL_ERROR("Error setting new configuration (%d).\n", rc);
 		return rc;
 	}
+
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+	if (!priv->error_recovering)
+		priv->start_calib = 0;
+
+	priv->sensitivity_data.state = IWL_SENS_CALIB_NEED_REINIT;
+	iwl4965_init_sensitivity(priv, CMD_ASYNC, 1);
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
 
 	memcpy(active_rxon, &priv->staging_rxon, sizeof(*active_rxon));
 
@@ -1427,12 +1381,13 @@ static int iwl_update_sta_key_info(struct iwl_priv *priv,
 				   u8 sta_id)
 {
 	unsigned long flags;
-	u16 key_flags = 0;
+	__le16 key_flags = 0;
 
 	switch (keyconf->alg) {
 	case ALG_CCMP:
 		key_flags |= STA_KEY_FLG_CCMP;
-		key_flags |= keyconf->keyidx << STA_KEY_FLG_KEYID_POS;
+		key_flags |= cpu_to_le16(
+				keyconf->keyidx << STA_KEY_FLG_KEYID_POS);
 		key_flags &= ~STA_KEY_FLG_INVALID;
 		break;
 	case ALG_TKIP:
@@ -1622,7 +1577,7 @@ int iwl_eeprom_init(struct iwl_priv *priv)
 			return -ETIMEDOUT;
 		}
 
-		e[addr / 2] = r >> 16;
+		e[addr / 2] = le16_to_cpu(r >> 16);
 	}
 
 	return 0;
@@ -1641,6 +1596,11 @@ int iwl_eeprom_init(struct iwl_priv *priv)
  * hack this function to show different aspects of received frames,
  * including selective frame dumps.
  * group100 parameter selects whether to show 1 out of 100 good frames.
+ *
+ * TODO:  ieee80211_hdr stuff is common to 3945 and 4965, so frame type
+ *        info output is okay, but some of this stuff (e.g. iwl_rx_frame_stats)
+ *        is 3945-specific and gives bad output for 4965.  Need to split the
+ *        functionality, keep common stuff here.
  */
 void iwl_report_frame(struct iwl_priv *priv,
 		      struct iwl_rx_packet *pkt,
@@ -1814,9 +1774,11 @@ static u16 iwl_supported_rate_to_ie(u8 * ie, u16 supported_rate,
 	return ret_rates;
 }
 
+#if IWL == 4965
 #ifdef CONFIG_IWLWIFI_HT
-void d_get_ht_capab (struct ieee80211_hw *hw,
-		     struct ieee80211_ht_capability *ht_cap_param);
+void static iwl_mac_get_ht_capab(struct ieee80211_hw *hw,
+				 struct ieee80211_ht_capability *ht_cap);
+#endif
 #endif
 
 /**
@@ -1905,7 +1867,7 @@ static int iwl_fill_probe_req(struct iwl_priv *priv,
 		pos += (*pos) + 1;
 		*pos++ = WLAN_EID_HT_CAPABILITY;
 		*pos++ = sizeof(struct ieee80211_ht_capability);
-		d_get_ht_capab(NULL, (struct ieee80211_ht_capability *)pos);
+		iwl_mac_get_ht_capab(NULL, (struct ieee80211_ht_capability *)pos);
 		len += 2 + sizeof(struct ieee80211_ht_capability);
 	}
 #endif  /*CONFIG_IWLWIFI_HT */
@@ -1915,6 +1877,150 @@ static int iwl_fill_probe_req(struct iwl_priv *priv,
 	return len;
 }
 
+/*
+ * QoS  support
+*/
+#ifdef CONFIG_IWLWIFI_QOS
+static int iwl_send_qos_params_command(struct iwl_priv *priv,
+				       struct iwl_qosparam_cmd *qos)
+{
+
+	return iwl_send_cmd_pdu(priv, REPLY_QOS_PARAM,
+				sizeof(struct iwl_qosparam_cmd), qos);
+}
+
+static void iwl_reset_qos(struct iwl_priv *priv)
+{
+	u16 cw_min = 15;
+	u16 cw_max = 1023;
+	u8 aifs = 2;
+	u16 burst_time = 0;
+	u8 is_legacy = 0;
+	unsigned long flags;
+	int i;
+
+	spin_lock_irqsave(&priv->lock, flags);
+	priv->qos_data.qos_active = 0;
+	if (priv->iw_mode == IEEE80211_IF_TYPE_IBSS) {
+		if (priv->qos_data.qos_enable)
+			priv->qos_data.qos_active = IPW_QOS_WMM;
+		if (!(priv->active_rate & 0xfff0)) {
+			cw_min = 31;
+			is_legacy = 1;
+		}
+	} else {
+
+		if (!(priv->staging_rxon.flags & RXON_FLG_SHORT_SLOT_MSK)) {
+			cw_min = 31;
+			is_legacy = 1;
+		}
+	}
+
+	if (priv->qos_data.qos_active)
+		aifs = 3;
+
+	priv->qos_data.def_qos_parm.ac[0].cw_min = (__le16)
+	    cpu_to_le16(cw_min);
+	priv->qos_data.def_qos_parm.ac[0].cw_max = (__le16)
+	    cpu_to_le16(cw_max);
+	priv->qos_data.def_qos_parm.ac[0].aifsn = aifs;
+	priv->qos_data.def_qos_parm.ac[0].edca_txop = (__le16)
+	    cpu_to_le16(burst_time);
+	priv->qos_data.def_qos_parm.ac[0].reserved1 = 0;
+
+	if (priv->qos_data.qos_active) {
+		i = 1;
+		priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		    cpu_to_le16(cw_min);
+		priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		    cpu_to_le16(cw_max);
+		priv->qos_data.def_qos_parm.ac[i].aifsn = 7;
+		priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+		    cpu_to_le16(burst_time);
+		priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+
+		i = 2;
+		priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		    cpu_to_le16((cw_min + 1) / 2 - 1);
+		priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		    cpu_to_le16(cw_max);
+		priv->qos_data.def_qos_parm.ac[i].aifsn = 2;
+		if (is_legacy)
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(6016);
+		else
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(3008);
+		priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+
+		i = 3;
+		priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		    cpu_to_le16((cw_min + 1) / 4 - 1);
+		priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		    cpu_to_le16((cw_max + 1) / 2 - 1);
+		priv->qos_data.def_qos_parm.ac[i].aifsn = 2;
+		priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+		if (is_legacy)
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(3264);
+		else
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(1504);
+
+	} else {
+		for (i = 1; i < 4; i++) {
+			priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+			    cpu_to_le16(cw_min);
+			priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+			    cpu_to_le16(cw_max);
+			priv->qos_data.def_qos_parm.ac[i].aifsn = aifs;
+			priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+			    cpu_to_le16(burst_time);
+			priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+		}
+	}
+	IWL_DEBUG_QOS("set QoS to default \n");
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+}
+
+static void iwl_activate_qos(struct iwl_priv *priv, u8 force)
+{
+	unsigned long flags;
+
+	if (priv == NULL)
+		return;
+
+	if (priv->status & STATUS_EXIT_PENDING)
+		return;
+
+	if (!priv->qos_data.qos_enable)
+		return;
+
+	spin_lock_irqsave(&priv->lock, flags);
+	priv->qos_data.def_qos_parm.qos_flags = 0;
+
+	if (priv->qos_data.qos_cap.q_AP.queue_request &&
+	    !priv->qos_data.qos_cap.q_AP.txop_request)
+		priv->qos_data.def_qos_parm.qos_flags |=
+		    QOS_PARAM_FLG_TXOP_TYPE_MSK;
+
+	if (priv->qos_data.qos_active)
+		priv->qos_data.def_qos_parm.qos_flags |=
+		    QOS_PARAM_FLG_UPDATE_EDCA_MSK;
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	if (force || iwl_is_associated(priv)) {
+		IWL_DEBUG_QOS("send QoS cmd with Qos active %d \n",
+			      priv->qos_data.qos_active);
+
+		iwl_send_qos_params_command(priv,
+					    &(priv->qos_data.def_qos_parm));
+	}
+}
+
+#endif /* CONFIG_IWLWIFI_QOS */
 /*
  * Power management (not Tx power!) functions
  */
@@ -2058,8 +2164,9 @@ static int iwl_send_power_mode(struct iwl_priv *priv, u32 mode)
 	unsigned long flags;
 	struct iwl_powertable_cmd cmd;
 
-	/* If on battery, set to 3, if AC set to CAM, else user
-	 * level */
+	/* If on battery, set to 3,
+	 * if plugged into AC power, set to CAM ("continuosly aware mode"),
+	 * else user level */
 	switch (mode) {
 	case IWL_POWER_BATTERY:
 		final_mode = IWL_POWER_INDEX_3;
@@ -2082,11 +2189,11 @@ static int iwl_send_power_mode(struct iwl_priv *priv, u32 mode)
 
 	spin_lock_irqsave(&priv->lock, flags);
 
-	if (final_mode == IWL_POWER_MODE_CAM) {
+	if (final_mode == IWL_POWER_MODE_CAM)
 		priv->status &= ~STATUS_POWER_PMI;
-	} else {
+	else
 		priv->status |= STATUS_POWER_PMI;
-	}
+
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 	return rc;
@@ -2174,9 +2281,9 @@ static int iwl_scan_cancel(struct iwl_priv *priv, unsigned long ms)
 			priv->status |= STATUS_SCAN_ABORTING;
 			queue_work(priv->workqueue, &priv->abort_scan);
 
-		} else {
+		} else
 			IWL_DEBUG_SCAN("Scan abort already in progress.\n");
-		}
+
 
 		mutex_unlock(&priv->mutex);
 		if (ms)
@@ -2205,7 +2312,11 @@ static void iwl_sequence_reset(struct iwl_priv *priv)
 	iwl_scan_cancel(priv, 0);
 }
 
+#if IWL == 4965
+#define MAX_UCODE_BEACON_INTERVAL	4096
+#else
 #define MAX_UCODE_BEACON_INTERVAL	1024
+#endif
 #define INTEL_CONN_LISTEN_INTERVAL	0xA
 
 static u16 iwl_adjust_beacon_interval(u16 beacon_val)
@@ -2227,11 +2338,10 @@ static void iwl_setup_rxon_timing(struct iwl_priv *priv)
 	u64 tsf, result;
 	unsigned long flags;
 	struct ieee80211_conf *conf = NULL;
+	u16 beacon_int = 0;
 
 	conf = ieee80211_get_hw_conf(priv->hw);
 
-	/* MAC80211 we need to get beacon timestamp from upper stack
-	 * for now we set to 0 TODO */
 	spin_lock_irqsave(&priv->lock, flags);
 	priv->rxon_timing.timestamp.dw[1] = priv->timestamp1;
 	priv->rxon_timing.timestamp.dw[0] = priv->timestamp0;
@@ -2241,14 +2351,15 @@ static void iwl_setup_rxon_timing(struct iwl_priv *priv)
 	tsf = priv->timestamp1;
 	tsf = ((tsf << 32) | priv->timestamp0);
 
+	beacon_int = priv->beacon_int;
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	if (priv->iw_mode == IEEE80211_IF_TYPE_STA) {
-		if (conf->beacon_int == 0) {
+		if (beacon_int == 0) {
 			priv->rxon_timing.beacon_interval = 100;
 			priv->rxon_timing.beacon_init_val = 102400;
 		} else {
-			priv->rxon_timing.beacon_interval = conf->beacon_int;
+			priv->rxon_timing.beacon_interval = beacon_int;
 			priv->rxon_timing.beacon_interval =
 			    iwl_adjust_beacon_interval(
 				    priv->rxon_timing.beacon_interval);
@@ -2294,7 +2405,6 @@ static int iwl_scan_initiate(struct iwl_priv *priv)
 	if (priv->status & STATUS_SCAN_ABORTING) {
 		IWL_DEBUG_SCAN("Scan request while abort pending.  "
 			       "Queuing.\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		return -EAGAIN;
 	}
 
@@ -2323,13 +2433,22 @@ static int iwl_set_rxon_hwcrypto(struct iwl_priv *priv, int hw_decrypt)
 
 static void iwl_set_flags_for_phymode(struct iwl_priv *priv, u8 phymode)
 {
-	if (phymode == MODE_IEEE80211A) {
+	if ((phymode == MODE_IEEE80211A) ||
+	    (phymode == MODE_ATHEROS_TURBO)) {
 		priv->staging_rxon.flags &=
 		    ~(RXON_FLG_BAND_24G_MSK | RXON_FLG_AUTO_DETECT_MSK
 		      | RXON_FLG_CCK_MSK);
 		priv->staging_rxon.flags |= RXON_FLG_SHORT_SLOT_MSK;
 	} else {
-		priv->staging_rxon.flags &= ~RXON_FLG_SHORT_SLOT_MSK;
+		/* Copied from iwl_bg_post_associate() */
+		if (priv->assoc_capability & WLAN_CAPABILITY_SHORT_SLOT_TIME)
+			priv->staging_rxon.flags |= RXON_FLG_SHORT_SLOT_MSK;
+		else
+			priv->staging_rxon.flags &= ~RXON_FLG_SHORT_SLOT_MSK;
+
+		if (priv->iw_mode == IEEE80211_IF_TYPE_IBSS)
+			priv->staging_rxon.flags &= ~RXON_FLG_SHORT_SLOT_MSK;
+
 		priv->staging_rxon.flags |= RXON_FLG_BAND_24G_MSK;
 		priv->staging_rxon.flags |= RXON_FLG_AUTO_DETECT_MSK;
 		priv->staging_rxon.flags &= ~RXON_FLG_CCK_MSK;
@@ -2400,7 +2519,8 @@ static void iwl_connection_init_rx_config(struct iwl_priv *priv)
 
 	iwl_set_flags_for_phymode(priv, priv->phymode);
 
-	priv->staging_rxon.ofdm_basic_rates = IWL_OFDM_RATES_MASK;
+	priv->staging_rxon.ofdm_basic_rates =
+	    (IWL_OFDM_RATES_MASK >> IWL_FIRST_OFDM_RATE) & 0xFF;
 	priv->staging_rxon.cck_basic_rates =
 	    (IWL_CCK_RATES_MASK >> IWL_FIRST_CCK_RATE) & 0xF;
 
@@ -2637,8 +2757,8 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	u8 *tfd;
 	u32 *control_flags;
 	int txq_id = ctl->queue;
-	struct iwl_tx_queue *txq = &priv->txq[txq_id];
-	struct iwl_queue *q = &txq->q;
+	struct iwl_tx_queue *txq = NULL;
+	struct iwl_queue *q = NULL;
 	dma_addr_t phys_addr;
 	dma_addr_t txcmd_phys;
 	struct iwl_cmd *out_cmd = NULL;
@@ -2647,7 +2767,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	u8 sta_id;
 	u16 seq_number = 0;
 	u16 fc;
-	u16 *qc;
+	__le16 *qc;
 	u8 wait_write_ptr = 0;
 	unsigned long flags;
 	int rc;
@@ -2703,13 +2823,26 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 
 	qc = ieee80211_get_qos_ctrl(hdr);
 	if (qc) {
-		u8 tid = (u8)(*qc & 0xf);
+		u8 tid = (u8)(le16_to_cpu(*qc) & 0xf);
 		seq_number = priv->stations[sta_id].tid[tid].seq_number &
-			IEEE80211_SCTL_SEQ;
+				IEEE80211_SCTL_SEQ;
 		hdr->seq_ctrl = cpu_to_le16(seq_number) |
 			(hdr->seq_ctrl & IEEE80211_SCTL_FRAG);
 		seq_number += 0x10;
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+#ifdef CONFIG_IWLWIFI_HT_AGG
+		/* aggregation is on for this <sta,tid> */
+		if (ctl->flags & IEEE80211_TXCTL_HT_MPDU_AGG)
+			txq_id = priv->stations[sta_id].tid[tid].agg.txq_id;
+#endif /* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+#endif
+
 	}
+
+	txq = &priv->txq[txq_id];
+	q = &txq->q;
 
 	spin_lock_irqsave(&priv->lock, flags);
 	tfd = (u8 *) (&txq->bd[q->first_empty * q->element_size]);
@@ -2745,8 +2878,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 		txq->dma_addr_cmd + sizeof(struct iwl_cmd) * idx +
 		offsetof(struct iwl_cmd, hdr);
 
-	iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, txcmd_phys,
-					     cpu_to_le16(len));
+	iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, txcmd_phys, len);
 
 	if (ctl->key_idx != -1)
 		iwl_build_tx_cmd_hwcrypto(priv, ctl, out_cmd, skb, 0);
@@ -2754,11 +2886,10 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	/* 802.11 null functions have no payload... */
 	len = skb->len - hdr_len;
 	if (len) {
-		phys_addr = cpu_to_le32(pci_map_single(priv->pci_dev,
+		phys_addr = pci_map_single(priv->pci_dev,
 						       skb->data + hdr_len,
-						       len, PCI_DMA_TODEVICE));
-		iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, phys_addr,
-						     cpu_to_le16(len));
+						       len, PCI_DMA_TODEVICE);
+		iwl_hw_tx_queue_attach_buffer_to_tfd(priv, tfd, phys_addr, len);
 	}
 
 	out_cmd->cmd.tx.len = skb->len;
@@ -2775,7 +2906,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 		out_cmd->cmd.tx.tx_flags |= TX_CMD_FLG_MH_PAD_MSK;
 #endif
 
-	/* todoG need this for burst mode later on */
+	/* TODO need this for burst mode later on */
 	iwl_build_tx_cmd_basic(priv, out_cmd, ctl, hdr, unicast, sta_id);
 
 	/* set is_hcca to 0; it probably will never be implemented */
@@ -2794,7 +2925,7 @@ static int iwl_tx_skb(struct iwl_priv *priv,
 	if (!(ieee80211_get_morefrag(hdr))) {
 		txq->need_update = 1;
 		if ( qc ) {
-			u8 tid = (u8)(*qc & 0xf);
+			u8 tid = (u8)(le16_to_cpu(*qc) & 0xf);
 			priv->stations[sta_id].tid[tid].seq_number =
 				seq_number;
 		}
@@ -2848,7 +2979,8 @@ static void iwl_set_rate(struct iwl_priv *priv)
 	priv->active_rate_basic = 0;
 
 	IWL_DEBUG_RATE("Setting rates for 802.11%c\n",
-		       (hw->mode == MODE_IEEE80211A) ?
+		       ((hw->mode == MODE_IEEE80211A) ||
+			(hw->mode == MODE_ATHEROS_TURBO)) ?
 		       'a' : ((hw->mode == MODE_IEEE80211B) ? 'b' : 'g'));
 
 	for (i = 0; i < hw->num_rates; i++) {
@@ -2886,10 +3018,12 @@ static void iwl_set_rate(struct iwl_priv *priv)
 
 	if (priv->active_rate_basic & IWL_OFDM_BASIC_RATES_MASK)
 		priv->staging_rxon.ofdm_basic_rates =
-		    (priv->active_rate_basic &
-		     IWL_OFDM_BASIC_RATES_MASK) | IWL_RATE_6M_MASK;
+		    ((priv->active_rate_basic &
+		      (IWL_OFDM_BASIC_RATES_MASK | IWL_RATE_6M_MASK)) >>
+		      IWL_FIRST_OFDM_RATE) & 0xFF;
 	else
-		priv->staging_rxon.ofdm_basic_rates = IWL_OFDM_BASIC_RATES_MASK;
+		priv->staging_rxon.ofdm_basic_rates =
+		   (IWL_OFDM_BASIC_RATES_MASK >> IWL_FIRST_OFDM_RATE) & 0xFF;
 }
 
 static void iwl_radio_kill_sw(struct iwl_priv *priv, int disable_radio)
@@ -3286,7 +3420,7 @@ static void iwl_txstatus_to_ieee(struct iwl_priv *priv,
  * new 'R' index need to be reclaimed. As result, some free space
  * forms. If there is enough free space (> low mark), wake Tx queue.
  */
-static int iwl_tx_queue_reclaim(struct iwl_priv *priv, int txq_id, int index)
+int iwl_tx_queue_reclaim(struct iwl_priv *priv, int txq_id, int index)
 {
 	struct iwl_tx_queue *txq = &priv->txq[txq_id];
 	struct iwl_queue *q = &txq->q;
@@ -3340,6 +3474,149 @@ static int iwl_is_tx_success(u32 status)
  * Generic RX handler implementations
  *
  ******************************************************************************/
+#if IWL == 4965
+#ifdef  CONFIG_IWLWIFI_HT
+#ifdef  CONFIG_IWLWIFI_HT_AGG
+
+#define MAX_SN             ((IEEE80211_SCTL_SEQ) >> 4)
+
+static inline int iwl_get_ra_sta_id(struct iwl_priv *priv,
+				    struct ieee80211_hdr *hdr)
+{
+	if (priv->iw_mode == IEEE80211_IF_TYPE_STA)
+		return IWL_AP_ID;
+	else {
+		u8 *da = ieee80211_get_DA(hdr);
+		return iwl_hw_find_station(priv, da);
+	}
+}
+
+static struct ieee80211_hdr *iwl_tx_queue_get_hdr(
+	struct iwl_priv *priv, int txq_id, int idx)
+{
+	if (priv->txq[txq_id].txb[idx].skb[0])
+		return (struct ieee80211_hdr *)priv->txq[txq_id].
+				txb[idx].skb[0]->data;
+	return NULL;
+}
+
+int iwl4965_tx_status_reply_tx(struct iwl_priv *priv,
+				      struct iwl_ht_agg *agg,
+				      struct iwl_tx_resp *tx_resp,
+				      u16 start_idx)
+{
+	u16 status;
+	u16 seq;
+	u32 *frame_status = (u32 *)&tx_resp->status;
+
+	int txq_id, idx;
+	struct ieee80211_tx_status *tx_status = NULL;
+
+	struct ieee80211_hdr *hdr;
+	int i, sh;
+
+	if (agg->wait_for_ba) {
+		IWL_DEBUG_TX_REPLY("got tx repsons w/o back\n");
+	}
+
+
+	agg->frame_count = tx_resp->frame_count;
+	agg->start_idx = start_idx;
+	memcpy(&agg->rate, &tx_resp->rate, sizeof(agg->rate));
+	agg->bitmap0 = agg->bitmap1 = 0;
+	if (agg->frame_count == 1) {
+		status = frame_status[0] & 0xff;
+		seq  = frame_status[0] >> 16;
+		idx = SEQ_TO_INDEX(seq);
+		txq_id = SEQ_TO_QUEUE(seq);
+
+/* FIXME: code repetition */
+		IWL_DEBUG_TX_REPLY("FrameCnt = %d, StartIdx=%d idx=%d\n",
+				agg->frame_count, agg->start_idx, idx);
+
+		tx_status = &(priv->txq[txq_id].txb[idx].status);
+		tx_status->retry_count = tx_resp->failure_frame;
+		tx_status->queue_number = tx_resp->status;
+		tx_status->queue_length = tx_resp->bt_kill_count;
+		tx_status->queue_length |= tx_resp->failure_rts;
+
+		tx_status->flags = iwl_is_tx_success(tx_resp->status)?
+			IEEE80211_TX_STATUS_ACK : 0;
+		tx_status->control.tx_rate = tx_resp->rate.s.rate |
+					     (tx_resp->rate.s.flags << 8);
+
+/* FIXME: code repetition end */
+
+
+		IWL_DEBUG_TX_REPLY("1 Frame 0x%x idx %d failure :%d\n",
+				    status & 0xff, idx, tx_resp->failure_frame);
+		IWL_DEBUG_TX_REPLY("Rate Info rate=%d flags=0x%x extf=0x%x\n",
+				    tx_resp->rate.s.rate, tx_resp->rate.s.flags,
+				    tx_resp->rate.s.ext_flags);
+
+		agg->wait_for_ba = 0;
+	} else {
+		u64 bitmap = 0;
+		int start = agg->start_idx;
+		for (i = 0; i < agg->frame_count; i++) {
+
+			status = frame_status[i] & 0xff;
+			seq  = frame_status[i] >> 16;
+			idx = SEQ_TO_INDEX(seq);
+			txq_id = SEQ_TO_QUEUE(seq);
+
+			IWL_DEBUG_TX_REPLY("FrameCnt = %d, txq_id=%d idx=%d\n",
+					   agg->frame_count, txq_id, idx);
+			hdr = iwl_tx_queue_get_hdr(priv, txq_id, idx);
+
+			if (idx != (SEQ_TO_SN(hdr->seq_ctrl) & 0xff)) {
+				IWL_ERROR("BUG_ON idx doesn't match seq control"
+					  " idx=%d, seq_idx=%d, seq=%d\n",
+					  idx, SEQ_TO_SN(hdr->seq_ctrl),
+					  hdr->seq_ctrl);
+				return -1;
+			}
+
+
+			IWL_DEBUG_TX_REPLY("AGG Frame i=%d idx %d seq=%d\n",
+					   i, idx, SEQ_TO_SN(hdr->seq_ctrl));
+
+
+			sh = idx - start;
+			if (sh > 64 ) {
+				sh = (start - idx) + 0xff;
+				bitmap = bitmap << sh;
+				sh = 0;
+				start = idx;
+			} else if ( sh < -64) {
+				sh  = 0xff - (start - idx);
+			} else if (sh < 0) {
+				sh = start - idx;
+				start = idx;
+				bitmap = bitmap << sh;
+				sh = 0;
+			}
+			bitmap |= (1 << sh);
+			IWL_DEBUG_TX_REPLY("start=%d bitmap=0x%x\n",
+					   start, (u32)(bitmap & 0xFFFFFFFF));
+		}
+
+		agg->bitmap0 = bitmap & 0xFFFFFFFF;
+		agg->bitmap1 = bitmap >> 32;
+		agg->start_idx = start;
+		memcpy(&agg->rate, &tx_resp->rate, sizeof(agg->rate));
+		IWL_DEBUG_TX_REPLY("Frames %d start_idx=%d bitmap=0x%x\n",
+				agg->frame_count,
+				agg->start_idx,
+				agg->bitmap0);
+
+		agg->wait_for_ba = 1;
+	}
+	return 0;
+}
+#endif
+#endif
+#endif
 
 static void iwl_rx_reply_tx(struct iwl_priv *priv,
 			    struct iwl_rx_mem_buffer *rxb)
@@ -3351,6 +3628,13 @@ static void iwl_rx_reply_tx(struct iwl_priv *priv,
 	struct iwl_tx_queue *txq = &priv->txq[txq_id];
 	struct ieee80211_tx_status *status;
 	struct iwl_tx_resp *resp = (void *)&pkt->u.raw[0];
+#if IWL == 4965
+#ifdef  CONFIG_IWLWIFI_HT
+#ifdef  CONFIG_IWLWIFI_HT_AGG
+	int tid, sta_id;
+#endif
+#endif
+#endif
 
 	if ((index >= txq->q.n_bd) || (x2_queue_used(&txq->q, index) == 0)) {
 		IWL_ERROR("Read index for DMA queue (%d) "
@@ -3360,6 +3644,48 @@ static void iwl_rx_reply_tx(struct iwl_priv *priv,
 		return;
 	}
 
+#if IWL == 4965
+#ifdef  CONFIG_IWLWIFI_HT
+#ifdef  CONFIG_IWLWIFI_HT_AGG
+	if (txq->sched_retry) {
+		const int scd_ssn = *((u32 *)&resp->status + resp->frame_count) &
+				      MAX_SN;
+		struct ieee80211_hdr *hdr = iwl_tx_queue_get_hdr(priv, txq_id,
+								 index);
+		struct iwl_ht_agg *agg = NULL;
+		__le16 *qc = ieee80211_get_qos_ctrl(hdr);
+
+		if(qc == NULL) {
+			IWL_ERROR("BUG_ON qc is null!!!!");
+			return;
+		}
+
+		tid = le16_to_cpu(*qc) & 0xf;
+
+		sta_id = iwl_get_ra_sta_id(priv, hdr);
+		if (unlikely(sta_id == IWL_INVALID_STATION)) {
+			IWL_ERROR("Station not known for\n");
+			return;
+		}
+
+		agg = &priv->stations[sta_id].tid[tid].agg;
+
+		iwl4965_tx_status_reply_tx(priv, agg, resp, index);
+
+		if ((resp->frame_count == 1) && !iwl_is_tx_success(resp->status) ) {
+
+		}
+
+		if (txq->q.last_used != (scd_ssn & 0xff)) {
+			index = iwl_queue_dec_wrap(scd_ssn & 0xff, txq->q.n_bd);
+			IWL_DEBUG_TX_REPLY("Retry scheduler reclaim scd_ssn %d index %d\n",
+					    scd_ssn , index);
+			iwl_tx_queue_reclaim(priv, txq_id, index);
+		}
+	} else {
+#endif /* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+#endif /* 4965 */
 	status = &(txq->txb[txq->q.last_used].status);
 
 	status->retry_count = resp->failure_frame;
@@ -3380,19 +3706,69 @@ static void iwl_rx_reply_tx(struct iwl_priv *priv,
 
 #elif IWL == 4965
 
-	status->control.tx_rate = resp->rate.s.rate | (resp->rate.s.flags << 8);
+	status->control.tx_rate = (u16) resp->rate.rate_n_flags;
 
-	IWL_DEBUG_TX("Tx queue %d Status %s (0x%08x) plcp rate %d retries %d\n",
+	IWL_DEBUG_TX("Tx queue %d Status %s (0x%08x) plcp rate 0x%x%02x	"
+			"retries %d\n",
 		     txq_id, iwl_get_tx_fail_reason(resp->status),
-		     resp->status, resp->rate.s.rate, resp->failure_frame);
+		     resp->status, resp->rate.s.flags,
+		     resp->rate.s.rate, resp->failure_frame);
 #endif
 
 	IWL_DEBUG_TX_REPLY("Tx queue reclaim %d\n", index);
 	if (index != -1)
 		iwl_tx_queue_reclaim(priv, txq_id, index);
+#if IWL == 4965
+#ifdef  CONFIG_IWLWIFI_HT
+#ifdef  CONFIG_IWLWIFI_HT_AGG
+	}
+#endif /* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+#endif /* 4965 */
 
 	if (iwl_check_bits(resp->status, TX_ABORT_REQUIRED_MSK))
 		IWL_ERROR("TODO:  Implement Tx ABORT REQUIRED!!!\n");
+}
+
+
+static void iwl_rx_reply_alive(struct iwl_priv *priv,
+			   struct iwl_rx_mem_buffer *rxb)
+{
+	struct iwl_rx_packet *pkt = (void *)rxb->skb->data;
+	struct iwl_alive_resp *palive;
+	struct delayed_work *pwork;
+
+	palive = &pkt->u.alive_frame;
+
+	IWL_DEBUG_INFO("Alive ucode status 0x%08X revision "
+		       "0x%01X 0x%01X\n",
+		       palive->is_valid, palive->ver_type,
+		       palive->ver_subtype);
+
+	if (palive->ver_subtype == INITIALIZE_SUBTYPE) {
+		IWL_DEBUG_INFO("Initialization Alive received.\n");
+		memcpy(&priv->card_alive_init,
+		       &pkt->u.alive_frame,
+		       sizeof(struct iwl_init_alive_resp));
+		pwork = &priv->init_alive_start;
+	} else {
+		IWL_DEBUG_INFO("Runtime Alive received.\n");
+		memcpy(&priv->card_alive, &pkt->u.alive_frame,
+		       sizeof(struct iwl_alive_resp));
+		pwork = &priv->alive_start;
+#if IWL == 3945
+		/* For debugging (selective disable not supported in 4965) */
+		iwl_disable_events(priv);
+#endif
+	}
+
+	/* We delay the ALIVE response by 5ms to
+	 * give the HW RF Kill time to activate... */
+	if (palive->is_valid == UCODE_VALID_OK)
+		queue_delayed_work(priv->workqueue, pwork,
+				   msecs_to_jiffies(5));
+	else
+		IWL_WARNING("uCode did not respond OK.\n");
 }
 
 static void iwl_rx_reply_add_sta(struct iwl_priv *priv,
@@ -3574,6 +3950,7 @@ static void iwl_rx_scan_complete_notif(struct iwl_priv *priv,
 			goto reschedule;
 	}
 
+	priv->last_scan_jiffies = jiffies;
 	IWL_DEBUG_INFO("Setting scan to off\n");
 
 	priv->status &= ~STATUS_SCANNING;
@@ -3583,9 +3960,6 @@ static void iwl_rx_scan_complete_notif(struct iwl_priv *priv,
 					(priv->scan_start, jiffies)));
 
 	queue_work(priv->workqueue, &priv->scan_completed);
-
-	if (priv->status & STATUS_SCAN_PENDING)
-		iwl_scan_initiate(priv);
 
 	return;
 
@@ -3681,7 +4055,7 @@ static void iwl_rx_card_state_notif(struct iwl_priv *priv,
  */
 static void iwl_setup_rx_handlers(struct iwl_priv *priv)
 {
-	priv->rx_handlers[REPLY_ALIVE] = iwl_hw_rx_reply_alive;
+	priv->rx_handlers[REPLY_ALIVE] = iwl_rx_reply_alive;
 	priv->rx_handlers[REPLY_ADD_STA] = iwl_rx_reply_add_sta;
 	priv->rx_handlers[REPLY_ERROR] = iwl_rx_reply_error;
 	priv->rx_handlers[CHANNEL_SWITCH_NOTIFICATION] = iwl_rx_csa;
@@ -3737,6 +4111,9 @@ static void iwl_tx_cmd_complete(struct iwl_priv *priv,
 	/* If a Tx command is being handled and it isn't in the actual
 	 * command queue then there a command routing bug has been introduced
 	 * in the queue management code. */
+	if (txq_id != IWL_CMD_QUEUE_NUM)
+		IWL_ERROR("Error wrong command queue %d command id 0x%X\n",
+			  txq_id, pkt->hdr.cmd);
 	BUG_ON(txq_id != IWL_CMD_QUEUE_NUM);
 
 	cmd_index = get_next_cmd_index(&priv->txq[IWL_CMD_QUEUE_NUM].q, index,
@@ -3885,9 +4262,9 @@ int iwl_rx_queue_update_write_ptr(struct iwl_priv *priv, struct iwl_rx_queue *q)
 		iwl_write_restricted(priv,
 				     FH_RSCSR_CHNL0_WPTR, q->write & ~0x7);
 		iwl_release_restricted_access(priv);
-	} else {
+	} else
 		iwl_write32(priv, FH_RSCSR_CHNL0_WPTR, q->write & ~0x7);
-	}
+
 
 	q->need_update = 0;
 
@@ -3913,7 +4290,7 @@ int iwl_rx_queue_restock(struct iwl_priv *priv)
 	struct list_head *element;
 	struct iwl_rx_mem_buffer *rxb;
 	unsigned long flags;
-	int counter = 0, write, rc;
+	int write, rc;
 
 	spin_lock_irqsave(&rxq->lock, flags);
 	write = rxq->write & ~0x7;
@@ -3921,21 +4298,19 @@ int iwl_rx_queue_restock(struct iwl_priv *priv)
 		element = rxq->rx_free.next;
 		rxb = list_entry(element, struct iwl_rx_mem_buffer, list);
 		list_del(element);
-		((u32 *) rxq->bd)[rxq->write] =
+		rxq->bd[rxq->write] =
 		    iwl_dma_addr2rbd_ptr(priv, rxb->dma_addr);
 		rxq->queue[rxq->write] = rxb;
 		rxq->write = (rxq->write + 1) % RX_QUEUE_SIZE;
 		rxq->free_count--;
-		counter++;
 	}
 	spin_unlock_irqrestore(&rxq->lock, flags);
 	/* If the pre-allocated buffer pool is dropping low, schedule to
 	 * refill it */
-	if (rxq->free_count <= RX_LOW_WATERMARK) {
+	if (rxq->free_count <= RX_LOW_WATERMARK)
 		queue_work(priv->workqueue, &priv->rx_replenish);
-	}
 
-	counter = iwl_rx_queue_space(rxq);
+
 	/* If we've added more space for the firmware to place data, tell it */
 	if ((write != (rxq->write & ~0x7))
 	    || (abs(rxq->write - rxq->read) > 7)) {
@@ -4069,6 +4444,84 @@ void iwl_rx_queue_reset(struct iwl_priv *priv, struct iwl_rx_queue *rxq)
 	spin_unlock_irqrestore(&rxq->lock, flags);
 }
 
+/* Convert linear signal-to-noise ratio into dB */
+static u8 ratio2dB[100] = {
+/*	 0   1   2   3   4   5   6   7   8   9 */
+	 0,  0,  6, 10, 12, 14, 16, 17, 18, 19, /* 00 - 09 */
+	20, 21, 22, 22, 23, 23, 24, 25, 26, 26, /* 10 - 19 */
+	26, 26, 26, 27, 27, 28, 28, 28, 29, 29, /* 20 - 29 */
+	29, 30, 30, 30, 31, 31, 31, 31, 32, 32, /* 30 - 39 */
+	32, 32, 32, 33, 33, 33, 33, 33, 34, 34, /* 40 - 49 */
+	34, 34, 34, 34, 35, 35, 35, 35, 35, 35, /* 50 - 59 */
+	36, 36, 36, 36, 36, 36, 36, 37, 37, 37, /* 60 - 69 */
+	37, 37, 37, 37, 37, 38, 38, 38, 38, 38, /* 70 - 79 */
+	38, 38, 38, 38, 38, 39, 39, 39, 39, 39, /* 80 - 89 */
+	39, 39, 39, 39, 39, 40, 40, 40, 40, 40  /* 90 - 99 */
+};
+
+/* Calculates a relative dB value from a ratio of linear
+ *   (i.e. not dB) signal levels.
+ * Conversion assumes that levels are voltages (20*log), not powers (10*log). */
+int iwl_calc_db_from_ratio(int sig_ratio)
+{
+	/* Anything above 1000:1 just report as 60 dB */
+	if (sig_ratio > 1000)
+		return 60;
+
+	/* Above 100:1, divide by 10 and use table,
+	 *   add 20 dB to make up for divide by 10 */
+	if (sig_ratio > 100)
+		return (20 + (int)ratio2dB[sig_ratio/10]);
+
+	/* We shouldn't see this */
+	if (sig_ratio < 1)
+		return 0;
+
+	/* Use table for ratios 1:1 - 99:1 */
+	return (int)ratio2dB[sig_ratio];
+}
+
+#define PERFECT_RSSI (-20) /* dBm */
+#define WORST_RSSI (-95)   /* dBm */
+#define RSSI_RANGE (PERFECT_RSSI - WORST_RSSI)
+
+/* Calculate an indication of rx signal quality (a percentage, not dBm!).
+ * See http://www.ces.clemson.edu/linux/signal_quality.shtml for info
+ *   about formulas used below. */
+int iwl_calc_sig_qual(int rssi_dbm, int noise_dbm)
+{
+	int sig_qual;
+	int degradation = PERFECT_RSSI - rssi_dbm;
+
+	/* If we get a noise measurement, use signal-to-noise ratio (SNR)
+	 * as indicator; formula is (signal dbm - noise dbm).
+	 * SNR at or above 40 is a great signal (100%).
+	 * Below that, scale to fit SNR of 0 - 40 dB within 0 - 100% indicator.
+	 * Weakest usable signal is usually 10 - 15 dB SNR. */
+	if (noise_dbm) {
+		if (rssi_dbm - noise_dbm >= 40)
+			return 100;
+		else if (rssi_dbm < noise_dbm)
+			return 0;
+		sig_qual = ((rssi_dbm - noise_dbm) * 5) / 2;
+
+	/* Else use just the signal level.
+	 * This formula is a least squares fit of data points collected and
+	 *   compared with a reference system that had a percentage (%) display
+	 *   for signal quality. */
+	} else {
+		sig_qual =
+			(100 * (RSSI_RANGE * RSSI_RANGE) -
+			degradation * (15 * RSSI_RANGE + 62 * degradation)) /
+			(RSSI_RANGE * RSSI_RANGE);
+	}
+	if (sig_qual > 100)
+		sig_qual = 100;
+	else if (sig_qual < 1)
+		sig_qual = 0;
+	return sig_qual;
+}
+
 /**
  * iwl_rx_handle - Main entry function for receiving responses from the uCode
  *
@@ -4083,6 +4536,7 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 	struct iwl_rx_queue *rxq = &priv->rxq;
 	u32 r, i;
 	int reclaim;
+	unsigned long flags;
 
 	r = iwl_hw_get_rx_read(priv);
 	i = rxq->read;
@@ -4091,7 +4545,7 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 		rxb = rxq->queue[i];
 
 		/* If an RXB doesn't have a queue slot associated with it
-		 * then a bug has been introduce in the queue refilling
+		 * then a bug has been introduced in the queue refilling
 		 * routines -- catch it here */
 		BUG_ON(rxb == NULL);
 
@@ -4107,14 +4561,23 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 #if IWL == 4965
 			(pkt->hdr.cmd != REPLY_RX_PHY_CMD) &&
 #endif
+			(pkt->hdr.cmd != STATISTICS_NOTIFICATION) &&
 			(pkt->hdr.cmd != REPLY_TX);
 
-		if (priv->rx_handlers[pkt->hdr.cmd])
+		/* Based on type of command response or notification,
+		 *   handle those that need handling via function in
+		 *   rx_handlers table.  See iwl_setup_rx_handlers() */
+		if (priv->rx_handlers[pkt->hdr.cmd]) {
 			priv->rx_handlers[pkt->hdr.cmd] (priv, rxb);
-		else
+			IWL_DEBUG(IWL_DL_RX | IWL_DL_ISR,
+				"r = %d, i = %d, rx_handler %s\n", r, i,
+				get_cmd_string(pkt->hdr.cmd));
+		} else {
+			/* No handling needed */
 			IWL_DEBUG_HC("UNHANDLED - #0x%02x %s\n",
 				     pkt->hdr.cmd,
 				     get_cmd_string(pkt->hdr.cmd));
+		}
 
 		if (reclaim) {
 			/* Invoke any callbacks, transfer the skb to
@@ -4137,7 +4600,9 @@ static void iwl_rx_handle(struct iwl_priv *priv)
 
 		pci_unmap_single(priv->pci_dev, rxb->dma_addr,
 				 IWL_RX_BUF_SIZE, PCI_DMA_FROMDEVICE);
+		spin_lock_irqsave(&rxq->lock, flags);
 		list_add_tail(&rxb->list, &priv->rxq.rx_used);
+		spin_unlock_irqrestore(&rxq->lock, flags);
 		i = (i + 1) % RX_QUEUE_SIZE;
 	}
 
@@ -4218,21 +4683,23 @@ static void iwl_print_rx_config_cmd(struct iwl_rxon_cmd *rxon)
 
 static void iwl_enable_interrupts(struct iwl_priv *priv)
 {
-	if (priv->status & STATUS_INT_ENABLED)
-		return;
+	IWL_DEBUG_ISR("Enabling interrupts\n");
 	priv->status |= STATUS_INT_ENABLED;
 	iwl_write32(priv, CSR_INT_MASK, CSR_INI_SET_MASK);
 }
 
 static inline void iwl_disable_interrupts(struct iwl_priv *priv)
 {
-	if (!(priv->status & STATUS_INT_ENABLED))
-		return;
 	priv->status &= ~STATUS_INT_ENABLED;
+
+	/* disable interrupts from uCode/NIC to host */
 	iwl_write32(priv, CSR_INT_MASK, 0x00000000);
-	iwl_write32(priv, CSR_INT, CSR_INI_SET_MASK);
-	iwl_write32(priv, CSR_FH_INT_STATUS, 0xff);
-	iwl_write32(priv, CSR_FH_INT_STATUS, 0x00070000);
+
+	/* acknowledge/clear/reset any interrupts still pending
+	 * from uCode or flow handler (Rx/Tx DMA) */
+	iwl_write32(priv, CSR_INT, 0xffffffff);
+	iwl_write32(priv, CSR_FH_INT_STATUS, 0xffffffff);
+	IWL_DEBUG_ISR("Disabled interrupts\n");
 }
 
 static const char *desc_lookup(int i)
@@ -4269,7 +4736,7 @@ static void iwl_dump_nic_error_log(struct iwl_priv *priv)
 	u32 blink1, blink2, ilink1, ilink2;
 	int rc;
 
-	base = priv->card_alive.error_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.error_event_table_ptr);
 
 	if (!VALID_RTC_DATA_ADDR(base)) {
 		IWL_ERROR("Not valid error log pointer 0x%08X\n", base);
@@ -4360,7 +4827,7 @@ static void iwl_print_event_log(struct iwl_priv *priv, u32 start_idx,
 	if (num_events == 0)
 		return;
 
-	base = priv->card_alive.log_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.log_event_table_ptr);
 
 	if (mode == 0)
 		event_size = 2 * sizeof(u32);
@@ -4396,7 +4863,7 @@ static void iwl_dump_nic_event_log(struct iwl_priv *priv)
 	u32 next_entry; /* index of next entry to be written by uCode */
 	u32 size;       /* # entries that we'll print */
 
-	base = priv->card_alive.log_event_table_ptr;
+	base = le32_to_cpu(priv->card_alive.log_event_table_ptr);
 	if (!VALID_RTC_DATA_ADDR(base)) {
 		IWL_ERROR("Invalid event log pointer 0x%08X\n", base);
 		return;
@@ -4496,22 +4963,42 @@ static void iwl_error_recovery(struct iwl_priv *priv)
 static void iwl_irq_tasklet(struct iwl_priv *priv)
 {
 	u32 inta, inta_mask, handled = 0;
+	u32 inta_fh;
 	unsigned long flags;
 
 	spin_lock_irqsave(&priv->lock, flags);
 
+	/* Ack/clear/reset pending uCode interrupts.
+	 * Note:  Some bits in CSR_INT are "OR" of bits in CSR_FH_INT_STATUS,
+	 *  and will clear only when CSR_FH_INT_STATUS gets cleared. */
 	inta = iwl_read32(priv, CSR_INT);
-	inta_mask = iwl_read32(priv, CSR_INT_MASK);
 	iwl_write32(priv, CSR_INT, inta);
-	inta &= (CSR_INI_SET_MASK & inta_mask);
 
-	/* Add any cached INTA values that need to be handled */
-	inta |= priv->isr_inta;
+	/* Ack/clear/reset pending flow-handler (DMA) interrupts.
+	 * Any new interrupts that happen after this, either while we're
+	 * in this tasklet, or later, will show up in next ISR/tasklet. */
+	inta_fh = iwl_read32(priv, CSR_FH_INT_STATUS);
+	iwl_write32(priv, CSR_FH_INT_STATUS, inta_fh);
 
+	inta_mask = iwl_read32(priv, CSR_INT_MASK); /* just for debug */
+	IWL_DEBUG_ISR
+	    ("inta 0x%08x, enabled 0x%08x, fh 0x%08x\n",
+	     inta, inta_mask, inta_fh);
+
+	/* Since CSR_INT and CSR_FH_INT_STATUS reads and clears are not
+	 * atomic, make sure that inta covers all the interrupts that
+	 * we've discovered, even if FH interrupt came in just after
+	 * reading CSR_INT. */
+	if (inta_fh & FH_INT_RX_MASK)
+		inta |= BIT_INT_FH_RX;
+	if (inta_fh & FH_INT_TX_MASK)
+		inta |= BIT_INT_FH_TX;
+
+	/* Now service all interrupt bits discovered above. */
 	if (inta & BIT_INT_ERR) {
 		IWL_ERROR("Microcode HW error detected.  Restarting.\n");
 
-		/* tell the device to stop sending interrupts */
+		/* Tell the device to stop sending interrupts */
 		iwl_disable_interrupts(priv);
 
 		iwl_irq_handle_error(priv);
@@ -4521,6 +5008,31 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 		spin_unlock_irqrestore(&priv->lock, flags);
 
 		return;
+	}
+
+	if (inta & BIT_INT_RF_KILL) {
+		int hw_rf_kill = 0;
+		if (!(iwl_read32(priv, CSR_GP_CNTRL) &
+				CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+			hw_rf_kill = 1;
+
+		IWL_DEBUG(IWL_DL_INFO | IWL_DL_RF_KILL | IWL_DL_ISR,
+				"RF_KILL bit toggled to %s.\n",
+				hw_rf_kill ? "disable radio":"enable radio");
+
+		/* Queue restart only if RF_KILL switch was set to "kill"
+		 *   when we loaded driver, and is now set to "enable".
+		 * After we're Alive, RF_KILL gets handled by
+		 *   iwl_rx_card_state_notif() */
+		if (!hw_rf_kill && !(priv->status & STATUS_ALIVE))
+			queue_work(priv->workqueue, &priv->restart);
+
+		handled |= BIT_INT_RF_KILL;
+	}
+
+	if (inta & BIT_INT_CT_KILL) {
+		IWL_ERROR("Microcode CT kill error detected.\n");
+		handled |= BIT_INT_CT_KILL;
 	}
 
 	if (inta & BIT_INT_SWERROR) {
@@ -4543,19 +5055,24 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 		handled |= BIT_INT_WAKEUP;
 	}
 
+	/* Alive notification via Rx interrupt will do the real work */
 	if (inta & BIT_INT_ALIVE) {
 		IWL_DEBUG_ISR("Alive interrupt\n");
 		handled |= BIT_INT_ALIVE;
 	}
 
-	/* handle all the justifications for the interrupt */
-	if (inta & BIT_INT_RX) {
+	/* All uCode command responses, including Tx command responses,
+	 * Rx "responses" (frame-received notification), and other
+	 * notifications from uCode come through here*/
+	if (inta & (BIT_INT_FH_RX | BIT_INT_SW_RX)) {
 		iwl_rx_handle(priv);
-		handled |= BIT_INT_RX;
+		handled |= (BIT_INT_FH_RX | BIT_INT_SW_RX);
 	}
 
-	if (inta & BIT_INT_TX) {
-		IWL_DEBUG_ISR("Command completed.\n");
+	if (inta & BIT_INT_FH_TX) {
+		IWL_DEBUG_ISR("Tx interrupt\n");
+
+#if IWL == 3945
 		iwl_write32(priv, CSR_FH_INT_STATUS, (1 << 6));
 		if (!iwl_grab_restricted_access(priv)) {
 			iwl_write_restricted(priv,
@@ -4563,16 +5080,31 @@ static void iwl_irq_tasklet(struct iwl_priv *priv)
 					     (ALM_FH_SRVC_CHNL), 0x0);
 			iwl_release_restricted_access(priv);
 		}
-
-		handled |= BIT_INT_TX;
+#endif /* IWL == 3945 */
+		handled |= BIT_INT_FH_TX;
 	}
 
-	if (handled != inta)
+	if (inta & ~handled)
 		IWL_ERROR("Unhandled INTA bits 0x%08x\n", inta & ~handled);
 
-	/* enable all interrupts */
+	if (inta & ~CSR_INI_SET_MASK) {
+		IWL_WARNING("Disabled INTA bits 0x%08x were pending\n",
+			 inta & ~CSR_INI_SET_MASK);
+		IWL_WARNING("   with FH_INT = 0x%08x\n", inta_fh);
+	}
+
+	/* Re-enable all interrupts */
 	iwl_enable_interrupts(priv);
 
+#ifdef CONFIG_IWLWIFI_DEBUG
+	if (iwl_debug_level & (IWL_DL_ISR)) {
+		inta = iwl_read32(priv, CSR_INT);
+		inta_mask = iwl_read32(priv, CSR_INT_MASK);
+		inta_fh = iwl_read32(priv, CSR_FH_INT_STATUS);
+		IWL_DEBUG_ISR("End inta 0x%08x, enabled 0x%08x, fh 0x%08x, "
+			"flags 0x%08lx\n", inta, inta_mask, inta_fh, flags);
+	}
+#endif
 	spin_unlock_irqrestore(&priv->lock, flags);
 }
 
@@ -4580,49 +5112,50 @@ static irqreturn_t iwl_isr(int irq, void *data)
 {
 	struct iwl_priv *priv = data;
 	u32 inta, inta_mask;
+	u32 inta_fh;
 	if (!priv)
 		return IRQ_NONE;
 
 	spin_lock(&priv->lock);
-	if (!(priv->status & STATUS_INT_ENABLED)) {
-		/* Shared IRQ */
-		goto none;
-	}
 
-	inta = iwl_read32(priv, CSR_INT);
-	inta_mask = iwl_read32(priv, CSR_INT_MASK);
-	if (inta == 0xFFFFFFFF) {
-		/* Hardware disappeared */
-		IWL_WARNING("IRQ INTA == 0xFFFFFFFF\n");
-		goto none;
-	}
-
-	if (!(inta & (CSR_INI_SET_MASK & inta_mask))) {
-		if (inta)
-			iwl_write32(priv, CSR_INT, inta);
-		/* Shared interrupt */
-		goto none;
-	}
-
-	/* tell the device to stop sending interrupts */
-
-	IWL_DEBUG_ISR
-	    ("interrupt received 0x%08x masked 0x%08x card mask 0x%08x\n",
-	     inta, inta_mask, CSR_INI_SET_MASK);
-
-	priv->status &= ~STATUS_INT_ENABLED;
+	/* Disable (but don't clear!) interrupts here to avoid
+	 *    back-to-back ISRs and sporadic interrupts from our NIC.
+	 * If we have something to service, the tasklet will re-enable ints.
+	 * If we *don't* have something, we'll re-enable before leaving here. */
+	inta_mask = iwl_read32(priv, CSR_INT_MASK);  /* just for debug */
 	iwl_write32(priv, CSR_INT_MASK, 0x00000000);
-	/* ack current interrupts */
-	iwl_write32(priv, CSR_INT, inta);
-	inta &= (CSR_INI_SET_MASK & inta_mask);
-	/* Cache INTA value for our tasklet */
-	priv->isr_inta = inta;
+
+	/* Discover which interrupts are active/pending */
+	inta = iwl_read32(priv, CSR_INT);
+	inta_fh = iwl_read32(priv, CSR_FH_INT_STATUS);
+
+	/* Ignore interrupt if there's nothing in NIC to service.
+	 * This may be due to IRQ shared with another device,
+	 * or due to sporadic interrupts thrown from our NIC. */
+	if (!inta && !inta_fh) {
+		IWL_DEBUG_ISR("Ignore interrupt, inta == 0, inta_fh == 0\n");
+		goto none;
+	}
+
+	if ((inta == 0xFFFFFFFF) || (inta == 0xa5a5a5a5)
+	    || (inta == 0x5a5a5a5a)) {
+		/* Hardware disappeared */
+		IWL_WARNING("HARDWARE GONE?? INTA == 0x%080x\n", inta);
+		goto none;
+	}
+
+	IWL_DEBUG_ISR ("ISR inta 0x%08x, enabled 0x%08x, fh 0x%08x\n",
+	     inta, inta_mask, inta_fh);
+
+	/* iwl_irq_tasklet() will service interrupts and re-enable them */
 	tasklet_schedule(&priv->irq_tasklet);
 	spin_unlock(&priv->lock);
 
 	return IRQ_HANDLED;
 
  none:
+	/* re-enable interrupts here since we don't have anything to service. */
+	iwl_enable_interrupts(priv);
 	spin_unlock(&priv->lock);
 	return IRQ_NONE;
 }
@@ -4680,6 +5213,16 @@ static const u8 iwl_eeprom_band_5[] = {	/* 5725-5825MHz */
 	145, 149, 153, 157, 161, 165
 };
 
+#if IWL == 4965
+static u8 iwl_eeprom_band_6[] = {       /* 2.4 FAT channel */
+	1, 2, 3, 4, 5, 6, 7
+};
+
+static u8 iwl_eeprom_band_7[] = {       /* 5.2 FAT channel */
+	36, 44, 52, 60, 100, 108, 116, 124, 132, 149, 157
+};
+#endif
+
 static void iwl_init_band_reference(const struct iwl_priv *priv, int band,
 				    int *eeprom_ch_count,
 				    const struct iwl_eeprom_channel
@@ -4688,30 +5231,42 @@ static void iwl_init_band_reference(const struct iwl_priv *priv, int band,
 {
 	switch (band) {
 	case 1:		/* 2.4GHz band */
-		*eeprom_ch_count = GLOBAL_ARRAY_SIZE(iwl_eeprom_band_1);
+		*eeprom_ch_count = ARRAY_SIZE(iwl_eeprom_band_1);
 		*eeprom_ch_info = priv->eeprom.band_1_channels;
 		*eeprom_ch_index = iwl_eeprom_band_1;
 		break;
 	case 2:		/* 5.2GHz band */
-		*eeprom_ch_count = GLOBAL_ARRAY_SIZE(iwl_eeprom_band_2);
+		*eeprom_ch_count = ARRAY_SIZE(iwl_eeprom_band_2);
 		*eeprom_ch_info = priv->eeprom.band_2_channels;
 		*eeprom_ch_index = iwl_eeprom_band_2;
 		break;
 	case 3:		/* 5.2GHz band */
-		*eeprom_ch_count = GLOBAL_ARRAY_SIZE(iwl_eeprom_band_3);
+		*eeprom_ch_count = ARRAY_SIZE(iwl_eeprom_band_3);
 		*eeprom_ch_info = priv->eeprom.band_3_channels;
 		*eeprom_ch_index = iwl_eeprom_band_3;
 		break;
 	case 4:		/* 5.2GHz band */
-		*eeprom_ch_count = GLOBAL_ARRAY_SIZE(iwl_eeprom_band_4);
+		*eeprom_ch_count = ARRAY_SIZE(iwl_eeprom_band_4);
 		*eeprom_ch_info = priv->eeprom.band_4_channels;
 		*eeprom_ch_index = iwl_eeprom_band_4;
 		break;
 	case 5:		/* 5.2GHz band */
-		*eeprom_ch_count = GLOBAL_ARRAY_SIZE(iwl_eeprom_band_5);
+		*eeprom_ch_count = ARRAY_SIZE(iwl_eeprom_band_5);
 		*eeprom_ch_info = priv->eeprom.band_5_channels;
 		*eeprom_ch_index = iwl_eeprom_band_5;
 		break;
+#if IWL == 4965
+	case 6:
+		*eeprom_ch_count = ARRAY_SIZE(iwl_eeprom_band_6);
+		*eeprom_ch_info = priv->eeprom.band_24_channels;
+		*eeprom_ch_index = iwl_eeprom_band_6;
+		break;
+	case 7:
+		*eeprom_ch_count = ARRAY_SIZE(iwl_eeprom_band_7);
+		*eeprom_ch_info = priv->eeprom.band_52_channels;
+		*eeprom_ch_index = iwl_eeprom_band_7;
+		break;
+#endif
 	default:
 		BUG();
 		return;
@@ -4724,6 +5279,7 @@ const struct iwl_channel_info *iwl_get_channel_info(const struct iwl_priv *priv,
 	int i;
 
 	switch (phymode) {
+	case MODE_ATHEROS_TURBO:
 	case MODE_IEEE80211A:
 		for (i = 14; i < priv->channel_count; i++) {
 			if (priv->channel_info[i].channel == channel)
@@ -4733,6 +5289,7 @@ const struct iwl_channel_info *iwl_get_channel_info(const struct iwl_priv *priv,
 
 	case MODE_IEEE80211B:
 	case MODE_IEEE80211G:
+	case MODE_ATHEROS_TURBOG:
 		if (channel >= 1 && channel <= 14)
 			return &priv->channel_info[channel - 1];
 		break;
@@ -4767,11 +5324,11 @@ static int iwl_init_channel_map(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("Initializing regulatory info from EEPROM\n");
 
 	priv->channel_count =
-	    GLOBAL_ARRAY_SIZE(iwl_eeprom_band_1) +
-	    GLOBAL_ARRAY_SIZE(iwl_eeprom_band_2) +
-	    GLOBAL_ARRAY_SIZE(iwl_eeprom_band_3) +
-	    GLOBAL_ARRAY_SIZE(iwl_eeprom_band_4) +
-	    GLOBAL_ARRAY_SIZE(iwl_eeprom_band_5);
+	    ARRAY_SIZE(iwl_eeprom_band_1) +
+	    ARRAY_SIZE(iwl_eeprom_band_2) +
+	    ARRAY_SIZE(iwl_eeprom_band_3) +
+	    ARRAY_SIZE(iwl_eeprom_band_4) +
+	    ARRAY_SIZE(iwl_eeprom_band_5);
 
 	IWL_DEBUG_INFO("Parsing data for %d channels.\n", priv->channel_count);
 
@@ -4809,7 +5366,7 @@ static int iwl_init_channel_map(struct iwl_priv *priv)
 
 			if (!(is_channel_valid(ch_info))) {
 				IWL_DEBUG_INFO("Ch. %d Flags %x [%sGHz] - "
-					       "No Tx\n",
+					       "No traffic\n",
 					       ch_info->channel,
 					       ch_info->flags,
 					       is_channel_a_band(ch_info) ?
@@ -4854,174 +5411,43 @@ static int iwl_init_channel_map(struct iwl_priv *priv)
 			ch_info++;
 		}
 	}
+#if IWL == 4965
+	for (band = 6; band <= 7; band++) {
+		int phymode;
+		u8 fat_extension_chan;
+
+		iwl_init_band_reference(priv, band, &eeprom_ch_count,
+					&eeprom_ch_info, &eeprom_ch_index);
+
+		phymode = (band == 6) ? MODE_IEEE80211B : MODE_IEEE80211A;
+		/* Loop through each band adding each of the channels */
+		for (ch = 0; ch < eeprom_ch_count; ch++) {
+
+			if ((band == 6) &&
+			    ((eeprom_ch_index[ch] == 5) ||
+			    (eeprom_ch_index[ch] == 6) ||
+			    (eeprom_ch_index[ch] == 7)))
+			       fat_extension_chan = HT_IE_EXT_CHANNEL_MAX;
+			else
+				fat_extension_chan = HT_IE_EXT_CHANNEL_ABOVE;
+
+			iwl4965_set_fat_chan_info(priv, phymode,
+						  eeprom_ch_index[ch],
+						  &(eeprom_ch_info[ch]),
+						  fat_extension_chan);
+
+			iwl4965_set_fat_chan_info(priv, phymode,
+						  (eeprom_ch_index[ch] + 4),
+						  &(eeprom_ch_info[ch]),
+						  HT_IE_EXT_CHANNEL_BELOW);
+		}
+	}
+#endif
 
 	if (iwl3945_txpower_set_from_eeprom(priv))
 		return -EIO;
 
 	return 0;
-}
-
-static void iwl_cancel_deferred_work(struct iwl_priv *priv);
-
-void iwl_down(struct iwl_priv *priv)
-{
-	unsigned long flags;
-	int exit_pending = priv->status & STATUS_EXIT_PENDING;
-	struct ieee80211_conf *conf = NULL;
-
-	IWL_WARNING("ipw going down \n");
-
-	conf = ieee80211_get_hw_conf(priv->hw);
-
-	priv->status |= STATUS_EXIT_PENDING;
-
-	iwl_clear_stations_table(priv);
-
-	/* Unblock any waiting calls */
-	wake_up_interruptible_all(&priv->wait_command_queue);
-
-	iwl_cancel_deferred_work(priv);
-
-	/* Wipe out the EXIT_PENDING status bit if we are not actually
-	 * exiting the module */
-	if (!exit_pending)
-		priv->status &= ~STATUS_EXIT_PENDING;
-
-	/* tell the device to stop sending interrupts */
-	iwl_write32(priv, CSR_RESET, CSR_RESET_REG_FLAG_NEVO_RESET);
-	iwl_disable_interrupts(priv);
-
-	if (priv->mac80211_registered)
-		ieee80211_stop_queues(priv->hw);
-
-	/* If we have not previously called iwl_init() then
-	 * clear all bits but the RF Kill and SUSPEND bits and return */
-	if (!iwl_is_init(priv)) {
-		priv->status &= (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND);
-		goto exit;
-	}
-
-	/* ...otherwise clear out all the status bits but the RF Kill and
-	 * SUSPEND bits and continue taking the NIC down. */
-	priv->status &=
-	    (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND | STATUS_FW_ERROR);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	iwl_clear_bit(priv, CSR_GP_CNTRL, CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	iwl_hw_txq_ctx_stop(priv);
-	iwl_hw_rxq_stop(priv);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	if (!iwl_grab_restricted_access(priv)) {
-		iwl_write_restricted_reg(priv, ALM_APMG_CLK_DIS,
-					 APMG_CLK_REG_VAL_DMA_CLK_RQT);
-		iwl_release_restricted_access(priv);
-	}
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	udelay(5);
-
-	iwl_hw_nic_stop_master(priv);
-
-	spin_lock_irqsave(&priv->lock, flags);
-	iwl_set_bit(priv, CSR_RESET, CSR_RESET_REG_FLAG_SW_RESET);
-	spin_unlock_irqrestore(&priv->lock, flags);
-
-	iwl_hw_nic_reset(priv);
-
- exit:
-	memset(&priv->card_alive, 0, sizeof(struct iwl_alive_resp));
-
-	if (priv->ibss_beacon)
-		dev_kfree_skb(priv->ibss_beacon);
-	priv->ibss_beacon = NULL;
-
-	/* clear out any free frames */
-	iwl_clear_free_frames(priv);
-}
-
-#define MAX_HW_RESTARTS 5
-
-static int iwl_up(struct iwl_priv *priv)
-{
-	int rc, i;
-	u32 hw_rf_kill = 0;
-
-	if (priv->status & STATUS_EXIT_PENDING) {
-		IWL_WARNING("Exit pending; will not bring the NIC up\n");
-		return -EIO;
-	}
-
-	if (priv->status & STATUS_RF_KILL_SW) {
-		IWL_WARNING("Radio disabled by SW RF kill (module "
-			    "parameter)\n");
-		return 0;
-	}
-
-	if (!(iwl_read32(priv, CSR_GP_CNTRL) &
-	     CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
-		hw_rf_kill = 1;
-
-	if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
-		IWL_WARNING("Radio disabled by HW RF Kill switch\n");
-		return 0;
-	}
-
-	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
-
-	rc = iwl_hw_nic_init(priv);
-	if (rc) {
-		IWL_ERROR("Unable to int nic\n");
-		return rc;
-	}
-
-	/* make sure rfkill handshake bits are cleared */
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
-		    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
-
-	/* clear (again), then enable host interrupts */
-	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
-	iwl_enable_interrupts(priv);
-
-	/* really make sure rfkill handshake bits are cleared */
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-
-	for (i = 0; i < MAX_HW_RESTARTS; i++) {
-
-		iwl_clear_stations_table(priv);
-
-		/* load bootstrap state machine and the "initialize" uCode */
-		rc = iwl_hw_setup_bootstrap(priv);
-
-		if (rc) {
-			IWL_ERROR("Unable to set up bootstrap uCode: %d\n", rc);
-			continue;
-		}
-
-		/* start card; "initialize" will load runtime ucode */
-		iwl_hw_nic_start(priv);
-
-		/* MAC Address location in EEPROM same for 3945/4965 */
-		get_eeprom_mac(priv, priv->mac_addr);
-		IWL_DEBUG_INFO("MAC address: " MAC_FMT "\n",
-			       MAC_ARG(priv->mac_addr));
-
-		SET_IEEE80211_PERM_ADDR(priv->hw, priv->mac_addr);
-
-		return 0;
-	}
-
-	priv->status |= STATUS_EXIT_PENDING;
-	iwl_down(priv);
-
-	/* tried to restart and config the device for as long as our
-	 * patience could withstand */
-	IWL_ERROR("Unable to initialize device after %d attempts.\n", i);
-	return -EIO;
 }
 
 /* For active scan, listen ACTIVE_DWELL_TIME (msec) on each channel after
@@ -5049,7 +5475,8 @@ static int iwl_up(struct iwl_priv *priv)
 
 static inline u16 iwl_get_active_dwell_time(struct iwl_priv *priv, int phymode)
 {
-	if (phymode == MODE_IEEE80211A)
+	if ((phymode == MODE_IEEE80211A) ||
+	    (phymode == MODE_ATHEROS_TURBO))
 		return IWL_ACTIVE_DWELL_TIME_52;
 	else
 		return IWL_ACTIVE_DWELL_TIME_24;
@@ -5058,20 +5485,17 @@ static inline u16 iwl_get_active_dwell_time(struct iwl_priv *priv, int phymode)
 static u16 iwl_get_passive_dwell_time(struct iwl_priv *priv, int phymode)
 {
 	u16 active = iwl_get_active_dwell_time(priv, phymode);
-	u16 passive = (phymode != MODE_IEEE80211A) ?
+	u16 passive = ((phymode != MODE_IEEE80211A) &&
+		       (phymode != MODE_ATHEROS_TURBO)) ?
 	    IWL_PASSIVE_DWELL_BASE + IWL_PASSIVE_DWELL_TIME_24 :
 	    IWL_PASSIVE_DWELL_BASE + IWL_PASSIVE_DWELL_TIME_52;
 
 	if (iwl_is_associated(priv)) {
-		struct ieee80211_conf *conf = NULL;
-
-		conf = ieee80211_get_hw_conf(priv->hw);
-
 		/* If we're associated, we clamp the maximum passive
 		 * dwell time to be 98% of the beacon interval (minus
 		 * 2 * channel tune time) */
-		passive = conf->beacon_int;
-		if (passive > IWL_PASSIVE_DWELL_BASE)
+		passive = priv->beacon_int;
+		if ((passive > IWL_PASSIVE_DWELL_BASE) || !passive)
 			passive = IWL_PASSIVE_DWELL_BASE;
 		passive = (passive * 98) / 100 - IWL_CHANNEL_TUNE_TIME * 2;
 	}
@@ -5143,7 +5567,8 @@ static int iwl_get_channels_for_scan(struct iwl_priv *priv, int phymode,
 		/* scan_pwr_info->tpc.dsp_atten; */
 
 		/*scan_pwr_info->tpc.tx_gain; */
-		if (phymode == MODE_IEEE80211A) {
+		if ((phymode == MODE_IEEE80211A) ||
+		    (phymode == MODE_ATHEROS_TURBO)) {
 			scan_ch->tpc.tx_gain = ((1 << 5) | (3 << 3)) | 3;
 		} else {
 			scan_ch->tpc.tx_gain = ((1 << 5) | (5 << 3));
@@ -5188,7 +5613,7 @@ static void iwl_init_hw_rates(struct iwl_priv *priv,
 		rates[i].val2 = i;
 		rates[i].flags = IEEE80211_RATE_SUPPORTED;
 		/* Only OFDM have the bits-per-symbol set */
-		if (i <= IWL_LAST_OFDM_RATE)
+		if ((i <= IWL_LAST_OFDM_RATE) && (i >= IWL_FIRST_OFDM_RATE))
 			rates[i].flags |= IEEE80211_RATE_OFDM;
 		else {
 			/*
@@ -5220,11 +5645,23 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	struct ieee80211_channel *geo_ch;
 	struct ieee80211_rate *rates;
 	int i = 0;
+#if IWL == 4965
+	enum {
+		A = 0,
+		B = 1,
+		G = 2,
+		A_11N = 3,
+		G_11N = 4,
+	};
+	int mode_count = 5;
+#else
 	enum {
 		A = 0,
 		B = 1,
 		G = 2,
 	};
+	int mode_count = 3;
+#endif
 
 	if (priv->modes) {
 		IWL_DEBUG_INFO("Geography modes already initialized.\n");
@@ -5232,7 +5669,8 @@ static int iwl_init_geos(struct iwl_priv *priv)
 		return 0;
 	}
 
-	modes = kzalloc(sizeof(struct ieee80211_hw_mode) * 3, GFP_ATOMIC);
+	modes = kzalloc(sizeof(struct ieee80211_hw_mode) * mode_count,
+			GFP_ATOMIC);
 	if (!modes)
 		return -ENOMEM;
 
@@ -5258,12 +5696,11 @@ static int iwl_init_geos(struct iwl_priv *priv)
 
 	/* 5.2GHz channels start after the 2.4GHz channels */
 	modes[A].mode = MODE_IEEE80211A;
-	modes[A].channels = &channels[GLOBAL_ARRAY_SIZE(iwl_eeprom_band_1)];
+	modes[A].channels = &channels[ARRAY_SIZE(iwl_eeprom_band_1)];
 	modes[A].rates = rates;
-#if IWL == 3945
 	modes[A].num_rates = 8;	/* just OFDM */
-#elif IWL == 4965
-	modes[A].num_rates = 9; /* just OFDM */
+#if IWL == 4965
+	modes[A].rates = &rates[4];
 #endif
 	modes[A].num_channels = 0;
 
@@ -5272,7 +5709,7 @@ static int iwl_init_geos(struct iwl_priv *priv)
 #if IWL == 3945
 	modes[B].rates = &rates[8];
 #elif IWL == 4965
-	modes[B].rates = &rates[9];
+	modes[B].rates = rates;
 #endif
 	modes[B].num_rates = 4;	/* just CCK */
 	modes[B].num_channels = 0;
@@ -5280,13 +5717,22 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	modes[G].mode = MODE_IEEE80211G;
 	modes[G].channels = channels;
 	modes[G].rates = rates;
-#if IWL == 3945
 	modes[G].num_rates = 12;	/* OFDM & CCK */
-#elif IWL == 4965
-	 modes[G].num_rates = 13;        /* OFDM & CCK */
-#endif
 	modes[G].num_channels = 0;
 
+#if IWL == 4965
+	modes[G_11N].mode = MODE_ATHEROS_TURBOG;
+	modes[G_11N].channels = channels;
+	modes[G_11N].num_rates = 13;        /* OFDM & CCK */
+	modes[G_11N].rates = rates;
+	modes[G_11N].num_channels = 0;
+
+	modes[A_11N].mode = MODE_ATHEROS_TURBO;
+	modes[A_11N].channels = &channels[ARRAY_SIZE(iwl_eeprom_band_1)];
+	modes[A_11N].rates = &rates[4];
+	modes[A_11N].num_rates = 9; /* just OFDM */
+	modes[A_11N].num_channels = 0;
+#endif
 	priv->ieee_channels = channels;
 	priv->ieee_rates = rates;
 
@@ -5296,7 +5742,7 @@ static int iwl_init_geos(struct iwl_priv *priv)
 		ch = &priv->channel_info[i];
 
 		if (!is_channel_valid(ch)) {
-			IWL_WARNING("Channel %d [%sGHz] is Tx only -- "
+			IWL_DEBUG_INFO("Channel %d [%sGHz] is restricted -- "
 				    "skipping.\n",
 				    ch->channel, is_channel_a_band(ch) ?
 				    "5.2" : "2.4");
@@ -5305,9 +5751,15 @@ static int iwl_init_geos(struct iwl_priv *priv)
 
 		if (is_channel_a_band(ch)) {
 			geo_ch = &modes[A].channels[modes[A].num_channels++];
+#if IWL == 4965
+			modes[A_11N].num_channels++;
+#endif
 		} else {
 			geo_ch = &modes[B].channels[modes[B].num_channels++];
 			modes[G].num_channels++;
+#if IWL == 4965
+			modes[G_11N].num_channels++;
+#endif
 		}
 
 		geo_ch->freq = ieee80211chan2mhz(ch->channel);
@@ -5354,12 +5806,12 @@ static int iwl_init_geos(struct iwl_priv *priv)
 	 * is supported by a mode -- and the first match is taken
 	 */
 
-	if (modes[A].num_channels)
-		ieee80211_register_hwmode(priv->hw, &modes[A]);
 	if (modes[G].num_channels)
 		ieee80211_register_hwmode(priv->hw, &modes[G]);
 	if (modes[B].num_channels)
 		ieee80211_register_hwmode(priv->hw, &modes[B]);
+	if (modes[A].num_channels)
+		ieee80211_register_hwmode(priv->hw, &modes[A]);
 
 	priv->modes = modes;
 	priv->status |= STATUS_GEO_CONFIGURED;
@@ -5372,31 +5824,6 @@ static int iwl_init_geos(struct iwl_priv *priv)
  * uCode download functions
  *
  ******************************************************************************/
-
-/**
- * struct iwl_ucode - uCode file layout
- * @inst_size: size of runtime instructions
- * @data_size: size of runtime data
- * @init_size: size of initialization instructions
- * @init_data_size: size of initizlization data
- * @boot_size: size of bootstrap instructions
- * @boot_data_size: size of bootstrap data
- * @data: data appears in same order as "size" elements
- */
-struct iwl_ucode {
-	u32 ver;
-	u32 inst_size;
-	u32 data_size;
-#if IWL == 4965
-	u32 init_size;
-	u32 init_data_size;
-#endif
-	u32 boot_size;
-#if IWL == 3945
-	u32 boot_data_size;
-#endif
-	u8 data[0];
-};
 
 static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 {
@@ -5421,7 +5848,6 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 				    priv->ucode_data_backup.p_addr);
 		priv->ucode_data_backup.v_addr = NULL;
 	}
-#if IWL == 4965
 	if (priv->ucode_init.v_addr != NULL) {
 		pci_free_consistent(priv->pci_dev,
 				    priv->ucode_init.len,
@@ -5436,15 +5862,6 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 				    priv->ucode_init_data.p_addr);
 		priv->ucode_init_data.v_addr = NULL;
 	}
-#elif IWL == 3945
-	if (priv->ucode_boot_data.v_addr != NULL) {
-		pci_free_consistent(priv->pci_dev,
-				    priv->ucode_boot_data.len,
-				    priv->ucode_boot_data.v_addr,
-				    priv->ucode_boot_data.p_addr);
-		priv->ucode_boot_data.v_addr = NULL;
-	}
-#endif
 	if (priv->ucode_boot.v_addr != NULL) {
 		pci_free_consistent(priv->pci_dev,
 				    priv->ucode_boot.len,
@@ -5455,22 +5872,15 @@ static void iwl_dealloc_ucode_pci(struct iwl_priv *priv)
 }
 
 /**
- * iwl_verify_ucode - verify runtime uCode image in card vs. host
+ * iwl_verify_inst_full - verify runtime uCode image in card vs. host,
+ *     looking at all data.
  */
-int iwl_verify_ucode(struct iwl_priv *priv)
+static int iwl_verify_inst_full(struct iwl_priv *priv, __le32 * image, u32 len)
 {
-	u32 *image;
-	u32 len, val;
+	u32 val;
+	u32 save_len = len;
 	int rc = 0;
 	u32 errcnt;
-
-	/* Since data memory has already been modified by running uCode,
-	 * we can't really verify the data image, but we'll show its size. */
-	IWL_DEBUG_INFO("ucode data image size is %u\n", priv->ucode_data.len);
-
-	/* read from instruction memory to verify instruction image */
-	image = priv->ucode_code.v_addr;
-	len = priv->ucode_code.len;
 
 	IWL_DEBUG_INFO("ucode inst image size is %u\n", len);
 
@@ -5486,10 +5896,10 @@ int iwl_verify_ucode(struct iwl_priv *priv)
 		/* NOTE: Use the debugless read so we don't flood kernel log
 		 * if IWL_DL_IO is set */
 		val = _iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
-		if (val != *image) {
+		if (val != le32_to_cpu(*image)) {
 			IWL_ERROR("uCode INST section is invalid at "
 				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
-				  priv->ucode_code.len - len, val, *image);
+				  save_len - len, val, le32_to_cpu(*image));
 			rc = -EIO;
 			errcnt++;
 			if (errcnt >= 20)
@@ -5501,9 +5911,262 @@ int iwl_verify_ucode(struct iwl_priv *priv)
 
 	if (!errcnt)
 		IWL_DEBUG_INFO
-		    ("runtime ucode image in INSTRUCTION memory is good\n");
+		    ("ucode image in INSTRUCTION memory is good\n");
 
 	return rc;
+}
+
+
+/**
+ * iwl_verify_inst_sparse - verify runtime uCode image in card vs. host,
+ *   using sample data 100 bytes apart.  If these sample points are good,
+ *   it's a pretty good bet that everything between them is good, too.
+ */
+static int iwl_verify_inst_sparse(struct iwl_priv *priv, __le32 * image, u32 len)
+{
+	u32 val;
+	int rc = 0;
+	u32 errcnt = 0;
+	u32 i;
+
+	IWL_DEBUG_INFO("ucode inst image size is %u\n", len);
+
+	rc = iwl_grab_restricted_access(priv);
+	if (rc)
+		return rc;
+
+	for (i = 0; i < len; i += 100, image += 100/sizeof(u32)) {
+		/* read data comes through single port, auto-incr addr */
+		/* NOTE: Use the debugless read so we don't flood kernel log
+		 * if IWL_DL_IO is set */
+		iwl_write_restricted(priv, HBUS_TARG_MEM_RADDR,
+			i + RTC_INST_LOWER_BOUND);
+		val = _iwl_read_restricted(priv, HBUS_TARG_MEM_RDAT);
+		if (val != le32_to_cpu(*image)) {
+#if 0 /* Enable this if you want to see details */
+			IWL_ERROR("uCode INST section is invalid at "
+				  "offset 0x%x, is 0x%x, s/b 0x%x\n",
+				  i, val, *image);
+#endif
+			rc = -EIO;
+			errcnt++;
+			if (errcnt >= 3)
+				break;
+		}
+	}
+
+	iwl_release_restricted_access(priv);
+
+	return rc;
+}
+
+
+/**
+ * iwl_verify_ucode - determine which instruction image is in SRAM,
+ *    and verify its contents
+ */
+static int iwl_verify_ucode(struct iwl_priv * priv)
+{
+	__le32 *image;
+	u32 len;
+	int rc = 0;
+
+	/* Try bootstrap */
+	image = (__le32 *)priv->ucode_boot.v_addr;
+	len = priv->ucode_boot.len;
+	rc = iwl_verify_inst_sparse(priv, image, len);
+	if (rc == 0) {
+		IWL_DEBUG_INFO("Bootstrap uCode is good in inst SRAM\n");
+		return 0;
+	}
+
+	/* Try initialize */
+	image = (__le32 *)priv->ucode_init.v_addr;
+	len = priv->ucode_init.len;
+	rc = iwl_verify_inst_sparse(priv, image, len);
+	if (rc == 0) {
+		IWL_DEBUG_INFO("Initialize uCode is good in inst SRAM\n");
+		return 0;
+	}
+
+	/* Try runtime/protocol */
+	image = (__le32 *)priv->ucode_code.v_addr;
+	len = priv->ucode_code.len;
+	rc = iwl_verify_inst_sparse(priv, image, len);
+	if (rc == 0) {
+		IWL_DEBUG_INFO("Runtime uCode is good in inst SRAM\n");
+		return 0;
+	}
+
+	IWL_ERROR("NO VALID UCODE IMAGE IN INSTRUCTION SRAM!!\n");
+
+	/* Show first several data entries in instruction SRAM.
+	 * Selection of bootstrap image is arbitrary. */
+	image = (__le32 *)priv->ucode_boot.v_addr;
+	len = priv->ucode_boot.len;
+	rc = iwl_verify_inst_full(priv, image, len);
+
+	return rc;
+}
+
+
+/* check contents of special bootstrap uCode SRAM */
+static int iwl_verify_bsm(struct iwl_priv * priv)
+{
+	__le32 *image = priv->ucode_boot.v_addr;
+	u32 len = priv->ucode_boot.len;
+	u32 reg;
+	u32 val;
+
+	IWL_DEBUG_INFO("Begin verify bsm\n");
+
+	/* verify BSM SRAM contents */
+	val = iwl_read_restricted_reg(priv, BSM_WR_DWCOUNT_REG);
+	for (reg = BSM_SRAM_LOWER_BOUND;
+	     reg < BSM_SRAM_LOWER_BOUND + len;
+	     reg += sizeof(u32), image ++) {
+		val = iwl_read_restricted_reg(priv, reg);
+		if (val != le32_to_cpu(*image)) {
+			IWL_ERROR("BSM uCode verification failed at "
+				  "addr 0x%08X+%u (of %u), is 0x%x, s/b 0x%x\n",
+				  BSM_SRAM_LOWER_BOUND,
+				  reg - BSM_SRAM_LOWER_BOUND, len,
+				  val, le32_to_cpu( * image));
+			return -EIO;
+		}
+	}
+
+	IWL_DEBUG_INFO("BSM bootstrap uCode image OK\n");
+
+	return 0;
+}
+
+/**
+ * iwl_load_bsm - Load bootstrap instructions
+ *
+ * BSM operation:
+ *
+ * The Bootstrap State Machine (BSM) stores a short bootstrap uCode program
+ * in special SRAM that does not power down during RFKILL.  When powering back
+ * up after power-saving sleeps (or during initial uCode load), the BSM loads
+ * the bootstrap program into the on-board processor, and starts it.
+ *
+ * The bootstrap program loads (via DMA) instructions and data for a new
+ * program from host DRAM locations indicated by the host driver in the
+ * BSM_DRAM_* registers.  Once the new program is loaded, it starts
+ * automatically.
+ *
+ * When initializing the NIC, the host driver points the BSM to the
+ * "initialize" uCode image.  This uCode sets up some internal data, then
+ * notifies host via "initialize alive" that it is complete.
+ *
+ * The host then replaces the BSM_DRAM_* pointer values to point to the
+ * normal runtime uCode instructions and a backup uCode data cache buffer
+ * (filled initially with starting data values for the on-board processor),
+ * then triggers the "initialize" uCode to load and launch the runtime uCode,
+ * which begins normal operation.
+ *
+ * When doing a power-save shutdown, runtime uCode saves data SRAM into
+ * the backup data cache in DRAM before SRAM is powered down.
+ *
+ * When powering back up, the BSM loads the bootstrap program.  This reloads
+ * the runtime uCode instructions and the backup data cache into SRAM,
+ * and re-launches the runtime uCode from where it left off.
+ */
+static int iwl_load_bsm(struct iwl_priv * priv)
+{
+	__le32 *image = priv->ucode_boot.v_addr;
+	u32 len = priv->ucode_boot.len;
+	dma_addr_t pinst;
+	dma_addr_t pdata;
+	u32 inst_len;
+	u32 data_len;
+	int rc;
+	int i;
+	u32 done;
+	u32 reg_offset;
+
+	IWL_DEBUG_INFO("Begin load bsm\n");
+
+	/* make sure bootstrap program is no larger than BSM's SRAM size */
+	if (len > IWL_MAX_BSM_SIZE)
+		return -EINVAL;
+
+	/* Tell bootstrap uCode where to find the "Initialize" uCode
+	 *   in host DRAM ... bits 31:0 for 3945, bits 35:4 for 4965.
+	 * NOTE:  iwl_initialize_alive_start() will replace these values,
+	 *        after the "initialize" uCode has run, to point to
+	 *        runtime/protocol instructions and backup data cache. */
+#if IWL == 3945
+	pinst = priv->ucode_init.p_addr;
+	pdata = priv->ucode_init_data.p_addr;
+#elif IWL == 4965
+	pinst = priv->ucode_init.p_addr >> 4;
+	pdata = priv->ucode_init_data.p_addr >> 4;
+#endif
+	inst_len = priv->ucode_init.len;
+	data_len = priv->ucode_init_data.len;
+
+	rc = iwl_grab_restricted_access(priv);
+	if (rc)
+		return rc;
+
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_PTR_REG, pinst);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_PTR_REG, pdata);
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_BYTECOUNT_REG, inst_len);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_BYTECOUNT_REG, data_len);
+
+	/* Fill BSM memory with bootstrap instructions */
+	for (reg_offset = BSM_SRAM_LOWER_BOUND;
+	     reg_offset < BSM_SRAM_LOWER_BOUND + len;
+	     reg_offset += sizeof(u32), image++)
+		_iwl_write_restricted_reg(priv, reg_offset, le32_to_cpu( *image));
+
+	rc = iwl_verify_bsm(priv);
+	if (rc) {
+		iwl_release_restricted_access(priv);
+		return rc;
+	}
+
+	/* Tell BSM to copy from BSM SRAM into instruction SRAM, when asked */
+	iwl_write_restricted_reg(priv, BSM_WR_MEM_SRC_REG, 0x0);
+	iwl_write_restricted_reg(priv, BSM_WR_MEM_DST_REG,
+				 RTC_INST_LOWER_BOUND);
+	iwl_write_restricted_reg(priv, BSM_WR_DWCOUNT_REG, len / sizeof(u32));
+
+	/* Load bootstrap code into instruction SRAM now,
+	 *   to prepare to load "initialize" uCode */
+	iwl_write_restricted_reg(priv, BSM_WR_CTRL_REG,
+		BSM_WR_CTRL_REG_BIT_START);
+
+	/* Wait for load of bootstrap uCode to finish */
+	for (i = 0; i < 100; i++) {
+		done = iwl_read_restricted_reg(priv, BSM_WR_CTRL_REG);
+		if (!(done & BSM_WR_CTRL_REG_BIT_START))
+			break;
+		udelay(10);
+	}
+	if (i < 100)
+		IWL_DEBUG_INFO("BSM write complete, poll %d iterations\n", i);
+	else {
+		IWL_ERROR("BSM write did not complete!\n");
+		return -EIO;
+	}
+
+	/* Enable future boot loads whenever power management unit triggers it
+	 *   (e.g. when powering back up after power-save shutdown) */
+	iwl_write_restricted_reg(priv, BSM_WR_CTRL_REG,
+		BSM_WR_CTRL_REG_BIT_START_EN);
+
+	iwl_release_restricted_access(priv);
+
+	return 0;
+}
+
+static void iwl_nic_start(struct iwl_priv *priv)
+{
+	/* Remove all resets to allow NIC to operate */
+	iwl_write32(priv, CSR_RESET, 0);
 }
 
 /**
@@ -5523,8 +6186,9 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 #endif
 	u8 *src;
 	size_t len;
+	u32 ver, inst_size, data_size, init_size, init_data_size, boot_size;
 
-	/* ask kernel firmware_class module to get the boot firmware off disk.
+	/* Ask kernel firmware_class module to get the boot firmware off disk.
 	 * request_firmware() is synchronous call, file is in memory on return.
 	 * TODO:  Would it be more polite to use asynchronous
 	 *        request_firmware_nowait()??  If so, put request back into
@@ -5540,53 +6204,39 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("Got firmware '%s' file (%zd bytes) from disk\n",
 		       name, ucode_raw->size);
 
-	/* make sure that we got at least our header! */
+	/* Make sure that we got at least our header! */
 	if (ucode_raw->size < sizeof(*ucode)) {
+		IWL_ERROR("File size way too small!\n");
 		rc = -EINVAL;
 		goto err_release;
 	}
 
-	/* data from ucode file:  header followed by uCode images */
+	/* Data from ucode file:  header followed by uCode images */
 	ucode = (void *)ucode_raw->data;
 
-	ucode->ver = le32_to_cpu(ucode->ver);
-	ucode->inst_size = le32_to_cpu(ucode->inst_size);
-	ucode->data_size = le32_to_cpu(ucode->data_size);
-#if IWL == 4965
-	ucode->init_size = le32_to_cpu(ucode->init_size);
-	ucode->init_data_size = le32_to_cpu(ucode->init_data_size);
-#endif
-	ucode->boot_size = le32_to_cpu(ucode->boot_size);
-#if IWL == 3945
-	ucode->boot_data_size = le32_to_cpu(ucode->boot_data_size);
-#endif
+	ver = le32_to_cpu(ucode->ver);
+	inst_size = le32_to_cpu(ucode->inst_size);
+	data_size = le32_to_cpu(ucode->data_size);
+	init_size = le32_to_cpu(ucode->init_size);
+	init_data_size = le32_to_cpu(ucode->init_data_size);
+	boot_size = le32_to_cpu(ucode->boot_size);
 
-	IWL_DEBUG_INFO("f/w package hdr ucode version = 0x%x\n", ucode->ver);
+	IWL_DEBUG_INFO("f/w package hdr ucode version = 0x%x\n", ver);
 	IWL_DEBUG_INFO("f/w package hdr runtime inst size = %u\n",
-		       ucode->inst_size);
+		       inst_size);
 	IWL_DEBUG_INFO("f/w package hdr runtime data size = %u\n",
-		       ucode->data_size);
-#if IWL == 4965
+		       data_size);
 	IWL_DEBUG_INFO("f/w package hdr init inst size = %u\n",
-		       ucode->init_size);
+		       init_size);
 	IWL_DEBUG_INFO("f/w package hdr init data size = %u\n",
-		       ucode->init_data_size);
-#elif IWL == 3945
-	IWL_DEBUG_INFO("f/w package hdr boot data size = %u\n",
-		       ucode->boot_data_size);
-#endif
+		       init_data_size);
 	IWL_DEBUG_INFO("f/w package hdr boot inst size = %u\n",
-		       ucode->boot_size);
+		       boot_size);
 
-	/* verify size of file vs. image size info in file's header */
+	/* Verify size of file vs. image size info in file's header */
 	if (ucode_raw->size < sizeof(*ucode) +
-	    ucode->inst_size + ucode->data_size +
-#if IWL == 4965
-	    ucode->init_size + ucode->init_data_size +
-#elif IWL == 3945
-	    ucode->boot_data_size +
-#endif
-	    ucode->boot_size) {
+		inst_size + data_size + init_size +
+		init_data_size + boot_size) {
 
 		IWL_DEBUG_INFO("uCode file size %d too small\n",
 			       (int)ucode_raw->size);
@@ -5594,128 +6244,94 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 		goto err_release;
 	}
 
-	/* verify that uCode images will fit in card's SRAM */
-	if (ucode->inst_size > IWL_MAX_INST_SIZE) {
+	/* Verify that uCode images will fit in card's SRAM */
+	if (inst_size > IWL_MAX_INST_SIZE) {
 		IWL_DEBUG_INFO("uCode instr len %d too large to fit in card\n",
-			       (int)ucode->inst_size);
+			       (int)inst_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
 
-	if (ucode->data_size > IWL_MAX_DATA_SIZE) {
+	if (data_size > IWL_MAX_DATA_SIZE) {
 		IWL_DEBUG_INFO("uCode data len %d too large to fit in card\n",
-			       (int)ucode->data_size);
+			       (int)data_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
-#if IWL == 4965
-	if (ucode->init_size > IWL_MAX_INST_SIZE) {
+	if (init_size > IWL_MAX_INST_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode init instr len %d too large to fit in card\n",
-		     (int)ucode->init_size);
+		     (int)init_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
-
-	if (ucode->init_data_size > IWL_MAX_DATA_SIZE) {
+	if (init_data_size > IWL_MAX_DATA_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode init data len %d too large to fit in card\n",
-		     (int)ucode->init_data_size);
+		     (int)init_data_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
-#elif IWL == 3945
-	if (ucode->boot_data_size > ALM_RTC_DATA_SIZE) {
-		IWL_DEBUG_INFO
-		    ("uCode boot data len %d too large to fit in card\n",
-		     (int)ucode->boot_data_size);
-		rc = -EINVAL;
-		goto err_release;
-	}
-#endif
-	if (ucode->boot_size > IWL_MAX_BSM_SIZE) {
+	if (boot_size > IWL_MAX_BSM_SIZE) {
 		IWL_DEBUG_INFO
 		    ("uCode boot instr len %d too large to fit in bsm\n",
-		     (int)ucode->boot_size);
+		     (int)boot_size);
 		rc = -EINVAL;
 		goto err_release;
 	}
 
-	/* allocate ucode buffers for card's bus-master loading */
-	priv->ucode_code.len = ucode->inst_size;
+	/* Allocate ucode buffers for card's bus-master loading ... */
+
+	/* Runtime instructions and 2 copies of data:
+	 * 1) unmodified from disk
+	 * 2) backup cache for save/restore during power-downs */
+	priv->ucode_code.len = inst_size;
 	priv->ucode_code.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_code.len,
 				 &(priv->ucode_code.p_addr));
 
-	/* 2 copies of runtime ucode data:
-	 * 1) unmodified from disk
-	 * 2) backup cache for save/restore during power-downs */
-	priv->ucode_data.len = ucode->data_size;
+	priv->ucode_data.len = data_size;
 	priv->ucode_data.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_data.len,
 				 &(priv->ucode_data.p_addr));
 
-	priv->ucode_data_backup.len = ucode->data_size;
+	priv->ucode_data_backup.len = data_size;
 	priv->ucode_data_backup.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_data_backup.len,
 				 &(priv->ucode_data_backup.p_addr));
 
 
-#if IWL == 4965
-	/* initialization images are optional */
-	priv->ucode_init.len = ucode->init_size;
-	if (ucode->init_size) {
-		priv->ucode_init.v_addr =
-		    pci_alloc_consistent(priv->pci_dev,
-					 priv->ucode_init.len,
-					 &(priv->ucode_init.p_addr));
-		if (!priv->ucode_init.v_addr)
-			goto err_pci_alloc;
-	} else {
-		priv->ucode_init.v_addr = NULL;
-		priv->ucode_init.p_addr = 0;
-	}
-
-	priv->ucode_init_data.len = ucode->init_data_size;
-	if (ucode->init_data_size) {
-		priv->ucode_init_data.v_addr =
-		    pci_alloc_consistent(priv->pci_dev,
-					 priv->ucode_init_data.len,
-					 &(priv->ucode_init_data.p_addr));
-		if (!priv->ucode_init_data.v_addr)
-			goto err_pci_alloc;
-	} else {
-		priv->ucode_init_data.v_addr = NULL;
-		priv->ucode_init_data.p_addr = 0;
-	}
-#elif IWL == 3945
-	priv->ucode_boot_data.len = ucode->boot_data_size;
-	priv->ucode_boot_data.v_addr =
+	/* Initialization instructions and data */
+	priv->ucode_init.len = init_size;
+	priv->ucode_init.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
-				 priv->ucode_boot_data.len,
-				 &(priv->ucode_boot_data.p_addr));
-#endif
+				 priv->ucode_init.len,
+				 &(priv->ucode_init.p_addr));
 
-	/* bootstrap is mandatory */
-	priv->ucode_boot.len = ucode->boot_size;
+	priv->ucode_init_data.len = init_data_size;
+	priv->ucode_init_data.v_addr =
+	    pci_alloc_consistent(priv->pci_dev,
+				 priv->ucode_init_data.len,
+				 &(priv->ucode_init_data.p_addr));
+
+	/* Bootstrap (instructions only, no data) */
+	priv->ucode_boot.len = boot_size;
 	priv->ucode_boot.v_addr =
 	    pci_alloc_consistent(priv->pci_dev,
 				 priv->ucode_boot.len,
 				 &(priv->ucode_boot.p_addr));
 
 	if (!priv->ucode_code.v_addr || !priv->ucode_data.v_addr ||
-#if IWL == 3945
-	    !priv->ucode_boot_data.v_addr ||
-#endif
-	    !priv->ucode_boot.v_addr)
+	    !priv->ucode_init.v_addr || !priv->ucode_init_data.v_addr ||
+	    !priv->ucode_boot.v_addr || !priv->ucode_data_backup.v_addr)
 		goto err_pci_alloc;
 
 	/* Copy images into buffers for card's bus-master reads ... */
 
-	/* runtime instructions (first block of data in file) */
+	/* Runtime instructions (first block of data in file) */
 	src = &ucode->data[0];
 	len = priv->ucode_code.len;
 	IWL_DEBUG_INFO("Copying (but not loading) uCode instr len %d\n",
@@ -5724,55 +6340,41 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	IWL_DEBUG_INFO("uCode instr buf vaddr = 0x%p, paddr = 0x%08x\n",
 		priv->ucode_code.v_addr, (u32)priv->ucode_code.p_addr);
 
-	/* runtime data (2nd block) */
-	src = &ucode->data[ucode->inst_size];
+	/* Runtime data (2nd block)
+	 * NOTE:  Copy into backup buffer will be done in iwl_up()  */
+	src = &ucode->data[inst_size];
 	len = priv->ucode_data.len;
 	IWL_DEBUG_INFO("Copying (but not loading) uCode data len %d\n",
 		       (int)len);
 	memcpy(priv->ucode_data.v_addr, src, len);
 	memcpy(priv->ucode_data_backup.v_addr, src, len);
 
-#if IWL == 4965
-	/* initialization instructions (3rd block) */
-	if (ucode->init_size) {
-		src = &ucode->data[ucode->inst_size + ucode->data_size];
+	/* Initialization instructions (3rd block) */
+	if (init_size) {
+		src = &ucode->data[inst_size + data_size];
 		len = priv->ucode_init.len;
 		IWL_DEBUG_INFO("Copying (but not loading) init instr len %d\n",
 			       (int)len);
 		memcpy(priv->ucode_init.v_addr, src, len);
 	}
 
-	/* initialization data (4th block) */
-	if (ucode->init_data_size) {
-		src = &ucode->data[ucode->inst_size + ucode->data_size
-				   + ucode->init_size];
+	/* Initialization data (4th block) */
+	if (init_data_size) {
+		src = &ucode->data[inst_size + data_size + init_size];
 		len = priv->ucode_init_data.len;
 		IWL_DEBUG_INFO("Copying (but not loading) init data len %d\n",
 			       (int)len);
 		memcpy(priv->ucode_init_data.v_addr, src, len);
 	}
-#endif
 
-	/* bootstrap instructions (5th block) */
-	src = &ucode->data[ucode->inst_size + ucode->data_size];
-#if IWL == 4965
-	src += ucode->init_size + ucode->init_data_size;
-#endif
+	/* Bootstrap instructions (5th block) */
+	src = &ucode->data[inst_size + data_size + init_size + init_data_size];
 	len = priv->ucode_boot.len;
 	IWL_DEBUG_INFO("Copying (but not loading) boot instr len %d\n",
 		       (int)len);
 	memcpy(priv->ucode_boot.v_addr, src, len);
 
-#if IWL == 3945
-	/* bootstrap data (4th block) */
-	src = &ucode->data[ucode->inst_size + ucode->data_size
-			   + ucode->boot_size];
-	len = priv->ucode_boot_data.len;
-	IWL_DEBUG_INFO("Copying (but not loading) boot data len %d\n",
-		       (int)len);
-	memcpy(priv->ucode_boot_data.v_addr, src, len);
-#endif
-
+	/* We have our copies now, allow OS release its copies */
 	release_firmware(ucode_raw);
 	return 0;
 
@@ -5788,8 +6390,117 @@ static int iwl_read_ucode(struct iwl_priv *priv)
 	return rc;
 }
 
+
 /**
- * iwl_alive_start - called after REPLY_ALIVE notification received.
+ * iwl_set_ucode_ptrs - Set uCode address location
+ *
+ * Tell initialization uCode where to find runtime uCode.
+ *
+ * BSM registers initially contain pointers to initialization uCode.
+ * We need to replace them to load runtime uCode inst and data,
+ * and to save runtime data when powering down.
+ */
+static int iwl_set_ucode_ptrs(struct iwl_priv *priv)
+{
+	dma_addr_t pinst;
+	dma_addr_t pdata;
+	int rc = 0;
+	unsigned long flags;
+
+#if IWL == 3945
+	/* bits 31:0 for 3945 */
+	pinst = priv->ucode_code.p_addr;
+	pdata = priv->ucode_data_backup.p_addr;
+#else
+	/* bits 35:4 for 4965 */
+	pinst = priv->ucode_code.p_addr >> 4;
+	pdata = priv->ucode_data_backup.p_addr >> 4;
+#endif
+
+	spin_lock_irqsave(&priv->lock, flags);
+	rc = iwl_grab_restricted_access(priv);
+	if (rc) {
+		spin_unlock_irqrestore(&priv->lock, flags);
+		return rc;
+	}
+
+	/* Tell bootstrap uCode where to find image to load */
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_PTR_REG, pinst);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_PTR_REG, pdata);
+	iwl_write_restricted_reg(priv, BSM_DRAM_DATA_BYTECOUNT_REG,
+				 priv->ucode_data.len);
+
+	/* Inst bytecount must be last to set up, bit 31 signals uCode
+	 *   that all new ptr/size info is in place */
+	iwl_write_restricted_reg(priv, BSM_DRAM_INST_BYTECOUNT_REG,
+				 priv->ucode_code.len | 0x80000000);
+
+	iwl_release_restricted_access(priv);
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	IWL_DEBUG_INFO("Runtime uCode pointers are set.\n");
+
+	return rc;
+}
+
+/**
+ * iwl_init_alive_start - Called after REPLY_ALIVE notification receieved
+ *
+ * Called after REPLY_ALIVE notification received from "initialize" uCode.
+ *
+ * The 4965 "initialize" ALIVE reply contains calibration data for:
+ *   Voltage, temperature, and MIMO tx gain correction, now stored in priv
+ *   (3945 does not contain this data).
+ *
+ * Tell "initialize" uCode to go ahead and load the runtime uCode.
+*/
+static void iwl_init_alive_start(struct iwl_priv *priv)
+{
+	/* Check alive response for "valid" sign from uCode */
+	if (priv->card_alive_init.is_valid != UCODE_VALID_OK) {
+		/* We had an error bringing up the hardware, so take it
+		 * all the way back down so we can try again */
+		IWL_DEBUG_INFO("Initialize Alive failed.\n");
+		goto restart;
+	}
+
+	/* Bootstrap uCode has loaded initialize uCode ... verify inst image.
+	 * This is a paranoid check, because we would not have gotten the
+	 * "initialize" alive if code weren't properly loaded.  */
+	if (iwl_verify_ucode(priv)) {
+		/* Runtime instruction load was bad;
+		 * take it all the way back down so we can try again */
+		IWL_DEBUG_INFO("Bad \"initialize\" uCode load.\n");
+		goto restart;
+	}
+
+#if IWL == 4965
+	/* Calculate temperature */
+	priv->temperature = iwl4965_get_temperature(priv);
+#endif
+
+	/* Send pointers to protocol/runtime uCode image ... init code will
+	 * load and launch runtime uCode, which will send us another "Alive"
+	 * notification. */
+	IWL_DEBUG_INFO("Initialization Alive received.\n");
+	if (iwl_set_ucode_ptrs(priv)) {
+		/* Runtime instruction load won't happen;
+		 * take it all the way back down so we can try again */
+		IWL_DEBUG_INFO("Couldn't set up uCode pointers.\n");
+		goto restart;
+	}
+	return;
+
+ restart:
+	queue_work(priv->workqueue, &priv->restart);
+}
+
+
+/**
+ * iwl_alive_start - called after REPLY_ALIVE notification received
+ *                   from protocol/runtime uCode (initialization uCode's
+ *                   Alive gets handled by iwl_init_alive_start()).
  */
 static void iwl_alive_start(struct iwl_priv *priv)
 {
@@ -5801,14 +6512,16 @@ static void iwl_alive_start(struct iwl_priv *priv)
 
 	IWL_DEBUG_INFO("Runtime Alive received.\n");
 
-	if (priv->card_alive.is_valid != 1) {
+	if (priv->card_alive.is_valid != UCODE_VALID_OK) {
 		/* We had an error bringing up the hardware, so take it
 		 * all the way back down so we can try again */
 		IWL_DEBUG_INFO("Alive failed.\n");
 		goto restart;
 	}
 
-	/* bootstrap uCode has loaded runtime uCode ... verify inst image */
+	/* Initialize uCode has loaded Runtime uCode ... verify inst image.
+	 * This is a paranoid check, because we would not have gotten the
+	 * "runtime" alive if code weren't properly loaded.  */
 	if (iwl_verify_ucode(priv)) {
 		/* Runtime instruction load was bad;
 		 * take it all the way back down so we can try again */
@@ -5852,7 +6565,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		priv->status |= STATUS_RF_KILL_HW;
 #endif
 
-	/* After the ALIVE response, we can processed host commands */
+	/* After the ALIVE response, we can process host commands */
 	priv->status |= STATUS_ALIVE;
 
 	/* Clear out the uCode error bit if it is set */
@@ -5875,6 +6588,7 @@ static void iwl_alive_start(struct iwl_priv *priv)
 		mutex_unlock(&priv->mutex);
 		iwl_rate_control_register();
 		rc = ieee80211_register_hw(priv->hw);
+		priv->hw->conf.beacon_int = 100;
 		mutex_lock(&priv->mutex);
 
 		if (rc) {
@@ -5894,9 +6608,18 @@ static void iwl_alive_start(struct iwl_priv *priv)
 
 	iwl_send_power_mode(priv, IWL_POWER_LEVEL(priv->power_mode));
 
-	/* Initialize our rx_config data */
-	iwl_connection_init_rx_config(priv);
-	memcpy(priv->staging_rxon.node_addr, priv->mac_addr, ETH_ALEN);
+        if (iwl_is_associated(priv)) {
+		struct iwl_rxon_cmd *active_rxon =
+				(struct iwl_rxon_cmd *)(&priv->active_rxon);
+
+		memcpy(&priv->staging_rxon, &priv->active_rxon,
+			sizeof(priv->staging_rxon));
+		active_rxon->filter_flags &= ~RXON_FILTER_ASSOC_MSK;
+	} else {
+		/* Initialize our rx_config data */
+		iwl_connection_init_rx_config(priv);
+		memcpy(priv->staging_rxon.node_addr, priv->mac_addr, ETH_ALEN);
+	}
 
 	/* Configure BT coexistence */
 	iwl_send_bt_config(priv);
@@ -5910,6 +6633,9 @@ static void iwl_alive_start(struct iwl_priv *priv)
 
 	iwl3945_reg_txpower_periodic(priv);
 
+#if IWL == 4965
+	iwl4965_rf_kill_ct_config(priv);
+#endif
 	IWL_DEBUG_INFO("ALIVE processing complete.\n");
 
 	if (priv->error_recovering)
@@ -5921,47 +6647,59 @@ static void iwl_alive_start(struct iwl_priv *priv)
 	queue_work(priv->workqueue, &priv->restart);
 }
 
-/*****************************************************************************
- *
- * Workqueue callbacks
- *
- *****************************************************************************/
+static void iwl_cancel_deferred_work(struct iwl_priv *priv);
 
-static void iwl_bg_resume_work(struct work_struct *work)
+void iwl_down(struct iwl_priv *priv)
 {
-	struct iwl_priv *priv =
-	    container_of(work, struct iwl_priv, resume_work.work);
 	unsigned long flags;
+	int exit_pending = priv->status & STATUS_EXIT_PENDING;
+	struct ieee80211_conf *conf = NULL;
 
-	mutex_lock(&priv->mutex);
+	IWL_WARNING("ipw going down \n");
 
-	/* The following it a temporary work around due to the
-	 * suspend / resume not fully initializing the NIC correctly.
-	 * Without all of the following, resume will not attempt to take
-	 * down the NIC (it shouldn't really need to) and will just try
-	 * and bring the NIC back up.  However that fails during the
-	 * ucode verification process.  This then causes iwl_down to be
-	 * called *after* iwl_hw_nic_init() has succeeded -- which
-	 * then lets the next init sequence succeed.  So, we've
-	 * replicated all of that NIC init code here... */
+	conf = ieee80211_get_hw_conf(priv->hw);
 
-	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
+	priv->status |= STATUS_EXIT_PENDING;
 
-	iwl_hw_nic_init(priv);
+	iwl_clear_stations_table(priv);
 
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
-		    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
-	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
-	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+	/* Unblock any waiting calls */
+	wake_up_interruptible_all(&priv->wait_command_queue);
+
+	iwl_cancel_deferred_work(priv);
+
+	/* Wipe out the EXIT_PENDING status bit if we are not actually
+	 * exiting the module */
+	if (!exit_pending)
+		priv->status &= ~STATUS_EXIT_PENDING;
+
+	/* stop and reset the on-board processor */
+	iwl_write32(priv, CSR_RESET, CSR_RESET_REG_FLAG_NEVO_RESET);
 
 	/* tell the device to stop sending interrupts */
 	iwl_disable_interrupts(priv);
 
+	if (priv->mac80211_registered)
+		ieee80211_stop_queues(priv->hw);
+
+	/* If we have not previously called iwl_init() then
+	 * clear all bits but the RF Kill and SUSPEND bits and return */
+	if (!iwl_is_init(priv)) {
+		priv->status &= (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND);
+		goto exit;
+	}
+
+	/* ...otherwise clear out all the status bits but the RF Kill and
+	 * SUSPEND bits and continue taking the NIC down. */
+	priv->status &=
+	    (STATUS_RF_KILL_MASK | STATUS_IN_SUSPEND | STATUS_FW_ERROR);
+
 	spin_lock_irqsave(&priv->lock, flags);
 	iwl_clear_bit(priv, CSR_GP_CNTRL, CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
 	spin_unlock_irqrestore(&priv->lock, flags);
+
+	iwl_hw_txq_ctx_stop(priv);
+	iwl_hw_rxq_stop(priv);
 
 	spin_lock_irqsave(&priv->lock, flags);
 	if (!iwl_grab_restricted_access(priv)) {
@@ -5973,11 +6711,140 @@ static void iwl_bg_resume_work(struct work_struct *work)
 
 	udelay(5);
 
+	iwl_hw_nic_stop_master(priv);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	iwl_set_bit(priv, CSR_RESET, CSR_RESET_REG_FLAG_SW_RESET);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
 	iwl_hw_nic_reset(priv);
 
-	/* Bring the device back up */
-	priv->status &= ~STATUS_IN_SUSPEND;
+ exit:
+	memset(&priv->card_alive, 0, sizeof(struct iwl_alive_resp));
 
+	if (priv->ibss_beacon)
+		dev_kfree_skb(priv->ibss_beacon);
+	priv->ibss_beacon = NULL;
+
+	/* clear out any free frames */
+	iwl_clear_free_frames(priv);
+}
+
+#define MAX_HW_RESTARTS 5
+
+static int iwl_up(struct iwl_priv *priv)
+{
+	int rc, i;
+
+	if (priv->status & STATUS_EXIT_PENDING) {
+		IWL_WARNING("Exit pending; will not bring the NIC up\n");
+		return -EIO;
+	}
+
+	if (priv->status & STATUS_RF_KILL_SW) {
+		IWL_WARNING("Radio disabled by SW RF kill (module "
+			    "parameter)\n");
+		return 0;
+	}
+
+	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
+
+	rc = iwl_hw_nic_init(priv);
+	if (rc) {
+		IWL_ERROR("Unable to int nic\n");
+		return rc;
+	}
+
+	/* make sure rfkill handshake bits are cleared */
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
+		    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
+
+	/* clear (again), then enable host interrupts */
+	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
+	iwl_enable_interrupts(priv);
+
+	/* really make sure rfkill handshake bits are cleared */
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+
+	/* Copy original ucode data image from disk into backup cache.
+	 * This will be used to initialize the on-board processor's
+	 * data SRAM for a clean start when the runtime program first loads. */
+	memcpy(priv->ucode_data_backup.v_addr, priv->ucode_data.v_addr,
+			priv->ucode_data.len);
+
+#if IWL == 4965
+	{
+		u32 hw_rf_kill = 0;
+
+		/* If platform's RF_KILL switch is set to KILL,
+		 * wait for BIT_INT_RF_KILL interrupt before loading uCode
+		 * and getting things started */
+		if (!(iwl_read32(priv, CSR_GP_CNTRL) &
+					CSR_GP_CNTRL_REG_FLAG_HW_RF_KILL_SW))
+			hw_rf_kill = 1;
+
+		if ((priv->status & STATUS_RF_KILL_HW) || hw_rf_kill) {
+			IWL_WARNING("Radio disabled by HW RF Kill switch\n");
+			return 0;
+		}
+	}
+#endif
+
+	for (i = 0; i < MAX_HW_RESTARTS; i++) {
+
+		iwl_clear_stations_table(priv);
+
+		/* load bootstrap state machine,
+		 * load bootstrap program into processor's memory,
+		 * prepare to load the "initialize" uCode */
+		rc = iwl_load_bsm(priv);
+
+		if (rc) {
+			IWL_ERROR("Unable to set up bootstrap uCode: %d\n", rc);
+			continue;
+		}
+
+		/* start card; "initialize" will load runtime ucode */
+		iwl_nic_start(priv);
+
+		/* MAC Address location in EEPROM same for 3945/4965 */
+		get_eeprom_mac(priv, priv->mac_addr);
+		IWL_DEBUG_INFO("MAC address: " MAC_FMT "\n",
+			       MAC_ARG(priv->mac_addr));
+
+		SET_IEEE80211_PERM_ADDR(priv->hw, priv->mac_addr);
+
+		return 0;
+	}
+
+	priv->status |= STATUS_EXIT_PENDING;
+	iwl_down(priv);
+
+	/* tried to restart and config the device for as long as our
+	 * patience could withstand */
+	IWL_ERROR("Unable to initialize device after %d attempts.\n", i);
+	return -EIO;
+}
+
+
+/*****************************************************************************
+ *
+ * Workqueue callbacks
+ *
+ *****************************************************************************/
+
+static void iwl_bg_init_alive_start(struct work_struct *data)
+{
+	struct iwl_priv *priv =
+	    container_of(data, struct iwl_priv, init_alive_start.work);
+
+	if (priv->status & STATUS_EXIT_PENDING)
+		return;
+
+	mutex_lock(&priv->mutex);
+	iwl_init_alive_start(priv);
 	mutex_unlock(&priv->mutex);
 }
 
@@ -6065,19 +6932,17 @@ static void iwl_bg_request_scan(struct work_struct *data)
 
 	conf = ieee80211_get_hw_conf(priv->hw);
 
+	mutex_lock(&priv->mutex);
+
 	if (!iwl_is_ready(priv)) {
 		IWL_WARNING("request scan called when driver not ready.\n");
-		return;
+		goto done;
 	}
-
-	mutex_lock(&priv->mutex);
 
 	/* Make sure the scan wasn't cancelled before this queued work
 	 * was given the chance to run... */
-	if (!(priv->status & STATUS_SCANNING)) {
-		mutex_unlock(&priv->mutex);
-		return;
-	}
+	if (!(priv->status & STATUS_SCANNING))
+		goto done;
 
 	/* This should never be called or scheduled if there is currently
 	 * a scan active in the hardware. */
@@ -6091,25 +6956,21 @@ static void iwl_bg_request_scan(struct work_struct *data)
 
 	if (priv->status & STATUS_EXIT_PENDING) {
 		IWL_DEBUG_SCAN("Aborting scan due to device shutdown\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
 	if (priv->status & STATUS_SCAN_ABORTING) {
 		IWL_DEBUG_HC("Scan request while abort pending.  Queuing.\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
 	if (priv->status & STATUS_RF_KILL_MASK) {
 		IWL_DEBUG_HC("Aborting scan due to RF Kill activation\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
 	if (!(priv->status & STATUS_READY)) {
 		IWL_DEBUG_HC("Scan request while uninitialized.  Queuing.\n");
-		priv->status |= STATUS_SCAN_PENDING;
 		goto done;
 	}
 
@@ -6133,13 +6994,21 @@ static void iwl_bg_request_scan(struct work_struct *data)
 	scan->quiet_time = IWL_ACTIVE_QUIET_TIME;
 
 	if (iwl_is_associated(priv)) {
-		u16 interval = conf->beacon_int;
+		u16 interval = 0;
 		u32 extra;
+		u32 suspend_time = 100;
+		unsigned long flags;
 
 		IWL_DEBUG_INFO("Scanning while associated...\n");
-		scan->suspend_time = 100;
+
+		spin_lock_irqsave(&priv->lock, flags);
+		interval = priv->beacon_int;
+		spin_unlock_irqrestore(&priv->lock, flags);
+
+		scan->suspend_time = 0;
 		scan->max_out_time = 600 * 1024;
 		if (interval) {
+#if IWL == 3945
 			/*
 			 * suspend time format:
 			 *  0-19: beacon interval in usec (time before exec.)
@@ -6147,10 +7016,16 @@ static void iwl_bg_request_scan(struct work_struct *data)
 			 * 24-31: number of beacons (suspend between channels)
 			 */
 
-			extra = (scan->suspend_time / interval) << 24;
+			extra = (suspend_time / interval) << 24;
 			scan->suspend_time = 0xFF0FFFFF &
-				(extra | ((scan->suspend_time % interval)
-					  * 1024));
+			    (extra | ((suspend_time % interval) * 1024));
+#else
+			extra = (suspend_time / interval) << 22;
+			scan->suspend_time = (extra |
+			    ((suspend_time % interval) * 1024));
+			IWL_DEBUG_SCAN("suspend_time 0x%X beacon interval %d\n",
+				       scan->suspend_time, interval);
+#endif
 		}
 	}
 
@@ -6186,7 +7061,6 @@ static void iwl_bg_request_scan(struct work_struct *data)
 	/* flags + rate selection */
 
 #if IWL == 4965
-	scan->rx_chain = 0x3bf;	/* ??? */
 	scan->tx_cmd.tx_flags |= 0x200;
 #endif
 
@@ -6219,7 +7093,19 @@ static void iwl_bg_request_scan(struct work_struct *data)
 		goto done;
 	}
 
-	scan->flags |= iwl_get_antenna_flags(priv);
+	/* select Rx antennas/chains */
+#if IWL == 3945
+	scan->flags |= iwl3945_get_antenna_flags(priv);
+
+#elif IWL == 4965
+	/* Force use of chains B and C (0x6) for scan Rx.
+	 * Avoid A (0x1) because of its off-channel reception on A-band.
+	 * MIMO is not used here, but value is required to make uCode happy. */
+	scan->rx_chain = RXON_RX_CHAIN_DRIVER_FORCE_MSK |
+			(0x7 << RXON_RX_CHAIN_VALID_POS) |
+			(0x6 << RXON_RX_CHAIN_FORCE_SEL_POS) |
+			(0x7 << RXON_RX_CHAIN_FORCE_MIMO_SEL_POS);
+#endif
 
 	if (priv->iw_mode == IEEE80211_IF_TYPE_MNTR)
 		scan->filter_flags = RXON_FILTER_PROMISC_MSK;
@@ -6251,9 +7137,12 @@ static void iwl_bg_request_scan(struct work_struct *data)
 
 	priv->status &= ~STATUS_SCAN_PENDING;
 
-	goto done;
+	mutex_unlock(&priv->mutex);
+	return;
 
  done:
+	/* inform mac80211 sacn aborted */
+	queue_work(priv->workqueue, &priv->scan_completed);
 	mutex_unlock(&priv->mutex);
 }
 
@@ -6299,7 +7188,7 @@ static void iwl_bg_rx_replenish(struct work_struct *data)
 static void iwl_bg_post_associate(struct work_struct *data)
 {
 	struct iwl_priv *priv = container_of(data, struct iwl_priv,
-					     post_associate);
+					     post_associate.work);
 
 	int rc = 0;
 	struct ieee80211_conf *conf = NULL;
@@ -6334,11 +7223,15 @@ static void iwl_bg_post_associate(struct work_struct *data)
 	else {
 		priv->active_rate_ht[0] = 0;
 		priv->active_rate_ht[1] = 0;
+		priv->current_channel_width = IWL_CHANNEL_WIDTH_20MHZ;
 	}
 #endif /* CONFIG_IWLWIFI_HT*/
 	iwl4965_set_rxon_chain(priv);
 #endif
 	priv->staging_rxon.assoc_id = priv->assoc_id;
+
+	IWL_DEBUG_ASSOC("assoc id %d beacon interval %d\n",
+			priv->assoc_id, priv->beacon_int);
 
 	if (priv->assoc_capability & WLAN_CAPABILITY_SHORT_PREAMBLE)
 		priv->staging_rxon.flags |= RXON_FLG_SHORT_PREAMBLE_MSK;
@@ -6360,12 +7253,7 @@ static void iwl_bg_post_associate(struct work_struct *data)
 
 	switch (priv->iw_mode) {
 	case IEEE80211_IF_TYPE_STA:
-		iwl_sync_station(priv, IWL_AP_ID,
-				 (priv->phymode == MODE_IEEE80211A) ?
-				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
-				 CMD_ASYNC | CMD_NO_LOCK);
 		iwl_rate_scale_init(priv->hw, IWL_AP_ID);
-
 		break;
 
 	case IEEE80211_IF_TYPE_IBSS:
@@ -6375,11 +7263,10 @@ static void iwl_bg_post_associate(struct work_struct *data)
 
 		iwl_rxon_add_station(priv, BROADCAST_ADDR, 0);
 		iwl_rxon_add_station(priv, priv->bssid, 0);
-
-		iwl_sync_station(priv, IWL_STA_ID,
-				 (priv->phymode == MODE_IEEE80211A) ?
+		iwl3945_sync_sta(priv, IWL_STA_ID,
+				 (priv->phymode == MODE_IEEE80211A)?
 				 IWL_RATE_6M_PLCP : IWL_RATE_1M_PLCP,
-				 CMD_ASYNC | CMD_NO_LOCK);
+				 CMD_ASYNC);
 		iwl_rate_scale_init(priv->hw, IWL_STA_ID);
 		iwl_send_beacon_cmd(priv);
 
@@ -6401,9 +7288,16 @@ static void iwl_bg_post_associate(struct work_struct *data)
 		iwl_sequence_reset(priv);
 
 #if IWL == 4965
-	iwl4965_chain_noise_calibrate(priv);
-#endif
+#ifdef CONFIG_IWLWIFI_SENSITIVITY
+	/* Enable Rx differential gain and sensitivity calibrations */
+	iwl4965_chain_noise_reset(priv);
+	priv->start_calib = 1;
+#endif /* CONFIG_IWLWIFI_SENSITIVITY */
+#endif /* IWL == 4965 */
 
+#ifdef CONFIG_IWLWIFI_QOS
+	iwl_activate_qos(priv, 0);
+#endif /* CONFIG_IWLWIFI_QOS */
 	mutex_unlock(&priv->mutex);
 }
 
@@ -6449,7 +7343,7 @@ static void iwl_bg_scan_completed(struct work_struct *work)
  *
  *****************************************************************************/
 
-static int d_open(struct ieee80211_hw *hw)
+static int iwl_mac_open(struct ieee80211_hw *hw)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -6468,7 +7362,7 @@ static int d_open(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static int d_stop(struct ieee80211_hw *hw)
+static int iwl_mac_stop(struct ieee80211_hw *hw)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -6481,8 +7375,8 @@ static int d_stop(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static int d_tx(struct ieee80211_hw *hw,
-		struct sk_buff *skb, struct ieee80211_tx_control *ctl)
+static int iwl_mac_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
+		      struct ieee80211_tx_control *ctl)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -6503,8 +7397,8 @@ static int d_tx(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static int d_add_interface(struct ieee80211_hw *hw,
-			   struct ieee80211_if_init_conf *conf)
+static int iwl_mac_add_interface(struct ieee80211_hw *hw,
+				 struct ieee80211_if_init_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
@@ -6532,13 +7426,13 @@ static int d_add_interface(struct ieee80211_hw *hw,
 }
 
 /**
- * d_config - mac80211 config callback
+ * iwl_mac_config - mac80211 config callback
  *
  * We ignore conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME since it seems to
  * be set inappropriately and the driver currently sets the hardware up to
  * use it whenever needed.
  */
-static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
+static int iwl_mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 	const struct iwl_channel_info *ch_info;
@@ -6556,7 +7450,7 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	/* TODO: Figure out how to get ieee80211_local->sta_scanning w/ only
 	 * what is exposed through include/ declrations */
 	if (unlikely
-	    (!param_disable_hw_scan && (priv->status & STATUS_SCANNING))) {
+	    (!iwl_param_disable_hw_scan && (priv->status & STATUS_SCANNING))) {
 		IWL_DEBUG_MAC80211("leave - scanning\n");
 		mutex_unlock(&priv->mutex);
 		return 0;
@@ -6574,6 +7468,17 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 		return -EINVAL;
 	}
 
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	/* if we are switching fron ht to 2.4 clear flags
+	 * from any ht related info since 2.4 does not
+	 * support ht */
+	if (is_channel_bg_band(ch_info) &&
+	    (priv->staging_rxon.channel != conf->channel))
+		priv->staging_rxon.flags = 0;
+#endif /* CONFIG_IWLWIFI_HT */
+#endif /* IWL == 4965 */
+
 	iwl_set_rxon_channel(priv, conf->phymode, conf->channel);
 
 	iwl_set_flags_for_phymode(priv, conf->phymode);
@@ -6584,6 +7489,14 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	iwl_set_rate(priv);
 
 	spin_unlock_irqrestore(&priv->lock, flags);
+
+#ifdef IEEE80211_CONF_CHANNEL_SWITCH
+	if (conf->flags & IEEE80211_CONF_CHANNEL_SWITCH) {
+		iwl_hw_channel_switch(priv, conf->channel);
+		mutex_unlock(&priv->mutex);
+		return 0;
+	}
+#endif
 
 	iwl_radio_kill_sw(priv, !conf->radio_enabled);
 
@@ -6607,9 +7520,6 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	else
 		IWL_DEBUG_INFO("No re-sending same RXON configuration.\n");
 
-#if IWL == 4965
-	iwl4965_init_sensitivity(priv);
-#endif
 	IWL_DEBUG_MAC80211("leave\n");
 
 	mutex_unlock(&priv->mutex);
@@ -6617,11 +7527,12 @@ static int d_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	return 0;
 }
 
-static int d_config_interface(struct ieee80211_hw *hw,
-			      int if_id, struct ieee80211_if_conf *conf)
+static int iwl_mac_config_interface(struct ieee80211_hw *hw, int if_id,
+				    struct ieee80211_if_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
+	int rc;
 
 	if (conf == NULL)
 		return -EIO;
@@ -6640,16 +7551,19 @@ static int d_config_interface(struct ieee80211_hw *hw,
 		IWL_DEBUG_MAC80211("bssid: " MAC_FMT "\n",
 				   MAC_ARG(conf->bssid));
 
+	if (unlikely(priv->status & STATUS_SCANNING) &&
+	    !(priv->hw->flags & IEEE80211_HW_NO_PROBE_FILTERING)) {
+		IWL_DEBUG_MAC80211("leave - scanning\n");
+		mutex_unlock(&priv->mutex);
+		return 0;
+	}
+
 	if (priv->interface_id != if_id) {
 		IWL_DEBUG_MAC80211("leave - interface_id != if_id\n");
 		mutex_unlock(&priv->mutex);
 		return 0;
 	}
-#if IWL == 4965
-#ifdef CONFIG_IWLWIFI_HT
-	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
-#endif
-#endif
+
 	if (priv->iw_mode == IEEE80211_IF_TYPE_AP) {
 		if (!conf->bssid) {
 			conf->bssid = priv->mac_addr;
@@ -6682,11 +7596,9 @@ static int d_config_interface(struct ieee80211_hw *hw,
 		 * shouldn't be there, but I haven't scanned the IBSS code
 		 * to verify) - jpk */
 		memcpy(priv->bssid, conf->bssid, ETH_ALEN);
-		priv->timestamp1 = 0;
-		priv->timestamp0 = 0;
 
-		iwl_commit_rxon(priv);
-		if (priv->iw_mode != IEEE80211_IF_TYPE_AP)
+		rc = iwl_commit_rxon(priv);
+		if ((priv->iw_mode == IEEE80211_IF_TYPE_STA) && rc)
 			iwl_rxon_add_station(
 				priv, priv->active_rxon.bssid_addr, 1);
 
@@ -6694,7 +7606,7 @@ static int d_config_interface(struct ieee80211_hw *hw,
 			/* FIXME: The unlock here is a patch. the Locks
 			 * should be moved out of iwl_bg_post_associate */
 			mutex_unlock(&priv->mutex);
-			iwl_bg_post_associate(&priv->post_associate);
+			iwl_bg_post_associate(&priv->post_associate.work);
 			mutex_lock(&priv->mutex);
 		}
 	} else {
@@ -6717,8 +7629,8 @@ static int d_config_interface(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static void d_remove_interface(struct ieee80211_hw *hw,
-			       struct ieee80211_if_init_conf *conf)
+static void iwl_mac_remove_interface(struct ieee80211_hw *hw,
+				     struct ieee80211_if_init_conf *conf)
 {
 	struct iwl_priv *priv = hw->priv;
 
@@ -6737,7 +7649,8 @@ static void d_remove_interface(struct ieee80211_hw *hw,
 
 }
 
-static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
+#define IWL_DELAY_NEXT_SCAN (HZ*2)
+static int iwl_mac_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 {
 	int rc = 0;
 	unsigned long flags;
@@ -6759,6 +7672,13 @@ static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 		goto out_unlock;
 	}
 
+	/* if we just finished scan ask for delay */
+	if (priv->last_scan_jiffies &&
+	    time_after(priv->last_scan_jiffies + IWL_DELAY_NEXT_SCAN,
+		       jiffies)) {
+		rc = -EAGAIN;
+		goto out_unlock;
+	}
 	if (len) {
 		IWL_DEBUG_SCAN("direct scan for  "
 			       "%s [%d]\n ",
@@ -6770,7 +7690,7 @@ static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 		memcpy(priv->direct_ssid, ssid, priv->direct_ssid_len);
 	}
 
-	iwl_scan_initiate(priv);
+	rc = iwl_scan_initiate(priv);
 
 	IWL_DEBUG_MAC80211("leave\n");
 
@@ -6780,9 +7700,8 @@ static int d_hw_scan(struct ieee80211_hw *hw, u8 * ssid, size_t len)
 	return rc;
 }
 
-static int d_set_key(struct ieee80211_hw *hw,
-		     set_key_cmd cmd,
-		     u8 * addr, struct ieee80211_key_conf *key, int aid)
+static int iwl_mac_set_key(struct ieee80211_hw *hw, set_key_cmd cmd, u8 * addr,
+			   struct ieee80211_key_conf *key, int aid)
 {
 	struct iwl_priv *priv = hw->priv;
 	int rc = 0;
@@ -6790,7 +7709,7 @@ static int d_set_key(struct ieee80211_hw *hw,
 
 	IWL_DEBUG_MAC80211("enter\n");
 
-	if (!param_hwcrypto) {
+	if (!iwl_param_hwcrypto) {
 		IWL_DEBUG_MAC80211("leave - hwcrypto disabled\n");
 		return -EOPNOTSUPP;
 	}
@@ -6829,10 +7748,14 @@ static int d_set_key(struct ieee80211_hw *hw,
 	return rc;
 }
 
-static int d_conf_tx(struct ieee80211_hw *hw, int queue,
-		     const struct ieee80211_tx_queue_params *params)
+static int iwl_mac_conf_tx(struct ieee80211_hw *hw, int queue,
+			   const struct ieee80211_tx_queue_params *params)
 {
 	struct iwl_priv *priv = hw->priv;
+#ifdef CONFIG_IWLWIFI_QOS
+	unsigned long flags;
+	int i;
+#endif /* CONFIG_IWL_QOS */
 
 	IWL_DEBUG_MAC80211("enter\n");
 
@@ -6842,15 +7765,42 @@ static int d_conf_tx(struct ieee80211_hw *hw, int queue,
 	}
 
 	if (queue >= AC_NUM) {
-		IWL_DEBUG_MAC80211("leave - queue >= AC_NUM\n");
+		IWL_DEBUG_MAC80211("leave - queue >= AC_NUM %d\n", queue);
 		return 0;
 	}
+
+#ifdef CONFIG_IWLWIFI_QOS
+	if (!priv->qos_data.qos_enable) {
+		priv->qos_data.qos_active = 0;
+		IWL_DEBUG_MAC80211("leave - qos ! enabled\n");
+		return 0;
+	}
+	i = AC_NUM - 1 - queue;
+
+	spin_lock_irqsave(&priv->lock, flags);
+
+	priv->qos_data.def_qos_parm.ac[i].cw_min = (__le16)
+		cpu_to_le16(params->cw_min);
+	priv->qos_data.def_qos_parm.ac[i].cw_max = (__le16)
+		cpu_to_le16(params->cw_max);
+	priv->qos_data.def_qos_parm.ac[i].aifsn = (u8)
+		params->aifs;
+	priv->qos_data.def_qos_parm.ac[i].edca_txop = (__le16)
+		cpu_to_le16((params->burst_time * 100));
+
+	priv->qos_data.def_qos_parm.ac[i].reserved1 = 0;
+	priv->qos_data.qos_active = IPW_QOS_WMM;
+
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+#endif /*CONFIG_IWLWIFI_QOS */
+
 	IWL_DEBUG_MAC80211("leave\n");
 	return 0;
 }
 
-static int d_get_tx_stats(struct ieee80211_hw *hw,
-			  struct ieee80211_tx_queue_stats *stats)
+static int iwl_mac_get_tx_stats(struct ieee80211_hw *hw,
+				struct ieee80211_tx_queue_stats *stats)
 {
 	struct iwl_priv *priv = hw->priv;
 	int i, avail;
@@ -6884,8 +7834,8 @@ static int d_get_tx_stats(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static int d_get_stats(struct ieee80211_hw *hw,
-		       struct ieee80211_low_level_stats *stats)
+static int iwl_mac_get_stats(struct ieee80211_hw *hw,
+			     struct ieee80211_low_level_stats *stats)
 {
 	IWL_DEBUG_MAC80211("enter\n");
 	IWL_DEBUG_MAC80211("leave\n");
@@ -6893,7 +7843,7 @@ static int d_get_stats(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static u64 d_get_tsf(struct ieee80211_hw *hw)
+static u64 iwl_mac_get_tsf(struct ieee80211_hw *hw)
 {
 	IWL_DEBUG_MAC80211("enter\n");
 	IWL_DEBUG_MAC80211("leave\n");
@@ -6901,7 +7851,7 @@ static u64 d_get_tsf(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static void d_reset_tsf(struct ieee80211_hw *hw)
+static void iwl_mac_reset_tsf(struct ieee80211_hw *hw)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
@@ -6909,16 +7859,36 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 	mutex_lock(&priv->mutex);
 	IWL_DEBUG_MAC80211("enter\n");
 
-	/* Per mac80211.h: This is only used in IBSS mode... */
-	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {
-		IWL_DEBUG_MAC80211("leave - not in IBSS\n");
-		mutex_unlock(&priv->mutex);
-		return;
-	}
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+	spin_lock_irqsave(&priv->lock, flags);
+	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
+	spin_unlock_irqrestore(&priv->lock, flags);
+#ifdef CONFIG_IWLWIFI_HT_AGG
+/*	if (priv->lq_mngr.agg_ctrl.granted_ba)
+		iwl4965_turn_off_agg(priv, TID_ALL_SPECIFIED);*/
+
+	memset(&(priv->lq_mngr.agg_ctrl), 0, sizeof(struct iwl_agg_control));
+	priv->lq_mngr.agg_ctrl.tid_traffic_load_threshold = 10;
+	priv->lq_mngr.agg_ctrl.ba_timeout = 5000;
+	priv->lq_mngr.agg_ctrl.auto_agg = 1;
+
+	if (priv->lq_mngr.agg_ctrl.auto_agg)
+		priv->lq_mngr.agg_ctrl.requested_ba = TID_ALL_ENABLED;
+#endif /*CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+#endif /* IWL == 4965 */
+
+#ifdef CONFIG_IWLWIFI_QOS
+	iwl_reset_qos(priv);
+#endif
+
+	cancel_delayed_work(&priv->post_associate);
 
 	spin_lock_irqsave(&priv->lock, flags);
 	priv->assoc_id = 0;
 	priv->assoc_capability = 0;
+	priv->call_post_assoc_from_beacon = 0;
 
 	/* new association get rid of ibss beacon skb */
 	if (priv->ibss_beacon)
@@ -6926,16 +7896,20 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 
 	priv->ibss_beacon = NULL;
 
-	if ((priv->iw_mode == IEEE80211_IF_TYPE_STA)) {
-		priv->timestamp1 = 0;
-		priv->timestamp0 = 0;
-	}
-#if IWL == 4965
-#ifdef CONFIG_IWLWIFI_HT
-	memset(&priv->current_assoc_ht, 0, sizeof(struct sta_ht_info));
-#endif
-#endif
+	priv->beacon_int = priv->hw->conf.beacon_int;
+	priv->timestamp1 = 0;
+	priv->timestamp0 = 0;
+	if ((priv->iw_mode == IEEE80211_IF_TYPE_STA))
+		priv->beacon_int = 0;
+
 	spin_unlock_irqrestore(&priv->lock, flags);
+
+	/* Per mac80211.h: This is only used in IBSS mode... */
+	if (priv->iw_mode != IEEE80211_IF_TYPE_IBSS) {
+		IWL_DEBUG_MAC80211("leave - not in IBSS\n");
+		mutex_unlock(&priv->mutex);
+		return;
+	}
 
 	if (!iwl_is_ready_rf(priv)) {
 		IWL_DEBUG_MAC80211("leave - not ready\n");
@@ -6953,9 +7927,8 @@ static void d_reset_tsf(struct ieee80211_hw *hw)
 
 }
 
-static int d_beacon_update(struct ieee80211_hw *hw,
-			   struct sk_buff *skb,
-			   struct ieee80211_tx_control *control)
+static int iwl_mac_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
+				 struct ieee80211_tx_control *control)
 {
 	struct iwl_priv *priv = hw->priv;
 	unsigned long flags;
@@ -6987,7 +7960,11 @@ static int d_beacon_update(struct ieee80211_hw *hw,
 	IWL_DEBUG_MAC80211("leave\n");
 	spin_unlock_irqrestore(&priv->lock, flags);
 
-	queue_work(priv->workqueue, &priv->post_associate);
+#ifdef CONFIG_IWLWIFI_QOS
+	iwl_reset_qos(priv);
+#endif
+
+	queue_work(priv->workqueue, &priv->post_associate.work);
 
 	mutex_unlock(&priv->mutex);
 
@@ -7046,57 +8023,108 @@ union ht_operation_mode{
 	u16 val;
 }__attribute__ ((packed));
 
-static int d_conf_ht(struct ieee80211_hw *hw,
-		     struct ieee80211_ht_capability *ht_cap_param,
-		     struct ieee80211_ht_additional_info *ht_extra_param)
+
+static int sta_ht_info_init(struct ieee80211_ht_capability *ht_cap,
+			    struct ieee80211_ht_additional_info *ht_extra,
+			    struct sta_ht_info *ht_info_ap,
+			    struct sta_ht_info *ht_info)
 {
-	struct iwl_priv *priv = hw->priv;
-	struct sta_ht_info *ht_info = &priv->current_assoc_ht;
 	union ht_cap_info cap;
 	union ht_operation_mode op_mode;
 	union ht_param_info param_info;
 	union ht_exra_param_info extra_param_info;
 
-
 	IWL_DEBUG_MAC80211("enter: \n");
-	cap.val = (u16) le16_to_cpu(ht_cap_param->capabilities_info);
-	op_mode.val = (u16) le16_to_cpu(ht_extra_param->operation_mode);
-	param_info.val = ht_cap_param->mac_ht_params_info;
-	extra_param_info.val = ht_extra_param->ht_param;
 
-	ht_info->is_ht = 1;
-	ht_info->ampdu_factor = param_info.max_rx_ampdu_factor;
-	ht_info->control_chan = ht_extra_param->control_chan;
-	ht_info->is_green_field = cap.green_field;
-	if (cap.short_GI20)
-		ht_info->sgf |= 0x1;
-	if (cap.short_GI40)
-		ht_info->sgf |= 0x2;
-	ht_info->operating_mode = op_mode.op_mode;
-	ht_info->mpdu_density = param_info.mpdu_density;
-	ht_info->max_amsdu_size = cap.maximal_amsdu_size;
-	ht_info->supported_chan_width = cap.supported_chan_width_set;
-	ht_info->extension_chan_offset = extra_param_info.ext_chan_offset;
-	ht_info->tx_mimo_ps_mode = cap.mimo_power_save_mode;
+	if (!ht_info) {
+		IWL_DEBUG_MAC80211("leave: ht_info is NULL\n");
+		return -1;
+	}
 
-	memcpy(ht_info->supp_rates, ht_cap_param->supported_mcs_set, 16);
+	if (ht_cap) {
+		cap.val = (u16) le16_to_cpu(ht_cap->capabilities_info);
+		param_info.val = ht_cap->mac_ht_params_info;
+		ht_info->is_ht = 1;
+		if (cap.short_GI20)
+			ht_info->sgf |= 0x1;
+		if (cap.short_GI40)
+			ht_info->sgf |= 0x2;
+		ht_info->is_green_field = cap.green_field;
+		ht_info->max_amsdu_size = cap.maximal_amsdu_size;
+		ht_info->supported_chan_width = cap.supported_chan_width_set;
+		ht_info->tx_mimo_ps_mode = cap.mimo_power_save_mode;
+		memcpy(ht_info->supp_rates, ht_cap->supported_mcs_set, 16);
 
-	iwl4965_set_rxon_chain(priv);
+		ht_info->ampdu_factor = param_info.max_rx_ampdu_factor;
+		ht_info->mpdu_density = param_info.mpdu_density;
 
-	if (priv && (priv->iw_mode == IEEE80211_IF_TYPE_STA))
-		iwl_bg_post_associate(&priv->post_associate);
-	IWL_DEBUG_MAC80211("leave: control channel %d\n",
-			    ht_extra_param->control_chan);
+		if (ht_info_ap) {
+			ht_info->control_chan = ht_info_ap->control_chan;
+			ht_info->extension_chan_offset =
+			   ht_info_ap->extension_chan_offset;
+			ht_info->tx_chan_width = ht_info_ap->tx_chan_width;
+			ht_info->operating_mode = ht_info_ap->operating_mode;
+		}
+
+		if (ht_extra) {
+			extra_param_info.val = ht_extra->ht_param;
+			ht_info->control_chan = ht_extra->control_chan;
+			ht_info->extension_chan_offset =
+			    extra_param_info.ext_chan_offset;
+			ht_info->tx_chan_width = extra_param_info.tx_chan_width;
+			op_mode.val = (u16)
+			    le16_to_cpu(ht_extra->operation_mode);
+			ht_info->operating_mode = op_mode.op_mode;
+			IWL_DEBUG_MAC80211("control channel %d\n",
+					    ht_extra->control_chan);
+		}
+	} else
+		ht_info->is_ht = 0;
+
+	IWL_DEBUG_MAC80211("leave\n");
 	return 0;
 }
 
-static void d_get_ht_capab(struct ieee80211_hw *hw,
-			   struct ieee80211_ht_capability *ht_cap_param)
+static int iwl_mac_conf_ht(struct ieee80211_hw *hw,
+			   struct ieee80211_ht_capability *ht_cap,
+			   struct ieee80211_ht_additional_info *ht_extra)
+{
+	struct iwl_priv *priv = hw->priv;
+	int rs;
+
+	IWL_DEBUG_MAC80211("enter: \n");
+
+	rs = sta_ht_info_init(ht_cap, ht_extra, NULL, &priv->current_assoc_ht);
+	iwl4965_set_rxon_chain(priv);
+
+	if (priv && priv->assoc_id &&
+	    (priv->iw_mode == IEEE80211_IF_TYPE_STA)) {
+		unsigned long flags;
+
+		spin_lock_irqsave(&priv->lock, flags);
+		if (priv->beacon_int)
+			queue_work(priv->workqueue, &priv->post_associate.work);
+		else
+			priv->call_post_assoc_from_beacon = 1;
+		spin_unlock_irqrestore(&priv->lock, flags);
+	}
+
+	IWL_DEBUG_MAC80211("leave: control channel %d\n",
+			ht_extra->control_chan);
+	return rs;
+
+}
+
+static void iwl_mac_get_ht_capab(struct ieee80211_hw *hw,
+				 struct ieee80211_ht_capability *ht_cap)
 {
 	union ht_cap_info cap;
 	union ht_param_info param_info;
 
 	IWL_DEBUG_MAC80211("enter: \n");
+	memset(&cap, 0, sizeof(union ht_cap_info));
+	memset(&param_info, 0, sizeof(union ht_param_info));
+
 	cap.maximal_amsdu_size = HT_IE_MAX_AMSDU_SIZE_4K;
 	cap.green_field = 1;
 	cap.short_GI20 = 1;
@@ -7106,96 +8134,18 @@ static void d_get_ht_capab(struct ieee80211_hw *hw,
 
 	param_info.max_rx_ampdu_factor = CFG_HT_RX_AMPDU_FACTOR_DEF;
 	param_info.mpdu_density = CFG_HT_MPDU_DENSITY_DEF;
-	ht_cap_param->capabilities_info = (__le16) cpu_to_le16(cap.val);
-	ht_cap_param->mac_ht_params_info = (u8) param_info.val;
+	ht_cap->capabilities_info = (__le16) cpu_to_le16(cap.val);
+	ht_cap->mac_ht_params_info = (u8) param_info.val;
 
-	ht_cap_param->supported_mcs_set[0] = 0xff;
-	ht_cap_param->supported_mcs_set[1] = 0xff;
-	ht_cap_param->supported_mcs_set[4] =
-				(cap.supported_chan_width_set) ? 0x1: 0x0;
+	ht_cap->supported_mcs_set[0] = 0xff;
+	ht_cap->supported_mcs_set[1] = 0xff;
+	ht_cap->supported_mcs_set[4] =
+	    (cap.supported_chan_width_set) ? 0x1: 0x0;
 
 	IWL_DEBUG_MAC80211("leave: \n");
 }
 
-
-
 #endif /*CONFIG_IWLWIFI_HT*/
-
-#ifdef CONFIG_IWLWIFI_HT_AGG
-
-static int kdrn_txq_ctx_activate_free(struct iwl_priv *priv);
-static int d_ht_tx_agg_start(struct ieee80211_hw *hw, u8 *da, u16 tid,
-			     u16 *start_seq_num)
-{
-
-	struct iwl_priv *priv = hw->priv;
-	int sta_id;
-	int tx_fifo;
-	int txq_id;
-	int ssn = -1;
-	unsigned long flags;
-	struct ipw_tid_data *tid_data;
-
-	if (likely(tid < ARRAY_SIZE(default_tid_to_ac)))
-		tx_fifo = default_tid_to_ac[tid];
-	else
-		return -EINVAL;
-
-	IWL_DEBUG_MAC80211("iwl-AGG d_ht_tx_agg_start on da=" MAC_FMT " tid="
-			   "%d\n", MAC_ARG(da), tid);
-
-	sta_id = ipw_find_station(priv, da);
-	if (sta_id == IPW_INVALID_STATION)
-		return -ENXIO;
-
-	txq_id = kdrn_txq_ctx_activate_free(priv);
-	if (txq_id == -1)
-		return -ENXIO;
-
-	spin_lock_irqsave(&priv->sta_lock, flags);
-	tid_data = &priv->stations[sta_id].tid[tid];
-	ssn = SEQ_TO_SN(tid_data->seq_number);
-	tid_data->txq_id = txq_id;
-	spin_unlock_irqrestore(&priv->sta_lock, flags);
-
-	*start_seq_num = ssn;
-	return kdrn_tx_queue_agg_enable(priv, txq_id, tx_fifo, sta_id, tid,
-					ssn);
-}
-
-
-static int d_ht_tx_agg_stop(struct ieee80211_hw *hw,
-				u8 *da, u16 tid, int generator)
-{
-
-	struct iwl_priv *priv = hw->priv;
-	int tx_fifo_id, sta_id, ssn = -1;
-	if (!da) {
-		IWL_ERROR("%s: da = NULL\n", __func__);
-		return -EINVAL;
-	}
-
-	if (likely(tid < ARRAY_SIZE(default_tid_to_ac)))
-		tx_fifo_id = default_tid_to_ac[tid];
-	else
-		return -EINVAL;
-
-	sta_id = ipw_find_station(priv, da);
-
-	if (sta_id == IPW_INVALID_STATION)
-		return -ENXIO;
-
-	ssn = (priv->stations[sta_id].tid[tid].seq_number &
-	       IEEE80211_SCTL_SEQ) >> 4;
-
-	kdrn_tx_queue_agg_disable(priv, 7, ssn, tx_fifo_id);
-	IWL_DEBUG_MAC80211("iwl-AGG d_ht_tx_agg_stop on da=" MAC_FMT " tid="
-			   "%d\n", MAC_ARG(da), tid);
-
-	return 0;
-}
-
-#endif /*CONFIG_IWLWIFI_HT_AGG*/
 #endif /*IWL == 4965*/
 /*****************************************************************************
  *
@@ -7518,7 +8468,7 @@ static ssize_t store_measurement(struct device *d,
 static DEVICE_ATTR(measurement, S_IRUSR | S_IWUSR,
 		   show_measurement, store_measurement);
 #endif /* CONFIG_IWLWIFI_SPECTRUM_MEASUREMENT */
-
+#if IWL == 3945
 static ssize_t show_rate(struct device *d,
 			 struct device_attribute *attr, char *buf)
 {
@@ -7527,10 +8477,10 @@ static ssize_t show_rate(struct device *d,
 	int i;
 
 	spin_lock_irqsave(&priv->sta_lock, flags);
-	if (priv->iw_mode == IEEE80211_IF_TYPE_IBSS)
-		i = priv->stations[IWL_STA_ID].current_rate.s.rate;
-	else
+	if (priv->iw_mode == IEEE80211_IF_TYPE_STA)
 		i = priv->stations[IWL_AP_ID].current_rate.s.rate;
+	else
+		i = priv->stations[IWL_STA_ID].current_rate.s.rate;
 	spin_unlock_irqrestore(&priv->sta_lock, flags);
 
 	i = iwl_rate_index_from_plcp(i);
@@ -7543,6 +8493,7 @@ static ssize_t show_rate(struct device *d,
 }
 
 static DEVICE_ATTR(rate, S_IRUSR, show_rate, NULL);
+#endif
 
 static ssize_t store_retry_rate(struct device *d,
 				struct device_attribute *attr,
@@ -7589,7 +8540,7 @@ static ssize_t store_power_level(struct device *d,
 		mode |= IWL_POWER_ENABLED;
 
 	if (mode != priv->power_mode) {
-		rc = iwl_send_power_mode(priv, mode);
+		rc = iwl_send_power_mode(priv, IWL_POWER_LEVEL(mode));
 		if (rc) {
 			IWL_DEBUG_MAC80211("failed setting power mode.\n");
 			goto out;
@@ -7802,9 +8753,9 @@ static ssize_t store_antenna(struct device *d,
 	if ((ant >= 0) && (ant <= 2)) {
 		IWL_DEBUG_INFO("Setting antenna select to %d.\n", ant);
 		priv->antenna = (enum iwl_antenna)ant;
-	} else {
+	} else
 		IWL_DEBUG_INFO("Bad antenna select value %d.\n", ant);
-	}
+
 
 	return count;
 }
@@ -7869,10 +8820,9 @@ static void iwl_setup_deferred_work(struct iwl_priv *priv)
 	INIT_WORK(&priv->request_scan, iwl_bg_request_scan);
 	INIT_WORK(&priv->abort_scan, iwl_bg_abort_scan);
 	INIT_WORK(&priv->rf_kill, iwl_bg_rf_kill);
-	INIT_WORK(&priv->post_associate, iwl_bg_post_associate);
-	INIT_WORK(&priv->scan_completed, iwl_bg_scan_completed);
+	INIT_DELAYED_WORK(&priv->post_associate, iwl_bg_post_associate);
+	INIT_DELAYED_WORK(&priv->init_alive_start, iwl_bg_init_alive_start);
 	INIT_DELAYED_WORK(&priv->alive_start, iwl_bg_alive_start);
-	INIT_DELAYED_WORK(&priv->resume_work, iwl_bg_resume_work);
 	INIT_DELAYED_WORK(&priv->scan_check, iwl_bg_scan_check);
 
 	iwl_hw_setup_deferred_work(priv);
@@ -7885,9 +8835,9 @@ static void iwl_cancel_deferred_work(struct iwl_priv *priv)
 {
 	iwl_hw_cancel_deferred_work(priv);
 
-	cancel_delayed_work(&priv->resume_work);
 	cancel_delayed_work(&priv->scan_check);
 	cancel_delayed_work(&priv->alive_start);
+	cancel_delayed_work(&priv->post_associate);
 }
 
 static struct attribute *iwl_sysfs_entries[] = {
@@ -7901,7 +8851,9 @@ static struct attribute *iwl_sysfs_entries[] = {
 	&dev_attr_measurement.attr,
 #endif
 	&dev_attr_power_level.attr,
+#if IWL == 3945
 	&dev_attr_rate.attr,
+#endif
 	&dev_attr_retry_rate.attr,
 	&dev_attr_rf_kill.attr,
 	&dev_attr_rs_window.attr,
@@ -7920,49 +8872,51 @@ static struct attribute_group iwl_attribute_group = {
 };
 
 static struct ieee80211_ops iwl_hw_ops = {
-	.tx = d_tx,
-	.open = d_open,
-	.stop = d_stop,
-	.add_interface = d_add_interface,
-	.remove_interface = d_remove_interface,
-	.config = d_config,
-	.config_interface = d_config_interface,
-	.set_key = d_set_key,
-	.get_stats = d_get_stats,
-	.get_tx_stats = d_get_tx_stats,
-	.conf_tx = d_conf_tx,
-	.get_tsf = d_get_tsf,
-	.reset_tsf = d_reset_tsf,
-	.beacon_update = d_beacon_update,
+	.tx = iwl_mac_tx,
+	.open = iwl_mac_open,
+	.stop = iwl_mac_stop,
+	.add_interface = iwl_mac_add_interface,
+	.remove_interface = iwl_mac_remove_interface,
+	.config = iwl_mac_config,
+	.config_interface = iwl_mac_config_interface,
+	.set_key = iwl_mac_set_key,
+	.get_stats = iwl_mac_get_stats,
+	.get_tx_stats = iwl_mac_get_tx_stats,
+	.conf_tx = iwl_mac_conf_tx,
+	.get_tsf = iwl_mac_get_tsf,
+	.reset_tsf = iwl_mac_reset_tsf,
+	.beacon_update = iwl_mac_beacon_update,
 #if IWL == 4965
 #ifdef CONFIG_IWLWIFI_HT
-	.conf_ht = d_conf_ht,
-	.get_ht_capab = d_get_ht_capab,
+	.conf_ht = iwl_mac_conf_ht,
+	.get_ht_capab = iwl_mac_get_ht_capab,
 #ifdef CONFIG_IWLWIFI_HT_AGG
-	.ht_tx_agg_start = d_ht_tx_agg_start,
-	.ht_tx_agg_stop = d_ht_tx_agg_stop,
+	.ht_tx_agg_start = iwl_mac_ht_tx_agg_start,
+	.ht_tx_agg_stop = iwl_mac_ht_tx_agg_stop,
+	.ht_rx_agg_start = iwl_mac_ht_rx_agg_start,
+	.ht_rx_agg_stop = iwl_mac_ht_rx_agg_stop,
 #endif  /* CONFIG_IWLWIFI_HT_AGG */
 #endif  /* CONFIG_IWLWIFI_HT */
 #endif
-	.hw_scan = d_hw_scan
+	.hw_scan = iwl_mac_hw_scan
 
 };
 
 static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 {
 	int err = 0;
-	void __iomem *base;
-	u32 length;
 	u32 pci_id;
 	struct iwl_priv *priv;
 	struct ieee80211_hw *hw;
 	int i;
 
-	if (param_disable_hw_scan) {
+	if (iwl_param_disable_hw_scan) {
 		IWL_DEBUG_INFO("Disabling hw_scan\n");
 		iwl_hw_ops.hw_scan = NULL;
 	}
 
+	/* mac80211 allocates memory for this device instance, including
+	 *   space for this driver's private structure */
 	hw = ieee80211_alloc_hw(sizeof(struct iwl_priv), &iwl_hw_ops);
 	if (hw == NULL) {
 		IWL_ERROR("Can not allocate network device\n");
@@ -7970,26 +8924,41 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 		goto out;
 	}
 	SET_IEEE80211_DEV(hw, &pdev->dev);
-	hw->max_rssi = 60;
-	hw->max_signal = 100;
 
 	IWL_DEBUG_INFO("*** LOAD DRIVER ***\n");
 	priv = hw->priv;
 	priv->hw = hw;
 
 	priv->pci_dev = pdev;
-	priv->antenna = (enum iwl_antenna)param_antenna;
+	priv->antenna = (enum iwl_antenna)iwl_param_antenna;
 #ifdef CONFIG_IWLWIFI_DEBUG
-	iwl_debug_level = param_debug;
+	iwl_debug_level = iwl_param_debug;
 #endif
 	priv->retry_rate = 1;
 
 	priv->ibss_beacon = NULL;
 
+	/* Tell mac80211 and its clients (e.g. Wireless Extensions)
+	 *   the range of signal quality values that we'll provide.
+	 * Negative values for level/noise indicate that we'll provide dBm.
+	 * For WE, at least, non-0 values here *enable* display of values
+	 *   in app (iwconfig). */
+	hw->max_rssi = -20;	/* signal level, negative indicates dBm */
+	hw->max_noise = -20;	/* noise level, negative indicates dBm */
+	hw->max_signal = 100;	/* link quality indication (%) */
+
+	/* Tell mac80211 our Tx characteristics */
 	hw->flags = IEEE80211_HW_WEP_INCLUDE_IV |
-	    IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
-	    IEEE80211_HW_NO_PROBE_FILTERING;
+	    IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE;
+
 	hw->queues = 4;
+#if IWL == 4965
+#ifdef CONFIG_IWLWIFI_HT
+#ifdef CONFIG_IWLWIFI_HT_AGG
+	hw->queues = 16;
+#endif /* CONFIG_IWLWIFI_HT_AGG */
+#endif /* CONFIG_IWLWIFI_HT */
+#endif /* 4965 */
 
 	spin_lock_init(&priv->lock);
 	spin_lock_init(&priv->power_data.lock);
@@ -8036,22 +9005,19 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	/* We disable the RETRY_TIMEOUT register (0x41) to keep
 	 * PCI Tx retries from interfering with C3 CPU state */
 	pci_write_config_byte(pdev, 0x41, 0x00);
-
-	length = pci_resource_len(pdev, 0);
-	priv->hw_len = length;
-	base = ioremap_nocache(pci_resource_start(pdev, 0), length);
-	if (!base) {
+	priv->hw_base = pci_iomap(pdev, 0, 0);
+	if (!priv->hw_base) {
 		err = -ENODEV;
 		goto out_pci_release_regions;
 	}
 
-	priv->hw_base = base;
-	IWL_DEBUG_INFO("pci_resource_len = 0x%08x\n", length);
-	IWL_DEBUG_INFO("pci_resource_base = %p\n", base);
+	IWL_DEBUG_INFO("pci_resource_len = 0x%08llx\n",
+			(unsigned long long) pci_resource_len(pdev, 0));
+	IWL_DEBUG_INFO("pci_resource_base = %p\n", priv->hw_base);
 
 	/* Initialize module parameter values here */
 
-	if (param_disable) {
+	if (iwl_param_disable) {
 		priv->status |= STATUS_RF_KILL_SW;
 		IWL_DEBUG_INFO("Radio disabled.\n");
 	}
@@ -8062,16 +9028,14 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	    (priv->pci_dev->device << 16) | priv->pci_dev->subsystem_device;
 
 #if IWL == 4965
-	priv->valid_antenna = 0x3;
 	priv->ps_mode = 0;
-	if (priv->pci_dev->device == 0x4229) {
-		priv->is_ht_enabled = 1;
-		priv->channel_width = IWL_CHANNEL_WIDTH_40MHZ;
-		priv->valid_antenna = 0x7;
-		priv->ps_mode = IWL_MIMO_PS_NONE;
-		priv->cck_power_index_compensation = iwl_read32(
-			priv, CSR_HW_REV_WA_REG);
-	}
+	priv->use_ant_b_for_management_frame = 1; /* start with ant B */
+	priv->is_ht_enabled = 1;
+	priv->channel_width = IWL_CHANNEL_WIDTH_40MHZ;
+	priv->valid_antenna = 0x7;	/* assume all 3 connected */
+	priv->ps_mode = IWL_MIMO_PS_NONE;
+	priv->cck_power_index_compensation = iwl_read32(
+		priv, CSR_HW_REV_WA_REG);
 
 	iwl4965_set_rxon_chain(priv);
 
@@ -8103,11 +9067,20 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	       priv->is_abg ? "A" : "");
 #endif
 
+	/* Device-specific setup */
 	if (iwl_hw_set_hw_setting(priv)) {
 		IWL_ERROR("failed to set hw settings\n");
 		mutex_unlock(&priv->mutex);
 		goto out_iounmap;
 	}
+
+#ifdef CONFIG_IWLWIFI_QOS
+	memset(&priv->qos_data, 0, sizeof(struct iwl_qos_info));
+	if (iwl_param_qos_enable)
+		priv->qos_data.qos_enable = 1;
+	priv->qos_data.qos_active = 0;
+	priv->qos_data.qos_cap.val = 0;
+#endif /* CONFIG_IWLWIFI_QOS */
 
 	iwl_set_rxon_channel(priv, MODE_IEEE80211G, 6);
 	iwl_setup_deferred_work(priv);
@@ -8163,7 +9136,7 @@ static int iwl_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	iwl_unset_hw_setting(priv);
 
  out_iounmap:
-	iounmap(priv->hw_base);
+	pci_iounmap(pdev, priv->hw_base);
  out_pci_release_regions:
 	pci_release_regions(pdev);
  out_pci_disable_device:
@@ -8218,14 +9191,14 @@ static void iwl_pci_remove(struct pci_dev *pdev)
 		iwl_rate_control_unregister();
 	}
 
-	/* ieee80211_unregister_hw calls d_stop, which flushes
+	/* ieee80211_unregister_hw calls iwl_mac_stop, which flushes
 	 * priv->workqueue... so we can't take down the workqueue
 	 * until now... */
 	destroy_workqueue(priv->workqueue);
 	priv->workqueue = NULL;
 
 	free_irq(pdev->irq, priv);
-	iounmap(priv->hw_base);
+	pci_iounmap(pdev, priv->hw_base);
 	pci_release_regions(pdev);
 	pci_disable_device(pdev);
 	pci_set_drvdata(pdev, NULL);
@@ -8254,15 +9227,8 @@ static int iwl_pci_suspend(struct pci_dev *pdev, pm_message_t state)
 	/* Take down the device; powers it off, etc. */
 	iwl_down(priv);
 
-	/* Remove the device from being registered with the stack */
-	if (priv->mac80211_registered) {
-		ieee80211_unregister_hw(priv->hw);
-		iwl_rate_control_unregister();
-
-		/* The ALIVE response will re-register with the
-		 * network stack on resume */
-		priv->mac80211_registered = 0;
-	}
+	if (priv->mac80211_registered)
+		ieee80211_stop_queues(priv->hw);
 
 	pci_save_state(pdev);
 	pci_disable_device(pdev);
@@ -8271,6 +9237,55 @@ static int iwl_pci_suspend(struct pci_dev *pdev, pm_message_t state)
 	mutex_unlock(&priv->mutex);
 
 	return 0;
+}
+
+static void iwl_resume(struct iwl_priv *priv)
+{
+	unsigned long flags;
+
+	/* The following it a temporary work around due to the
+	 * suspend / resume not fully initializing the NIC correctly.
+	 * Without all of the following, resume will not attempt to take
+	 * down the NIC (it shouldn't really need to) and will just try
+	 * and bring the NIC back up.  However that fails during the
+	 * ucode verification process.  This then causes iwl_down to be
+	 * called *after* iwl_hw_nic_init() has succeeded -- which
+	 * then lets the next init sequence succeed.  So, we've
+	 * replicated all of that NIC init code here... */
+
+	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
+
+	iwl_hw_nic_init(priv);
+
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR,
+		    CSR_UCODE_DRV_GP1_BIT_CMD_BLOCKED);
+	iwl_write32(priv, CSR_INT, 0xFFFFFFFF);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+	iwl_write32(priv, CSR_UCODE_DRV_GP1_CLR, CSR_UCODE_SW_BIT_RFKILL);
+
+	/* tell the device to stop sending interrupts */
+	iwl_disable_interrupts(priv);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	iwl_clear_bit(priv, CSR_GP_CNTRL, CSR_GP_CNTRL_REG_FLAG_MAC_ACCESS_REQ);
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	spin_lock_irqsave(&priv->lock, flags);
+	if (!iwl_grab_restricted_access(priv)) {
+		iwl_write_restricted_reg(priv, ALM_APMG_CLK_DIS,
+					 APMG_CLK_REG_VAL_DMA_CLK_RQT);
+		iwl_release_restricted_access(priv);
+	}
+	spin_unlock_irqrestore(&priv->lock, flags);
+
+	udelay(5);
+
+	iwl_hw_nic_reset(priv);
+
+	/* Bring the device back up */
+	priv->status &= ~STATUS_IN_SUSPEND;
+	queue_work(priv->workqueue, &priv->up);
 }
 
 static int iwl_pci_resume(struct pci_dev *pdev)
@@ -8294,9 +9309,7 @@ static int iwl_pci_resume(struct pci_dev *pdev)
 	 */
 	pci_write_config_byte(pdev, 0x41, 0x00);
 
-	priv->status &= ~STATUS_IN_SUSPEND;
-	queue_work(priv->workqueue, &priv->restart);
-
+	iwl_resume(priv);
 	mutex_unlock(&priv->mutex);
 
 	return 0;
@@ -8352,24 +9365,21 @@ static void __exit iwl_exit(void)
 	pci_unregister_driver(&iwl_driver);
 }
 
-module_param_named(antenna, param_antenna, int, 0444);
+module_param_named(antenna, iwl_param_antenna, int, 0444);
 MODULE_PARM_DESC(antenna, "select antenna (1=Main, 2=Aux, default 0 [both])");
-module_param_named(disable, param_disable, int, 0444);
+module_param_named(disable, iwl_param_disable, int, 0444);
 MODULE_PARM_DESC(disable, "manually disable the radio (default 0 [radio on])");
-module_param_named(hwcrypto, param_hwcrypto, int, 0444);
+module_param_named(hwcrypto, iwl_param_hwcrypto, int, 0444);
 MODULE_PARM_DESC(hwcrypto,
 		 "using hardware crypto engine (default 0 [software])\n");
-module_param_named(debug, param_debug, int, 0444);
+module_param_named(debug, iwl_param_debug, int, 0444);
 MODULE_PARM_DESC(debug, "debug output mask");
-module_param_named(disable_hw_scan, param_disable_hw_scan, int, 0444);
+module_param_named(disable_hw_scan, iwl_param_disable_hw_scan, int, 0444);
 MODULE_PARM_DESC(disable_hw_scan, "disable hardware scanning (default 0)");
 
 /* QoS */
-module_param_named(qos_enable, param_qos_enable, int, 0444);
+module_param_named(qos_enable, iwl_param_qos_enable, int, 0444);
 MODULE_PARM_DESC(qos_enable, "enable all QoS functionality");
-
-module_param_named(mode, param_qos_enable, int, 0444);
-MODULE_PARM_DESC(mode, "network mode (0=BSS,1=IBSS,2=Monitor)");
 
 module_exit(iwl_exit);
 module_init(iwl_init);

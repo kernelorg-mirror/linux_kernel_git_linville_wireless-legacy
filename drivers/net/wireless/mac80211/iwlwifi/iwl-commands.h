@@ -146,6 +146,7 @@ enum {
 	MISSED_BEACONS_NOTIFICATION_TH_CMD = 0xa3,
 
 #if IWL == 4965
+	REPLY_CT_KILL_CONFIG_CMD = 0xa4,
 	SENSITIVITY_CMD = 0xa8,
 	REPLY_PHY_CALIBRATION_CMD = 0xb0,
 	REPLY_4965_RX = 0xc3,
@@ -458,11 +459,13 @@ struct iwl_scan_cmd {
 #elif IWL == 4965
 	__le16 rx_chain;
 #endif
-	__le32 max_out_time;   /* max msec to be out of associated (service)
+	__le32 max_out_time;   /* max usec to be out of associated (service)
 				* chnl */
 	__le32 suspend_time;   /* pause scan this long when returning to svc
-				* chnl */
-
+				* chnl.
+				* 3945 -- 31:24 # beacons, 19:0 additional usec,
+				* 4965 -- 31:22 # beacons, 21:0 additional usec.
+				*/
 	__le32 flags;
 	__le32 filter_flags;
 
@@ -567,6 +570,11 @@ struct iwl_missed_beacon_notif {
 	__le32 num_recvd_beacons;
 } __attribute__ ((packed));
 
+struct iwl_ct_kill_config {
+	u32   reserved;
+	u32   critical_temperature_M;
+	u32   critical_temperature_R;
+}  __attribute__ ((packed));
 /*
  * Add/Modify Station Command & Response
  */
@@ -595,18 +603,16 @@ struct iwl_addsta_cmd {
 	__le32 station_flags;
 	__le32 station_flags_msk;
 	__le16 tid_disable_tx;
-	union {
-		struct {
-			u8 rate;
-			u8 flags;
-		} s;
-		__le16 rate_n_flags;
-	} tx_rate;
+#if IWL == 3945
+	__le16 rate_n_flags;
+#else
+	__le16	reserved1;
+#endif
 	u8 add_immediate_ba_tid;
 	u8 remove_immediate_ba_tid;
-	__le16 add_immediate_ba_start_seq;
+	__le16 add_immediate_ba_ssn;
 #if IWL == 4965
-	__le32 reserved1;
+	__le32 reserved2;
 #endif
 } __attribute__ ((packed));
 
