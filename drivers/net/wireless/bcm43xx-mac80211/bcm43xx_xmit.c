@@ -212,7 +212,7 @@ static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 	/* Calculate duration for fallback rate */
 	if ((rate_fb == rate) ||
 	    (wlhdr->duration_id & cpu_to_le16(0x8000)) ||
-	    (wlhdr->duration_id == cpu_to_le16(0))) { 
+	    (wlhdr->duration_id == cpu_to_le16(0))) {
 		/* If the fallback rate equals the normal rate or the
 		 * dur_id field contains an AID, CFP magic or 0,
 		 * use the original dur_id field. */

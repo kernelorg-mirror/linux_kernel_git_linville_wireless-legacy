@@ -36,6 +36,7 @@ obj-$(CONFIG_PRISM54)		+= prism54/
 
 obj-$(CONFIG_HOSTAP)		+= hostap/
 obj-$(CONFIG_BCM43XX)		+= bcm43xx/
+obj-$(CONFIG_BCM43XX_MAC80211)	+= bcm43xx-mac80211/
 obj-$(CONFIG_ZD1211RW)		+= zd1211rw/
 obj-$(CONFIG_ZD1211RW_MAC80211)	+= zd1211rw-mac80211/
 
@@ -106,6 +107,3 @@ CFLAGS_iwl-base-4965.o	= -DIWL=4965 -D"KBUILD_MODNAME=KBUILD_STR(iwl4965)"
 $(obj)/iwl-base-4965.o: $(src)/iwl-base.c FORCE
 	$(call cmd,force_checksrc)
 	$(call if_changed_rule,cc_o_c)
-
-# Drivers using Devicescape IEEE 802.11 stack (net/mac80211)
-obj-y				+= mac80211/
