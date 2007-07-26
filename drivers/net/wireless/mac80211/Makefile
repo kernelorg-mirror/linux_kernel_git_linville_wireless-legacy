@@ -1,2 +1,1 @@
 obj-$(CONFIG_BCM43XX_MAC80211)	+= bcm43xx/
-obj-$(CONFIG_ZD1211RW_MAC80211)	+= zd1211rw/

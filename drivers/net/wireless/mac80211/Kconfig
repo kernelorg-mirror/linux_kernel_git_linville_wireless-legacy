@@ -1,2 +1,1 @@
 source "drivers/net/wireless/mac80211/bcm43xx/Kconfig"
-source "drivers/net/wireless/mac80211/zd1211rw/Kconfig"
