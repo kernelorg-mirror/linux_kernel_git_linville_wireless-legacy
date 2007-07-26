@@ -1915,7 +1915,8 @@ void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev)
 		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
 		                bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD)
 				& ~BCM43xx_SBF_MAC_ENABLED);
-		bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
+		/* force pci to flush the write */
+		bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
 		for (i = 10000; i; i--) {
 			tmp = bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_REASON);
 			if (tmp & BCM43xx_IRQ_MAC_SUSPENDED)
