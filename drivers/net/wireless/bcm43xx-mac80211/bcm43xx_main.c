@@ -1148,7 +1148,7 @@ static void bcm43xx_write_probe_resp_plcp(struct bcm43xx_wldev *dev,
 	plcp.data = 0;
 	bcm43xx_generate_plcp_hdr(&plcp, size + FCS_LEN, rate);
 	dur = ieee80211_generic_frame_duration(dev->wl->hw,
-					       size,
+					       dev->wl->if_id, size,
 					       BCM43xx_RATE_TO_BASE100KBPS(rate));
 	/* Write PLCP in two parts and timing for packet transfer */
 	tmp = le32_to_cpu(plcp.data);
@@ -1209,7 +1209,7 @@ static u8 * bcm43xx_generate_probe_resp(struct bcm43xx_wldev *dev,
 	hdr->frame_control = cpu_to_le16(IEEE80211_FTYPE_MGMT |
 					 IEEE80211_STYPE_PROBE_RESP);
 	dur = ieee80211_generic_frame_duration(dev->wl->hw,
-					       *dest_size,
+					       dev->wl->if_id, *dest_size,
 					       BCM43xx_RATE_TO_BASE100KBPS(rate));
 	hdr->duration_id = dur;
 
