@@ -92,6 +92,10 @@ struct sta_info {
 	int channel_use;
 	int channel_use_raw;
 
+#ifdef CONFIG_HOSTAPD_WPA_TESTING
+	u32 wpa_trigger;
+#endif /* CONFIG_HOSTAPD_WPA_TESTING */
+
 #ifdef CONFIG_MAC80211_DEBUG_COUNTERS
 	unsigned int wme_rx_queue[NUM_RX_DATA_QUEUES];
 	unsigned int wme_tx_queue[NUM_RX_DATA_QUEUES];
@@ -113,6 +117,9 @@ struct sta_info {
 #ifdef CONFIG_MAC80211_DEBUG_COUNTERS
 		struct dentry *wme_rx_queue;
 		struct dentry *wme_tx_queue;
+#endif
+#ifdef CONFIG_HOSTAPD_WPA_TESTING
+		struct dentry *wpa_trigger;
 #endif
 	} debugfs;
 #endif

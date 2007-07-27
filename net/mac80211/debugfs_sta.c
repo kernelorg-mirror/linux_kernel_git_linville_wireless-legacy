@@ -192,6 +192,58 @@ static ssize_t sta_wme_tx_queue_read(struct file *file, char __user *userbuf,
 STA_OPS(wme_tx_queue);
 #endif
 
+#ifdef CONFIG_HOSTAPD_WPA_TESTING
+static ssize_t sta_wpa_trigger_read(struct file *file, char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+	static const char *bitnames[] = {
+		"FAIL_TX_MIC",
+		"FAIL_TX_ICV",
+		"FAIL_RX_MIC",
+		"FAIL_RX_ICV",
+		"TX_REPLAY",
+		"TX_REPLAY_FRAG",
+		"TX_SKIP_SEQ",
+	};
+	static const int numbits = ARRAY_SIZE(bitnames);
+	struct sta_info *sta = file->private_data;
+	/* increase buffer size when adding new flags! */
+	char buf[numbits*30], *p = buf;
+	int i;
+	for (i = 0; i < numbits; i++)
+		p += scnprintf(p, sizeof(buf)+buf-p, "0x%.8x %s%s\n",
+			       (1<<i), sta->wpa_trigger & (1<<i) ? "*": " ",
+			       bitnames[i]);
+	return simple_read_from_buffer(userbuf, count, ppos, buf, p - buf);
+}
+
+static ssize_t sta_wpa_trigger_write(struct file *file,
+				     const char __user *userbuf,
+				     size_t count, loff_t *ppos)
+{
+	char buf[11], *end;
+	int size = min(sizeof(buf)-1, count);
+	struct sta_info *sta = file->private_data;
+	u32 flags;
+
+	if (copy_from_user(buf, userbuf, size))
+		return -EFAULT;
+
+	buf[sizeof(buf)-1] = '\0';
+	flags = simple_strtoul(buf, &end, 0);
+	if (end - buf != size)
+		return -EINVAL;
+	sta->wpa_trigger = flags;
+	return size;
+}
+
+static const struct file_operations sta_wpa_trigger_ops = {
+	.read = sta_wpa_trigger_read,
+	.write = sta_wpa_trigger_write,
+	.open = mac80211_open_file_generic,
+};
+#endif
+
 #define DEBUGFS_ADD(name) \
 	sta->debugfs.name = debugfs_create_file(#name, 0444, \
 		sta->debugfs.dir, sta, &sta_ ##name## _ops);
@@ -225,6 +277,12 @@ void ieee80211_sta_debugfs_add(struct sta_info *sta)
 	DEBUGFS_ADD(wme_rx_queue);
 	DEBUGFS_ADD(wme_tx_queue);
 #endif
+#ifdef CONFIG_HOSTAPD_WPA_TESTING
+	sta->debugfs.wpa_trigger =
+		debugfs_create_file("wpa_trigger", 0644,
+				    sta->debugfs.dir, sta,
+				    &sta_wpa_trigger_ops);
+#endif
 }
 
 void ieee80211_sta_debugfs_remove(struct sta_info *sta)
@@ -238,6 +296,9 @@ void ieee80211_sta_debugfs_remove(struct sta_info *sta)
 #ifdef CONFIG_MAC80211_DEBUG_COUNTERS
 	DEBUGFS_DEL(wme_rx_queue);
 	DEBUGFS_DEL(wme_tx_queue);
+#endif
+#ifdef CONFIG_HOSTAPD_WPA_TESTING
+	DEBUGFS_DEL(wpa_trigger);
 #endif
 
 	debugfs_remove(sta->debugfs.dir);

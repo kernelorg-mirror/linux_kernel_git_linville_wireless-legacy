@@ -642,6 +642,7 @@ static int ieee80211_ioctl_get_encryption(struct net_device *dev,
 	return ret;
 }
 
+
 static int ieee80211_ioctl_set_rate_sets(struct net_device *dev,
 					 struct prism2_hostapd_param *param,
 					 int param_len)
