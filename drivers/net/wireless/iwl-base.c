@@ -28,7 +28,7 @@
  *****************************************************************************/
 
 /*
- * NOTE:  This file (base.c) is used to build to multiple hardware targets
+ * NOTE:  This file (iwl-base.c) is used to build to multiple hardware targets
  * by defining IWL to either 3945 or 4965.  The Makefile used when building
  * the base targets will create base-3945.o and base-4965.o
  *
