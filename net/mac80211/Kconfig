@@ -20,6 +20,13 @@ config MAC80211_LEDS
 	This option enables a few LED triggers for different
 	packet receive/transmit events.
 
+config MAC80211_HT
+	bool "Enable 802.11n HT Features"
+	depends on MAC80211
+	---help---
+	This option enables 802.11n High Throughput features
+	such as MIMO, AMPDU and AMSDU aggregation
+
 config MAC80211_DEBUGFS
 	bool "Export mac80211 internals in DebugFS"
 	depends on MAC80211 && DEBUG_FS
@@ -38,6 +45,12 @@ config MAC80211_DEBUG
 
 	  If you are not trying to debug or develop the ieee80211
 	  subsystem, you most likely want to say N here.
+
+config MAC80211_HT_DEBUG
+	bool "Enables HT debugging output"
+	depends on MAC80211_HT && MAC80211_DEBUG
+	---help---
+	  Select this to see debugging information about HT
 
 config MAC80211_VERBOSE_DEBUG
 	bool "Verbose debugging output"
