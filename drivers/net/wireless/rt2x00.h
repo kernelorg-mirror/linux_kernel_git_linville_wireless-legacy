@@ -961,13 +961,15 @@ static inline struct data_ring* rt2x00_get_ring(
 static inline void rt2x00_rf_read(const struct rt2x00_dev *rt2x00dev,
 	const unsigned int word, u32 *data)
 {
-	*data = rt2x00dev->rf[word - 1];
+	if (word)
+		*data = rt2x00dev->rf[word - 1];
 }
 
 static inline void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
 	const unsigned int word, u32 data)
 {
-	rt2x00dev->rf[word] = data;
+	if (word)
+		rt2x00dev->rf[word - 1] = data;
 }
 
 /*
