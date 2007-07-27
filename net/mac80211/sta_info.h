@@ -29,6 +29,7 @@
 /* whether this is an AP that we are associated with as a client */
 #define WLAN_STA_ASSOC_AP BIT(8)
 #define WLAN_STA_WME BIT(9)
+#define WLAN_STA_HT  BIT(10)
 #define WLAN_STA_WDS BIT(27)
 
 
