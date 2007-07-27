@@ -729,6 +729,7 @@ void ieee80211_key_threshold_notify(struct net_device *dev,
 				    struct sta_info *sta);
 
 /* ieee80211_ioctl.c */
+int ieee80211_ioctl(struct net_device *dev, struct ifreq *rq, int cmd);
 extern const struct iw_handler_def ieee80211_iw_handler_def;
 
 
