@@ -34,6 +34,8 @@ struct sta_ht_info;
  * In non IWL == 4965 builds, these must build to nothing in order to allow
  * the common code to not have several #if IWL == XXXX / #endif blocks
  */
+static inline void iwl_eeprom_release_semaphore(struct iwl_priv *priv) {}
+
 static inline void iwl4965_add_station(struct iwl_priv *priv, const u8 * addr,
 				       int is_ap) {}
 static inline void iwl4965_set_rxon_ht(struct iwl_priv *priv,
@@ -69,6 +71,9 @@ static inline void iwl4965_rf_kill_ct_config(struct iwl_priv *priv) {}
 /*
  * Forward declare iwl-4965.c functions for iwl-base.c
  */
+extern int iwl_eeprom_aqcuire_semaphore(struct iwl_priv *priv);
+extern void iwl_eeprom_release_semaphore(struct iwl_priv *priv);
+
 extern int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
 					  struct iwl_tx_queue *txq,
 					  u16 byte_cnt);
@@ -354,6 +359,9 @@ struct iwl_chain_noise_data {
 #define RATE_MCS_DUP_MSK 0x1000
 #define RATE_MCS_SGI_POS 13
 #define RATE_MCS_SGI_MSK 0x2000
+
+#define	EEPROM_SEM_TIMEOUT 10
+#define EEPROM_SEM_RETRY_LIMIT 1000
 
 #endif				/* IWL == 4965 */
 #endif				/* __iwl_4965_h__ */

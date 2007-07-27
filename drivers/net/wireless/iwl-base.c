@@ -1549,35 +1549,42 @@ int iwl_eeprom_init(struct iwl_priv *priv)
 		IWL_ERROR("EEPROM not found, EEPROM_GP=0x%08x", gp);
 		return -ENOENT;
 	}
-#if IWL == 3945
-	_iwl_clear_bit(priv, CSR_EEPROM_GP, CSR_EEPROM_GP_OWNER);
-#endif
+
+	rc = iwl_eeprom_aqcuire_semaphore(priv);
+	if (rc < 0) {
+		IWL_ERROR("Failed to aqcuire EEPROM semaphore.\n");
+		return -ENOENT;
+	}
 
 	for (addr = 0, r = 0; addr < sz; addr += 2) {
 		_iwl_write32(priv, CSR_EEPROM_REG, addr << 1);
 		_iwl_clear_bit(priv, CSR_EEPROM_REG, 0x00000002);
 		rc = _iwl_grab_restricted_access(priv);
 		if (rc)
-			return rc;
+			goto done;
 
-		for (to = 0; to < 10; to++) {
+		for (to = 0; to < 50; to++) {
 			r = _iwl_read_restricted(priv, CSR_EEPROM_REG);
 			if (r & 1)
 				break;
-			udelay(5);
+			udelay(10);
 		}
 
 		_iwl_release_restricted_access(priv);
 
 		if (!(r & 1)) {
 			IWL_ERROR("Time out reading EEPROM[%d]", addr);
-			return -ETIMEDOUT;
+			rc = -ETIMEDOUT;
+			goto done;
 		}
 
 		e[addr / 2] = le16_to_cpu(r >> 16);
 	}
+	rc = 0;
 
-	return 0;
+done:
+	iwl_eeprom_release_semaphore(priv);
+	return rc;
 }
 
 /******************************************************************************

@@ -2295,4 +2295,10 @@ struct pci_device_id iwl_hw_card_ids[] = {
 	{0}
 };
 
+inline int iwl_eeprom_aqcuire_semaphore(struct iwl_priv *priv)
+{
+	_iwl_clear_bit(priv, CSR_EEPROM_GP, CSR_EEPROM_GP_OWNER);
+	return 0;
+}
+
 MODULE_DEVICE_TABLE(pci, iwl_hw_card_ids);
