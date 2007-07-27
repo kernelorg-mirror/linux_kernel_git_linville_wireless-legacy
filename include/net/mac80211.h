@@ -1001,6 +1001,8 @@ enum ieee80211_erp_change_flags {
  *	this is only used for IBSS mode debugging and, as such, is not a
  *	required function. Must be atomic.
  *
+ * @handle_ba_action: Call low level driver with 11n Block Ack action.
+ *
  * @reset_tsf: Reset the TSF timer and allow firmware/hardware to synchronize
  *	with other STAs in the IBSS. This is only used in IBSS mode. This
  *	function is optional if the firmware/hardware takes full care of
@@ -1069,6 +1071,8 @@ struct ieee80211_ops {
 	int (*get_tx_stats)(struct ieee80211_hw *hw,
 			    struct ieee80211_tx_queue_stats *stats);
 	u64 (*get_tsf)(struct ieee80211_hw *hw);
+	int (*handle_ba_action)(struct ieee80211_hw *hw,
+				struct ieee80211_mgmt *mgmt);
 	void (*reset_tsf)(struct ieee80211_hw *hw);
 	int (*conf_ht)(struct ieee80211_hw *hw,
 		       struct ieee80211_ht_capability *ht_cap_param,
