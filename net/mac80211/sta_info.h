@@ -30,6 +30,8 @@
 #define WLAN_STA_ASSOC_AP BIT(8)
 #define WLAN_STA_WME BIT(9)
 #define WLAN_STA_HT  BIT(10)
+/* whether this stations is a DLS peer of us */
+#define WLAN_STA_DLS BIT(11)
 #define WLAN_STA_WDS BIT(27)
 
 
@@ -92,6 +94,11 @@ struct sta_info {
 	unsigned long last_ack;
 	int channel_use;
 	int channel_use_raw;
+
+#define DLS_STATUS_OK		0
+#define DLS_STATUS_NOLINK	1
+	int dls_status;
+	u32 dls_timeout;
 
 #ifdef CONFIG_HOSTAPD_WPA_TESTING
 	u32 wpa_trigger;
