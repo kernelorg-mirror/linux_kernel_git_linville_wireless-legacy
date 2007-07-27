@@ -627,14 +627,12 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	if (rt2x00dev->curr_hwmode == HWMODE_A) {
 		if (test_bit(CONFIG_EXTERNAL_LNA_A, &rt2x00dev->flags)) {
-			rt61pci_bbp_write(rt2x00dev, 17, 0x38);
 			rt61pci_bbp_write(rt2x00dev, 96, 0x78);
 			rt61pci_bbp_write(rt2x00dev, 104, 0x48);
 			rt61pci_bbp_write(rt2x00dev, 75, 0x80);
 			rt61pci_bbp_write(rt2x00dev, 86, 0x80);
 			rt61pci_bbp_write(rt2x00dev, 88, 0x80);
 		} else {
-			rt61pci_bbp_write(rt2x00dev, 17, 0x28);
 			rt61pci_bbp_write(rt2x00dev, 96, 0x58);
 			rt61pci_bbp_write(rt2x00dev, 104, 0x38);
 			rt61pci_bbp_write(rt2x00dev, 75, 0xfe);
@@ -649,14 +647,12 @@ static void rt61pci_config_antenna(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&reg, PHY_CSR0_PA_PE_A, 1);
 	} else {
 		if (test_bit(CONFIG_EXTERNAL_LNA_BG, &rt2x00dev->flags)) {
-			rt61pci_bbp_write(rt2x00dev, 17, 0x30);
 			rt61pci_bbp_write(rt2x00dev, 96, 0x68);
 			rt61pci_bbp_write(rt2x00dev, 104, 0x3c);
 			rt61pci_bbp_write(rt2x00dev, 75, 0x80);
 			rt61pci_bbp_write(rt2x00dev, 86, 0x80);
 			rt61pci_bbp_write(rt2x00dev, 88, 0x80);
 		} else {
-			rt61pci_bbp_write(rt2x00dev, 17, 0x20);
 			rt61pci_bbp_write(rt2x00dev, 96, 0x48);
 			rt61pci_bbp_write(rt2x00dev, 104, 0x2c);
 			rt61pci_bbp_write(rt2x00dev, 75, 0xfe);
@@ -912,6 +908,11 @@ static void rt61pci_activity_led(struct rt2x00_dev *rt2x00dev, int rssi)
 /*
  * Link tuning
  */
+static void rt61pci_reset_tuner(struct rt2x00_dev *rt2x00dev)
+{
+	rt61pci_bbp_write(rt2x00dev, 17, 0x20);
+}
+
 static void rt61pci_link_tuner(struct rt2x00_dev *rt2x00dev)
 {
 	int rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
@@ -1373,7 +1374,6 @@ static int rt61pci_init_bbp(struct rt2x00_dev *rt2x00dev)
 continue_csr_init:
 	rt61pci_bbp_write(rt2x00dev, 3, 0x00);
 	rt61pci_bbp_write(rt2x00dev, 15, 0x30);
-	rt61pci_bbp_write(rt2x00dev, 17, 0x20);
 	rt61pci_bbp_write(rt2x00dev, 21, 0xc8);
 	rt61pci_bbp_write(rt2x00dev, 22, 0x38);
 	rt61pci_bbp_write(rt2x00dev, 23, 0x06);
@@ -2330,6 +2330,7 @@ static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 #ifdef CONFIG_RT61PCI_RFKILL
 	.rfkill_poll		= rt61pci_rfkill_poll,
 #endif /* CONFIG_RT61PCI_RFKILL */
+	.reset_tuner		= rt61pci_reset_tuner,
 	.link_tuner		= rt61pci_link_tuner,
 	.write_tx_desc		= rt61pci_write_tx_desc,
 	.write_tx_data		= rt2x00pci_write_tx_data,

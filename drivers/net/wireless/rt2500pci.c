@@ -703,6 +703,11 @@ static void rt2500pci_disable_led(struct rt2x00_dev *rt2x00dev)
 /*
  * Link tuning
  */
+static void rt2500pci_reset_tuner(struct rt2x00_dev *rt2x00dev)
+{
+	rt2500pci_bbp_write(rt2x00dev, 17, 0x48);
+}
+
 static void rt2500pci_link_tuner(struct rt2x00_dev *rt2x00dev)
 {
 	int rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
@@ -1042,7 +1047,6 @@ continue_csr_init:
 	rt2500pci_bbp_write(rt2x00dev, 14, 0x1c);
 	rt2500pci_bbp_write(rt2x00dev, 15, 0x30);
 	rt2500pci_bbp_write(rt2x00dev, 16, 0xac);
-	rt2500pci_bbp_write(rt2x00dev, 17, 0x48);
 	rt2500pci_bbp_write(rt2x00dev, 18, 0x18);
 	rt2500pci_bbp_write(rt2x00dev, 19, 0xff);
 	rt2500pci_bbp_write(rt2x00dev, 20, 0x1e);
@@ -1826,6 +1830,7 @@ static const struct rt2x00lib_ops rt2500pci_rt2x00_ops = {
 #ifdef CONFIG_RT2500PCI_RFKILL
 	.rfkill_poll		= rt2500pci_rfkill_poll,
 #endif /* CONFIG_RT2500PCI_RFKILL */
+	.reset_tuner		= rt2500pci_reset_tuner,
 	.link_tuner		= rt2500pci_link_tuner,
 	.write_tx_desc		= rt2500pci_write_tx_desc,
 	.write_tx_data		= rt2x00pci_write_tx_data,

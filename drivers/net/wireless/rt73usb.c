@@ -518,14 +518,12 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 
 	if (rt2x00dev->curr_hwmode == HWMODE_A) {
 		if (test_bit(CONFIG_EXTERNAL_LNA, &rt2x00dev->flags)) {
-			rt73usb_bbp_write(rt2x00dev, 17, 0x38);
 			rt73usb_bbp_write(rt2x00dev, 96, 0x78);
 			rt73usb_bbp_write(rt2x00dev, 104, 0x48);
 			rt73usb_bbp_write(rt2x00dev, 75, 0x80);
 			rt73usb_bbp_write(rt2x00dev, 86, 0x80);
 			rt73usb_bbp_write(rt2x00dev, 88, 0x80);
 		} else {
-			rt73usb_bbp_write(rt2x00dev, 17, 0x28);
 			rt73usb_bbp_write(rt2x00dev, 96, 0x58);
 			rt73usb_bbp_write(rt2x00dev, 104, 0x38);
 			rt73usb_bbp_write(rt2x00dev, 75, 0xfe);
@@ -540,14 +538,12 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 		rt2x00_set_field32(&reg, PHY_CSR0_PA_PE_A, 1);
 	} else {
 		if (test_bit(CONFIG_EXTERNAL_LNA, &rt2x00dev->flags)) {
-			rt73usb_bbp_write(rt2x00dev, 17, 0x30);
 			rt73usb_bbp_write(rt2x00dev, 96, 0x68);
 			rt73usb_bbp_write(rt2x00dev, 104, 0x3c);
 			rt73usb_bbp_write(rt2x00dev, 75, 0x80);
 			rt73usb_bbp_write(rt2x00dev, 86, 0x80);
 			rt73usb_bbp_write(rt2x00dev, 88, 0x80);
 		} else {
-			rt73usb_bbp_write(rt2x00dev, 17, 0x20);
 			rt73usb_bbp_write(rt2x00dev, 96, 0x48);
 			rt73usb_bbp_write(rt2x00dev, 104, 0x2c);
 			rt73usb_bbp_write(rt2x00dev, 75, 0xfe);
@@ -787,6 +783,11 @@ static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, int rssi)
 /*
  * Link tuning
  */
+static void rt73usb_reset_tuner(struct rt2x00_dev *rt2x00dev)
+{
+	rt73usb_bbp_write(rt2x00dev, 17, 0x20);
+}
+
 static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev)
 {
 	int rssi = rt2x00_get_link_rssi(&rt2x00dev->link);
@@ -1073,7 +1074,6 @@ static int rt73usb_init_bbp(struct rt2x00_dev *rt2x00dev)
 continue_csr_init:
 	rt73usb_bbp_write(rt2x00dev, 3, 0x80);
 	rt73usb_bbp_write(rt2x00dev, 15, 0x30);
-	rt73usb_bbp_write(rt2x00dev, 17, 0x20);
 	rt73usb_bbp_write(rt2x00dev, 21, 0xc8);
 	rt73usb_bbp_write(rt2x00dev, 22, 0x38);
 	rt73usb_bbp_write(rt2x00dev, 23, 0x06);
@@ -1792,6 +1792,7 @@ static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
 	.initialize		= rt2x00usb_initialize,
 	.uninitialize		= rt2x00usb_uninitialize,
 	.set_device_state	= rt73usb_set_device_state,
+	.reset_tuner		= rt73usb_reset_tuner,
 	.link_tuner		= rt73usb_link_tuner,
 	.write_tx_desc		= rt73usb_write_tx_desc,
 	.write_tx_data		= rt2x00usb_write_tx_data,

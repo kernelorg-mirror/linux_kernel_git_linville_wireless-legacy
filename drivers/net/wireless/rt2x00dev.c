@@ -167,6 +167,7 @@ void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
 		return;
 
 	rt2x00dev->ops->lib->config_channel(rt2x00dev, value, channel, txpower);
+	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
 
 	INFO(rt2x00dev, "Switching channel. "
 		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, RF3: 0x%08x.\n",
@@ -212,6 +213,7 @@ void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
 		return;
 
 	rt2x00dev->ops->lib->config_antenna(rt2x00dev, antenna_tx, antenna_rx);
+	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
 
 	rt2x00dev->rx_status.antenna = antenna_rx;
 }
