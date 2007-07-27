@@ -275,6 +275,9 @@ static int ieee80211_ioctl_siwmode(struct net_device *dev,
 		return -EOPNOTSUPP;
 
 	switch (*mode) {
+	case IW_MODE_MASTER:
+		type = IEEE80211_IF_TYPE_AP;
+		break;
 	case IW_MODE_INFRA:
 		type = IEEE80211_IF_TYPE_STA;
 		break;
@@ -283,6 +286,9 @@ static int ieee80211_ioctl_siwmode(struct net_device *dev,
 		break;
 	case IW_MODE_MONITOR:
 		type = IEEE80211_IF_TYPE_MNTR;
+		break;
+	case IW_MODE_REPEAT:
+		type = IEEE80211_IF_TYPE_WDS;
 		break;
 	default:
 		return -EINVAL;

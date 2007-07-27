@@ -31,6 +31,12 @@ static int ieee80211_add_iface(struct wiphy *wiphy, char *name,
 	case NL80211_IFTYPE_STATION:
 		itype = IEEE80211_IF_TYPE_STA;
 		break;
+	case NL80211_IFTYPE_AP:
+		itype = IEEE80211_IF_TYPE_AP;
+		break;
+	case NL80211_IFTYPE_WDS:
+		itype = IEEE80211_IF_TYPE_WDS;
+		break;
 	case NL80211_IFTYPE_MONITOR:
 		itype = IEEE80211_IF_TYPE_MNTR;
 		break;
