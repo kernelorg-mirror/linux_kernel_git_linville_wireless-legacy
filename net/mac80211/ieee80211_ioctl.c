@@ -879,6 +879,25 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	switch (param) {
+	case PRISM2_PARAM_BEACON_INT:
+		local->hw.conf.beacon_int = value;
+		if (ieee80211_hw_config(local))
+			ret = -EINVAL;
+		break;
+
+	case PRISM2_PARAM_AP_BRIDGE_PACKETS:
+		local->bridge_packets = value;
+		break;
+
+	case PRISM2_PARAM_DTIM_PERIOD:
+		if (value < 1)
+			ret = -EINVAL;
+		else if (sdata->type != IEEE80211_IF_TYPE_AP)
+			ret = -ENOENT;
+		else
+			sdata->u.ap.dtim_period = value;
+		break;
+
 	case PRISM2_PARAM_IEEE_802_1X:
 		if (local->ops->set_ieee8021x)
 			ret = local->ops->set_ieee8021x(local_to_hw(local),
@@ -929,6 +948,10 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 		if (local->ops->set_privacy_invoked)
 			ret = local->ops->set_privacy_invoked(
 					local_to_hw(local), value);
+		break;
+
+	case PRISM2_PARAM_EAPOL:
+		sdata->eapol = value;
 		break;
 
 	case PRISM2_PARAM_NEXT_MODE:
@@ -988,6 +1011,22 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 				sdata->u.sta.flags &= ~IEEE80211_STA_WMM_ENABLED;
 		}
 		break;
+	case PRISM2_PARAM_MGMT_IF:
+		if (value == 1) {
+			if (!local->apdev)
+				ret = ieee80211_if_add_mgmt(local);
+		} else if (value == 0) {
+			if (local->apdev)
+				ieee80211_if_del_mgmt(local);
+		} else
+			ret = -EINVAL;
+		break;
+	case PRISM2_PARAM_USER_SPACE_MLME:
+		if (value)
+			sdata->flags |= IEEE80211_SDATA_USERSPACE_MLME;
+		else
+			sdata->flags &= ~IEEE80211_SDATA_USERSPACE_MLME;
+		break;
 	default:
 		ret = -EOPNOTSUPP;
 		break;
@@ -1010,6 +1049,21 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 	sdata = IEEE80211_DEV_TO_SUB_IF(dev);
 
 	switch (*param) {
+	case PRISM2_PARAM_BEACON_INT:
+		*param = local->hw.conf.beacon_int;
+		break;
+
+	case PRISM2_PARAM_AP_BRIDGE_PACKETS:
+		*param = local->bridge_packets;
+		break;
+
+	case PRISM2_PARAM_DTIM_PERIOD:
+		if (sdata->type != IEEE80211_IF_TYPE_AP)
+			ret = -ENOENT;
+		else
+			*param = sdata->u.ap.dtim_period;
+		break;
+
 	case PRISM2_PARAM_IEEE_802_1X:
 		*param = sdata->ieee802_1x;
 		break;
@@ -1024,6 +1078,10 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 
 	case PRISM2_PARAM_SHORT_SLOT_TIME:
 		*param = !!(local->hw.conf.flags & IEEE80211_CONF_SHORT_SLOT_TIME);
+		break;
+
+	case PRISM2_PARAM_EAPOL:
+		*param = sdata->eapol;
 		break;
 
 	case PRISM2_PARAM_NEXT_MODE:
@@ -1073,6 +1131,16 @@ static int ieee80211_ioctl_get_prism2_param(struct net_device *dev,
 			*param = !!(sdata->u.sta.flags &
 					IEEE80211_STA_WMM_ENABLED);
 		break;
+	case PRISM2_PARAM_MGMT_IF:
+		if (local->apdev)
+			*param = local->apdev->ifindex;
+		else
+			ret = -ENOENT;
+		break;
+	case PRISM2_PARAM_USER_SPACE_MLME:
+		*param = !!(sdata->flags & IEEE80211_SDATA_USERSPACE_MLME);
+		break;
+
 	default:
 		ret = -EOPNOTSUPP;
 		break;
