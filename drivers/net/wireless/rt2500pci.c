@@ -337,53 +337,86 @@ static void rt2500pci_config_type(struct rt2x00_dev *rt2x00dev,
 	rt2x00pci_register_write(rt2x00dev, CSR14, reg);
 }
 
+static const struct {
+	unsigned int chip;
+	u32 val[3];
+} rf_vals[] = {
+	{ RF2522,	{ 0x00002050, 0x00000101, 0x00000000 } },
+	{ RF2523,	{ 0x00022010, 0x000e0111, 0x00000a1b } },
+	{ RF2524,	{ 0x00032020, 0x00000101, 0x00000a1b } },
+	{ RF2525,	{ 0x00022020, 0x00060111, 0x00000a1b } },
+	{ RF2525E,	{ 0x00022020, 0x00060111, 0x00000a0b } },
+};
+
+static void rt2500pci_get_rf_vals(struct rt2x00_dev *rt2x00dev,
+	const int value, const int channel, struct rf_reg *reg)
+{
+	unsigned int i;
+
+	reg->rf1 = 0;
+	reg->rf2 = value;
+	reg->rf3 = 0;
+	reg->rf4 = 0;
+
+	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
+		reg->rf3 = 0x00000101;
+		if (channel < 14) {
+			reg->rf1 = 0x00022020;
+			reg->rf4 = 0x00000a0b;
+		} else if (channel == 14) {
+			reg->rf1 = 0x00022010;
+			reg->rf4 = 0x00000a1b;
+		} else if (channel < 64) {
+			reg->rf1 = 0x00022010;
+			reg->rf4 = 0x00000a1f;
+		} else if (channel < 140) {
+			reg->rf1 = 0x00022010;
+			reg->rf4 = 0x00000a0f;
+		} else if (channel < 161) {
+			reg->rf1 = 0x00022020;
+			reg->rf4 = 0x00000a07;
+		}
+	} else {
+		if (rt2x00_rf(&rt2x00dev->chip, RF2525) ||
+		    rt2x00_rf(&rt2x00dev->chip, RF2525E))
+			reg->rf2 |= 0x00080000;
+
+		for (i = 0; i < ARRAY_SIZE(rf_vals); i++) {
+			if (rt2x00_rf(&rt2x00dev->chip, rf_vals[i].chip)) {
+				reg->rf1 = rf_vals[i].val[0];
+				reg->rf3 = rf_vals[i].val[1];
+				reg->rf4 = rf_vals[i].val[2];
+			}
+		}
+
+		if (rt2x00_rf(&rt2x00dev->chip, RF2525E) && channel == 14)
+			reg->rf4 |= 0x00000010;
+	}
+}
+
 static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	const int value, const int channel, const int txpower)
 {
-	u32 rf1 = rt2x00dev->rf1;
-	u32 rf2 = value;
-	u32 rf3 = rt2x00dev->rf3;
-	u32 rf4 = rt2x00dev->rf4;
+	struct rf_reg reg;
 	u8 r70;
 
-	if (rt2x00_rf(&rt2x00dev->chip, RF2525) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF2525E))
-		rf2 |= 0x00080000;
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF2525E) && channel == 14)
-		rf4 |= 0x00000010;
-
-	if (rt2x00_rf(&rt2x00dev->chip, RF5222)) {
-		if (channel < 14) {
-			rf1 = 0x00022020;
-			rf4 = 0x00000a0b;
-		} else if (channel == 14) {
-			rf1 = 0x00022010;
-			rf4 = 0x00000a1b;
-		} else if (channel < 64) {
-			rf1 = 0x00022010;
-			rf4 = 0x00000a1f;
-		} else if (channel < 140) {
-			rf1 = 0x00022010;
-			rf4 = 0x00000a0f;
-		} else if (channel < 161) {
-			rf1 = 0x00022020;
-			rf4 = 0x00000a07;
-		}
-	}
+	/*
+	 * Fill rf_reg structure.
+	 */
+	rt2500pci_get_rf_vals(rt2x00dev, value, channel, &reg);
 
 	/*
 	 * Set TXpower.
 	 */
-	rt2x00_set_field32(&rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
+	rt2x00_set_field32(&reg.rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
 
 	/*
 	 * Switch on tuning bits.
 	 * For RT2523 devices we do not need to update the R1 register.
 	 */
 	if (!rt2x00_rf(&rt2x00dev->chip, RF2523))
-		rt2x00_set_field32(&rf1, RF1_TUNER, 1);
-	rt2x00_set_field32(&rf3, RF3_TUNER, 1);
+		rt2x00_set_field32(&reg.rf1, RF1_TUNER, 1);
+	rt2x00_set_field32(&reg.rf3, RF3_TUNER, 1);
 
 	/*
 	 * For RT2525 we should first set the channel to half band higher.
@@ -396,18 +429,18 @@ static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
 			0x00080d2e, 0x00080d3a
 		};
 
-		rt2500pci_rf_write(rt2x00dev, rf1);
+		rt2500pci_rf_write(rt2x00dev, reg.rf1);
 		rt2500pci_rf_write(rt2x00dev, vals[channel - 1]);
-		rt2500pci_rf_write(rt2x00dev, rf3);
-		if (rf4)
-			rt2500pci_rf_write(rt2x00dev, rf4);
+		rt2500pci_rf_write(rt2x00dev, reg.rf3);
+		if (reg.rf4)
+			rt2500pci_rf_write(rt2x00dev, reg.rf4);
 	}
 
-	rt2500pci_rf_write(rt2x00dev, rf1);
-	rt2500pci_rf_write(rt2x00dev, rf2);
-	rt2500pci_rf_write(rt2x00dev, rf3);
-	if (rf4)
-		rt2500pci_rf_write(rt2x00dev, rf4);
+	rt2500pci_rf_write(rt2x00dev, reg.rf1);
+	rt2500pci_rf_write(rt2x00dev, reg.rf2);
+	rt2500pci_rf_write(rt2x00dev, reg.rf3);
+	if (reg.rf4)
+		rt2500pci_rf_write(rt2x00dev, reg.rf4);
 
 	/*
 	 * Channel 14 requires the Japan filter bit to be set.
@@ -422,28 +455,28 @@ static void rt2500pci_config_channel(struct rt2x00_dev *rt2x00dev,
 	 * Switch off tuning bits.
 	 * For RT2523 devices we do not need to update the R1 register.
 	 */
-	rt2x00_set_field32(&rf1, RF1_TUNER, 0);
-	rt2x00_set_field32(&rf3, RF3_TUNER, 0);
+	rt2x00_set_field32(&reg.rf1, RF1_TUNER, 0);
+	rt2x00_set_field32(&reg.rf3, RF3_TUNER, 0);
 
 
 	if (!rt2x00_rf(&rt2x00dev->chip, RF2523))
-		rt2500pci_rf_write(rt2x00dev, rf1);
+		rt2500pci_rf_write(rt2x00dev, reg.rf1);
 
-	rt2500pci_rf_write(rt2x00dev, rf3);
+	rt2500pci_rf_write(rt2x00dev, reg.rf3);
 
 	/*
 	 * Update rf fields
 	 */
-	rt2x00dev->rf1 = rf1;
-	rt2x00dev->rf2 = rf2;
-	rt2x00dev->rf3 = rf3;
-	rt2x00dev->rf4 = rf4;
+	rt2x00dev->rf1 = reg.rf1;
+	rt2x00dev->rf2 = reg.rf2;
+	rt2x00dev->rf3 = reg.rf3;
+	rt2x00dev->rf4 = reg.rf4;
 	rt2x00dev->tx_power = txpower;
 
 	/*
 	 * Clear false CRC during channel switch.
 	 */
-	rt2x00pci_register_read(rt2x00dev, CNT0, &rf1);
+	rt2x00pci_register_read(rt2x00dev, CNT0, &reg.rf1);
 }
 
 static void rt2500pci_config_txpower(struct rt2x00_dev *rt2x00dev,
@@ -1565,18 +1598,6 @@ static int rt2500pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static const struct {
-	unsigned int chip;
-	u32 val[3];
-} rf_vals[] = {
-	{ RF2522,	{ 0x00002050, 0x00000101, 0x00000000 } },
-	{ RF2523,	{ 0x00022010, 0x000e0111, 0x00000a1b } },
-	{ RF2524,	{ 0x00032020, 0x00000101, 0x00000a1b } },
-	{ RF2525,	{ 0x00022020, 0x00060111, 0x00000a1b } },
-	{ RF2525E,	{ 0x00022020, 0x00060111, 0x00000a0b } },
-	{ RF5222,	{ 0x00000000, 0x00000101, 0x00000000 } },
-};
-
 /*
  * RF value list for RF2522
  * Supports: 2.4 GHz
@@ -1642,17 +1663,6 @@ static void rt2500pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_pci(rt2x00dev)->dev);
 	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw,
 		rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0));
-
-	/*
-	 * Set device specific, but channel independent RF values.
-	 */
-	for (i = 0; i < ARRAY_SIZE(rf_vals); i++) {
-		if (rt2x00_rf(&rt2x00dev->chip, rf_vals[i].chip)) {
-			rt2x00dev->rf1 = rf_vals[i].val[0];
-			rt2x00dev->rf3 = rf_vals[i].val[1];
-			rt2x00dev->rf4 = rf_vals[i].val[2];
-		}
-	}
 
 	/*
 	 * Convert tx_power array in eeprom.

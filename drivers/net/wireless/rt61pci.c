@@ -354,138 +354,137 @@ static void rt61pci_config_type(struct rt2x00_dev *rt2x00dev,
 	rt2x00pci_register_write(rt2x00dev, TXRX_CSR9, reg);
 }
 
-static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
-	const int value, const int channel, const int txpower)
+static void rt61pci_get_rf_vals(struct rt2x00_dev *rt2x00dev,
+	const int value, const int channel, struct rf_reg *reg)
 {
-	u8 reg = 0;
-	u32 rf1 = 0;
-	u32 rf2 = value;
-	u32 rf3 = 0;
-	u32 rf4 = 0;
+	reg->rf1 = 0;
+	reg->rf2 = value;
+	reg->rf3 = 0;
+	reg->rf4 = 0;
 
 	if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags) || channel <= 14)
-		rf1 = 0x00002ccc;
+		reg->rf1 = 0x00002ccc;
 	else if (channel == 36 ||
 		(channel >= 100 && channel <= 116) ||
 		channel >= 157)
-		rf1 = 0x00002cd4;
+		reg->rf1 = 0x00002cd4;
 	else
-		rf1 = 0x00002cd0;
+		reg->rf1 = 0x00002cd0;
 
 	if (channel <= 14) {
-		rf3 = 0x00068455;
+		reg->rf3 = 0x00068455;
 	} else if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags)) {
 		if (channel >= 36 && channel <= 48)
-			rf3 = 0x0009be55;
+			reg->rf3 = 0x0009be55;
 		else if (channel >= 52 && channel <= 64)
-			rf3 = 0x0009ae55;
+			reg->rf3 = 0x0009ae55;
 		else if (channel >= 100 && channel <= 112)
-			rf3 = 0x000bae55;
+			reg->rf3 = 0x000bae55;
 		else
-			rf3 = 0x000bbe55;
+			reg->rf3 = 0x000bbe55;
 	} else {
 		switch (channel) {
 			case 36:
 			case 40:
 			case 44:
-				rf3 = 0x00098455;
+				reg->rf3 = 0x00098455;
 				break;
 			case 48:
-				rf3 = 0x00098655;
+				reg->rf3 = 0x00098655;
 				break;
 			case 52:
-				rf3 = 0x00098855;
+				reg->rf3 = 0x00098855;
 				break;
 			case 56:
-				rf3 = 0x00098c55;
+				reg->rf3 = 0x00098c55;
 
 			case 60:
-				rf3 = 0x00098e55;
+				reg->rf3 = 0x00098e55;
 				break;
 			case 64:
-				rf3 = 0x00099255;
+				reg->rf3 = 0x00099255;
 				break;
 			case 100:
 			case 104:
 			case 108:
-				rf3 = 0x000b9855;
+				reg->rf3 = 0x000b9855;
 				break;
 			case 112:
 			case 116:
 			case 120:
 			case 124:
-				rf3 = 0x000b9a55;
+				reg->rf3 = 0x000b9a55;
 				break;
 			case 128:
 			case 132:
-				rf3 = 0x000b9c55;
+				reg->rf3 = 0x000b9c55;
 				break;
 			case 136:
 			case 140:
-				rf3 = 0x000b9e55;
+				reg->rf3 = 0x000b9e55;
 				break;
 			case 149:
 			case 153:
 			case 157:
 			case 161:
 			case 165:
-				rf3 = 0x000ba255;
+				reg->rf3 = 0x000ba255;
 				break;
 		}
 	}
 
 	if (channel < 14) {
 		if (channel & 1)
-			rf4 = 0x000ffa0b;
+			reg->rf4 = 0x000ffa0b;
 		else
-			rf4 = 0x000ffa1f;
+			reg->rf4 = 0x000ffa1f;
 	} else if (channel == 14) {
-		rf4 = 0x000ffa13;
+		reg->rf4 = 0x000ffa13;
 	} else if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags)) {
 		switch (channel) {
 			case 36:
 			case 56:
 			case 116:
 			case 136:
-				rf4 = 0x000ffa23;
+				reg->rf4 = 0x000ffa23;
 				break;
 			case 40:
 			case 60:
 			case 100:
 			case 120:
 			case 140:
-				rf4 = 0x000ffa03;
+				reg->rf4 = 0x000ffa03;
 				break;
 			case 44:
 			case 64:
 			case 104:
 			case 124:
-				rf4 = 0x000ffa0b;
+				reg->rf4 = 0x000ffa0b;
 				break;
 			case 48:
 			case 108:
 			case 128:
-				rf4 = 0x000ffa13;
+				reg->rf4 = 0x000ffa13;
 				break;
 			case 52:
 			case 112:
 			case 132:
-				rf4 = 0x000ffa1b;
+				reg->rf4 = 0x000ffa1b;
 				break;
 			case 149:
-				rf4 = 0x000ffa1f;
+				reg->rf4 = 0x000ffa1f;
 				break;
 			case 153:
-				rf4 = 0x000ffa27;
+				reg->rf4 = 0x000ffa27;
 				break;
 			case 157:
-				rf4 = 0x000ffa07;
+				reg->rf4 = 0x000ffa07;
 				break;
 			case 161:
-				rf4 = 0x000ffa0f;
+				reg->rf4 = 0x000ffa0f;
 				break;
 			case 165:
-				rf4 = 0x000ffa17;
+				reg->rf4 = 0x000ffa17;
 				break;
 		}
 	} else {
@@ -500,81 +499,93 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 			case 112:
 			case 116:
 			case 120:
-				rf4 = 0x000c0a03;
+				reg->rf4 = 0x000c0a03;
 				break;
 			case 44:
 			case 64:
 			case 124:
 			case 149:
-				rf4 = 0x000c0a1b;
+				reg->rf4 = 0x000c0a1b;
 				break;
 			case 48:
 			case 128:
 			case 153:
-				rf4 = 0x000c0a0b;
+				reg->rf4 = 0x000c0a0b;
 				break;
 			case 52:
 			case 132:
-				rf4 = 0x000c0a23;
+				reg->rf4 = 0x000c0a23;
 				break;
 			case 56:
 			case 136:
-				rf4 = 0x000c0a13;
+				reg->rf4 = 0x000c0a13;
 				break;
 			case 157:
 			case 161:
 			case 165:
-				rf4 = 0x000c0a17;
+				reg->rf4 = 0x000c0a17;
 				break;
 		}
 	}
+}
+
+static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
+	const int value, const int channel, const int txpower)
+{
+	struct rf_reg reg;
+	u8 bbp = 0;
+
+	/*
+	 * Fill rf_reg structure.
+	 */
+	rt61pci_get_rf_vals(rt2x00dev, value, channel, &reg);
 
 	/*
 	 * Set TXpower.
 	 */
-	rt2x00_set_field32(&rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
+	rt2x00_set_field32(&reg.rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
 
 	/*
 	 * Set Frequency offset.
 	 */
-	rt2x00_set_field32(&rf4, RF4_FREQ_OFFSET, rt2x00dev->freq_offset);
+	rt2x00_set_field32(&reg.rf4, RF4_FREQ_OFFSET, rt2x00dev->freq_offset);
 
-	rt61pci_rf_write(rt2x00dev, rf1);
-	rt61pci_rf_write(rt2x00dev, rf2);
-	rt61pci_rf_write(rt2x00dev, rf3 & ~0x00000004);
-	rt61pci_rf_write(rt2x00dev, rf4);
-
-	udelay(200);
-
-	rt61pci_rf_write(rt2x00dev, rf1);
-	rt61pci_rf_write(rt2x00dev, rf2);
-	rt61pci_rf_write(rt2x00dev, rf3 | 0x00000004);
-	rt61pci_rf_write(rt2x00dev, rf4);
+	rt61pci_rf_write(rt2x00dev, reg.rf1);
+	rt61pci_rf_write(rt2x00dev, reg.rf2);
+	rt61pci_rf_write(rt2x00dev, reg.rf3 & ~0x00000004);
+	rt61pci_rf_write(rt2x00dev, reg.rf4);
 
 	udelay(200);
 
-	rt61pci_rf_write(rt2x00dev, rf1);
-	rt61pci_rf_write(rt2x00dev, rf2);
-	rt61pci_rf_write(rt2x00dev, rf3 & ~0x00000004);
-	rt61pci_rf_write(rt2x00dev, rf4);
+	rt61pci_rf_write(rt2x00dev, reg.rf1);
+	rt61pci_rf_write(rt2x00dev, reg.rf2);
+	rt61pci_rf_write(rt2x00dev, reg.rf3 | 0x00000004);
+	rt61pci_rf_write(rt2x00dev, reg.rf4);
 
-	rt61pci_bbp_read(rt2x00dev, 3, &reg);
+	udelay(200);
+
+	rt61pci_rf_write(rt2x00dev, reg.rf1);
+	rt61pci_rf_write(rt2x00dev, reg.rf2);
+	rt61pci_rf_write(rt2x00dev, reg.rf3 & ~0x00000004);
+	rt61pci_rf_write(rt2x00dev, reg.rf4);
+
+	rt61pci_bbp_read(rt2x00dev, 3, &bbp);
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF2527))
-		reg &= ~0x01;
+		bbp &= ~0x01;
 	else
-		reg |= 0x01;
-	rt61pci_bbp_write(rt2x00dev, 3, reg);
+		bbp |= 0x01;
+	rt61pci_bbp_write(rt2x00dev, 3, bbp);
 
 	msleep(1);
 
 	/*
 	 * Update rf fields
 	 */
-	rt2x00dev->rf1 = rf1;
-	rt2x00dev->rf2 = rf2;
-	rt2x00dev->rf3 = rf3;
-	rt2x00dev->rf4 = rf4;
+	rt2x00dev->rf1 = reg.rf1;
+	rt2x00dev->rf2 = reg.rf2;
+	rt2x00dev->rf3 = reg.rf3;
+	rt2x00dev->rf4 = reg.rf4;
 	rt2x00dev->tx_power = txpower;
 }
 
