@@ -169,11 +169,6 @@ void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
 	rt2x00dev->ops->lib->config_channel(rt2x00dev, value, channel, txpower);
 	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
 
-	INFO(rt2x00dev, "Switching channel. "
-		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, RF3: 0x%08x.\n",
-		rt2x00dev->rf1, rt2x00dev->rf2,
-		rt2x00dev->rf3, rt2x00dev->rf4);
-
 	rt2x00dev->rx_status.freq = freq;
 	rt2x00dev->rx_status.channel = channel;
 }

@@ -173,7 +173,7 @@ static void rt2500usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt2500usb_rf_write(const struct rt2x00_dev *rt2x00dev,
-	const u32 value)
+	const unsigned int word, const u32 value)
 {
 	u16 reg;
 	unsigned int i;
@@ -200,6 +200,7 @@ rf_write:
 	rt2x00_set_field16(&reg, PHY_CSR10_RF_BUSY, 1);
 
 	rt2500usb_register_write(rt2x00dev, PHY_CSR10, reg);
+	rt2x00_rf_write(rt2x00dev, word, value);
 }
 
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS
@@ -428,33 +429,31 @@ static void rt2500usb_config_channel(struct rt2x00_dev *rt2x00dev,
 			0x00000902, 0x00000906
 		};
 
-		rt2500usb_rf_write(rt2x00dev, vals[channel - 1]);
+		rt2500usb_rf_write(rt2x00dev, 2, vals[channel - 1]);
 		if (reg.rf4)
-			rt2500usb_rf_write(rt2x00dev, reg.rf4);
+			rt2500usb_rf_write(rt2x00dev, 4, reg.rf4);
 	}
 
-	rt2500usb_rf_write(rt2x00dev, reg.rf1);
-	rt2500usb_rf_write(rt2x00dev, reg.rf2);
-	rt2500usb_rf_write(rt2x00dev, reg.rf3);
+	rt2500usb_rf_write(rt2x00dev, 1, reg.rf1);
+	rt2500usb_rf_write(rt2x00dev, 2, reg.rf2);
+	rt2500usb_rf_write(rt2x00dev, 3, reg.rf3);
 	if (reg.rf4)
-		rt2500usb_rf_write(rt2x00dev, reg.rf4);
+		rt2500usb_rf_write(rt2x00dev, 4, reg.rf4);
 
 	/*
-	 * Update rf fields
+	 * Update tx_power field
 	 */
-	rt2x00dev->rf1 = reg.rf1;
-	rt2x00dev->rf2 = reg.rf2;
-	rt2x00dev->rf3 = reg.rf3;
-	rt2x00dev->rf4 = reg.rf4;
 	rt2x00dev->tx_power = txpower;
 }
 
 static void rt2500usb_config_txpower(struct rt2x00_dev *rt2x00dev,
 	const int txpower)
 {
-	rt2x00_set_field32(&rt2x00dev->rf3, RF3_TXPOWER,
-		TXPOWER_TO_DEV(txpower));
-	rt2500usb_rf_write(rt2x00dev, rt2x00dev->rf3);
+	u32 rf3;
+
+	rt2x00_rf_read(rt2x00dev, 3, &rf3);
+	rt2x00_set_field32(&rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
+	rt2500usb_rf_write(rt2x00dev, 3, rf3);
 }
 
 static void rt2500usb_config_antenna(struct rt2x00_dev *rt2x00dev,
@@ -1516,6 +1515,7 @@ static const struct rt2x00_ops rt2500usb_ops = {
 	.rxd_size	= RXD_DESC_SIZE,
 	.txd_size	= TXD_DESC_SIZE,
 	.eeprom_size	= EEPROM_SIZE,
+	.rf_size	= RF_SIZE,
 	.lib		= &rt2500usb_rt2x00_ops,
 	.hw		= &rt2500usb_mac80211_ops,
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS

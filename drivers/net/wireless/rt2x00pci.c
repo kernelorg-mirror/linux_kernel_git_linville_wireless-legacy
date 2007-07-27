@@ -327,6 +327,21 @@ static void rt2x00pci_free_eeprom(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->eeprom = NULL;
 }
 
+static int rt2x00pci_alloc_rf(struct rt2x00_dev *rt2x00dev)
+{
+	rt2x00dev->rf = kzalloc(4 * sizeof(u32), GFP_KERNEL);
+	if (!rt2x00dev->rf)
+		return -ENOMEM;
+
+	return 0;
+}
+
+static void rt2x00pci_free_rf(struct rt2x00_dev *rt2x00dev)
+{
+	kfree(rt2x00dev->rf);
+	rt2x00dev->rf = NULL;
+}
+
 int rt2x00pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
 {
 	struct rt2x00_ops *ops = (struct rt2x00_ops*)id->driver_data;
@@ -380,11 +395,18 @@ int rt2x00pci_probe(struct pci_dev *pci_dev, const struct pci_device_id *id)
 	if (retval)
 		goto exit_free_csr;
 
-	retval = rt2x00lib_probe_dev(rt2x00dev);
+	retval = rt2x00pci_alloc_rf(rt2x00dev);
 	if (retval)
 		goto exit_free_eeprom;
 
+	retval = rt2x00lib_probe_dev(rt2x00dev);
+	if (retval)
+		goto exit_free_rf;
+
 	return 0;
+
+exit_free_rf:
+	rt2x00pci_free_rf(rt2x00dev);
 
 exit_free_eeprom:
 	rt2x00pci_free_eeprom(rt2x00dev);
@@ -417,6 +439,7 @@ void rt2x00pci_remove(struct pci_dev *pci_dev)
 	 * Free all allocated data.
 	 */
 	rt2x00lib_remove_dev(rt2x00dev);
+	rt2x00pci_free_rf(rt2x00dev);
 	rt2x00pci_free_eeprom(rt2x00dev);
 	rt2x00pci_free_csr(rt2x00dev);
 	ieee80211_free_hw(hw);

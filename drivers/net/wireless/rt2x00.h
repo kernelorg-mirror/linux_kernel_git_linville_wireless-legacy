@@ -733,6 +733,7 @@ struct rt2x00_ops {
 	const unsigned int rxd_size;
 	const unsigned int txd_size;
 	const unsigned int eeprom_size;
+	const unsigned int rf_size;
 	const struct rt2x00lib_ops *lib;
 	const struct ieee80211_ops *hw;
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS
@@ -845,13 +846,13 @@ struct rt2x00_dev {
 
 	/*
 	 * Active RF register values.
-	 * These are stored here for easier working
-	 * with the rf registers.
+	 * These are stored here so we don't need
+	 * to read the rf registers and can directly
+	 * use this value instead.
+	 * This field should be accessed by using
+	 * rt2x00_rf_read() and rt2x00_rf_write().
 	 */
-	u32 rf1;
-	u32 rf2;
-	u32 rf3;
-	u32 rf4;
+	u32 *rf;
 
 	/*
 	 * Current TX power value.
@@ -954,11 +955,27 @@ static inline struct data_ring* rt2x00_get_ring(
 	ring_loop(__entry, (__dev)->tx, ring_end(__dev))
 
 /*
+ * RF access.
+ * The RF is being accessed by word index.
+ */
+static inline void rt2x00_rf_read(const struct rt2x00_dev *rt2x00dev,
+	const unsigned int word, u32 *data)
+{
+	*data = rt2x00dev->rf[word - 1];
+}
+
+static inline void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
+	const unsigned int word, u32 data)
+{
+	rt2x00dev->rf[word] = data;
+}
+
+/*
  * EEPROM access.
  * The EEPROM is being accessed by word index.
  */
 static inline void* rt2x00_eeprom_addr(const struct rt2x00_dev *rt2x00dev,
-	const u8 word)
+	const unsigned int word)
 {
 	return (void*)&rt2x00dev->eeprom[word];
 }

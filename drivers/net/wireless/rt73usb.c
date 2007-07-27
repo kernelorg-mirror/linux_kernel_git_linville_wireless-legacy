@@ -174,7 +174,7 @@ static void rt73usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_rf_write(const struct rt2x00_dev *rt2x00dev,
-	const u32 value)
+	const unsigned int word, const u32 value)
 {
 	u32 reg;
 	unsigned int i;
@@ -197,6 +197,7 @@ rf_write:
 	rt2x00_set_field32(&reg, PHY_CSR4_BUSY, 1);
 
 	rt73usb_register_write(rt2x00dev, PHY_CSR4, reg);
+	rt2x00_rf_write(rt2x00dev, word, value);
 }
 
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS
@@ -457,53 +458,59 @@ static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
 		bbp |= 0x01;
 	rt73usb_bbp_write(rt2x00dev, 3, bbp);
 
-	rt73usb_rf_write(rt2x00dev, reg.rf1);
-	rt73usb_rf_write(rt2x00dev, reg.rf2);
-	rt73usb_rf_write(rt2x00dev, reg.rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, reg.rf4);
+	rt73usb_rf_write(rt2x00dev, 1, reg.rf1);
+	rt73usb_rf_write(rt2x00dev, 2, reg.rf2);
+	rt73usb_rf_write(rt2x00dev, 3, reg.rf3 & ~0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, reg.rf4);
 
-	rt73usb_rf_write(rt2x00dev, reg.rf1);
-	rt73usb_rf_write(rt2x00dev, reg.rf2);
-	rt73usb_rf_write(rt2x00dev, reg.rf3 | 0x00000004);
-	rt73usb_rf_write(rt2x00dev, reg.rf4);
+	rt73usb_rf_write(rt2x00dev, 1, reg.rf1);
+	rt73usb_rf_write(rt2x00dev, 2, reg.rf2);
+	rt73usb_rf_write(rt2x00dev, 3, reg.rf3 | 0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, reg.rf4);
 
-	rt73usb_rf_write(rt2x00dev, reg.rf1);
-	rt73usb_rf_write(rt2x00dev, reg.rf2);
-	rt73usb_rf_write(rt2x00dev, reg.rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, reg.rf4);
+	rt73usb_rf_write(rt2x00dev, 1, reg.rf1);
+	rt73usb_rf_write(rt2x00dev, 2, reg.rf2);
+	rt73usb_rf_write(rt2x00dev, 3, reg.rf3 & ~0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, reg.rf4);
 
 	msleep(1);
 
 	/*
-	 * Update rf fields
+	 * Update tx_power field
 	 */
-	rt2x00dev->rf1 = reg.rf1;
-	rt2x00dev->rf2 = reg.rf2;
-	rt2x00dev->rf3 = reg.rf3;
-	rt2x00dev->rf4 = reg.rf4;
 	rt2x00dev->tx_power = txpower;
 }
 
 static void rt73usb_config_txpower(struct rt2x00_dev *rt2x00dev,
 	const int txpower)
 {
-	rt2x00_set_field32(&rt2x00dev->rf3, RF3_TXPOWER,
-		TXPOWER_TO_DEV(txpower));
+	struct rf_reg rf;
 
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf1);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf4);
+	rt2x00_rf_read(rt2x00dev, 1, &rf.rf1);
+	rt2x00_rf_read(rt2x00dev, 2, &rf.rf2);
+	rt2x00_rf_read(rt2x00dev, 3, &rf.rf3);
+	rt2x00_rf_read(rt2x00dev, 4, &rf.rf4);
 
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf1);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf3 | 0x00000004);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf4);
+	rt2x00_set_field32(&rf.rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
 
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf1);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf2);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, rt2x00dev->rf4);
+	rt73usb_rf_write(rt2x00dev, 1, rf.rf1);
+	rt73usb_rf_write(rt2x00dev, 2, rf.rf2);
+	rt73usb_rf_write(rt2x00dev, 3, rf.rf3 & ~0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, rf.rf4);
+
+	udelay(200);
+
+	rt73usb_rf_write(rt2x00dev, 1, rf.rf1);
+	rt73usb_rf_write(rt2x00dev, 2, rf.rf2);
+	rt73usb_rf_write(rt2x00dev, 3, rf.rf3 | 0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, rf.rf4);
+
+	udelay(200);
+
+	rt73usb_rf_write(rt2x00dev, 1, rf.rf1);
+	rt73usb_rf_write(rt2x00dev, 2, rf.rf2);
+	rt73usb_rf_write(rt2x00dev, 3, rf.rf3 & ~0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, rf.rf4);
 }
 
 static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
@@ -1814,6 +1821,7 @@ static const struct rt2x00_ops rt73usb_ops = {
 	.rxd_size	= RXD_DESC_SIZE,
 	.txd_size	= TXD_DESC_SIZE,
 	.eeprom_size	= EEPROM_SIZE,
+	.rf_size	= RF_SIZE,
 	.lib		= &rt73usb_rt2x00_ops,
 	.hw		= &rt73usb_mac80211_ops,
 #ifdef CONFIG_RT2X00_LIB_DEBUGFS
