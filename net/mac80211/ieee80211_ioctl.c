@@ -875,6 +875,12 @@ static int ieee80211_ioctl_prism2_param(struct net_device *dev,
 			ret = -EINVAL;
 		break;
 
+	case PRISM2_PARAM_PRIVACY_INVOKED:
+		if (local->ops->set_privacy_invoked)
+			ret = local->ops->set_privacy_invoked(
+					local_to_hw(local), value);
+		break;
+
 	case PRISM2_PARAM_NEXT_MODE:
 		local->next_mode = hostapd_mode_to_mode(value);
 		break;
