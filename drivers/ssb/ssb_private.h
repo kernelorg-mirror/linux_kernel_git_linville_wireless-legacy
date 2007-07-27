@@ -24,9 +24,9 @@
 # define SSB_WARN_ON(x)		WARN_ON(x)
 # define SSB_BUG_ON(x)		BUG_ON(x)
 #else
-static inline int __ssb_do_nothing(void) { return 0; }
-# define SSB_WARN_ON(x)		__ssb_do_nothing()
-# define SSB_BUG_ON(x)		__ssb_do_nothing()
+static inline int __ssb_do_nothing(int x) { return x; }
+# define SSB_WARN_ON(x)		__ssb_do_nothing(unlikely(!!(x)))
+# define SSB_BUG_ON(x)		__ssb_do_nothing(unlikely(!!(x)))
 #endif
 
 
