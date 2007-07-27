@@ -670,12 +670,16 @@ enum sta_notify_cmd {
  * @IEEE80211_HW_DEFAULT_REG_DOMAIN_CONFIGURED:
  *	Channels are already configured to the default regulatory domain
  *	specified in the device's EEPROM
+ *
+ * @IEEE80211_HW_SUPPORT_HT_MODE
+ *	The device capable of supporting 802.11n.
  */
 enum ieee80211_hw_flags {
 	IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE		= 1<<0,
 	IEEE80211_HW_RX_INCLUDES_FCS			= 1<<1,
 	IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING	= 1<<2,
 	IEEE80211_HW_DEFAULT_REG_DOMAIN_CONFIGURED	= 1<<3,
+	IEEE80211_HW_SUPPORT_HT_MODE			= 1<<4,
 };
 
 /**
@@ -1002,6 +1006,10 @@ enum ieee80211_erp_change_flags {
  *	function is optional if the firmware/hardware takes full care of
  *	TSF synchronization.
  *
+ * @conf_ht: Configure ht parameters.
+ *
+ * @get_ht_capab: Get ht capabilities from the device.
+ *
  * @beacon_update: Setup beacon data for IBSS beacons. Unlike access point,
  *	IBSS uses a fixed beacon frame which is configured using this
  *	function.
@@ -1062,6 +1070,11 @@ struct ieee80211_ops {
 			    struct ieee80211_tx_queue_stats *stats);
 	u64 (*get_tsf)(struct ieee80211_hw *hw);
 	void (*reset_tsf)(struct ieee80211_hw *hw);
+	int (*conf_ht)(struct ieee80211_hw *hw,
+		       struct ieee80211_ht_capability *ht_cap_param,
+		       struct ieee80211_ht_additional_info *ht_extra_param);
+	void (*get_ht_capab)(struct ieee80211_hw *hw,
+			     struct ieee80211_ht_capability *ht_cap_param);
 	int (*beacon_update)(struct ieee80211_hw *hw,
 			     struct sk_buff *skb,
 			     struct ieee80211_tx_control *control);
