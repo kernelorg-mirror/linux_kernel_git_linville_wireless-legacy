@@ -285,40 +285,43 @@ struct rt2x00_field32 {
 })
 
 static inline void rt2x00_set_field32(u32 *reg,
-	const struct rt2x00_field32 field, const u32 value)
+				      const struct rt2x00_field32 field,
+				      const u32 value)
 {
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
 static inline u32 rt2x00_get_field32(const u32 reg,
-	const struct rt2x00_field32 field)
+				     const struct rt2x00_field32 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
 }
 
 static inline void rt2x00_set_field16(u16 *reg,
-	const struct rt2x00_field16 field, const u16 value)
+				      const struct rt2x00_field16 field,
+				      const u16 value)
 {
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
 static inline u16 rt2x00_get_field16(const u16 reg,
-	const struct rt2x00_field16 field)
+				     const struct rt2x00_field16 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
 }
 
 static inline void rt2x00_set_field8(u8 *reg,
-	const struct rt2x00_field8 field, const u8 value)
+				     const struct rt2x00_field8 field,
+				     const u8 value)
 {
 	*reg &= ~(field.bit_mask);
 	*reg |= (value << field.bit_offset) & field.bit_mask;
 }
 
 static inline u8 rt2x00_get_field8(const u8 reg,
-	const struct rt2x00_field8 field)
+				   const struct rt2x00_field8 field)
 {
 	return (reg & field.bit_mask) >> field.bit_offset;
 }
@@ -487,14 +490,13 @@ struct data_ring {
  * Handlers to determine the address of the current device specific
  * data entry, where either index or index_done points to.
  */
-static inline struct data_entry* rt2x00_get_data_entry(
-	struct data_ring *ring)
+static inline struct data_entry *rt2x00_get_data_entry(struct data_ring *ring)
 {
 	return &ring->entry[ring->index];
 }
 
-static inline struct data_entry* rt2x00_get_data_entry_done(
-	struct data_ring *ring)
+static inline struct data_entry *rt2x00_get_data_entry_done(struct data_ring
+							    *ring)
 {
 	return &ring->entry[ring->index_done];
 }
@@ -556,13 +558,13 @@ static inline int rt2x00_ring_free(struct data_ring *ring)
  * TX/RX Descriptor access functions.
  */
 static inline void rt2x00_desc_read(struct data_desc *desc,
-	const u8 word, u32 *value)
+				    const u8 word, u32 *value)
 {
 	*value = le32_to_cpu(desc->word[word]);
 }
 
 static inline void rt2x00_desc_write(struct data_desc *desc,
-	const u8 word, const u32 value)
+				     const u8 word, const u32 value)
 {
 	desc->word[word] = cpu_to_le32(value);
 }
@@ -586,7 +588,7 @@ struct link {
 	 * When adding RSSI to the average value the following calculation
 	 * is needed:
 	 *
-	 * 	avg_rssi = ((avg_rssi * 7) + rssi) / 8;
+	 *        avg_rssi = ((avg_rssi * 7) + rssi) / 8;
 	 *
 	 * The advantage of this approach is that we only need 1 variable
 	 * to store the average in (No need for a count and a total).
@@ -674,60 +676,65 @@ struct rt2x00lib_ops {
 	/*
 	 * Device init handlers.
 	 */
-	int (*probe_hw)(struct rt2x00_dev *rt2x00dev);
-	char* (*get_fw_name)(struct rt2x00_dev *rt2x00dev);
-	int (*load_firmware)(struct rt2x00_dev *rt2x00dev, void *data,
-		const size_t len);
+	int (*probe_hw) (struct rt2x00_dev *rt2x00dev);
+	char *(*get_fw_name) (struct rt2x00_dev *rt2x00dev);
+	int (*load_firmware) (struct rt2x00_dev *rt2x00dev, void *data,
+			      const size_t len);
 
 	/*
 	 * Device initialization/deinitialization handlers.
 	 */
-	int (*initialize)(struct rt2x00_dev *rt2x00dev);
-	void (*uninitialize)(struct rt2x00_dev *rt2x00dev);
+	int (*initialize) (struct rt2x00_dev *rt2x00dev);
+	void (*uninitialize) (struct rt2x00_dev *rt2x00dev);
 
 	/*
 	 * Radio control handlers.
 	 */
-	int (*set_device_state)(struct rt2x00_dev *rt2x00dev,
-		enum dev_state state);
-	int (*rfkill_poll)(struct rt2x00_dev *rt2x00dev);
-	void (*reset_tuner)(struct rt2x00_dev *rt2x00dev);
-	void (*link_tuner)(struct rt2x00_dev *rt2x00dev);
+	int (*set_device_state) (struct rt2x00_dev *rt2x00dev,
+				 enum dev_state state);
+	int (*rfkill_poll) (struct rt2x00_dev *rt2x00dev);
+	void (*reset_tuner) (struct rt2x00_dev *rt2x00dev);
+	void (*link_tuner) (struct rt2x00_dev *rt2x00dev);
 
 	/*
 	 * TX control handlers
 	 */
-	void (*write_tx_desc)(struct rt2x00_dev *rt2x00dev,
-		struct data_entry *entry, struct data_desc *txd,
-		struct data_entry_desc *desc,
-		struct ieee80211_hdr *ieee80211hdr, unsigned int length,
-		struct ieee80211_tx_control *control);
-	int (*write_tx_data)(struct rt2x00_dev *rt2x00dev,
-		struct data_ring *ring, struct sk_buff *skb,
-		struct ieee80211_tx_control *control);
-	void (*kick_tx_queue)(struct rt2x00_dev *rt2x00dev, int queue);
+	void (*write_tx_desc) (struct rt2x00_dev *rt2x00dev,
+			       struct data_entry *entry,
+			       struct data_desc *txd,
+			       struct data_entry_desc *desc,
+			       struct ieee80211_hdr *ieee80211hdr,
+			       unsigned int length,
+			       struct ieee80211_tx_control *control);
+	int (*write_tx_data) (struct rt2x00_dev *rt2x00dev,
+			      struct data_ring *ring, struct sk_buff *skb,
+			      struct ieee80211_tx_control *control);
+	void (*kick_tx_queue) (struct rt2x00_dev *rt2x00dev, int queue);
 
 	/*
 	 * RX control handlers
 	 */
-	int (*fill_rxdone)(struct data_entry *entry,
-		int *signal, int *rssi, int *ofdm);
+	int (*fill_rxdone) (struct data_entry *entry,
+			    int *signal, int *rssi, int *ofdm);
 
 	/*
 	 * Configuration handlers.
 	 */
-	void (*config_type)(struct rt2x00_dev *rt2x00dev, const int type);
-	void (*config_phymode)(struct rt2x00_dev *rt2x00dev, const int phy);
-	void (*config_channel)(struct rt2x00_dev *rt2x00dev, const int value,
-		const int channel, const int txpower);
-	void (*config_mac_addr)(struct rt2x00_dev *rt2x00dev, u8 *mac);
-	void (*config_bssid)(struct rt2x00_dev *rt2x00dev, u8 *bssid);
-	void (*config_promisc)(struct rt2x00_dev *rt2x00dev, const int promisc);
-	void (*config_txpower)(struct rt2x00_dev *rt2x00dev, const int txpower);
-	void (*config_antenna)(struct rt2x00_dev *rt2x00dev,
-		const int antenna_tx, const int antenna_rx);
-	void (*config_duration)(struct rt2x00_dev *rt2x00dev,
-		const int short_slot_time, const int beacon_int);
+	void (*config_type) (struct rt2x00_dev *rt2x00dev, const int type);
+	void (*config_phymode) (struct rt2x00_dev *rt2x00dev, const int phy);
+	void (*config_channel) (struct rt2x00_dev *rt2x00dev, const int value,
+				const int channel, const int txpower);
+	void (*config_mac_addr) (struct rt2x00_dev *rt2x00dev, u8 *mac);
+	void (*config_bssid) (struct rt2x00_dev *rt2x00dev, u8 *bssid);
+	void (*config_promisc) (struct rt2x00_dev *rt2x00dev,
+				const int promisc);
+	void (*config_txpower) (struct rt2x00_dev *rt2x00dev,
+				const int txpower);
+	void (*config_antenna) (struct rt2x00_dev *rt2x00dev,
+				const int antenna_tx, const int antenna_rx);
+	void (*config_duration) (struct rt2x00_dev *rt2x00dev,
+				 const int short_slot_time,
+				 const int beacon_int);
 };
 
 /*
@@ -905,8 +912,8 @@ struct rt2x00_dev {
 	struct data_ring *bcn;
 };
 
-static inline struct data_ring* rt2x00_get_ring(
-	struct rt2x00_dev *rt2x00dev, const unsigned int queue)
+static inline struct data_ring *rt2x00_get_ring(struct rt2x00_dev *rt2x00dev,
+						const unsigned int queue)
 {
 	int atim = test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
@@ -964,13 +971,13 @@ static inline struct data_ring* rt2x00_get_ring(
  * The RF is being accessed by word index.
  */
 static inline void rt2x00_rf_read(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, u32 *data)
+				  const unsigned int word, u32 *data)
 {
 	*data = rt2x00dev->rf[word];
 }
 
 static inline void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, u32 data)
+				   const unsigned int word, u32 data)
 {
 	rt2x00dev->rf[word] = data;
 }
@@ -979,20 +986,20 @@ static inline void rt2x00_rf_write(const struct rt2x00_dev *rt2x00dev,
  * EEPROM access.
  * The EEPROM is being accessed by word index.
  */
-static inline void* rt2x00_eeprom_addr(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word)
+static inline void *rt2x00_eeprom_addr(const struct rt2x00_dev *rt2x00dev,
+				       const unsigned int word)
 {
-	return (void*)&rt2x00dev->eeprom[word];
+	return (void *)&rt2x00dev->eeprom[word];
 }
 
 static inline void rt2x00_eeprom_read(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, u16 *data)
+				      const unsigned int word, u16 *data)
 {
 	*data = le16_to_cpu(rt2x00dev->eeprom[word]);
 }
 
 static inline void rt2x00_eeprom_write(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, u16 data)
+				       const unsigned int word, u16 data)
 {
 	rt2x00dev->eeprom[word] = cpu_to_le16(data);
 }
@@ -1013,14 +1020,14 @@ static inline void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
 	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
 
 	queue_delayed_work(rt2x00dev->hw->workqueue,
-		&rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+			   &rt2x00dev->link.work, LINK_TUNE_INTERVAL);
 }
 
 static inline void rt2x00_stop_link_tune(struct rt2x00_dev *rt2x00dev)
 {
 	if (delayed_work_pending(&rt2x00dev->link.work))
-		cancel_rearming_delayed_workqueue(
-			rt2x00dev->hw->workqueue, &rt2x00dev->link.work);
+		cancel_rearming_delayed_workqueue(rt2x00dev->hw->workqueue,
+						  &rt2x00dev->link.work);
 }
 
 static inline void rt2x00_update_link_rssi(struct link *link, int rssi)
@@ -1042,8 +1049,8 @@ static inline int rt2x00_get_link_rssi(struct link *link)
 	if (!link->avg_rssi) {
 		return MIN_RX_SSI;
 	} else {
-		int rssi=link->avg_rssi;
-		link->avg_rssi=0;
+		int rssi = link->avg_rssi;
+		link->avg_rssi = 0;
 		return rssi;
 	}
 }
@@ -1052,11 +1059,11 @@ static inline int rt2x00_get_link_rssi(struct link *link)
  * Chipset handlers
  */
 static inline void rt2x00_set_chip(struct rt2x00_dev *rt2x00dev,
-	const u16 rt, const u16 rf, const u32 rev)
+				   const u16 rt, const u16 rf, const u32 rev)
 {
 	INFO(rt2x00dev,
-		"Chipset detected - rt: %04x, rf: %04x, rev: %08x.\n",
-		rt, rf, rev);
+	     "Chipset detected - rt: %04x, rf: %04x, rev: %08x.\n",
+	     rt, rf, rev);
 
 	rt2x00dev->chip.rt = rt;
 	rt2x00dev->chip.rf = rf;

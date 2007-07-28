@@ -482,7 +482,6 @@ struct hw_pairwise_ta_entry {
  */
 #define TXRX_CSR15			0x307c
 
-
 /*
  * PHY control registers.
  * Some values are set in TU, whereas 1 TU == 1024 us.

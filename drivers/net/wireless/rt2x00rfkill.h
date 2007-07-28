@@ -45,14 +45,18 @@ static inline int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
 	return 0;
 }
 
-static inline void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev){}
+static inline void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
+{
+}
 
 static inline int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 {
 	return 0;
 }
 
-static inline void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev){}
+static inline void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev)
+{
+}
 #endif /* CONFIG_RT2X00_LIB_RFKILL */
 
 #endif /* RT2X00RFKILL_H */

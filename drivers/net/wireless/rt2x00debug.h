@@ -59,8 +59,12 @@ struct rt2x00debug {
 void rt2x00debug_register(struct rt2x00_dev *rt2x00dev);
 void rt2x00debug_deregister(struct rt2x00_dev *rt2x00dev);
 #else /* CONFIG_RT2X00_LIB_DEBUGFS */
-static inline void rt2x00debug_register(struct rt2x00_dev *rt2x00dev){}
-static inline void rt2x00debug_deregister(struct rt2x00_dev *rt2x00dev){}
+static inline void rt2x00debug_register(struct rt2x00_dev *rt2x00dev)
+{
+}
+static inline void rt2x00debug_deregister(struct rt2x00_dev *rt2x00dev)
+{
+}
 #endif /* CONFIG_RT2X00_LIB_DEBUGFS */
 
 #endif /* RT2X00DEBUG_H */

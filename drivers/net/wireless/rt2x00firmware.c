@@ -51,8 +51,8 @@ int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 	fw_name = rt2x00dev->ops->lib->get_fw_name(rt2x00dev);
 	if (!fw_name) {
 		ERROR(rt2x00dev,
-			"Invalid firmware filename.\n"
-			"Please file bug report to %s.\n", DRV_PROJECT);
+		      "Invalid firmware filename.\n"
+		      "Please file bug report to %s.\n", DRV_PROJECT);
 		return -EINVAL;
 	}
 
@@ -77,7 +77,7 @@ int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 	 */
 	tmp = 0;
 	crc = crc_itu_t(0, fw->data, fw->size - 2);
-	crc = crc_itu_t(crc, (u8*)&tmp, 2);
+	crc = crc_itu_t(crc, (u8 *)&tmp, 2);
 
 	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
 		ERROR(rt2x00dev, "Firmware CRC error.\n");
@@ -91,7 +91,7 @@ int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 		goto exit_failed;
 
 	INFO(rt2x00dev, "Firmware detected - version: %d.%d.\n",
-		fw->data[fw->size - 4], fw->data[fw->size - 3]);
+	     fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
 	release_firmware(fw);
 

@@ -54,45 +54,45 @@
  * the access attempt is considered to have failed,
  * and we will print an error.
  */
-static inline void rt73usb_register_read(
-	const struct rt2x00_dev *rt2x00dev,
-	const unsigned int offset, u32 *value)
+static inline void rt73usb_register_read(const struct rt2x00_dev *rt2x00dev,
+					 const unsigned int offset, u32 *value)
 {
 	__le32 reg;
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_MULTI_READ, USB_VENDOR_REQUEST_IN,
-		offset, 0x00, &reg, sizeof(u32), REGISTER_TIMEOUT);
+	rt2x00usb_vendor_request(rt2x00dev, USB_MULTI_READ,
+				 USB_VENDOR_REQUEST_IN, offset, 0x00,
+				 &reg, sizeof(u32), REGISTER_TIMEOUT);
 	*value = le32_to_cpu(reg);
 }
 
-static inline void rt73usb_register_multiread(
-	const struct rt2x00_dev *rt2x00dev,
-	const unsigned int offset, void *value, const u32 length)
+static inline void rt73usb_register_multiread(const struct rt2x00_dev
+					      *rt2x00dev,
+					      const unsigned int offset,
+					      void *value, const u32 length)
 {
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_MULTI_READ, USB_VENDOR_REQUEST_IN,
-		offset, 0x00, value, length,
-		REGISTER_TIMEOUT * (length / sizeof(u32)));
+	rt2x00usb_vendor_request(rt2x00dev, USB_MULTI_READ,
+				 USB_VENDOR_REQUEST_IN, offset, 0x00,
+				 value, length,
+				 REGISTER_TIMEOUT * (length / sizeof(u32)));
 }
 
-static inline void rt73usb_register_write(
-	const struct rt2x00_dev *rt2x00dev,
-	const unsigned int offset, u32 value)
+static inline void rt73usb_register_write(const struct rt2x00_dev *rt2x00dev,
+					  const unsigned int offset, u32 value)
 {
 	__le32 reg = cpu_to_le32(value);
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_MULTI_WRITE, USB_VENDOR_REQUEST_OUT,
-		offset, 0x00, &reg, sizeof(u32), REGISTER_TIMEOUT);
+	rt2x00usb_vendor_request(rt2x00dev, USB_MULTI_WRITE,
+				 USB_VENDOR_REQUEST_OUT, offset, 0x00,
+				 &reg, sizeof(u32), REGISTER_TIMEOUT);
 }
 
-static inline void rt73usb_register_multiwrite(
-	const struct rt2x00_dev *rt2x00dev,
-	const unsigned int offset, void *value, const u32 length)
+static inline void rt73usb_register_multiwrite(const struct rt2x00_dev
+					       *rt2x00dev,
+					       const unsigned int offset,
+					       void *value, const u32 length)
 {
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_MULTI_WRITE, USB_VENDOR_REQUEST_OUT,
-		offset, 0x00, value, length,
-		REGISTER_TIMEOUT * (length / sizeof(u32)));
+	rt2x00usb_vendor_request(rt2x00dev, USB_MULTI_WRITE,
+				 USB_VENDOR_REQUEST_OUT, offset, 0x00,
+				 value, length,
+				 REGISTER_TIMEOUT * (length / sizeof(u32)));
 }
 
 static u32 rt73usb_bbp_check(const struct rt2x00_dev *rt2x00dev)
@@ -111,12 +111,12 @@ static u32 rt73usb_bbp_check(const struct rt2x00_dev *rt2x00dev)
 }
 
 static void rt73usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, const u8 value)
+			      const unsigned int word, const u8 value)
 {
 	u32 reg;
 
 	/*
-	 *  Wait until the BBP becomes ready.
+	 * Wait until the BBP becomes ready.
 	 */
 	reg = rt73usb_bbp_check(rt2x00dev);
 	if (rt2x00_get_field32(reg, PHY_CSR3_BUSY)) {
@@ -137,12 +137,12 @@ static void rt73usb_bbp_write(const struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, u8 *value)
+			     const unsigned int word, u8 *value)
 {
 	u32 reg;
 
 	/*
-	 *  Wait until the BBP becomes ready.
+	 * Wait until the BBP becomes ready.
 	 */
 	reg = rt73usb_bbp_check(rt2x00dev);
 	if (rt2x00_get_field32(reg, PHY_CSR3_BUSY)) {
@@ -153,7 +153,7 @@ static void rt73usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	/*
 	 * Write the request into the BBP.
 	 */
-	reg =0;
+	reg = 0;
 	rt2x00_set_field32(&reg, PHY_CSR3_REGNUM, word);
 	rt2x00_set_field32(&reg, PHY_CSR3_BUSY, 1);
 	rt2x00_set_field32(&reg, PHY_CSR3_READ_CONTROL, 1);
@@ -161,7 +161,7 @@ static void rt73usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 	rt73usb_register_write(rt2x00dev, PHY_CSR3, reg);
 
 	/*
-	 *  Wait until the BBP becomes ready.
+	 * Wait until the BBP becomes ready.
 	 */
 	reg = rt73usb_bbp_check(rt2x00dev);
 	if (rt2x00_get_field32(reg, PHY_CSR3_BUSY)) {
@@ -174,7 +174,7 @@ static void rt73usb_bbp_read(const struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_rf_write(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, const u32 value)
+			     const unsigned int word, const u32 value)
 {
 	u32 reg;
 	unsigned int i;
@@ -207,19 +207,19 @@ rf_write:
 #define CSR_OFFSET(__word)	( CSR_REG_BASE + ((__word) * sizeof(u32)) )
 
 static void rt73usb_read_csr(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, u32 *data)
+			     const unsigned int word, u32 *data)
 {
 	rt73usb_register_read(rt2x00dev, CSR_OFFSET(word), data);
 }
 
 static void rt73usb_write_csr(const struct rt2x00_dev *rt2x00dev,
-	const unsigned int word, u32 data)
+			      const unsigned int word, u32 data)
 {
 	rt73usb_register_write(rt2x00dev, CSR_OFFSET(word), data);
 }
 
 static const struct rt2x00debug rt73usb_rt2x00debug = {
-	.owner 		= THIS_MODULE,
+	.owner	= THIS_MODULE,
 	.csr	= {
 		.read		= rt73usb_read_csr,
 		.write		= rt73usb_write_csr,
@@ -267,7 +267,7 @@ static void rt73usb_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 }
 
 static void rt73usb_config_promisc(struct rt2x00_dev *rt2x00dev,
-	const int promisc)
+				   const int promisc)
 {
 	u32 reg;
 
@@ -276,8 +276,7 @@ static void rt73usb_config_promisc(struct rt2x00_dev *rt2x00dev,
 	rt73usb_register_write(rt2x00dev, TXRX_CSR0, reg);
 }
 
-static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev,
-	const int type)
+static void rt73usb_config_type(struct rt2x00_dev *rt2x00dev, const int type)
 {
 	u32 reg;
 
@@ -344,7 +343,8 @@ static const struct {
 };
 
 static void rt73usb_get_rf_vals(struct rt2x00_dev *rt2x00dev,
-	const int value, const int channel, struct rf_reg *reg)
+				const int value, const int channel,
+				struct rf_reg *reg)
 {
 	unsigned int i;
 
@@ -386,50 +386,50 @@ static void rt73usb_get_rf_vals(struct rt2x00_dev *rt2x00dev,
 		reg->rf4 = 0x000fea13;
 	} else {
 		switch (channel) {
-			case 36:
-			case 56:
-			case 116:
-			case 136:
-				reg->rf4 = 0x000fea23;
-				break;
-			case 40:
-			case 60:
-			case 100:
-			case 120:
-			case 140:
-				reg->rf4 = 0x000fea03;
-				break;
-			case 44:
-			case 64:
-			case 104:
-			case 124:
-				reg->rf4 = 0x000fea0b;
-				break;
-			case 48:
-			case 108:
-			case 128:
-				reg->rf4 = 0x000fea13;
-				break;
-			case 52:
-			case 112:
-			case 132:
-				reg->rf4 = 0x000fea1b;
-				break;
-			case 149:
-				reg->rf4 = 0x000fea1f;
-				break;
-			case 153:
-				reg->rf4 = 0x000fea27;
-				break;
-			case 157:
-				reg->rf4 = 0x000fea07;
-				break;
-			case 161:
-				reg->rf4 = 0x000fea0f;
-				break;
-			case 165:
-				reg->rf4 = 0x000fea17;
-				break;
+		case 36:
+		case 56:
+		case 116:
+		case 136:
+			reg->rf4 = 0x000fea23;
+			break;
+		case 40:
+		case 60:
+		case 100:
+		case 120:
+		case 140:
+			reg->rf4 = 0x000fea03;
+			break;
+		case 44:
+		case 64:
+		case 104:
+		case 124:
+			reg->rf4 = 0x000fea0b;
+			break;
+		case 48:
+		case 108:
+		case 128:
+			reg->rf4 = 0x000fea13;
+			break;
+		case 52:
+		case 112:
+		case 132:
+			reg->rf4 = 0x000fea1b;
+			break;
+		case 149:
+			reg->rf4 = 0x000fea1f;
+			break;
+		case 153:
+			reg->rf4 = 0x000fea27;
+			break;
+		case 157:
+			reg->rf4 = 0x000fea07;
+			break;
+		case 161:
+			reg->rf4 = 0x000fea0f;
+			break;
+		case 165:
+			reg->rf4 = 0x000fea17;
+			break;
 		}
 	}
 
@@ -439,7 +439,8 @@ static void rt73usb_get_rf_vals(struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
-	const int value, const int channel, const int txpower)
+				   const int value, const int channel,
+				   const int txpower)
 {
 	struct rf_reg reg;
 	u8 bbp = 0;
@@ -491,7 +492,7 @@ static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_config_txpower(struct rt2x00_dev *rt2x00dev,
-	const int txpower)
+				   const int txpower)
 {
 	struct rf_reg rf;
 
@@ -523,7 +524,7 @@ static void rt73usb_config_txpower(struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
-	const int antenna_tx, const int antenna_rx)
+				   const int antenna_tx, const int antenna_rx)
 {
 	u32 reg;
 	u8 r3;
@@ -589,11 +590,13 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 			if (rt2x00dev->curr_hwmode != HWMODE_A)
 				rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
-				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+					  test_bit(CONFIG_FRAME_TYPE,
+						   &rt2x00dev->flags));
 		} else if (antenna_rx == ANTENNA_A) {
 			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
-				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+					  test_bit(CONFIG_FRAME_TYPE,
+						   &rt2x00dev->flags));
 			if (rt2x00dev->curr_hwmode == HWMODE_A)
 				rt2x00_set_field8(&r77, BBP_R77_PAIR, 0);
 			else
@@ -602,7 +605,8 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 		} else if (antenna_rx == ANTENNA_B) {
 			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
-				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+					  test_bit(CONFIG_FRAME_TYPE,
+						   &rt2x00dev->flags));
 			if (rt2x00dev->curr_hwmode == HWMODE_A)
 				rt2x00_set_field8(&r77, BBP_R77_PAIR, 3);
 			else
@@ -615,19 +619,22 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 2);
 			rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
-				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+					  test_bit(CONFIG_FRAME_TYPE,
+						   &rt2x00dev->flags));
 		} else if (antenna_rx == ANTENNA_A) {
 			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
-				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+					  test_bit(CONFIG_FRAME_TYPE,
+						   &rt2x00dev->flags));
 			rt2x00_set_field8(&r77, BBP_R77_PAIR, 3);
 			rt73usb_bbp_write(rt2x00dev, 77, r77);
 		} else if (antenna_rx == ANTENNA_B) {
 			rt2x00_set_field8(&r4, BBP_R4_RX_ANTENNA, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_BG_MODE, 1);
 			rt2x00_set_field8(&r4, BBP_R4_RX_FRAME_END,
-				test_bit(CONFIG_FRAME_TYPE, &rt2x00dev->flags));
+					  test_bit(CONFIG_FRAME_TYPE,
+						   &rt2x00dev->flags));
 			rt2x00_set_field8(&r77, BBP_R77_PAIR, 0);
 		}
 	}
@@ -637,13 +644,14 @@ static void rt73usb_config_antenna(struct rt2x00_dev *rt2x00dev,
 }
 
 static void rt73usb_config_duration(struct rt2x00_dev *rt2x00dev,
-	const int short_slot_time, const int beacon_int)
+				    const int short_slot_time,
+				    const int beacon_int)
 {
 	u32 reg;
 
 	rt73usb_register_read(rt2x00dev, MAC_CSR9, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR9_SLOT_TIME,
-		short_slot_time ? SHORT_SLOT_TIME : SLOT_TIME);
+			   short_slot_time ? SHORT_SLOT_TIME : SLOT_TIME);
 	rt73usb_register_write(rt2x00dev, MAC_CSR9, reg);
 
 	rt73usb_register_read(rt2x00dev, MAC_CSR8, &reg);
@@ -672,8 +680,10 @@ static void rt73usb_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 	u32 value;
 	u32 preamble;
 
-	preamble = DEVICE_GET_RATE_FIELD(rate, PREAMBLE)
-		? SHORT_PREAMBLE : PREAMBLE;
+	if (DEVICE_GET_RATE_FIELD(rate, PREAMBLE))
+		preamble = SHORT_PREAMBLE;
+	else
+		preamble = PREAMBLE;
 
 	reg = DEVICE_GET_RATE_FIELD(rate, RATEMASK) & DEV_BASIC_RATE;
 
@@ -681,8 +691,8 @@ static void rt73usb_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 
 	rt73usb_register_read(rt2x00dev, TXRX_CSR0, &reg);
 	value = ((conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME) ?
-		 SHORT_DIFS :  DIFS) +
-		PLCP + preamble + get_duration(ACK_SIZE, 10);
+		 SHORT_DIFS : DIFS) +
+	    PLCP + preamble + get_duration(ACK_SIZE, 10);
 	rt2x00_set_field32(&reg, TXRX_CSR0_RX_ACK_TIMEOUT, value);
 	rt73usb_register_write(rt2x00dev, TXRX_CSR0, reg);
 
@@ -695,7 +705,7 @@ static void rt73usb_config_rate(struct rt2x00_dev *rt2x00dev, const int rate)
 }
 
 static void rt73usb_config_phymode(struct rt2x00_dev *rt2x00dev,
-	const int phymode)
+				   const int phymode)
 {
 	struct ieee80211_hw_mode *mode;
 	struct ieee80211_rate *rate;
@@ -743,15 +753,15 @@ static void rt73usb_enable_led(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_RADIO_STATUS, 1);
 	if (rt2x00dev->rx_status.phymode == MODE_IEEE80211A)
-		rt2x00_set_field16(
-			&rt2x00dev->led_reg, MCU_LEDCS_LINK_A_STATUS, 1);
+		rt2x00_set_field16(&rt2x00dev->led_reg,
+				   MCU_LEDCS_LINK_A_STATUS, 1);
 	else
-		rt2x00_set_field16(
-			&rt2x00dev->led_reg, MCU_LEDCS_LINK_BG_STATUS, 1);
+		rt2x00_set_field16(&rt2x00dev->led_reg,
+				   MCU_LEDCS_LINK_BG_STATUS, 1);
 
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_LED_CONTROL, USB_VENDOR_REQUEST_OUT,
-		0x00, rt2x00dev->led_reg, NULL, 0, REGISTER_TIMEOUT);
+	rt2x00usb_vendor_request(rt2x00dev, USB_LED_CONTROL,
+				 USB_VENDOR_REQUEST_OUT, 0x00,
+				 rt2x00dev->led_reg, NULL, 0, REGISTER_TIMEOUT);
 }
 
 static void rt73usb_disable_led(struct rt2x00_dev *rt2x00dev)
@@ -760,9 +770,9 @@ static void rt73usb_disable_led(struct rt2x00_dev *rt2x00dev)
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_LINK_BG_STATUS, 0);
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_LINK_A_STATUS, 0);
 
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_LED_CONTROL, USB_VENDOR_REQUEST_OUT,
-		0x00, rt2x00dev->led_reg, NULL, 0, REGISTER_TIMEOUT);
+	rt2x00usb_vendor_request(rt2x00dev, USB_LED_CONTROL,
+				 USB_VENDOR_REQUEST_OUT, 0x00,
+				 rt2x00dev->led_reg, NULL, 0, REGISTER_TIMEOUT);
 }
 
 static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, int rssi)
@@ -791,9 +801,9 @@ static void rt73usb_activity_led(struct rt2x00_dev *rt2x00dev, int rssi)
 	else
 		led = 5;
 
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_LED_CONTROL, USB_VENDOR_REQUEST_OUT,
-		led, rt2x00dev->led_reg, NULL, 0, REGISTER_TIMEOUT);
+	rt2x00usb_vendor_request(rt2x00dev, USB_LED_CONTROL,
+				 USB_VENDOR_REQUEST_OUT, led,
+				 rt2x00dev->led_reg, NULL, 0, REGISTER_TIMEOUT);
 }
 
 /*
@@ -905,7 +915,7 @@ static void rt73usb_link_tuner(struct rt2x00_dev *rt2x00dev)
 	rt73usb_register_read(rt2x00dev, STA_CSR1, &reg);
 	reg = rt2x00_get_field32(reg, STA_CSR1_FALSE_CCA_ERROR);
 	rt2x00dev->link.false_cca =
-		rt2x00_get_field32(reg, STA_CSR1_FALSE_CCA_ERROR);
+	    rt2x00_get_field32(reg, STA_CSR1_FALSE_CCA_ERROR);
 
 	if (rt2x00dev->link.false_cca > 512 && r17 < up_bound) {
 		r17 += 4;
@@ -932,7 +942,7 @@ static char *rt73usb_get_fw_name(struct rt2x00_dev *rt2x00dev)
  * Initialization functions.
  */
 static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, void *data,
-	const size_t len)
+				 const size_t len)
 {
 	unsigned int i;
 	int status;
@@ -963,7 +973,7 @@ static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, void *data,
 		buflen = min(len - i, sizeof(buf));
 		memcpy(buf, ptr, buflen);
 		rt73usb_register_multiwrite(rt2x00dev, FIRMWARE_IMAGE_BASE + i,
-			buf, buflen);
+					    buf, buflen);
 		ptr += buflen;
 	}
 
@@ -972,9 +982,10 @@ static int rt73usb_load_firmware(struct rt2x00_dev *rt2x00dev, void *data,
 	 * we need to specify a long timeout time.
 	 */
 	status = rt2x00usb_vendor_request(rt2x00dev, USB_DEVICE_MODE,
-		USB_VENDOR_REQUEST_OUT, 0x00, USB_MODE_FIRMWARE,
-		NULL, 0, REGISTER_TIMEOUT_FIRMWARE);
-	if (status  < 0) {
+					  USB_VENDOR_REQUEST_OUT, 0x00,
+					  USB_MODE_FIRMWARE, NULL, 0,
+					  REGISTER_TIMEOUT_FIRMWARE);
+	if (status < 0) {
 		ERROR(rt2x00dev, "Failed to write Firmware to device.\n");
 		return status;
 	}
@@ -1122,7 +1133,7 @@ continue_csr_init:
 			reg_id = rt2x00_get_field16(eeprom, EEPROM_BBP_REG_ID);
 			value = rt2x00_get_field16(eeprom, EEPROM_BBP_VALUE);
 			DEBUG(rt2x00dev, "BBP: 0x%02x, value: 0x%02x.\n",
-				reg_id, value);
+			      reg_id, value);
 			rt73usb_bbp_write(rt2x00dev, reg_id, value);
 		}
 	}
@@ -1135,13 +1146,13 @@ continue_csr_init:
  * Device state switch handlers.
  */
 static void rt73usb_toggle_rx(struct rt2x00_dev *rt2x00dev,
-	enum dev_state state)
+			      enum dev_state state)
 {
 	u32 reg;
 
 	rt73usb_register_read(rt2x00dev, TXRX_CSR0, &reg);
 	rt2x00_set_field32(&reg, TXRX_CSR0_DISABLE_RX,
-		state == STATE_RADIO_RX_OFF);
+			   state == STATE_RADIO_RX_OFF);
 	rt73usb_register_write(rt2x00dev, TXRX_CSR0, reg);
 }
 
@@ -1183,8 +1194,7 @@ static void rt73usb_disable_radio(struct rt2x00_dev *rt2x00dev)
 	rt2x00usb_disable_radio(rt2x00dev);
 }
 
-static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
-	enum dev_state state)
+static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev, enum dev_state state)
 {
 	u32 reg;
 	unsigned int i;
@@ -1194,9 +1204,10 @@ static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
 	put_to_sleep = (state != STATE_AWAKE);
 
 	if (!put_to_sleep)
-		rt2x00usb_vendor_request(rt2x00dev,
-			USB_DEVICE_MODE, USB_VENDOR_REQUEST_OUT,
-			0x00, USB_MODE_WAKEUP, NULL, 0, REGISTER_TIMEOUT);
+		rt2x00usb_vendor_request(rt2x00dev, USB_DEVICE_MODE,
+					 USB_VENDOR_REQUEST_OUT, 0x00,
+					 USB_MODE_WAKEUP, NULL, 0,
+					 REGISTER_TIMEOUT);
 
 	rt73usb_register_read(rt2x00dev, MAC_CSR12, &reg);
 	rt2x00_set_field32(&reg, MAC_CSR12_FORCE_WAKEUP, !put_to_sleep);
@@ -1204,9 +1215,10 @@ static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
 	rt73usb_register_write(rt2x00dev, MAC_CSR12, reg);
 
 	if (put_to_sleep)
-		rt2x00usb_vendor_request(rt2x00dev,
-			USB_DEVICE_MODE, USB_VENDOR_REQUEST_OUT,
-			0x00, USB_MODE_SLEEP, NULL, 0, REGISTER_TIMEOUT);
+		rt2x00usb_vendor_request(rt2x00dev, USB_DEVICE_MODE,
+					 USB_VENDOR_REQUEST_OUT, 0x00,
+					 USB_MODE_SLEEP, NULL, 0,
+					 REGISTER_TIMEOUT);
 
 	/*
 	 * Device is not guaranteed to be in the requested state yet.
@@ -1215,43 +1227,43 @@ static int rt73usb_set_state(struct rt2x00_dev *rt2x00dev,
 	 */
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		rt73usb_register_read(rt2x00dev, MAC_CSR12, &reg);
-		current_state = rt2x00_get_field32(reg,
-			MAC_CSR12_BBP_CURRENT_STATE);
+		current_state =
+		    rt2x00_get_field32(reg, MAC_CSR12_BBP_CURRENT_STATE);
 		if (current_state == !put_to_sleep)
 			return 0;
 		msleep(10);
 	}
 
 	NOTICE(rt2x00dev, "Device failed to enter state %d, "
-		"current device state %d.\n", !put_to_sleep, current_state);
+	       "current device state %d.\n", !put_to_sleep, current_state);
 
 	return -EBUSY;
 }
 
 static int rt73usb_set_device_state(struct rt2x00_dev *rt2x00dev,
-	enum dev_state state)
+				    enum dev_state state)
 {
 	int retval = 0;
 
 	switch (state) {
-		case STATE_RADIO_ON:
-			retval = rt73usb_enable_radio(rt2x00dev);
+	case STATE_RADIO_ON:
+		retval = rt73usb_enable_radio(rt2x00dev);
 		break;
-		case STATE_RADIO_OFF:
-			rt73usb_disable_radio(rt2x00dev);
+	case STATE_RADIO_OFF:
+		rt73usb_disable_radio(rt2x00dev);
 		break;
-		case STATE_RADIO_RX_ON:
-		case STATE_RADIO_RX_OFF:
-			rt73usb_toggle_rx(rt2x00dev, state);
+	case STATE_RADIO_RX_ON:
+	case STATE_RADIO_RX_OFF:
+		rt73usb_toggle_rx(rt2x00dev, state);
 		break;
-		case STATE_DEEP_SLEEP:
-		case STATE_SLEEP:
-		case STATE_STANDBY:
-		case STATE_AWAKE:
-			retval = rt73usb_set_state(rt2x00dev, state);
+	case STATE_DEEP_SLEEP:
+	case STATE_SLEEP:
+	case STATE_STANDBY:
+	case STATE_AWAKE:
+		retval = rt73usb_set_state(rt2x00dev, state);
 		break;
-		default:
-			retval = -ENOTSUPP;
+	default:
+		retval = -ENOTSUPP;
 		break;
 	}
 
@@ -1262,9 +1274,12 @@ static int rt73usb_set_device_state(struct rt2x00_dev *rt2x00dev,
  * TX descriptor initialization
  */
 static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct data_entry *entry, struct data_desc *txd,
-	struct data_entry_desc *desc, struct ieee80211_hdr *ieee80211hdr,
-	unsigned int length, struct ieee80211_tx_control *control)
+				  struct data_entry *entry,
+				  struct data_desc *txd,
+				  struct data_entry_desc *desc,
+				  struct ieee80211_hdr *ieee80211hdr,
+				  unsigned int length,
+				  struct ieee80211_tx_control *control)
 {
 	u32 word;
 
@@ -1289,20 +1304,20 @@ static void rt73usb_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 
 	rt2x00_desc_read(txd, 5, &word);
 	rt2x00_set_field32(&word, TXD_W5_TX_POWER,
-		TXPOWER_TO_DEV(control->power_level));
+			   TXPOWER_TO_DEV(control->power_level));
 	rt2x00_set_field32(&word, TXD_W5_WAITING_DMA_DONE_INT, 1);
 	rt2x00_desc_write(txd, 5, word);
 
 	rt2x00_desc_read(txd, 0, &word);
 	rt2x00_set_field32(&word, TXD_W0_VALID, 1);
 	rt2x00_set_field32(&word, TXD_W0_MORE_FRAG,
-		test_bit(ENTRY_TXD_MORE_FRAG, &entry->flags));
+			   test_bit(ENTRY_TXD_MORE_FRAG, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_ACK,
-		test_bit(ENTRY_TXD_REQ_ACK, &entry->flags));
+			   test_bit(ENTRY_TXD_REQ_ACK, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_TIMESTAMP,
-		test_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags));
+			   test_bit(ENTRY_TXD_REQ_TIMESTAMP, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_OFDM,
-		test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags));
+			   test_bit(ENTRY_TXD_OFDM_RATE, &entry->flags));
 	rt2x00_set_field32(&word, TXD_W0_IFS, desc->ifs);
 	rt2x00_set_field32(&word, TXD_W0_RETRY_MODE, 0);
 	rt2x00_set_field32(&word, TXD_W0_TKIP_MIC, 0);
@@ -1339,17 +1354,17 @@ static int rt73usb_agc_to_rssi(struct rt2x00_dev *rt2x00dev, int rxd_w1)
 
 	lna = rt2x00_get_field32(rxd_w1, RXD_W1_RSSI_LNA);
 	switch (lna) {
-		case 3:
-			offset = 90;
+	case 3:
+		offset = 90;
 		break;
-		case 2:
-			offset = 74;
+	case 2:
+		offset = 74;
 		break;
-		case 1:
-			offset = 64;
+	case 1:
+		offset = 64;
 		break;
-		default:
-			return 0;
+	default:
+		return 0;
 	}
 
 	if (rt2x00dev->rx_status.phymode == MODE_IEEE80211A) {
@@ -1377,9 +1392,9 @@ static int rt73usb_agc_to_rssi(struct rt2x00_dev *rt2x00dev, int rxd_w1)
 }
 
 static int rt73usb_fill_rxdone(struct data_entry *entry,
-	int *signal, int *rssi, int *ofdm)
+			       int *signal, int *rssi, int *ofdm)
 {
-	struct data_desc *rxd = (struct data_desc*)entry->skb->data;
+	struct data_desc *rxd = (struct data_desc *)entry->skb->data;
 	u32 word0;
 	u32 word1;
 
@@ -1418,10 +1433,11 @@ static int rt73usb_validate_eeprom(struct rt2x00_dev *rt2x00dev)
 	u8 *mac;
 	char value;
 
-	rt2x00usb_vendor_request(
-		rt2x00dev, USB_EEPROM_READ, USB_VENDOR_REQUEST_IN,
-		EEPROM_BASE, 0x00, rt2x00dev->eeprom, EEPROM_SIZE,
-		REGISTER_TIMEOUT * (EEPROM_SIZE / sizeof(u16)));
+	rt2x00usb_vendor_request(rt2x00dev, USB_EEPROM_READ,
+				 USB_VENDOR_REQUEST_IN, EEPROM_BASE,
+				 0x00, rt2x00dev->eeprom, EEPROM_SIZE,
+				 REGISTER_TIMEOUT * (EEPROM_SIZE /
+						     sizeof(u16)));
 
 	/*
 	 * Start validation of the data that has been read.
@@ -1463,7 +1479,7 @@ static int rt73usb_validate_eeprom(struct rt2x00_dev *rt2x00dev)
 		rt2x00_set_field16(&word, EEPROM_LED_POLARITY_GPIO_3, 0);
 		rt2x00_set_field16(&word, EEPROM_LED_POLARITY_GPIO_4, 0);
 		rt2x00_set_field16(&word, EEPROM_LED_LED_MODE,
-			LED_MODE_DEFAULT);
+				   LED_MODE_DEFAULT);
 		rt2x00_eeprom_write(rt2x00dev, EEPROM_LED, word);
 		EEPROM(rt2x00dev, "Led: 0x%04x\n", word);
 	}
@@ -1545,10 +1561,10 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Identify default antenna configuration.
 	 */
-	rt2x00dev->hw->conf.antenna_sel_tx = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_TX_DEFAULT);
-	rt2x00dev->hw->conf.antenna_sel_rx = rt2x00_get_field16(eeprom,
-		EEPROM_ANTENNA_RX_DEFAULT);
+	rt2x00dev->hw->conf.antenna_sel_tx =
+	    rt2x00_get_field16(eeprom, EEPROM_ANTENNA_TX_DEFAULT);
+	rt2x00dev->hw->conf.antenna_sel_rx =
+	    rt2x00_get_field16(eeprom, EEPROM_ANTENNA_RX_DEFAULT);
 
 	/*
 	 * Read the Frame type.
@@ -1560,8 +1576,7 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	 * Read frequency offset.
 	 */
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_FREQ, &eeprom);
-	rt2x00dev->freq_offset =
-		rt2x00_get_field16(eeprom, EEPROM_FREQ_OFFSET);
+	rt2x00dev->freq_offset = rt2x00_get_field16(eeprom, EEPROM_FREQ_OFFSET);
 
 	/*
 	 * Read external LNA informations.
@@ -1577,23 +1592,30 @@ static int rt73usb_init_eeprom(struct rt2x00_dev *rt2x00dev)
 	rt2x00_eeprom_read(rt2x00dev, EEPROM_LED, &eeprom);
 
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_LED_MODE,
-		rt2x00dev->led_mode);
+			   rt2x00dev->led_mode);
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_0,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_0));
+			   rt2x00_get_field16(eeprom,
+					      EEPROM_LED_POLARITY_GPIO_0));
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_1,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_1));
+			   rt2x00_get_field16(eeprom,
+					      EEPROM_LED_POLARITY_GPIO_1));
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_2,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_2));
+			   rt2x00_get_field16(eeprom,
+					      EEPROM_LED_POLARITY_GPIO_2));
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_3,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_3));
+			   rt2x00_get_field16(eeprom,
+					      EEPROM_LED_POLARITY_GPIO_3));
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_GPIO_4,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_GPIO_4));
+			   rt2x00_get_field16(eeprom,
+					      EEPROM_LED_POLARITY_GPIO_4));
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_ACT,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_ACT));
+			   rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_ACT));
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_READY_BG,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_RDY_G));
+			   rt2x00_get_field16(eeprom,
+					      EEPROM_LED_POLARITY_RDY_G));
 	rt2x00_set_field16(&rt2x00dev->led_reg, MCU_LEDCS_POLARITY_READY_A,
-		rt2x00_get_field16(eeprom, EEPROM_LED_POLARITY_RDY_A));
+			   rt2x00_get_field16(eeprom,
+					      EEPROM_LED_POLARITY_RDY_A));
 
 	return 0;
 }
@@ -1629,20 +1651,22 @@ static void rt73usb_probe_hw_mode(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize all hw fields.
 	 */
-	rt2x00dev->hw->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
-		IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
-		IEEE80211_HW_WEP_INCLUDE_IV |
-		IEEE80211_HW_DATA_NULLFUNC_ACK |
-		IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
-		IEEE80211_HW_MONITOR_DURING_OPER |
-		IEEE80211_HW_NO_PROBE_FILTERING;
+	rt2x00dev->hw->flags =
+	    IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
+	    IEEE80211_HW_HOST_BROADCAST_PS_BUFFERING |
+	    IEEE80211_HW_WEP_INCLUDE_IV |
+	    IEEE80211_HW_DATA_NULLFUNC_ACK |
+	    IEEE80211_HW_NO_TKIP_WMM_HWACCEL |
+	    IEEE80211_HW_MONITOR_DURING_OPER |
+	    IEEE80211_HW_NO_PROBE_FILTERING;
 	rt2x00dev->hw->extra_tx_headroom = TXD_DESC_SIZE;
 	rt2x00dev->hw->max_rssi = MAX_RX_SSI;
 	rt2x00dev->hw->queues = 5;
 
 	SET_IEEE80211_DEV(rt2x00dev->hw, &rt2x00dev_usb(rt2x00dev)->dev);
 	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw,
-		rt2x00_eeprom_addr(rt2x00dev, EEPROM_MAC_ADDR_0));
+				rt2x00_eeprom_addr(rt2x00dev,
+						   EEPROM_MAC_ADDR_0));
 
 	/*
 	 * Convert tx_power array in eeprom.
@@ -1716,7 +1740,7 @@ static int rt73usb_probe_hw(struct rt2x00_dev *rt2x00dev)
  * IEEE80211 stack callback functions.
  */
 static int rt73usb_get_stats(struct ieee80211_hw *hw,
-	struct ieee80211_low_level_stats *stats)
+			     struct ieee80211_low_level_stats *stats)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	u32 reg;
@@ -1728,7 +1752,7 @@ static int rt73usb_get_stats(struct ieee80211_hw *hw,
 	 */
 	rt73usb_register_read(rt2x00dev, STA_CSR0, &reg);
 	rt2x00dev->low_level_stats.dot11FCSErrorCount +=
-		rt2x00_get_field32(reg, STA_CSR0_FCS_ERROR);
+	    rt2x00_get_field32(reg, STA_CSR0_FCS_ERROR);
 
 	memcpy(stats, &rt2x00dev->low_level_stats, sizeof(*stats));
 
@@ -1736,7 +1760,7 @@ static int rt73usb_get_stats(struct ieee80211_hw *hw,
 }
 
 static int rt73usb_set_retry_limit(struct ieee80211_hw *hw,
-	u32 short_retry, u32 long_retry)
+				   u32 short_retry, u32 long_retry)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	u32 reg;
@@ -1763,7 +1787,7 @@ static u64 rt73usb_get_tsf(struct ieee80211_hw *hw)
 	u32 reg;
 
 	rt73usb_register_read(rt2x00dev, TXRX_CSR13, &reg);
-	tsf = (u64)rt2x00_get_field32(reg, TXRX_CSR13_HIGH_TSFTIMER) << 32;
+	tsf = (u64) rt2x00_get_field32(reg, TXRX_CSR13_HIGH_TSFTIMER) << 32;
 	rt73usb_register_read(rt2x00dev, TXRX_CSR12, &reg);
 	tsf |= rt2x00_get_field32(reg, TXRX_CSR12_LOW_TSFTIMER);
 

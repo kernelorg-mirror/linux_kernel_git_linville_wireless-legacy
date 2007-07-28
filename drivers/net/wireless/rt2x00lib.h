@@ -77,36 +77,38 @@ int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev);
  */
 void rt2x00lib_beacondone(struct rt2x00_dev *rt2x00dev, const int queue);
 void rt2x00lib_txdone(struct data_entry *entry,
-	const int status, const int retry);
+		      const int status, const int retry);
 void rt2x00lib_rxdone(struct data_entry *entry, char *data,
-	const int size, const int signal, const int rssi, const int ofdm);
+		      const int size, const int signal,
+		      const int rssi, const int ofdm);
 
 /*
  * TX descriptor initializer
  */
 void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct data_entry *entry, struct data_desc *txd,
-	struct ieee80211_hdr *ieee80211hdr, unsigned int length,
-	struct ieee80211_tx_control *control);
+			     struct data_entry *entry, struct data_desc *txd,
+			     struct ieee80211_hdr *ieee80211hdr,
+			     unsigned int length,
+			     struct ieee80211_tx_control *control);
 
 /*
  * mac80211 handlers.
  */
 int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
-	struct ieee80211_tx_control *control);
+		 struct ieee80211_tx_control *control);
 int rt2x00lib_reset(struct ieee80211_hw *hw);
 int rt2x00lib_add_interface(struct ieee80211_hw *hw,
-	struct ieee80211_if_init_conf *conf);
+			    struct ieee80211_if_init_conf *conf);
 void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
-	struct ieee80211_if_init_conf *conf);
+				struct ieee80211_if_init_conf *conf);
 int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf);
 int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
-	struct ieee80211_if_conf *conf);
+			       struct ieee80211_if_conf *conf);
 void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
-	unsigned short flags, int mc_count);
+				  unsigned short flags, int mc_count);
 int rt2x00lib_get_tx_stats(struct ieee80211_hw *hw,
-	struct ieee80211_tx_queue_stats *stats);
+			   struct ieee80211_tx_queue_stats *stats);
 int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
-	const struct ieee80211_tx_queue_params *params);
+		      const struct ieee80211_tx_queue_params *params);
 
 #endif /* RT2X00LIB_H */

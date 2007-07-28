@@ -51,10 +51,11 @@ void rt2x00lib_deinit_interface(struct rt2x00_dev *rt2x00dev);
 void rt2x00lib_config_type(struct rt2x00_dev *rt2x00dev, const int type);
 void rt2x00lib_config_phymode(struct rt2x00_dev *rt2x00dev, const int phymode);
 void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
-	const int channel, const int freq, const int txpower);
+			      const int channel, const int freq,
+			      const int txpower);
 void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, const int promisc);
 void rt2x00lib_config_txpower(struct rt2x00_dev *rt2x00dev, const int txpower);
 void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
-	const int antenna_tx, const int antenna_rx);
+			      const int antenna_tx, const int antenna_rx);
 
 #endif /* RT2X00DEV_H */

@@ -36,8 +36,8 @@
 #include "rt2x00dev.h"
 
 static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
-	struct data_ring *ring, struct sk_buff *frag_skb,
-	struct ieee80211_tx_control *control)
+			     struct data_ring *ring, struct sk_buff *frag_skb,
+			     struct ieee80211_tx_control *control)
 {
 	struct sk_buff *skb;
 	int size;
@@ -58,12 +58,12 @@ static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 
 	if (control->flags & IEEE80211_TXCTL_USE_CTS_PROTECT)
 		ieee80211_ctstoself_get(rt2x00dev->hw, rt2x00dev->interface.id,
-			frag_skb->data, frag_skb->len, control,
-			(struct ieee80211_cts*)(skb->data));
+					frag_skb->data, frag_skb->len, control,
+					(struct ieee80211_cts *)(skb->data));
 	else
 		ieee80211_rts_get(rt2x00dev->hw, rt2x00dev->interface.id,
-			frag_skb->data, frag_skb->len, control,
-			(struct ieee80211_rts*)(skb->data));
+				  frag_skb->data, frag_skb->len, control,
+				  (struct ieee80211_rts *)(skb->data));
 
 	if (rt2x00dev->ops->lib->write_tx_data(rt2x00dev, ring, skb, control)) {
 		WARNING(rt2x00dev, "Failed to send RTS/CTS frame.\n");
@@ -74,10 +74,10 @@ static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 }
 
 int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
-	struct ieee80211_tx_control *control)
+		 struct ieee80211_tx_control *control)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr*)skb->data;
+	struct ieee80211_hdr *ieee80211hdr = (struct ieee80211_hdr *)skb->data;
 	struct data_ring *ring;
 	u16 frame_control;
 
@@ -87,9 +87,9 @@ int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	ring = rt2x00_get_ring(rt2x00dev, control->queue);
 	if (unlikely(!ring)) {
 		ERROR(rt2x00dev,
-			"Attempt to send packet over invalid queue %d.\n"
-			"Please file bug report to %s.\n",
-			control->queue, DRV_PROJECT);
+		      "Attempt to send packet over invalid queue %d.\n"
+		      "Please file bug report to %s.\n",
+		      control->queue, DRV_PROJECT);
 		dev_kfree_skb_any(skb);
 		return NETDEV_TX_OK;
 	}
@@ -103,7 +103,7 @@ int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	frame_control = le16_to_cpu(ieee80211hdr->frame_control);
 	if (!is_rts_frame(frame_control) && !is_cts_frame(frame_control) &&
 	    (control->flags & (IEEE80211_TXCTL_USE_RTS_CTS |
-	     IEEE80211_TXCTL_USE_CTS_PROTECT))) {
+			       IEEE80211_TXCTL_USE_CTS_PROTECT))) {
 		if (rt2x00_ring_free(ring) <= 1)
 			return NETDEV_TX_BUSY;
 
@@ -131,7 +131,7 @@ int rt2x00lib_reset(struct ieee80211_hw *hw)
 EXPORT_SYMBOL_GPL(rt2x00lib_reset);
 
 int rt2x00lib_add_interface(struct ieee80211_hw *hw,
-	struct ieee80211_if_init_conf *conf)
+			    struct ieee80211_if_init_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct interface *intf = &rt2x00dev->interface;
@@ -139,8 +139,7 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 	/*
 	 * We only support 1 non-monitor interface.
 	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
-	    is_interface_present(intf))
+	if (conf->type != IEEE80211_IF_TYPE_MNTR && is_interface_present(intf))
 		return -ENOBUFS;
 
 	/*
@@ -163,7 +162,7 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 EXPORT_SYMBOL_GPL(rt2x00lib_add_interface);
 
 void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
-	struct ieee80211_if_init_conf *conf)
+				struct ieee80211_if_init_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct interface *intf = &rt2x00dev->interface;
@@ -171,8 +170,7 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 	/*
 	 * We only support 1 non-monitor interface.
 	 */
-	if (conf->type != IEEE80211_IF_TYPE_MNTR &&
-	    !is_interface_present(intf))
+	if (conf->type != IEEE80211_IF_TYPE_MNTR && !is_interface_present(intf))
 		return;
 
 	/*
@@ -210,13 +208,14 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 
 	rt2x00lib_config_phymode(rt2x00dev, conf->phymode);
 	rt2x00lib_config_channel(rt2x00dev, conf->channel_val,
-		conf->channel, conf->freq, conf->power_level);
+				 conf->channel, conf->freq, conf->power_level);
 	rt2x00lib_config_txpower(rt2x00dev, conf->power_level);
 	rt2x00lib_config_antenna(rt2x00dev,
-		conf->antenna_sel_tx, conf->antenna_sel_rx);
+				 conf->antenna_sel_tx, conf->antenna_sel_rx);
 	rt2x00dev->ops->lib->config_duration(rt2x00dev,
-		(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME),
-		conf->beacon_int);
+					     (conf->flags &
+					      IEEE80211_CONF_SHORT_SLOT_TIME),
+					     conf->beacon_int);
 
 	/*
 	 * If promisc mode cannot be configured in irq context,
@@ -224,7 +223,7 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	 */
 	if (test_bit(REQUIRE_SCHEDULE_PROMISC, &rt2x00dev->flags))
 		rt2x00lib_config_promisc(rt2x00dev,
-			rt2x00dev->interface.promisc);
+					 rt2x00dev->interface.promisc);
 
 	/*
 	 * Reenable RX only if the radio should be on.
@@ -239,7 +238,7 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 EXPORT_SYMBOL_GPL(rt2x00lib_config);
 
 int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
-	struct ieee80211_if_conf *conf)
+			       struct ieee80211_if_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct interface *intf = &rt2x00dev->interface;
@@ -278,7 +277,8 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 		return 0;
 
 	status = rt2x00dev->ops->hw->beacon_update(rt2x00dev->hw,
-		conf->beacon, conf->beacon_control);
+						   conf->beacon,
+						   conf->beacon_control);
 	if (status)
 		dev_kfree_skb(conf->beacon);
 
@@ -287,7 +287,7 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 EXPORT_SYMBOL_GPL(rt2x00lib_config_interface);
 
 void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
-	unsigned short flags, int mc_count)
+				  unsigned short flags, int mc_count)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
@@ -309,26 +309,26 @@ void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	if (!test_bit(REQUIRE_SCHEDULE_PROMISC, &rt2x00dev->flags) ||
 	    !in_atomic())
 		rt2x00lib_config_promisc(rt2x00dev,
-			rt2x00dev->interface.promisc);
+					 rt2x00dev->interface.promisc);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_set_multicast_list);
 
 int rt2x00lib_get_tx_stats(struct ieee80211_hw *hw,
-	struct ieee80211_tx_queue_stats *stats)
+			   struct ieee80211_tx_queue_stats *stats)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	unsigned int i;
 
 	for (i = 0; i < hw->queues; i++)
 		memcpy(&stats->data[i], &rt2x00dev->tx[i].stats,
-			sizeof(rt2x00dev->tx[i].stats));
+		       sizeof(rt2x00dev->tx[i].stats));
 
 	return 0;
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_get_tx_stats);
 
 int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
-	const struct ieee80211_tx_queue_params *params)
+		      const struct ieee80211_tx_queue_params *params)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct data_ring *ring;
@@ -357,9 +357,9 @@ int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
 		ring->tx_params.aifs = 2;
 
 	INFO(rt2x00dev,
-		"Configured TX ring %d - CWmin: %d, CWmax: %d, Aifs: %d.\n",
-		queue, ring->tx_params.cw_min, ring->tx_params.cw_max,
-		ring->tx_params.aifs);
+	     "Configured TX ring %d - CWmin: %d, CWmax: %d, Aifs: %d.\n",
+	     queue, ring->tx_params.cw_min, ring->tx_params.cw_max,
+	     ring->tx_params.aifs);
 
 	return 0;
 }
