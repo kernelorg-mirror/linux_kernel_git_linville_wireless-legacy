@@ -216,6 +216,24 @@ void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
 /*
  * Interrupt context handlers.
  */
+void rt2x00lib_beacondone(struct rt2x00_dev *rt2x00dev, const int queue)
+{
+	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
+	struct data_entry *entry = rt2x00_get_data_entry(ring);
+	struct sk_buff *skb;
+
+	skb = ieee80211_beacon_get(rt2x00dev->hw,
+		rt2x00dev->interface.id, &entry->tx_status.control);
+	if (!skb)
+		return;
+
+	rt2x00dev->ops->hw->beacon_update(rt2x00dev->hw, skb,
+		&entry->tx_status.control);
+
+	dev_kfree_skb(skb);
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_beacondone);
+
 void rt2x00lib_txdone(struct data_entry *entry,
 	const int status, const int retry)
 {
@@ -773,7 +791,7 @@ static int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 	 */
 	status = rt2x00lib_alloc_ring_entries(rt2x00dev);
 	if (status) {
-		ERROR(rt2x00dev, "DMA allocation failed.\n");
+		ERROR(rt2x00dev, "Ring entries allocation failed.\n");
 		return status;
 	}
 
@@ -1026,7 +1044,13 @@ int rt2x00lib_suspend(struct rt2x00_dev *rt2x00dev,
 
 	NOTICE(rt2x00dev, "Going to sleep.\n");
 
+	/*
+	 * Disable radio and unitialize all items
+	 * that must be recreated on resume.
+	 */
 	rt2x00lib_disable_radio(rt2x00dev);
+	rt2x00lib_uninitialize(rt2x00dev);
+	rt2x00debug_deregister(rt2x00dev);
 
 	/*
 	 * Set device mode to sleep for power management.
@@ -1041,7 +1065,34 @@ EXPORT_SYMBOL_GPL(rt2x00lib_suspend);
 
 int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev)
 {
+	int retval;
+
 	NOTICE(rt2x00dev, "Waking up.\n");
+
+	/*
+	 * Open the debugfs entry.
+	 */
+	rt2x00debug_register(rt2x00dev);
+
+	/*
+	 * Reinitialize device and all active interfaces.
+	 */
+	retval = rt2x00lib_init_interface(rt2x00dev);
+	if (retval)
+		return retval;
+
+	/*
+	 * We only need to continue when in Master or Ad-hoc mode.
+	 */
+	if (rt2x00dev->interface.type != IEEE80211_IF_TYPE_AP &&
+	    rt2x00dev->interface.type != IEEE80211_IF_TYPE_IBSS)
+		return 0;
+
+	/*
+	 * Restart Beacon transmitting by faking
+	 * a beacondone event.
+	 */
+	rt2x00lib_beacondone(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 
 	return 0;
 }
