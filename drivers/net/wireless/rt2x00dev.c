@@ -482,7 +482,7 @@ static void rt2x00lib_rate(struct ieee80211_rate *entry,
 	entry->min_rssi_ack_delta = 0;
 }
 
-static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
+static int rt2x00lib_probe_hw_modes(struct rt2x00_dev *rt2x00dev,
 	struct hw_mode_spec *spec)
 {
 	struct ieee80211_hw *hw = rt2x00dev->hw;
@@ -620,7 +620,7 @@ exit:
 	return -ENOMEM;
 }
 
-static void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
+static void rt2x00lib_remove_hw(struct rt2x00_dev *rt2x00dev)
 {
 	if (test_bit(DEVICE_INITIALIZED_HW, &rt2x00dev->flags))
 		ieee80211_unregister_hw(rt2x00dev->hw);
@@ -633,7 +633,7 @@ static void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
 	}
 }
 
-static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
+static int rt2x00lib_probe_hw(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	int status;
@@ -641,7 +641,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize HW modes.
 	 */
-	status = rt2x00lib_init_hw_modes(rt2x00dev, spec);
+	status = rt2x00lib_probe_hw_modes(rt2x00dev, spec);
 	if (status)
 		return status;
 
@@ -650,7 +650,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	 */
 	status = ieee80211_register_hw(rt2x00dev->hw);
 	if (status) {
-		rt2x00lib_deinit_hw(rt2x00dev);
+		rt2x00lib_remove_hw(rt2x00dev);
 		return status;
 	}
 
@@ -866,7 +866,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Let the driver probe the device to detect the capabilities.
 	 */
-	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
+	retval = rt2x00dev->ops->lib->probe_hw(rt2x00dev);
 	if (retval) {
 		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		goto exit;
@@ -892,7 +892,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize ieee80211 structure.
 	 */
-	retval = rt2x00lib_init_hw(rt2x00dev);
+	retval = rt2x00lib_probe_hw(rt2x00dev);
 	if (retval) {
 		ERROR(rt2x00dev, "Failed to initialize hw.\n");
 		goto exit;
@@ -944,7 +944,7 @@ void rt2x00lib_remove_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	rt2x00lib_deinit_hw(rt2x00dev);
+	rt2x00lib_remove_hw(rt2x00dev);
 
 	/*
 	 * Free ring structures.

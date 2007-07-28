@@ -1307,7 +1307,7 @@ static irqreturn_t rt2400pci_interrupt(int irq, void *dev_instance)
 }
 
 /*
- * Device initialization functions.
+ * Device probe functions.
  */
 static int rt2400pci_validate_eeprom(struct rt2x00_dev *rt2x00dev)
 {
@@ -1412,7 +1412,7 @@ static const u32 rf_vals_bg[] = {
 	0x000c20a2, 0x000c20b6, 0x000c20ca, 0x000c20fa
 };
 
-static void rt2400pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
+static void rt2400pci_probe_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
@@ -1456,7 +1456,7 @@ static void rt2400pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	spec->chan_val_bg = rf_vals_bg;
 }
 
-static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
+static int rt2400pci_probe_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int retval;
 
@@ -1474,7 +1474,7 @@ static int rt2400pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize hw specifications.
 	 */
-	rt2400pci_init_hw_mode(rt2x00dev);
+	rt2400pci_probe_hw_mode(rt2x00dev);
 
 	/*
 	 * This device supports ATIM
@@ -1601,7 +1601,7 @@ static const struct ieee80211_ops rt2400pci_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt2400pci_rt2x00_ops = {
 	.irq_handler		= rt2400pci_interrupt,
-	.init_hw		= rt2400pci_init_hw,
+	.probe_hw		= rt2400pci_probe_hw,
 	.initialize		= rt2x00pci_initialize,
 	.uninitialize		= rt2x00pci_uninitialize,
 	.set_device_state	= rt2400pci_set_device_state,

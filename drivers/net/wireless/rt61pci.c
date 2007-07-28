@@ -1910,7 +1910,7 @@ static irqreturn_t rt61pci_interrupt(int irq, void *dev_instance)
 }
 
 /*
- * Device initialization functions.
+ * Device probe functions.
  */
 static int rt61pci_validate_eeprom(struct rt2x00_dev *rt2x00dev)
 {
@@ -2162,7 +2162,7 @@ static const u32 rf_vals_a_5x_seq[] = {
 	0x00044736, 0x0004490a, 0x00044912, 0x0004491a
 };
 
-static void rt61pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
+static void rt61pci_probe_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
@@ -2222,7 +2222,7 @@ static void rt61pci_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	}
 }
 
-static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
+static int rt61pci_probe_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int retval;
 
@@ -2240,7 +2240,7 @@ static int rt61pci_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize hw specifications.
 	 */
-	rt61pci_init_hw_mode(rt2x00dev);
+	rt61pci_probe_hw_mode(rt2x00dev);
 
 	/*
 	 * This device requires firmware
@@ -2333,7 +2333,7 @@ static const struct ieee80211_ops rt61pci_mac80211_ops = {
 
 static const struct rt2x00lib_ops rt61pci_rt2x00_ops = {
 	.irq_handler		= rt61pci_interrupt,
-	.init_hw		= rt61pci_init_hw,
+	.probe_hw		= rt61pci_probe_hw,
 	.get_fw_name		= rt61pci_get_fw_name,
 	.load_firmware		= rt61pci_load_firmware,
 	.initialize		= rt2x00pci_initialize,

@@ -1410,7 +1410,7 @@ static int rt73usb_fill_rxdone(struct data_entry *entry,
 }
 
 /*
- * Device initialization functions.
+ * Device probe functions.
  */
 static int rt73usb_validate_eeprom(struct rt2x00_dev *rt2x00dev)
 {
@@ -1620,7 +1620,7 @@ static const u32 rf_vals_a_5x[] = {
 	0x00000aa6, 0x00000aae, 0x00000ab2, 0x00000ab6
 };
 
-static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
+static void rt73usb_probe_hw_mode(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	u8 *txpower;
@@ -1677,7 +1677,7 @@ static void rt73usb_init_hw_mode(struct rt2x00_dev *rt2x00dev)
 	}
 }
 
-static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
+static int rt73usb_probe_hw(struct rt2x00_dev *rt2x00dev)
 {
 	int retval;
 
@@ -1695,7 +1695,7 @@ static int rt73usb_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize hw specifications.
 	 */
-	rt73usb_init_hw_mode(rt2x00dev);
+	rt73usb_probe_hw_mode(rt2x00dev);
 
 	/*
 	 * USB devices require scheduled promisc mode toggling
@@ -1802,7 +1802,7 @@ static const struct ieee80211_ops rt73usb_mac80211_ops = {
 };
 
 static const struct rt2x00lib_ops rt73usb_rt2x00_ops = {
-	.init_hw		= rt73usb_init_hw,
+	.probe_hw		= rt73usb_probe_hw,
 	.get_fw_name		= rt73usb_get_fw_name,
 	.load_firmware		= rt73usb_load_firmware,
 	.initialize		= rt2x00usb_initialize,
