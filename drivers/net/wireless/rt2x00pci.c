@@ -329,7 +329,7 @@ static void rt2x00pci_free_eeprom(struct rt2x00_dev *rt2x00dev)
 
 static int rt2x00pci_alloc_rf(struct rt2x00_dev *rt2x00dev)
 {
-	rt2x00dev->rf = kzalloc(4 * sizeof(u32), GFP_KERNEL);
+	rt2x00dev->rf = kzalloc(rt2x00dev->ops->rf_size, GFP_KERNEL);
 	if (!rt2x00dev->rf)
 		return -ENOMEM;
 
