@@ -3355,7 +3355,7 @@ static int iwl_get_measurement(struct iwl_priv *priv,
 
 	memset(&spectrum, 0, sizeof(spectrum));
 
-	spectrum.channel_count = 1;
+	spectrum.channel_count = cpu_to_le32(1);
 	spectrum.flags =
 	    RXON_FLG_TSF2HOST_MSK | RXON_FLG_ANT_A_MSK | RXON_FLG_DIS_DIV_MSK;
 	spectrum.filter_flags = MEASUREMENT_FILTER_FLAG;
@@ -5480,8 +5480,8 @@ static int iwl_init_channel_map(struct iwl_priv *priv)
  * time if it's a quiet channel (nothing responded to our probe, and there's
  * no other traffic).
  * Disable "quiet" feature by setting PLCP_QUIET_THRESH to 0. */
-#define IWL_PLCP_QUIET_THRESH       (1)	/* packets */
-#define IWL_ACTIVE_QUIET_TIME       (5)	/* msec */
+#define IWL_PLCP_QUIET_THRESH       __constant_cpu_to_le16(1)	/* packets */
+#define IWL_ACTIVE_QUIET_TIME       __constant_cpu_to_le16(5)	/* msec */
 
 /* For passive scan, listen PASSIVE_DWELL_TIME (msec) on each channel.
  * Must be set longer than active dwell time.
@@ -7011,6 +7011,7 @@ static void iwl_bg_request_scan(struct work_struct *data)
 		u16 interval = 0;
 		u32 extra;
 		u32 suspend_time = 100;
+		u32 scan_suspend_time = 100;
 		unsigned long flags;
 
 		IWL_DEBUG_INFO("Scanning while associated...\n");
@@ -7020,7 +7021,7 @@ static void iwl_bg_request_scan(struct work_struct *data)
 		spin_unlock_irqrestore(&priv->lock, flags);
 
 		scan->suspend_time = 0;
-		scan->max_out_time = 600 * 1024;
+		scan->max_out_time = cpu_to_le32(600 * 1024);
 		if (!interval)
 			interval = suspend_time;
 #if IWL == 3945
@@ -7032,15 +7033,16 @@ static void iwl_bg_request_scan(struct work_struct *data)
 		 */
 
 		extra = (suspend_time / interval) << 24;
-		scan->suspend_time = 0xFF0FFFFF &
+		scan_suspend_time = 0xFF0FFFFF &
 		    (extra | ((suspend_time % interval) * 1024));
 #else
 		extra = (suspend_time / interval) << 22;
-		scan->suspend_time = (extra |
+		scan_suspend_time = (extra |
 		    ((suspend_time % interval) * 1024));
-		IWL_DEBUG_SCAN("suspend_time 0x%X beacon interval %d\n",
-			       scan->suspend_time, interval);
 #endif
+		scan->suspend_time = cpu_to_le32(scan_suspend_time);
+		IWL_DEBUG_SCAN("suspend_time 0x%X beacon interval %d\n",
+			       scan_suspend_time, interval);
 	}
 
 	/* We should add the ability for user to lock to PASSIVE ONLY */

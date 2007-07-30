@@ -443,7 +443,7 @@ struct iwl_ssid_ie {
 #define PROBE_OPTION_MAX        0x4
 #define TX_CMD_FLG_SEQ_CTL_MSK  0x2000
 #define TX_CMD_LIFE_TIME_INFINITE       0xFFFFFFFF
-#define IWL_GOOD_CRC_TH             (1)
+#define IWL_GOOD_CRC_TH		__constant_cpu_to_le16(1)
 
 #define IWL_MAX_SCAN_SIZE 1024
 struct iwl_scan_cmd {
