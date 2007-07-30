@@ -21,8 +21,6 @@
 /*
 	Module: rt2x00lib
 	Abstract: rt2x00 generic device routines.
-	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 /*
@@ -32,13 +30,65 @@
 
 #include <linux/kernel.h>
 #include <linux/module.h>
-#include <linux/version.h>
-#include <linux/init.h>
-#include <linux/delay.h>
-#include <linux/etherdevice.h>
 
 #include "rt2x00.h"
-#include "rt2x00dev.h"
+#include "rt2x00lib.h"
+
+/*
+ * Ring handler.
+ */
+struct data_ring *rt2x00lib_get_ring(struct rt2x00_dev *rt2x00dev,
+				     const unsigned int queue)
+{
+	int atim = test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+
+	/*
+	 * Check if the rings have been allocated.
+	 */
+	if (!rt2x00dev->tx || !rt2x00dev->bcn)
+		return NULL;
+
+	/*
+	 * Check if we are requesting a reqular TX ring,
+	 * or if we are requesting a Beacon or Atim ring.
+	 * For Atim rings, we should check if it is supported.
+	 */
+	if (queue < rt2x00dev->hw->queues)
+		return &rt2x00dev->tx[queue];
+	else if (queue == IEEE80211_TX_QUEUE_BEACON)
+		return &rt2x00dev->bcn[0];
+	else if (queue == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
+		return &rt2x00dev->bcn[1];
+
+	return NULL;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_get_ring);
+
+/*
+ * Link tuning handlers
+ */
+static void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	rt2x00dev->link.count = 0;
+	rt2x00dev->link.avg_rssi = 0;
+	rt2x00dev->link.vgc_level = 0;
+	rt2x00dev->link.false_cca = 0;
+
+	/*
+	 * Reset the link tuner.
+	 */
+	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
+
+	queue_delayed_work(rt2x00dev->hw->workqueue,
+			   &rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+}
+
+static void rt2x00_stop_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	if (delayed_work_pending(&rt2x00dev->link.work))
+		cancel_rearming_delayed_workqueue(rt2x00dev->hw->workqueue,
+						  &rt2x00dev->link.work);
+}
 
 /*
  * Radio control handlers.
@@ -49,13 +99,16 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	/*
 	 * Don't enable the radio twice.
-	 * or if the hardware button has been disabled.
+	 * And check if the hardware button has been disabled.
 	 */
 	if (test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
 	    (test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags) &&
 	     !test_bit(DEVICE_ENABLED_RADIO_HW, &rt2x00dev->flags)))
 		return 0;
 
+	/*
+	 * Enable radio.
+	 */
 	status = rt2x00dev->ops->lib->set_device_state(rt2x00dev,
 						       STATE_RADIO_ON);
 	if (status)
@@ -63,8 +116,14 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	__set_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags);
 
+	/*
+	 * Enable RX.
+	 */
 	rt2x00lib_toggle_rx(rt2x00dev, 1);
 
+	/*
+	 * Start the TX queues.
+	 */
 	ieee80211_start_queues(rt2x00dev->hw);
 
 	return 0;
@@ -75,27 +134,36 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 	if (!__test_and_clear_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		return;
 
+	/*
+	 * Stop the TX queues.
+	 */
 	ieee80211_stop_queues(rt2x00dev->hw);
 
+	/*
+	 * Disable RX.
+	 */
 	rt2x00lib_toggle_rx(rt2x00dev, 0);
 
+	/*
+	 * Disable radio.
+	 */
 	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_OFF);
 }
 
 void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 {
+	enum dev_state state = enable ? STATE_RADIO_RX_ON : STATE_RADIO_RX_OFF;
+
 	/*
-	 * When we are disabling the rx, we should also stop the link tuner.
+	 * When we are disabling the RX, we should also stop the link tuner.
 	 */
 	if (!enable)
 		rt2x00_stop_link_tune(rt2x00dev);
 
-	rt2x00dev->ops->lib->set_device_state(rt2x00dev,
-					      enable ? STATE_RADIO_RX_ON :
-					      STATE_RADIO_RX_OFF);
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev, state);
 
 	/*
-	 * When we are enabling the rx, we should also start the link tuner.
+	 * When we are enabling the RX, we should also start the link tuner.
 	 */
 	if (enable && is_interface_present(&rt2x00dev->interface))
 		rt2x00_start_link_tune(rt2x00dev);
@@ -107,8 +175,7 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	    container_of(work, struct rt2x00_dev, link.work.work);
 
 	/*
-	 * Cancel all link tuning if the eeprom has indicated
-	 * it is not required.
+	 * Check if the Link tuning has been disabled.
 	 */
 	if (test_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags))
 		return;
@@ -124,102 +191,11 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 }
 
 /*
- * Config handlers
- */
-void rt2x00lib_config_type(struct rt2x00_dev *rt2x00dev, const int type)
-{
-	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
-	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
-		return;
-
-	rt2x00dev->ops->lib->config_type(rt2x00dev, type);
-
-	if (type != IEEE80211_IF_TYPE_MNTR) {
-		if (is_interface_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-	} else {
-		if (is_monitor_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED_MONITOR,
-				    &rt2x00dev->flags);
-	}
-}
-
-void rt2x00lib_config_phymode(struct rt2x00_dev *rt2x00dev, const int phymode)
-{
-	if (rt2x00dev->rx_status.phymode == phymode)
-		return;
-
-	rt2x00dev->ops->lib->config_phymode(rt2x00dev, phymode);
-
-	rt2x00dev->rx_status.phymode = phymode;
-}
-
-void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
-			      const int channel, const int freq,
-			      const int txpower)
-{
-	if (channel == rt2x00dev->rx_status.channel)
-		return;
-
-	rt2x00dev->ops->lib->config_channel(rt2x00dev, value, channel, txpower);
-	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
-
-	rt2x00dev->rx_status.freq = freq;
-	rt2x00dev->rx_status.channel = channel;
-}
-
-void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, const int promisc)
-{
-	/*
-	 * Monitor mode implies promisc mode enabled.
-	 * In all other instances, check if we need to toggle promisc mode.
-	 */
-	if (is_monitor_present(&rt2x00dev->interface) &&
-	    !test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags)) {
-		rt2x00dev->ops->lib->config_promisc(rt2x00dev, 1);
-		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	}
-
-	if (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) != promisc) {
-		rt2x00dev->ops->lib->config_promisc(rt2x00dev, promisc);
-		__change_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	}
-}
-
-void rt2x00lib_config_txpower(struct rt2x00_dev *rt2x00dev, const int txpower)
-{
-	if (txpower == rt2x00dev->tx_power)
-		return;
-
-	rt2x00dev->ops->lib->config_txpower(rt2x00dev, txpower);
-
-	rt2x00dev->tx_power = txpower;
-}
-
-void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
-			      const int antenna_tx, const int antenna_rx)
-{
-	if (rt2x00dev->rx_status.antenna == antenna_rx)
-		return;
-
-	rt2x00dev->ops->lib->config_antenna(rt2x00dev, antenna_tx, antenna_rx);
-	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
-
-	rt2x00dev->rx_status.antenna = antenna_rx;
-}
-
-/*
  * Interrupt context handlers.
  */
 void rt2x00lib_beacondone(struct rt2x00_dev *rt2x00dev, const int queue)
 {
-	struct data_ring *ring = rt2x00_get_ring(rt2x00dev, queue);
+	struct data_ring *ring = rt2x00lib_get_ring(rt2x00dev, queue);
 	struct data_entry *entry = rt2x00_get_data_entry(ring);
 	struct sk_buff *skb;
 
@@ -449,7 +425,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		if (residual != 0)
 			duration++;
 
-		desc.length_high = duration >> 8;
+		desc.length_high = (duration >> 8) & 0xff;
 		desc.length_low = duration & 0xff;
 	}
 
@@ -780,7 +756,7 @@ static void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Unregister rfkill.
 	 */
-	rt2x00lib_unregister_rfkill(rt2x00dev);
+	rt2x00rfkill_unregister(rt2x00dev);
 
 	/*
 	 * Allow the HW to uninitialize.
@@ -821,7 +797,7 @@ static int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Register the rfkill handler.
 	 */
-	status = rt2x00lib_register_rfkill(rt2x00dev);
+	status = rt2x00rfkill_register(rt2x00dev);
 	if (status)
 		goto exit_unitialize;
 
@@ -854,11 +830,9 @@ int rt2x00lib_init_interface(struct rt2x00_dev *rt2x00dev)
 
 	/*
 	 * We should configure the MAC address before
-	 * the initialization starts. Note that the mac_addr
-	 * field is NULL when adding a monitor interface.
+	 * the initialization starts.
 	 */
-	if (intf->mac)
-		rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, intf->mac);
+	rt2x00lib_config_mac_addr(rt2x00dev, intf->mac);
 
 	/*
 	 * Initialize interface and enable the radio.
@@ -889,15 +863,19 @@ void rt2x00lib_deinit_interface(struct rt2x00_dev *rt2x00dev)
 	struct interface *intf = &rt2x00dev->interface;
 
 	/*
-	 * If no interfaces are present, we should disable the radio,
+	 * If no interfaces are present, we should disable the radio
 	 * Otherwise check which interface needs to be initialized.
 	 */
 	if (!is_monitor_present(intf) && !is_interface_present(intf))
 		rt2x00lib_disable_radio(rt2x00dev);
 	else if (is_monitor_present(intf) ^ is_interface_present(intf))
-		rt2x00lib_config_type(rt2x00dev,
-				      is_interface_present(intf) ?
-				      intf->type : IEEE80211_IF_TYPE_MNTR);
+		rt2x00lib_config_type(rt2x00dev, intf->type);
+
+	/*
+	 * If we are in reset mode, the device must be deinitialized.
+	 */
+	if (test_bit(INTERFACE_RESET, &rt2x00dev->flags))
+		rt2x00lib_uninitialize(rt2x00dev);
 }
 
 /*
@@ -975,7 +953,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Reset current working type.
 	 */
-	rt2x00dev->interface.type = -EINVAL;
+	rt2x00dev->interface.type = INVALID_INTERFACE;
 
 	/*
 	 * Allocate ring array.
@@ -996,7 +974,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Allocatie rfkill.
 	 */
-	retval = rt2x00lib_allocate_rfkill(rt2x00dev);
+	retval = rt2x00rfkill_allocate(rt2x00dev);
 	if (retval)
 		goto exit;
 
@@ -1034,7 +1012,7 @@ void rt2x00lib_remove_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free rfkill
 	 */
-	rt2x00lib_free_rfkill(rt2x00dev);
+	rt2x00rfkill_free(rt2x00dev);
 
 	/*
 	 * Free ieee80211_hw memory.
@@ -1078,11 +1056,6 @@ EXPORT_SYMBOL_GPL(rt2x00lib_suspend);
 
 int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev)
 {
-	const struct rt2x00lib_ops *lib = rt2x00dev->ops->lib;
-	struct ieee80211_conf *conf = &rt2x00dev->hw->conf;
-	struct interface *intf = &rt2x00dev->interface;
-	int retval;
-
 	NOTICE(rt2x00dev, "Waking up.\n");
 
 	/*
@@ -1091,43 +1064,10 @@ int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev)
 	rt2x00debug_register(rt2x00dev);
 
 	/*
-	 * Reinitialize device and all active interfaces.
+	 * The reset handler can take care of bringing the
+	 * device back into a workable state.
 	 */
-	retval = rt2x00lib_init_interface(rt2x00dev);
-	if (retval)
-		return retval;
-
-	/*
-	 * Configure the device to the original state.
-	 */
-	lib->config_type(rt2x00dev, intf->type);
-	lib->config_promisc(rt2x00dev, test_bit(INTERFACE_ENABLED_PROMISC,
-						&rt2x00dev->flags));
-	lib->config_bssid(rt2x00dev, intf->bssid);
-	lib->config_phymode(rt2x00dev, conf->phymode);
-	lib->config_channel(rt2x00dev, conf->channel_val,
-			    conf->channel, conf->power_level);
-	lib->config_antenna(rt2x00dev, conf->antenna_sel_tx,
-			    conf->antenna_sel_rx);
-	lib->config_duration(rt2x00dev,
-			     (conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME),
-			     conf->beacon_int);
-	lib->reset_tuner(rt2x00dev);
-
-	/*
-	 * We only need to continue when in Master or Ad-hoc mode.
-	 */
-	if (intf->type != IEEE80211_IF_TYPE_AP &&
-	    intf->type != IEEE80211_IF_TYPE_IBSS)
-		return 0;
-
-	/*
-	 * Restart Beacon transmitting by faking
-	 * a beacondone event.
-	 */
-	rt2x00lib_beacondone(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
-
-	return 0;
+	return rt2x00mac_reset(rt2x00dev->hw);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_resume);
 

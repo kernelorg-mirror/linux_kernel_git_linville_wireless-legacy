@@ -21,21 +21,22 @@
 /*
 	Module: rt2x00lib
 	Abstract: rt2x00 debugfs specific routines.
-	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
-#include <linux/debugfs.h>
+/*
+ * Set enviroment defines for rt2x00.h
+ */
+#define DRV_NAME "rt2x00lib"
 
-#include <asm/uaccess.h>
+#include <linux/debugfs.h>
+#include <linux/kernel.h>
+#include <linux/module.h>
+#include <linux/uaccess.h>
 
 #include "rt2x00.h"
+#include "rt2x00lib.h"
 
-#define PRINT_REG8_STR		( "0x%.2x\n" )
-#define PRINT_REG16_STR		( "0x%.4x\n" )
-#define PRINT_REG32_STR		( "0x%.8x\n" )
-#define PRINT_REG_LEN_MAX	( 16 )
-#define PRINT_LINE_LEN_MAX	( 32 )
+#define PRINT_LINE_LEN_MAX 32
 
 struct rt2x00debug_intf {
 	/*
@@ -113,7 +114,9 @@ static int rt2x00debug_file_release(struct inode *inode, struct file *file)
 
 #define RT2X00DEBUGFS_OPS_READ(__name, __format, __type)	\
 static ssize_t rt2x00debug_read_##__name(struct file *file,	\
-	char __user *buf, size_t length, loff_t *offset)	\
+					 char __user *buf,	\
+					 size_t length,		\
+					 loff_t *offset)	\
 {								\
 	struct rt2x00debug_intf *intf =	file->private_data;	\
 	const struct rt2x00debug *debug = intf->debug;		\
@@ -125,7 +128,7 @@ static ssize_t rt2x00debug_read_##__name(struct file *file,	\
 		return -EINVAL;					\
 								\
 	debug->__name.read(intf->rt2x00dev,			\
-		intf->offset_##__name, &value);			\
+			   intf->offset_##__name, &value);	\
 								\
 	size = sprintf(line, __format, value);			\
 								\
@@ -138,7 +141,9 @@ static ssize_t rt2x00debug_read_##__name(struct file *file,	\
 
 #define RT2X00DEBUGFS_OPS_WRITE(__name, __type)			\
 static ssize_t rt2x00debug_write_##__name(struct file *file,	\
-	const char __user *buf, size_t length, loff_t *offset)	\
+					  const char __user *buf,\
+					  size_t length,	\
+					  loff_t *offset)	\
 {								\
 	struct rt2x00debug_intf *intf =	file->private_data;	\
 	const struct rt2x00debug *debug = intf->debug;		\
@@ -159,7 +164,7 @@ static ssize_t rt2x00debug_write_##__name(struct file *file,	\
 	value = simple_strtoul(line, NULL, 0);			\
 								\
 	debug->__name.write(intf->rt2x00dev,			\
-		intf->offset_##__name, value);			\
+			    intf->offset_##__name, value);	\
 								\
 	*offset += size;					\
 	return size;						\
@@ -168,6 +173,7 @@ static ssize_t rt2x00debug_write_##__name(struct file *file,	\
 #define RT2X00DEBUGFS_OPS(__name, __format, __type)		\
 RT2X00DEBUGFS_OPS_READ(__name, __format, __type);		\
 RT2X00DEBUGFS_OPS_WRITE(__name, __type);			\
+								\
 static const struct file_operations rt2x00debug_fop_##__name = {\
 	.owner		= THIS_MODULE,				\
 	.read		= rt2x00debug_read_##__name,		\
@@ -181,11 +187,10 @@ RT2X00DEBUGFS_OPS(eeprom, "0x%.4x\n", u16);
 RT2X00DEBUGFS_OPS(bbp, "0x%.2x\n", u8);
 RT2X00DEBUGFS_OPS(rf, "0x%.8x\n", u32);
 
-static struct dentry *rt2x00debug_create_file_driver(const char *name,
-						     struct rt2x00debug_intf
-						     *intf,
-						     struct debugfs_blob_wrapper
-						     *blob)
+static struct dentry *
+rt2x00debug_create_file_driver(const char *name,
+			       struct rt2x00debug_intf *intf,
+			       struct debugfs_blob_wrapper *blob)
 {
 	char *data;
 
@@ -202,16 +207,15 @@ static struct dentry *rt2x00debug_create_file_driver(const char *name,
 	return debugfs_create_blob(name, S_IRUGO, intf->driver_folder, blob);
 }
 
-static struct dentry *rt2x00debug_create_file_chipset(const char *name,
-						      struct rt2x00debug_intf
-						      *intf,
-						      struct debugfs_blob_wrapper
-						      *blob)
+static struct dentry *
+rt2x00debug_create_file_chipset(const char *name,
+				struct rt2x00debug_intf *intf,
+				struct debugfs_blob_wrapper *blob)
 {
 	const struct rt2x00debug *debug = intf->debug;
 	char *data;
 
-	data = kzalloc(3 * PRINT_LINE_LEN_MAX, GFP_KERNEL);
+	data = kzalloc(4 * PRINT_LINE_LEN_MAX, GFP_KERNEL);
 	if (!data)
 		return NULL;
 
@@ -257,21 +261,23 @@ void rt2x00debug_register(struct rt2x00_dev *rt2x00dev)
 	if (IS_ERR(intf->chipset_entry))
 		goto exit;
 
-#define RT2X00DEBUGFS_CREATE_ENTRY(__name)		\
-({							\
-	intf->__name##_off_entry = debugfs_create_u32(	\
-		__stringify(__name) "_offset",		\
-		S_IRUGO | S_IWUSR, intf->driver_folder,	\
-		&intf->offset_##__name);		\
-	if (IS_ERR(intf->__name##_off_entry))		\
-		goto exit;				\
-							\
-	intf->__name##_val_entry = debugfs_create_file(	\
-		__stringify(__name) "_value",		\
-		S_IRUGO | S_IWUSR, intf->driver_folder,	\
-		intf, &rt2x00debug_fop_##__name);	\
-	if (IS_ERR(intf->__name##_val_entry))		\
-		goto exit;				\
+#define RT2X00DEBUGFS_CREATE_ENTRY(__name)			\
+({								\
+	intf->__name##_off_entry =				\
+	    debugfs_create_u32(__stringify(__name) "_offset",	\
+			       S_IRUGO | S_IWUSR,		\
+			       intf->driver_folder,		\
+			       &intf->offset_##__name);		\
+	if (IS_ERR(intf->__name##_off_entry))			\
+		goto exit;					\
+								\
+	intf->__name##_val_entry =				\
+	    debugfs_create_file(__stringify(__name) "_value",	\
+				S_IRUGO | S_IWUSR,		\
+				intf->driver_folder,		\
+				intf, &rt2x00debug_fop_##__name);\
+	if (IS_ERR(intf->__name##_val_entry))			\
+		goto exit;					\
 })
 
 	RT2X00DEBUGFS_CREATE_ENTRY(csr);

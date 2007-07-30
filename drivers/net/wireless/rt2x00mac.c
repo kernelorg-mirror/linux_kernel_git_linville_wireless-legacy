@@ -19,10 +19,8 @@
  */
 
 /*
-	Module: rt2x00lib
+	Module: rt2x00mac
 	Abstract: rt2x00 generic mac80211 routines.
-	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 /*
@@ -30,14 +28,15 @@
  */
 #define DRV_NAME "rt2x00lib"
 
-#include <linux/netdevice.h>
+#include <linux/kernel.h>
+#include <linux/module.h>
 
 #include "rt2x00.h"
-#include "rt2x00dev.h"
+#include "rt2x00lib.h"
 
-static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
-			     struct data_ring *ring, struct sk_buff *frag_skb,
-			     struct ieee80211_tx_control *control)
+static int rt2x00mac_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
+				struct data_ring *ring, struct sk_buff *frag_skb,
+				struct ieee80211_tx_control *control)
 {
 	struct sk_buff *skb;
 	int size;
@@ -73,7 +72,7 @@ static int rt2x00_tx_rts_cts(struct rt2x00_dev *rt2x00dev,
 	return NETDEV_TX_OK;
 }
 
-int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
+int rt2x00mac_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 		 struct ieee80211_tx_control *control)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
@@ -84,7 +83,7 @@ int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	/*
 	 * Determine which ring to put packet on.
 	 */
-	ring = rt2x00_get_ring(rt2x00dev, control->queue);
+	ring = rt2x00lib_get_ring(rt2x00dev, control->queue);
 	if (unlikely(!ring)) {
 		ERROR(rt2x00dev,
 		      "Attempt to send packet over invalid queue %d.\n"
@@ -107,7 +106,7 @@ int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 		if (rt2x00_ring_free(ring) <= 1)
 			return NETDEV_TX_BUSY;
 
-		if (rt2x00_tx_rts_cts(rt2x00dev, ring, skb, control))
+		if (rt2x00mac_tx_rts_cts(rt2x00dev, ring, skb, control))
 			return NETDEV_TX_BUSY;
 	}
 
@@ -119,18 +118,57 @@ int rt2x00lib_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 
 	return NETDEV_TX_OK;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_tx);
+EXPORT_SYMBOL_GPL(rt2x00mac_tx);
 
-int rt2x00lib_reset(struct ieee80211_hw *hw)
+int rt2x00mac_reset(struct ieee80211_hw *hw)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
+	struct interface *intf = &rt2x00dev->interface;
+	int retval;
 
+	NOTICE(rt2x00dev, "Entering reset state.\n");
+	__set_bit(INTERFACE_RESET, &rt2x00dev->flags);
+
+	/*
+	 * Disable radio and unitialize all items
+	 * that we will recreate to reset the device.
+	 */
 	rt2x00lib_disable_radio(rt2x00dev);
-	return rt2x00lib_enable_radio(rt2x00dev);
-}
-EXPORT_SYMBOL_GPL(rt2x00lib_reset);
+	rt2x00lib_deinit_interface(rt2x00dev);
 
-int rt2x00lib_add_interface(struct ieee80211_hw *hw,
+	/*
+	 * Reinitialize device and all active interfaces.
+	 */
+	retval = rt2x00lib_init_interface(rt2x00dev);
+	if (retval)
+		goto exit;
+
+	/*
+	 * Reconfigure device.
+	 */
+	rt2x00lib_config(rt2x00dev, &hw->conf);
+	rt2x00lib_config_type(rt2x00dev, intf->type);
+	rt2x00lib_config_promisc(rt2x00dev, intf->promisc);
+	rt2x00lib_config_bssid(rt2x00dev, intf->bssid);
+
+	/*
+	 * When in Master or Ad-hoc mode,
+	 * restart Beacon transmitting by faking a beacondone event.
+	 */
+	if (intf->type == IEEE80211_IF_TYPE_AP ||
+	    intf->type == IEEE80211_IF_TYPE_IBSS)
+		rt2x00lib_beacondone(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
+
+exit:
+	__clear_bit(INTERFACE_RESET, &rt2x00dev->flags);
+	NOTICE(rt2x00dev, "Device reset %s.\n",
+	       retval ? "failed" : "succeeded");
+
+	return retval;
+}
+EXPORT_SYMBOL_GPL(rt2x00mac_reset);
+
+int rt2x00mac_add_interface(struct ieee80211_hw *hw,
 			    struct ieee80211_if_init_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
@@ -159,9 +197,9 @@ int rt2x00lib_add_interface(struct ieee80211_hw *hw,
 
 	return rt2x00lib_init_interface(rt2x00dev);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_add_interface);
+EXPORT_SYMBOL_GPL(rt2x00mac_add_interface);
 
-void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
+void rt2x00mac_remove_interface(struct ieee80211_hw *hw,
 				struct ieee80211_if_init_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
@@ -181,7 +219,7 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 		intf->monitor_count--;
 	} else if (intf->type == conf->type) {
 		intf->id = 0;
-		intf->type = -EINVAL;
+		intf->type = INVALID_INTERFACE;
 		memset(&intf->bssid, 0x00, ETH_ALEN);
 		intf->mac = NULL;
 		intf->promisc = 0;
@@ -189,9 +227,9 @@ void rt2x00lib_remove_interface(struct ieee80211_hw *hw,
 
 	rt2x00lib_deinit_interface(rt2x00dev);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_remove_interface);
+EXPORT_SYMBOL_GPL(rt2x00mac_remove_interface);
 
-int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
+int rt2x00mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 
@@ -206,16 +244,7 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 			rt2x00lib_toggle_rx(rt2x00dev, 0);
 	}
 
-	rt2x00lib_config_phymode(rt2x00dev, conf->phymode);
-	rt2x00lib_config_channel(rt2x00dev, conf->channel_val,
-				 conf->channel, conf->freq, conf->power_level);
-	rt2x00lib_config_txpower(rt2x00dev, conf->power_level);
-	rt2x00lib_config_antenna(rt2x00dev,
-				 conf->antenna_sel_tx, conf->antenna_sel_rx);
-	rt2x00dev->ops->lib->config_duration(rt2x00dev,
-					     (conf->flags &
-					      IEEE80211_CONF_SHORT_SLOT_TIME),
-					     conf->beacon_int);
+	rt2x00lib_config(rt2x00dev, conf);
 
 	/*
 	 * If promisc mode cannot be configured in irq context,
@@ -235,9 +264,9 @@ int rt2x00lib_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config);
+EXPORT_SYMBOL_GPL(rt2x00mac_config);
 
-int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
+int rt2x00mac_config_interface(struct ieee80211_hw *hw, int if_id,
 			       struct ieee80211_if_conf *conf)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
@@ -264,11 +293,10 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 
 	/*
 	 * Enable configuration.
-	 * For Monitor mode, promisc mode will be forced on.
 	 */
 	rt2x00lib_config_type(rt2x00dev, conf->type);
-	rt2x00lib_config_promisc(rt2x00dev, rt2x00dev->interface.promisc);
-	rt2x00dev->ops->lib->config_bssid(rt2x00dev, intf->bssid);
+	rt2x00lib_config_promisc(rt2x00dev, intf->promisc);
+	rt2x00lib_config_bssid(rt2x00dev, intf->bssid);
 
 	/*
 	 * We only need to initialize the beacon when master mode is enabled.
@@ -284,12 +312,13 @@ int rt2x00lib_config_interface(struct ieee80211_hw *hw, int if_id,
 
 	return status;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_config_interface);
+EXPORT_SYMBOL_GPL(rt2x00mac_config_interface);
 
-void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
+void rt2x00mac_set_multicast_list(struct ieee80211_hw *hw,
 				  unsigned short flags, int mc_count)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
+	int promisc = !!(flags & IFF_PROMISC);
 
 	/*
 	 * Promisc mode is forced on for Monitor interfaces.
@@ -300,20 +329,18 @@ void rt2x00lib_set_multicast_list(struct ieee80211_hw *hw,
 	/*
 	 * Check if the new state is different then the old state.
 	 */
-	if (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) ==
-	    !!(flags & IFF_PROMISC))
+	if (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) == promisc)
 		return;
 
-	rt2x00dev->interface.promisc = !!(flags & IFF_PROMISC);
+	rt2x00dev->interface.promisc = promisc;
 
 	if (!test_bit(REQUIRE_SCHEDULE_PROMISC, &rt2x00dev->flags) ||
 	    !in_atomic())
-		rt2x00lib_config_promisc(rt2x00dev,
-					 rt2x00dev->interface.promisc);
+		rt2x00lib_config_promisc(rt2x00dev, promisc);
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_set_multicast_list);
+EXPORT_SYMBOL_GPL(rt2x00mac_set_multicast_list);
 
-int rt2x00lib_get_tx_stats(struct ieee80211_hw *hw,
+int rt2x00mac_get_tx_stats(struct ieee80211_hw *hw,
 			   struct ieee80211_tx_queue_stats *stats)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
@@ -325,15 +352,15 @@ int rt2x00lib_get_tx_stats(struct ieee80211_hw *hw,
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_get_tx_stats);
+EXPORT_SYMBOL_GPL(rt2x00mac_get_tx_stats);
 
-int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
+int rt2x00mac_conf_tx(struct ieee80211_hw *hw, int queue,
 		      const struct ieee80211_tx_queue_params *params)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
 	struct data_ring *ring;
 
-	ring = rt2x00_get_ring(rt2x00dev, queue);
+	ring = rt2x00lib_get_ring(rt2x00dev, queue);
 	if (unlikely(!ring))
 		return -EINVAL;
 
@@ -363,4 +390,4 @@ int rt2x00lib_conf_tx(struct ieee80211_hw *hw, int queue,
 
 	return 0;
 }
-EXPORT_SYMBOL_GPL(rt2x00lib_conf_tx);
+EXPORT_SYMBOL_GPL(rt2x00mac_conf_tx);

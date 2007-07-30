@@ -20,8 +20,7 @@
 
 /*
 	Module: rt2x00lib
-	Abstract: rt2x00 firmware loading specific routines.
-	Supported chipsets: rt2561, rt2561s, rt2661, rt2571W & rt2671.
+	Abstract: rt2x00 firmware loading routines.
  */
 
 /*
@@ -29,26 +28,27 @@
  */
 #define DRV_NAME "rt2x00lib"
 
-#include <linux/delay.h>
 #include <linux/crc-itu-t.h>
 #include <linux/firmware.h>
+#include <linux/kernel.h>
+#include <linux/module.h>
 
 #include "rt2x00.h"
-#include "rt2x00firmware.h"
+#include "rt2x00lib.h"
 
 int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 {
 	struct device *device = wiphy_dev(rt2x00dev->hw->wiphy);
 	const struct firmware *fw;
 	char *fw_name;
-	int status;
+	int retval;
 	u16 crc;
 	u16 tmp;
 
 	/*
 	 * Read correct firmware from harddisk.
 	 */
-	fw_name = rt2x00dev->ops->lib->get_fw_name(rt2x00dev);
+	fw_name = rt2x00dev->ops->lib->get_firmware_name(rt2x00dev);
 	if (!fw_name) {
 		ERROR(rt2x00dev,
 		      "Invalid firmware filename.\n"
@@ -58,15 +58,15 @@ int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 
 	INFO(rt2x00dev, "Loading firmware file '%s'.\n", fw_name);
 
-	status = request_firmware(&fw, fw_name, device);
-	if (status) {
+	retval = request_firmware(&fw, fw_name, device);
+	if (retval) {
 		ERROR(rt2x00dev, "Failed to request Firmware.\n");
-		return status;
+		return retval;
 	}
 
 	if (!fw || !fw->size || !fw->data) {
 		ERROR(rt2x00dev, "Failed to read Firmware.\n");
-		goto exit_failed;
+		return -ENOENT;
 	}
 
 	/*
@@ -81,24 +81,23 @@ int rt2x00lib_load_firmware(struct rt2x00_dev *rt2x00dev)
 
 	if (crc != (fw->data[fw->size - 2] << 8 | fw->data[fw->size - 1])) {
 		ERROR(rt2x00dev, "Firmware CRC error.\n");
-		goto exit_failed;
+		retval = -ENOENT;
+		goto exit;
 	}
 
 	/*
 	 * Send firmware to the device.
 	 */
-	if (rt2x00dev->ops->lib->load_firmware(rt2x00dev, fw->data, fw->size))
-		goto exit_failed;
+	retval = rt2x00dev->ops->lib->load_firmware(rt2x00dev,
+						    fw->data, fw->size);
+	if (retval)
+		goto exit;
 
 	INFO(rt2x00dev, "Firmware detected - version: %d.%d.\n",
 	     fw->data[fw->size - 4], fw->data[fw->size - 3]);
 
+exit:
 	release_firmware(fw);
 
-	return 0;
-
-exit_failed:
-	release_firmware(fw);
-
-	return -ENOENT;
+	return retval;
 }

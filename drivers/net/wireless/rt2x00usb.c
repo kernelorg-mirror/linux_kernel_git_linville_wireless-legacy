@@ -21,7 +21,6 @@
 /*
 	Module: rt2x00usb
 	Abstract: rt2x00 generic usb device routines.
-	Supported chipsets: rt2570, rt2571W & rt2671.
  */
 
 /*
@@ -31,8 +30,6 @@
 
 #include <linux/kernel.h>
 #include <linux/module.h>
-#include <linux/version.h>
-#include <linux/init.h>
 #include <linux/usb.h>
 
 #include "rt2x00.h"
@@ -53,17 +50,18 @@ int rt2x00usb_vendor_request(const struct rt2x00_dev *rt2x00dev,
 
 	for (i = 0; i < REGISTER_BUSY_COUNT; i++) {
 		status = usb_control_msg(usb_dev,
-					 (type == USB_VENDOR_REQUEST_IN) ?
-					 usb_rcvctrlpipe(usb_dev, 0) :
-					 usb_sndctrlpipe(usb_dev, 0),
+					 ((type == USB_VENDOR_REQUEST_IN) ?
+					  usb_rcvctrlpipe(usb_dev, 0) :
+					  usb_sndctrlpipe(usb_dev, 0)),
 					 request, type, value, offset,
 					 buffer, buffer_length, timeout);
 		if (status >= 0)
 			return 0;
 	}
 
-	ERROR(rt2x00dev, "Vendor Request 0x%02x failed for offset 0x%04x "
-	      "with error %d.\n", request, offset, status);
+	ERROR(rt2x00dev,
+	      "Vendor Request 0x%02x failed for offset 0x%04x with error %d.\n",
+	      request, offset, status);
 
 	return status;
 }
@@ -108,7 +106,7 @@ int rt2x00usb_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	struct usb_device *usb_dev =
 	    interface_to_usbdev(rt2x00dev_usb(rt2x00dev));
 	struct data_ring *ring =
-	    rt2x00_get_ring(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
+	    rt2x00lib_get_ring(rt2x00dev, IEEE80211_TX_QUEUE_BEACON);
 	struct data_entry *beacon;
 	struct data_entry *guardian;
 	int length;
@@ -596,6 +594,7 @@ int rt2x00usb_suspend(struct usb_interface *usb_intf, pm_message_t state)
 	if (retval)
 		return retval;
 
+	rt2x00usb_free_rf(rt2x00dev);
 	rt2x00usb_free_eeprom(rt2x00dev);
 
 	/*
@@ -619,7 +618,23 @@ int rt2x00usb_resume(struct usb_interface *usb_intf)
 	if (retval)
 		return retval;
 
-	return rt2x00lib_resume(rt2x00dev);
+	retval = rt2x00usb_alloc_rf(rt2x00dev);
+	if (retval)
+		goto exit_free_eeprom;
+
+	retval = rt2x00lib_resume(rt2x00dev);
+	if (retval)
+		goto exit_free_rf;
+
+	return 0;
+
+exit_free_rf:
+	rt2x00usb_free_rf(rt2x00dev);
+
+exit_free_eeprom:
+	rt2x00usb_free_eeprom(rt2x00dev);
+
+	return retval;
 }
 EXPORT_SYMBOL_GPL(rt2x00usb_resume);
 #endif /* CONFIG_PM */
