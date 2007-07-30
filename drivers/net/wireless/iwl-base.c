@@ -7811,6 +7811,14 @@ static int iwl_mac_conf_tx(struct ieee80211_hw *hw, int queue,
 
 	spin_unlock_irqrestore(&priv->lock, flags);
 
+	mutex_lock(&priv->mutex);
+
+	/* we wait for the last queue then call qos ucode command */
+	if (priv->assoc_id && iwl_is_associated(priv) && (i == (AC_NUM - 1)))
+		iwl_activate_qos(priv, 0);
+
+	mutex_unlock(&priv->mutex);
+
 #endif /*CONFIG_IWLWIFI_QOS */
 
 	IWL_DEBUG_MAC80211("leave\n");
