@@ -597,14 +597,6 @@ static int zd_op_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	return 0;
 }
 
-struct zd_rt_hdr {
-	struct ieee80211_radiotap_header rt_hdr;
-	u8  rt_flags;
-	u8  rt_rate;
-	__le16 rt_channel;
-	__le16 rt_chbitmask;
-} __attribute__((packed));
-
 static int fill_rx_stats(struct ieee80211_rx_status *stats,
 	                 const struct rx_status **pstatus,
 		         struct zd_mac *mac,

@@ -47,7 +47,7 @@ static const struct channel_range channel_ranges[] = {
 	{ ZD_REGDOMAIN_JAPAN_ADD,	1, 15 },
 };
 
-const struct channel_range *zd_channel_range(u8 regdomain)
+static const struct channel_range *zd_channel_range(u8 regdomain)
 {
 	int i;
 	for (i = 0; i < ARRAY_SIZE(channel_ranges); i++) {
