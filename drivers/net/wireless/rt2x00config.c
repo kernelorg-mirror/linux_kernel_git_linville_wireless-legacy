@@ -46,16 +46,19 @@ void rt2x00lib_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 		rt2x00dev->ops->lib->config_mac_addr(rt2x00dev, bssid);
 }
 
-void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
+void rt2x00lib_config_packet_filter(struct rt2x00_dev *rt2x00dev, int filter)
 {
 	struct interface *intf = &rt2x00dev->interface;
 
 	/*
 	 * When a monitor interface is present,
-	 * we should force promisc mode.
+	 * we should force enable all modes.
 	 */
-	if (is_monitor_present(intf))
-		promisc = 1;
+	if (is_monitor_present(intf)) {
+		filter = IFF_PROMISC | IFF_MULTICAST | IFF_BROADCAST;
+		if (intf->filter != filter)
+			__set_bit(PACKET_FILTER_PENDING, &rt2x00dev->flags);
+	}
 
 	/*
 	 * Only configure the device when something has changed,
@@ -63,14 +66,14 @@ void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, int promisc)
 	 * will be forced upon the device.
 	 */
 	if (!test_bit(INTERFACE_RESET, &rt2x00dev->flags) &&
-	    test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) == !!promisc)
+	    !test_bit(PACKET_FILTER_PENDING, &rt2x00dev->flags))
+		return;
 
-	rt2x00dev->ops->lib->config_promisc(rt2x00dev, promisc);
-
-	if (promisc)
-		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	else
-		__clear_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
+	/*
+	 * Write configuration to device and clear the update flag.
+	 */
+	rt2x00dev->ops->lib->config_packet_filter(rt2x00dev, filter);
+	__clear_bit(PACKET_FILTER_PENDING, &rt2x00dev->flags);
 }
 
 void rt2x00lib_config_type(struct rt2x00_dev *rt2x00dev, int type)

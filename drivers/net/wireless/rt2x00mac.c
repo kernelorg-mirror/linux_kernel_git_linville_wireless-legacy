@@ -148,7 +148,7 @@ int rt2x00mac_reset(struct ieee80211_hw *hw)
 	 */
 	rt2x00lib_config(rt2x00dev, &hw->conf);
 	rt2x00lib_config_type(rt2x00dev, intf->type);
-	rt2x00lib_config_promisc(rt2x00dev, intf->promisc);
+	rt2x00lib_config_packet_filter(rt2x00dev, intf->filter);
 	rt2x00lib_config_bssid(rt2x00dev, intf->bssid);
 
 	/*
@@ -192,7 +192,7 @@ int rt2x00mac_add_interface(struct ieee80211_hw *hw,
 		if (conf->type == IEEE80211_IF_TYPE_AP)
 			memcpy(&intf->bssid, conf->mac_addr, ETH_ALEN);
 		intf->mac = conf->mac_addr;
-		intf->promisc = 0;
+		intf->filter = 0;
 	}
 
 	return rt2x00lib_init_interface(rt2x00dev);
@@ -222,7 +222,7 @@ void rt2x00mac_remove_interface(struct ieee80211_hw *hw,
 		intf->type = INVALID_INTERFACE;
 		memset(&intf->bssid, 0x00, ETH_ALEN);
 		intf->mac = NULL;
-		intf->promisc = 0;
+		intf->filter = 0;
 	}
 
 	rt2x00lib_deinit_interface(rt2x00dev);
@@ -250,9 +250,9 @@ int rt2x00mac_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 	 * If promisc mode cannot be configured in irq context,
 	 * then it is now the time to configure it.
 	 */
-	if (test_bit(REQUIRE_SCHEDULE_PROMISC, &rt2x00dev->flags))
-		rt2x00lib_config_promisc(rt2x00dev,
-					 rt2x00dev->interface.promisc);
+	if (test_bit(PACKET_FILTER_SCHEDULED, &rt2x00dev->flags))
+		rt2x00lib_config_packet_filter(rt2x00dev,
+					       rt2x00dev->interface.filter);
 
 	/*
 	 * Reenable RX only if the radio should be on.
@@ -295,7 +295,7 @@ int rt2x00mac_config_interface(struct ieee80211_hw *hw, int if_id,
 	 * Enable configuration.
 	 */
 	rt2x00lib_config_type(rt2x00dev, conf->type);
-	rt2x00lib_config_promisc(rt2x00dev, intf->promisc);
+	rt2x00lib_config_packet_filter(rt2x00dev, intf->filter);
 	rt2x00lib_config_bssid(rt2x00dev, intf->bssid);
 
 	/*
@@ -318,25 +318,35 @@ void rt2x00mac_set_multicast_list(struct ieee80211_hw *hw,
 				  unsigned short flags, int mc_count)
 {
 	struct rt2x00_dev *rt2x00dev = hw->priv;
-	int promisc = !!(flags & IFF_PROMISC);
 
 	/*
-	 * Promisc mode is forced on for Monitor interfaces.
+	 * Check if the new state is different then the old state.
+	 */
+	if (rt2x00dev->interface.filter == flags)
+		return;
+
+	rt2x00dev->interface.filter = flags;
+
+	/*
+	 * No filtering in monitor mode.
 	 */
 	if (is_monitor_present(&rt2x00dev->interface))
 		return;
 
 	/*
-	 * Check if the new state is different then the old state.
+	 * Raise the pending bit to indicate the
+	 * packet filter should be updated.
 	 */
-	if (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) == promisc)
-		return;
+	__set_bit(PACKET_FILTER_PENDING, &rt2x00dev->flags);
 
-	rt2x00dev->interface.promisc = promisc;
-
-	if (!test_bit(REQUIRE_SCHEDULE_PROMISC, &rt2x00dev->flags) ||
+	/*
+	 * Check if Packet filter actions are allowed in
+	 * atomic context. If not, raise the pending flag and
+	 * let it be.
+	 */
+	if (!test_bit(PACKET_FILTER_SCHEDULED, &rt2x00dev->flags) ||
 	    !in_atomic())
-		rt2x00lib_config_promisc(rt2x00dev, promisc);
+		rt2x00lib_config_packet_filter(rt2x00dev, flags);
 }
 EXPORT_SYMBOL_GPL(rt2x00mac_set_multicast_list);
 
