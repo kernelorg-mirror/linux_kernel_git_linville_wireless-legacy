@@ -288,13 +288,7 @@ void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 			val = DEVICE_GET_RATE_FIELD(rate->val, PLCP);
 
 		if (val == signal) {
-			/*
-			 * Check for preamble bit.
-			 */
-			if (signal & 0x08)
-				val = rate->val2;
-			else
-				val = rate->val;
+			val = rate->val;
 			break;
 		}
 	}
