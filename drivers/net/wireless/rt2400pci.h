@@ -37,6 +37,7 @@
  * Signal information.
  * Defaul offset is required for RSSI <-> dBm conversion.
  */
+#define MAX_SIGNAL			100
 #define MAX_RX_SSI			-1
 #define DEFAULT_RSSI_OFFSET		100
 
@@ -48,6 +49,7 @@
 #define EEPROM_BASE			0x0000
 #define EEPROM_SIZE			0x0100
 #define BBP_SIZE			0x0020
+#define RF_SIZE				0x0010
 
 /*
  * Control/Status Registers(CSR).
@@ -543,7 +545,6 @@
  * MACCSR0: MAC configuration register 0.
  */
 #define MACCSR0				0x00e0
-
 
 /*
  * MACCSR1: MAC configuration register 1.

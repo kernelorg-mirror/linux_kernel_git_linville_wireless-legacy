@@ -19,9 +19,8 @@
  */
 
 /*
-	Module: rt2x00lib
-	Abstract: rt2x00 rfkill specific routines.
-	Supported chipsets: RT2460, RT2560, rt2561, rt2561s, rt2661.
+	Module: rt2x00rfkill
+	Abstract: rt2x00 rfkill routines.
  */
 
 /*
@@ -30,14 +29,16 @@
 #define DRV_NAME "rt2x00lib"
 
 #include <linux/input-polldev.h>
+#include <linux/kernel.h>
+#include <linux/module.h>
 #include <linux/rfkill.h>
 
 #include "rt2x00.h"
-#include "rt2x00dev.h"
+#include "rt2x00lib.h"
 
-static int rt2x00lib_toggle_radio(void *data, enum rfkill_state state)
+static int rt2x00rfkill_toggle_radio(void *data, enum rfkill_state state)
 {
-	struct rt2x00_dev* rt2x00dev = data;
+	struct rt2x00_dev *rt2x00dev = data;
 	int retval = 0;
 
 	if (unlikely(!rt2x00dev))
@@ -64,7 +65,7 @@ static int rt2x00lib_toggle_radio(void *data, enum rfkill_state state)
 	return retval;
 }
 
-static void rt2x00lib_rfkill_poll(struct input_polled_dev *poll_dev)
+static void rt2x00rfkill_poll(struct input_polled_dev *poll_dev)
 {
 	struct rt2x00_dev *rt2x00dev = poll_dev->private;
 	int status = rt2x00dev->ops->lib->rfkill_poll(rt2x00dev);
@@ -72,30 +73,30 @@ static void rt2x00lib_rfkill_poll(struct input_polled_dev *poll_dev)
 	rfkill_switch_all(rt2x00dev->rfkill->type, status);
 }
 
-int rt2x00lib_register_rfkill(struct rt2x00_dev *rt2x00dev)
+int rt2x00rfkill_register(struct rt2x00_dev *rt2x00dev)
 {
-	int status;
+	int retval;
 
 	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return 0;
 
-	status = rfkill_register(rt2x00dev->rfkill);
-	if (status) {
+	retval = rfkill_register(rt2x00dev->rfkill);
+	if (retval) {
 		ERROR(rt2x00dev, "Failed to register rfkill handler.\n");
-		return status;
+		return retval;
 	}
 
-	status = input_register_polled_device(rt2x00dev->poll_dev);
-	if (status) {
+	retval = input_register_polled_device(rt2x00dev->poll_dev);
+	if (retval) {
 		ERROR(rt2x00dev, "Failed to register polled device.\n");
 		rfkill_unregister(rt2x00dev->rfkill);
-		return status;
+		return retval;
 	}
 
 	return 0;
 }
 
-void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
+void rt2x00rfkill_unregister(struct rt2x00_dev *rt2x00dev)
 {
 	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return;
@@ -104,7 +105,7 @@ void rt2x00lib_unregister_rfkill(struct rt2x00_dev *rt2x00dev)
 	rfkill_unregister(rt2x00dev->rfkill);
 }
 
-int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
+int rt2x00rfkill_allocate(struct rt2x00_dev *rt2x00dev)
 {
 	struct device *device = wiphy_dev(rt2x00dev->hw->wiphy);
 
@@ -119,7 +120,7 @@ int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 
 	rt2x00dev->rfkill->name = rt2x00dev->ops->name;
 	rt2x00dev->rfkill->data = rt2x00dev;
-	rt2x00dev->rfkill->toggle_radio = rt2x00lib_toggle_radio;
+	rt2x00dev->rfkill->toggle_radio = rt2x00rfkill_toggle_radio;
 
 	rt2x00dev->poll_dev = input_allocate_polled_device();
 	if (!rt2x00dev->poll_dev) {
@@ -129,13 +130,13 @@ int rt2x00lib_allocate_rfkill(struct rt2x00_dev *rt2x00dev)
 	}
 
 	rt2x00dev->poll_dev->private = rt2x00dev;
-	rt2x00dev->poll_dev->poll = rt2x00lib_rfkill_poll;
+	rt2x00dev->poll_dev->poll = rt2x00rfkill_poll;
 	rt2x00dev->poll_dev->poll_interval = RFKILL_POLL_INTERVAL;
 
 	return 0;
 }
 
-void rt2x00lib_free_rfkill(struct rt2x00_dev *rt2x00dev)
+void rt2x00rfkill_free(struct rt2x00_dev *rt2x00dev)
 {
 	if (!test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags))
 		return;

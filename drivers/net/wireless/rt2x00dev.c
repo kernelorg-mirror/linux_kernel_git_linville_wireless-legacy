@@ -21,8 +21,6 @@
 /*
 	Module: rt2x00lib
 	Abstract: rt2x00 generic device routines.
-	Supported chipsets: RT2460, RT2560, RT2570,
-	rt2561, rt2561s, rt2661, rt2571W & rt2671.
  */
 
 /*
@@ -32,13 +30,65 @@
 
 #include <linux/kernel.h>
 #include <linux/module.h>
-#include <linux/version.h>
-#include <linux/init.h>
-#include <linux/delay.h>
-#include <linux/etherdevice.h>
 
 #include "rt2x00.h"
-#include "rt2x00dev.h"
+#include "rt2x00lib.h"
+
+/*
+ * Ring handler.
+ */
+struct data_ring *rt2x00lib_get_ring(struct rt2x00_dev *rt2x00dev,
+				     const unsigned int queue)
+{
+	int atim = test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+
+	/*
+	 * Check if the rings have been allocated.
+	 */
+	if (!rt2x00dev->tx || !rt2x00dev->bcn)
+		return NULL;
+
+	/*
+	 * Check if we are requesting a reqular TX ring,
+	 * or if we are requesting a Beacon or Atim ring.
+	 * For Atim rings, we should check if it is supported.
+	 */
+	if (queue < rt2x00dev->hw->queues)
+		return &rt2x00dev->tx[queue];
+	else if (queue == IEEE80211_TX_QUEUE_BEACON)
+		return &rt2x00dev->bcn[0];
+	else if (queue == IEEE80211_TX_QUEUE_AFTER_BEACON && atim)
+		return &rt2x00dev->bcn[1];
+
+	return NULL;
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_get_ring);
+
+/*
+ * Link tuning handlers
+ */
+static void rt2x00_start_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	rt2x00dev->link.count = 0;
+	rt2x00dev->link.avg_rssi = 0;
+	rt2x00dev->link.vgc_level = 0;
+	rt2x00dev->link.false_cca = 0;
+
+	/*
+	 * Reset the link tuner.
+	 */
+	rt2x00dev->ops->lib->reset_tuner(rt2x00dev);
+
+	queue_delayed_work(rt2x00dev->hw->workqueue,
+			   &rt2x00dev->link.work, LINK_TUNE_INTERVAL);
+}
+
+static void rt2x00_stop_link_tune(struct rt2x00_dev *rt2x00dev)
+{
+	if (delayed_work_pending(&rt2x00dev->link.work))
+		cancel_rearming_delayed_workqueue(rt2x00dev->hw->workqueue,
+						  &rt2x00dev->link.work);
+}
 
 /*
  * Radio control handlers.
@@ -49,22 +99,31 @@ int rt2x00lib_enable_radio(struct rt2x00_dev *rt2x00dev)
 
 	/*
 	 * Don't enable the radio twice.
-	 * or if the hardware button has been disabled.
+	 * And check if the hardware button has been disabled.
 	 */
 	if (test_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags) ||
 	    (test_bit(DEVICE_SUPPORT_HW_BUTTON, &rt2x00dev->flags) &&
 	     !test_bit(DEVICE_ENABLED_RADIO_HW, &rt2x00dev->flags)))
 		return 0;
 
-	status = rt2x00dev->ops->lib->set_device_state(
-		rt2x00dev, STATE_RADIO_ON);
+	/*
+	 * Enable radio.
+	 */
+	status = rt2x00dev->ops->lib->set_device_state(rt2x00dev,
+						       STATE_RADIO_ON);
 	if (status)
 		return status;
 
 	__set_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags);
 
+	/*
+	 * Enable RX.
+	 */
 	rt2x00lib_toggle_rx(rt2x00dev, 1);
 
+	/*
+	 * Start the TX queues.
+	 */
 	ieee80211_start_queues(rt2x00dev->hw);
 
 	return 0;
@@ -75,156 +134,148 @@ void rt2x00lib_disable_radio(struct rt2x00_dev *rt2x00dev)
 	if (!__test_and_clear_bit(DEVICE_ENABLED_RADIO, &rt2x00dev->flags))
 		return;
 
+	/*
+	 * Stop the TX queues.
+	 */
 	ieee80211_stop_queues(rt2x00dev->hw);
 
+	/*
+	 * Disable RX.
+	 */
 	rt2x00lib_toggle_rx(rt2x00dev, 0);
 
+	/*
+	 * Disable radio.
+	 */
 	rt2x00dev->ops->lib->set_device_state(rt2x00dev, STATE_RADIO_OFF);
 }
 
 void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 {
+	enum dev_state state = enable ? STATE_RADIO_RX_ON : STATE_RADIO_RX_OFF;
+
 	/*
-	 * When we are disabling the rx, we should also stop the link tuner.
+	 * When we are disabling the RX, we should also stop the link tuner.
 	 */
 	if (!enable)
 		rt2x00_stop_link_tune(rt2x00dev);
 
-	rt2x00dev->ops->lib->set_device_state(rt2x00dev,
-		enable ? STATE_RADIO_RX_ON : STATE_RADIO_RX_OFF);
+	rt2x00dev->ops->lib->set_device_state(rt2x00dev, state);
 
 	/*
-	 * When we are enabling the rx, we should also start the link tuner.
+	 * When we are enabling the RX, we should also start the link tuner.
 	 */
 	if (enable && is_interface_present(&rt2x00dev->interface))
 		rt2x00_start_link_tune(rt2x00dev);
 }
 
+static int rt2x00lib_calculate_link_signal(struct rt2x00_dev *rt2x00dev)
+{
+	struct link *link = &rt2x00dev->link;
+	int rssi_percentage = 0;
+	int rx_percentage = 0;
+	int tx_percentage = 0;
+	int rssi = rt2x00_get_link_rssi(link);
+	int signal;
+
+	/*
+	 * We need a positive value for the RSSI.
+	 */
+	if (rssi < 0)
+		rssi += rt2x00dev->rssi_offset;
+
+	/*
+	 * Calculate the different percentages,
+	 * which will be used for the signal.
+	 */
+	if (rt2x00dev->rssi_offset)
+		rssi_percentage = (rssi * 100) / rt2x00dev->rssi_offset;
+	if (link->rx_failed || link->rx_success)
+		rx_percentage =
+		    (link->rx_success * 100) /
+		    (link->rx_failed + link->rx_success);
+	if (link->tx_failed || link->tx_success)
+		tx_percentage =
+		    (link->tx_success * 100) /
+		    (link->tx_failed + link->tx_success);
+
+	/*
+	 * Add the individual percentages and use the WEIGHT
+	 * defines to calculate the current link signal.
+	 */
+	signal = ((WEIGHT_RSSI * rssi_percentage) +
+		  (WEIGHT_TX * tx_percentage) +
+		  (WEIGHT_RX * rx_percentage)) / 100;
+
+	return (signal > 100) ? 100 :  signal;
+}
+
 static void rt2x00lib_link_tuner(struct work_struct *work)
 {
 	struct rt2x00_dev *rt2x00dev =
-		container_of(work, struct rt2x00_dev, link.work.work);
+	    container_of(work, struct rt2x00_dev, link.work.work);
 
 	/*
-	 * Cancel all link tuning if the eeprom has indicated
-	 * it is not required.
+	 * Update statistics.
 	 */
-	if (test_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags))
-		return;
+	rt2x00dev->ops->lib->link_stats(rt2x00dev);
 
-	rt2x00dev->ops->lib->link_tuner(rt2x00dev);
+	/*
+	 * Only perform the link tuning when Link tuning
+	 * has been enabled (This could have been disabled from the EEPROM).
+	 */
+	if (!test_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags))
+		rt2x00dev->ops->lib->link_tuner(rt2x00dev);
+
+	/*
+	 * Reset statistics.
+	 * This will cause the signal value to be
+	 * based on the statistics of the last second.
+	 */
+	rt2x00dev->link.rx_success = 0;
+	rt2x00dev->link.rx_failed = 0;
+	rt2x00dev->link.tx_success = 0;
+	rt2x00dev->link.tx_failed = 0;
 
 	/*
 	 * Increase tuner counter, and reschedule the next link tuner run.
 	 */
 	rt2x00dev->link.count++;
 	queue_delayed_work(rt2x00dev->hw->workqueue, &rt2x00dev->link.work,
-		LINK_TUNE_INTERVAL);
-}
-
-/*
- * Config handlers
- */
-void rt2x00lib_config_type(struct rt2x00_dev *rt2x00dev, const int type)
-{
-	if (!(is_interface_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED, &rt2x00dev->flags)) &&
-	    !(is_monitor_present(&rt2x00dev->interface) ^
-	      test_bit(INTERFACE_ENABLED_MONITOR, &rt2x00dev->flags)))
-		return;
-
-	rt2x00dev->ops->lib->config_type(rt2x00dev, type);
-
-	if (type != IEEE80211_IF_TYPE_MNTR) {
-		if (is_interface_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED, &rt2x00dev->flags);
-	} else {
-		if (is_monitor_present(&rt2x00dev->interface))
-			__set_bit(INTERFACE_ENABLED_MONITOR,
-				&rt2x00dev->flags);
-		else
-			__clear_bit(INTERFACE_ENABLED_MONITOR,
-				&rt2x00dev->flags);
-	}
-}
-
-void rt2x00lib_config_phymode(struct rt2x00_dev *rt2x00dev, const int phymode)
-{
-	if (rt2x00dev->rx_status.phymode == phymode)
-		return;
-
-	rt2x00dev->ops->lib->config_phymode(rt2x00dev, phymode);
-
-	rt2x00dev->rx_status.phymode = phymode;
-}
-
-void rt2x00lib_config_channel(struct rt2x00_dev *rt2x00dev, const int value,
-	const int channel, const int freq, const int txpower)
-{
-	if (channel == rt2x00dev->rx_status.channel)
-		return;
-
-	rt2x00dev->ops->lib->config_channel(rt2x00dev, value, channel, txpower);
-
-	INFO(rt2x00dev, "Switching channel. "
-		"RF1: 0x%08x, RF2: 0x%08x, RF3: 0x%08x, RF3: 0x%08x.\n",
-		rt2x00dev->rf1, rt2x00dev->rf2,
-		rt2x00dev->rf3, rt2x00dev->rf4);
-
-	rt2x00dev->rx_status.freq = freq;
-	rt2x00dev->rx_status.channel = channel;
-}
-
-void rt2x00lib_config_promisc(struct rt2x00_dev *rt2x00dev, const int promisc)
-{
-	/*
-	 * Monitor mode implies promisc mode enabled.
-	 * In all other instances, check if we need to toggle promisc mode.
-	 */
-	if (is_monitor_present(&rt2x00dev->interface) &&
-	    !test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags)) {
-		rt2x00dev->ops->lib->config_promisc(rt2x00dev, 1);
-		__set_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	}
-
-	if (test_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags) != promisc) {
-		rt2x00dev->ops->lib->config_promisc(rt2x00dev, promisc);
-		__change_bit(INTERFACE_ENABLED_PROMISC, &rt2x00dev->flags);
-	}
-}
-
-void rt2x00lib_config_txpower(struct rt2x00_dev *rt2x00dev, const int txpower)
-{
-	if (txpower == rt2x00dev->tx_power)
-		return;
-
-	rt2x00dev->ops->lib->config_txpower(rt2x00dev, txpower);
-
-	rt2x00dev->tx_power = txpower;
-}
-
-void rt2x00lib_config_antenna(struct rt2x00_dev *rt2x00dev,
-	const int antenna_tx, const int antenna_rx)
-{
-	if (rt2x00dev->rx_status.antenna == antenna_rx)
-		return;
-
-	rt2x00dev->ops->lib->config_antenna(rt2x00dev, antenna_tx, antenna_rx);
-
-	rt2x00dev->rx_status.antenna = antenna_rx;
+			   LINK_TUNE_INTERVAL);
 }
 
 /*
  * Interrupt context handlers.
  */
+void rt2x00lib_beacondone(struct rt2x00_dev *rt2x00dev, const int queue)
+{
+	struct data_ring *ring = rt2x00lib_get_ring(rt2x00dev, queue);
+	struct data_entry *entry = rt2x00_get_data_entry(ring);
+	struct sk_buff *skb;
+
+	skb = ieee80211_beacon_get(rt2x00dev->hw,
+				   rt2x00dev->interface.id,
+				   &entry->tx_status.control);
+	if (!skb)
+		return;
+
+	rt2x00dev->ops->hw->beacon_update(rt2x00dev->hw, skb,
+					  &entry->tx_status.control);
+
+	dev_kfree_skb(skb);
+}
+EXPORT_SYMBOL_GPL(rt2x00lib_beacondone);
+
 void rt2x00lib_txdone(struct data_entry *entry,
-	const int status, const int retry)
+		      const int status, const int retry)
 {
 	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
 	struct ieee80211_tx_status *tx_status = &entry->tx_status;
 	struct ieee80211_low_level_stats *stats = &rt2x00dev->low_level_stats;
+	int success = !!(status == TX_SUCCESS || status == TX_SUCCESS_RETRY);
+	int fail = !!(status == TX_FAIL_RETRY || status == TX_FAIL_INVALID ||
+		      status == TX_FAIL_OTHER);
 
 	/*
 	 * Update TX statistics.
@@ -233,9 +284,11 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	tx_status->ack_signal = 0;
 	tx_status->excessive_retries = (status == TX_FAIL_RETRY);
 	tx_status->retry_count = retry;
+	rt2x00dev->link.tx_success += success;
+	rt2x00dev->link.tx_failed += retry + fail;
 
 	if (!(tx_status->control.flags & IEEE80211_TXCTL_NO_ACK)) {
-		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
+		if (success)
 			tx_status->flags |= IEEE80211_TX_STATUS_ACK;
 		else
 			stats->dot11ACKFailureCount++;
@@ -245,7 +298,7 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	tx_status->queue_number = tx_status->control.queue;
 
 	if (tx_status->control.flags & IEEE80211_TXCTL_USE_RTS_CTS) {
-		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
+		if (success)
 			stats->dot11RTSSuccessCount++;
 		else
 			stats->dot11RTSFailureCount++;
@@ -262,7 +315,8 @@ void rt2x00lib_txdone(struct data_entry *entry,
 EXPORT_SYMBOL_GPL(rt2x00lib_txdone);
 
 void rt2x00lib_rxdone(struct data_entry *entry, char *data,
-	const int size, const int signal, const int rssi, const int ofdm)
+		      const int size, const int signal,
+		      const int rssi, const int ofdm)
 {
 	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
 	struct ieee80211_rx_status *rx_status = &rt2x00dev->rx_status;
@@ -290,18 +344,14 @@ void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 			val = DEVICE_GET_RATE_FIELD(rate->val, PLCP);
 
 		if (val == signal) {
-			/*
-			 * Check for preamble bit.
-			 */
-			if (signal & 0x08)
-				val = rate->val2;
-			else
-				val = rate->val;
+			val = rate->val;
 			break;
 		}
 	}
 
+	rt2x00dev->link.rx_success++;
 	rx_status->rate = val;
+	rx_status->signal = rt2x00lib_calculate_link_signal(rt2x00dev);
 	rx_status->ssi = rssi;
 	rt2x00_update_link_rssi(&rt2x00dev->link, rssi);
 
@@ -333,9 +383,11 @@ EXPORT_SYMBOL_GPL(rt2x00lib_rxdone);
  * TX descriptor initializer
  */
 void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
-	struct data_entry *entry, struct data_desc *txd,
-	struct ieee80211_hdr *ieee80211hdr, unsigned int length,
-	struct ieee80211_tx_control *control)
+			     struct data_entry *entry,
+			     struct data_desc *txd,
+			     struct ieee80211_hdr *ieee80211hdr,
+			     unsigned int length,
+			     struct ieee80211_tx_control *control)
 {
 	struct data_entry_desc desc;
 	int tx_rate;
@@ -429,7 +481,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		if (residual != 0)
 			duration++;
 
-		desc.length_high = duration >> 8;
+		desc.length_high = (duration >> 8) & 0xff;
 		desc.length_low = duration & 0xff;
 	}
 
@@ -445,7 +497,7 @@ void rt2x00lib_write_tx_desc(struct rt2x00_dev *rt2x00dev,
 		desc.service |= 0x80;
 
 	rt2x00dev->ops->lib->write_tx_desc(rt2x00dev, entry, txd, &desc,
-		ieee80211hdr, length, control);
+					   ieee80211hdr, length, control);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_write_tx_desc);
 
@@ -453,7 +505,8 @@ EXPORT_SYMBOL_GPL(rt2x00lib_write_tx_desc);
  * Driver initialization handlers.
  */
 static void rt2x00lib_channel(struct ieee80211_channel *entry,
-	const int channel, const int tx_power, const int value)
+			      const int channel, const int tx_power,
+			      const int value)
 {
 	entry->chan = channel;
 	if (channel <= 14)
@@ -462,15 +515,16 @@ static void rt2x00lib_channel(struct ieee80211_channel *entry,
 		entry->freq = 5000 + (5 * channel);
 	entry->val = value;
 	entry->flag =
-		IEEE80211_CHAN_W_IBSS |
-		IEEE80211_CHAN_W_ACTIVE_SCAN |
-		IEEE80211_CHAN_W_SCAN;
+	    IEEE80211_CHAN_W_IBSS |
+	    IEEE80211_CHAN_W_ACTIVE_SCAN |
+	    IEEE80211_CHAN_W_SCAN;
 	entry->power_level = tx_power;
 	entry->antenna_max = 0xff;
 }
 
 static void rt2x00lib_rate(struct ieee80211_rate *entry,
-	const int rate,const int mask, const int plcp, const int flags)
+			   const int rate, const int mask,
+			   const int plcp, const int flags)
 {
 	entry->rate = rate;
 	entry->val =
@@ -485,8 +539,8 @@ static void rt2x00lib_rate(struct ieee80211_rate *entry,
 	entry->min_rssi_ack_delta = 0;
 }
 
-static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
-	struct hw_mode_spec *spec)
+static int rt2x00lib_probe_hw_modes(struct rt2x00_dev *rt2x00dev,
+				    struct hw_mode_spec *spec)
 {
 	struct ieee80211_hw *hw = rt2x00dev->hw;
 	struct ieee80211_hw_mode *hwmodes;
@@ -518,12 +572,18 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 	if (spec->num_rates > 4) {
 		rt2x00lib_rate(&rates[4], 60, 0x01f, 0x0b, IEEE80211_RATE_OFDM);
 		rt2x00lib_rate(&rates[5], 90, 0x03f, 0x0f, IEEE80211_RATE_OFDM);
-		rt2x00lib_rate(&rates[6], 120, 0x07f, 0x0a, IEEE80211_RATE_OFDM);
-		rt2x00lib_rate(&rates[7], 180, 0x0ff, 0x0e, IEEE80211_RATE_OFDM);
-		rt2x00lib_rate(&rates[8], 240, 0x1ff, 0x09, IEEE80211_RATE_OFDM);
-		rt2x00lib_rate(&rates[9], 360, 0x3ff, 0x0d, IEEE80211_RATE_OFDM);
-		rt2x00lib_rate(&rates[10], 480, 0x7ff, 0x08, IEEE80211_RATE_OFDM);
-		rt2x00lib_rate(&rates[11], 540, 0xfff, 0x0c, IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[6], 120, 0x07f, 0x0a,
+			       IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[7], 180, 0x0ff, 0x0e,
+			       IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[8], 240, 0x1ff, 0x09,
+			       IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[9], 360, 0x3ff, 0x0d,
+			       IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[10], 480, 0x7ff, 0x08,
+			       IEEE80211_RATE_OFDM);
+		rt2x00lib_rate(&rates[11], 540, 0xfff, 0x0c,
+			       IEEE80211_RATE_OFDM);
 	}
 
 	/*
@@ -531,7 +591,7 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 	 */
 	for (i = 0; i < 14; i++)
 		rt2x00lib_channel(&channels[i], i + 1,
-			spec->tx_power_bg[i], spec->chan_val_bg[i]);
+				  spec->tx_power_bg[i], spec->chan_val_bg[i]);
 
 	if (spec->num_channels > 14) {
 		for (i = 14; i < spec->num_channels; i++) {
@@ -549,8 +609,8 @@ static int rt2x00lib_init_hw_modes(struct rt2x00_dev *rt2x00dev,
 				tx_power = spec->tx_power_default;
 
 			rt2x00lib_channel(&channels[i],
-				channels[i].chan, tx_power,
-				spec->chan_val_a[i]);
+					  channels[i].chan, tx_power,
+					  spec->chan_val_a[i]);
 		}
 	}
 
@@ -623,7 +683,7 @@ exit:
 	return -ENOMEM;
 }
 
-static void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
+static void rt2x00lib_remove_hw(struct rt2x00_dev *rt2x00dev)
 {
 	if (test_bit(DEVICE_INITIALIZED_HW, &rt2x00dev->flags))
 		ieee80211_unregister_hw(rt2x00dev->hw);
@@ -636,7 +696,7 @@ static void rt2x00lib_deinit_hw(struct rt2x00_dev *rt2x00dev)
 	}
 }
 
-static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
+static int rt2x00lib_probe_hw(struct rt2x00_dev *rt2x00dev)
 {
 	struct hw_mode_spec *spec = &rt2x00dev->spec;
 	int status;
@@ -644,7 +704,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize HW modes.
 	 */
-	status = rt2x00lib_init_hw_modes(rt2x00dev, spec);
+	status = rt2x00lib_probe_hw_modes(rt2x00dev, spec);
 	if (status)
 		return status;
 
@@ -653,7 +713,7 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
 	 */
 	status = ieee80211_register_hw(rt2x00dev->hw);
 	if (status) {
-		rt2x00lib_deinit_hw(rt2x00dev);
+		rt2x00lib_remove_hw(rt2x00dev);
 		return status;
 	}
 
@@ -666,7 +726,8 @@ static int rt2x00lib_init_hw(struct rt2x00_dev *rt2x00dev)
  * Initialization/uninitialization handlers.
  */
 static int rt2x00lib_alloc_entries(struct data_ring *ring,
-	const u16 max_entries, const u16 data_size, const u16 desc_size)
+				   const u16 max_entries, const u16 data_size,
+				   const u16 desc_size)
 {
 	struct data_entry *entry;
 	unsigned int i;
@@ -700,24 +761,24 @@ static int rt2x00lib_alloc_ring_entries(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Allocate the RX ring.
 	 */
-	if (rt2x00lib_alloc_entries(rt2x00dev->rx,
-		RX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->rxd_size))
+	if (rt2x00lib_alloc_entries(rt2x00dev->rx, RX_ENTRIES, DATA_FRAME_SIZE,
+				    rt2x00dev->ops->rxd_size))
 		return -ENOMEM;
 
 	/*
 	 * First allocate the TX rings.
 	 */
 	txring_for_each(rt2x00dev, ring) {
-		if (rt2x00lib_alloc_entries(ring,
-			TX_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
+		if (rt2x00lib_alloc_entries(ring, TX_ENTRIES, DATA_FRAME_SIZE,
+					    rt2x00dev->ops->txd_size))
 			return -ENOMEM;
 	}
 
 	/*
 	 * Allocate the BEACON ring.
 	 */
-	if (rt2x00lib_alloc_entries(&rt2x00dev->bcn[0],
-		BEACON_ENTRIES, MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size))
+	if (rt2x00lib_alloc_entries(&rt2x00dev->bcn[0], BEACON_ENTRIES,
+				    MGMT_FRAME_SIZE, rt2x00dev->ops->txd_size))
 		return -ENOMEM;
 
 	/*
@@ -726,8 +787,8 @@ static int rt2x00lib_alloc_ring_entries(struct rt2x00_dev *rt2x00dev)
 	if (!test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags))
 		return 0;
 
-	if (rt2x00lib_alloc_entries(&rt2x00dev->bcn[1],
-		ATIM_ENTRIES, DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
+	if (rt2x00lib_alloc_entries(&rt2x00dev->bcn[1], ATIM_ENTRIES,
+				    DATA_FRAME_SIZE, rt2x00dev->ops->txd_size))
 		return -ENOMEM;
 
 	return 0;
@@ -751,7 +812,7 @@ static void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Unregister rfkill.
 	 */
-	rt2x00lib_unregister_rfkill(rt2x00dev);
+	rt2x00rfkill_unregister(rt2x00dev);
 
 	/*
 	 * Allow the HW to uninitialize.
@@ -764,7 +825,7 @@ static void rt2x00lib_uninitialize(struct rt2x00_dev *rt2x00dev)
 	rt2x00lib_free_ring_entries(rt2x00dev);
 }
 
-int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
+static int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 {
 	int status;
 
@@ -776,7 +837,7 @@ int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 	 */
 	status = rt2x00lib_alloc_ring_entries(rt2x00dev);
 	if (status) {
-		ERROR(rt2x00dev, "DMA allocation failed.\n");
+		ERROR(rt2x00dev, "Ring entries allocation failed.\n");
 		return status;
 	}
 
@@ -792,7 +853,7 @@ int rt2x00lib_initialize(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Register the rfkill handler.
 	 */
-	status = rt2x00lib_register_rfkill(rt2x00dev);
+	status = rt2x00rfkill_register(rt2x00dev);
 	if (status)
 		goto exit_unitialize;
 
@@ -807,6 +868,71 @@ exit:
 	return status;
 }
 
+int rt2x00lib_init_interface(struct rt2x00_dev *rt2x00dev)
+{
+	struct interface *intf = &rt2x00dev->interface;
+	int status;
+
+	/*
+	 * If this is the first interface which is added,
+	 * we should load the firmware now.
+	 */
+	if (!test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags) &&
+	    test_bit(REQUIRE_FIRMWARE, &rt2x00dev->flags)) {
+		status = rt2x00lib_load_firmware(rt2x00dev);
+		if (status)
+			return status;
+	}
+
+	/*
+	 * We should configure the MAC address before
+	 * the initialization starts.
+	 */
+	rt2x00lib_config_mac_addr(rt2x00dev, intf->mac);
+
+	/*
+	 * Initialize interface and enable the radio.
+	 */
+	if (!test_bit(DEVICE_INITIALIZED, &rt2x00dev->flags)) {
+		/*
+		 * Initialize the device.
+		 */
+		status = rt2x00lib_initialize(rt2x00dev);
+		if (status)
+			return status;
+
+		/*
+		 * Enable radio.
+		 */
+		status = rt2x00lib_enable_radio(rt2x00dev);
+		if (status) {
+			rt2x00lib_uninitialize(rt2x00dev);
+			return status;
+		}
+	}
+
+	return 0;
+}
+
+void rt2x00lib_deinit_interface(struct rt2x00_dev *rt2x00dev)
+{
+	struct interface *intf = &rt2x00dev->interface;
+
+	/*
+	 * If no interfaces are present, we should disable the radio
+	 * Otherwise check which interface needs to be initialized.
+	 */
+	if (!is_monitor_present(intf) && !is_interface_present(intf))
+		rt2x00lib_disable_radio(rt2x00dev);
+	else if (is_monitor_present(intf) ^ is_interface_present(intf))
+		rt2x00lib_config_type(rt2x00dev, intf->type);
+
+	/*
+	 * If we are in reset mode, the device must be deinitialized.
+	 */
+	if (test_bit(INTERFACE_RESET, &rt2x00dev->flags))
+		rt2x00lib_uninitialize(rt2x00dev);
+}
 
 /*
  * driver allocation handlers.
@@ -824,7 +950,7 @@ static int rt2x00lib_alloc_rings(struct rt2x00_dev *rt2x00dev)
 	 * Atim: 1 (if supported)
 	 */
 	ring_num = 2 + rt2x00dev->hw->queues +
-		test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
+	    test_bit(DEVICE_SUPPORT_ATIM, &rt2x00dev->flags);
 
 	ring = kzalloc(sizeof(*ring) * ring_num, GFP_KERNEL);
 	if (!ring) {
@@ -869,7 +995,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Let the driver probe the device to detect the capabilities.
 	 */
-	retval = rt2x00dev->ops->lib->init_hw(rt2x00dev);
+	retval = rt2x00dev->ops->lib->probe_hw(rt2x00dev);
 	if (retval) {
 		ERROR(rt2x00dev, "Failed to allocate device.\n");
 		goto exit;
@@ -883,7 +1009,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Reset current working type.
 	 */
-	rt2x00dev->interface.type = -EINVAL;
+	rt2x00dev->interface.type = INVALID_INTERFACE;
 
 	/*
 	 * Allocate ring array.
@@ -895,7 +1021,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Initialize ieee80211 structure.
 	 */
-	retval = rt2x00lib_init_hw(rt2x00dev);
+	retval = rt2x00lib_probe_hw(rt2x00dev);
 	if (retval) {
 		ERROR(rt2x00dev, "Failed to initialize hw.\n");
 		goto exit;
@@ -904,7 +1030,7 @@ int rt2x00lib_probe_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Allocatie rfkill.
 	 */
-	retval = rt2x00lib_allocate_rfkill(rt2x00dev);
+	retval = rt2x00rfkill_allocate(rt2x00dev);
 	if (retval)
 		goto exit;
 
@@ -942,12 +1068,12 @@ void rt2x00lib_remove_dev(struct rt2x00_dev *rt2x00dev)
 	/*
 	 * Free rfkill
 	 */
-	rt2x00lib_free_rfkill(rt2x00dev);
+	rt2x00rfkill_free(rt2x00dev);
 
 	/*
 	 * Free ieee80211_hw memory.
 	 */
-	rt2x00lib_deinit_hw(rt2x00dev);
+	rt2x00lib_remove_hw(rt2x00dev);
 
 	/*
 	 * Free ring structures.
@@ -959,14 +1085,19 @@ EXPORT_SYMBOL_GPL(rt2x00lib_remove_dev);
 /*
  * Device state handlers
  */
-int rt2x00lib_suspend(struct rt2x00_dev *rt2x00dev,
-	pm_message_t state)
+int rt2x00lib_suspend(struct rt2x00_dev *rt2x00dev, pm_message_t state)
 {
 	int retval;
 
 	NOTICE(rt2x00dev, "Going to sleep.\n");
 
+	/*
+	 * Disable radio and unitialize all items
+	 * that must be recreated on resume.
+	 */
 	rt2x00lib_disable_radio(rt2x00dev);
+	rt2x00lib_uninitialize(rt2x00dev);
+	rt2x00debug_deregister(rt2x00dev);
 
 	/*
 	 * Set device mode to sleep for power management.
@@ -983,7 +1114,16 @@ int rt2x00lib_resume(struct rt2x00_dev *rt2x00dev)
 {
 	NOTICE(rt2x00dev, "Waking up.\n");
 
-	return 0;
+	/*
+	 * Open the debugfs entry.
+	 */
+	rt2x00debug_register(rt2x00dev);
+
+	/*
+	 * The reset handler can take care of bringing the
+	 * device back into a workable state.
+	 */
+	return rt2x00mac_reset(rt2x00dev->hw);
 }
 EXPORT_SYMBOL_GPL(rt2x00lib_resume);
 

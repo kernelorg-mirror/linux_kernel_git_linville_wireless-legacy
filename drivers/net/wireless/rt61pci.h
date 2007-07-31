@@ -39,6 +39,7 @@
  * Signal information.
  * Defaul offset is required for RSSI <-> dBm conversion.
  */
+#define MAX_SIGNAL			100
 #define MAX_RX_SSI			-1
 #define DEFAULT_RSSI_OFFSET		120
 
@@ -50,6 +51,7 @@
 #define EEPROM_BASE			0x0000
 #define EEPROM_SIZE			0x0100
 #define BBP_SIZE			0x0080
+#define RF_SIZE				0x0014
 
 /*
  * PCI registers.
@@ -480,7 +482,6 @@ struct hw_pairwise_ta_entry {
  * TXRX_CSR15: TKIP MIC priority byte "AND" mask.
  */
 #define TXRX_CSR15			0x307c
-
 
 /*
  * PHY control registers.
