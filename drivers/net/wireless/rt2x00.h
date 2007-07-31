@@ -192,7 +192,7 @@ struct link {
 	u32 count;
 
 	/*
-	 * Misc statistics.
+	 * Statistics required for Link tuning.
 	 * For the average RSSI value we use the "Walking average" approach.
 	 * When adding RSSI to the average value the following calculation
 	 * is needed:
@@ -214,6 +214,31 @@ struct link {
 	int false_cca;
 
 	/*
+	 * Statistics required for Signal quality calculation.
+	 * For calculating the Signal quality we have to determine
+	 * the total number of success and failed RX and TX frames.
+	 * After that we also use the average RSSI value to help
+	 * determining the signal quality.
+	 * For the calculation we will use the following algorithm:
+	 *
+	 *         rssi_percentage = (avg_rssi * 100) / rssi_offset
+	 *         rx_percentage = (rx_success * 100) / rx_total
+	 *         tx_percentage = (tx_success * 100) / tx_total
+	 *         avg_signal = ((WEIGHT_RSSI * avg_rssi) +
+	 *                       (WEIGHT_TX * tx_percentage) +
+	 *                       (WEIGHT_RX * rx_percentage)) / 100
+	 *
+	 * This value should then be checked to not be greated then 100.
+	 */
+	int rx_success;
+	int rx_failed;
+	int tx_success;
+	int tx_failed;
+#define WEIGHT_RSSI	20
+#define WEIGHT_RX	40
+#define WEIGHT_TX	40
+
+	/*
 	 * Work structure for scheduling periodic link tuning.
 	 */
 	struct delayed_work work;
@@ -231,16 +256,13 @@ static inline void rt2x00_update_link_rssi(struct link *link, int rssi)
 }
 
 /*
- * When the avg_rssi is unset (which means no frames
- * have been received), we need to return the default
- * value which needs to be less than -80 so the device
- * will select the maximum sensitivity.
+ * When the avg_rssi is unset or no frames  have been received),
+ * we need to return the default value which needs to be less
+ * than -80 so the device will select the maximum sensitivity.
  */
 static inline int rt2x00_get_link_rssi(struct link *link)
 {
-	int rssi = link->avg_rssi;
-	link->avg_rssi = 0;
-	return rssi ? rssi : -128;
+	return (link->avg_rssi && link->rx_success) ? link->avg_rssi : -128;
 }
 
 /*

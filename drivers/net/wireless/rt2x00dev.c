@@ -169,6 +169,47 @@ void rt2x00lib_toggle_rx(struct rt2x00_dev *rt2x00dev, int enable)
 		rt2x00_start_link_tune(rt2x00dev);
 }
 
+static int rt2x00lib_calculate_link_signal(struct rt2x00_dev *rt2x00dev)
+{
+	struct link *link = &rt2x00dev->link;
+	int rssi_percentage = 0;
+	int rx_percentage = 0;
+	int tx_percentage = 0;
+	int rssi = rt2x00_get_link_rssi(link);
+	int signal;
+
+	/*
+	 * We need a positive value for the RSSI.
+	 */
+	if (rssi < 0)
+		rssi += rt2x00dev->rssi_offset;
+
+	/*
+	 * Calculate the different percentages,
+	 * which will be used for the signal.
+	 */
+	if (rt2x00dev->rssi_offset)
+		rssi_percentage = (rssi * 100) / rt2x00dev->rssi_offset;
+	if (link->rx_failed || link->rx_success)
+		rx_percentage =
+		    (link->rx_success * 100) /
+		    (link->rx_failed + link->rx_success);
+	if (link->tx_failed || link->tx_success)
+		tx_percentage =
+		    (link->tx_success * 100) /
+		    (link->tx_failed + link->tx_success);
+
+	/*
+	 * Add the individual percentages and use the WEIGHT
+	 * defines to calculate the current link signal.
+	 */
+	signal = ((WEIGHT_RSSI * rssi_percentage) +
+		  (WEIGHT_TX * tx_percentage) +
+		  (WEIGHT_RX * rx_percentage)) / 100;
+
+	return (signal > 100) ? 100 :  signal;
+}
+
 static void rt2x00lib_link_tuner(struct work_struct *work)
 {
 	struct rt2x00_dev *rt2x00dev =
@@ -185,6 +226,16 @@ static void rt2x00lib_link_tuner(struct work_struct *work)
 	 */
 	if (!test_bit(CONFIG_DISABLE_LINK_TUNING, &rt2x00dev->flags))
 		rt2x00dev->ops->lib->link_tuner(rt2x00dev);
+
+	/*
+	 * Reset statistics.
+	 * This will cause the signal value to be
+	 * based on the statistics of the last second.
+	 */
+	rt2x00dev->link.rx_success = 0;
+	rt2x00dev->link.rx_failed = 0;
+	rt2x00dev->link.tx_success = 0;
+	rt2x00dev->link.tx_failed = 0;
 
 	/*
 	 * Increase tuner counter, and reschedule the next link tuner run.
@@ -222,6 +273,9 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	struct rt2x00_dev *rt2x00dev = entry->ring->rt2x00dev;
 	struct ieee80211_tx_status *tx_status = &entry->tx_status;
 	struct ieee80211_low_level_stats *stats = &rt2x00dev->low_level_stats;
+	int success = !!(status == TX_SUCCESS || status == TX_SUCCESS_RETRY);
+	int fail = !!(status == TX_FAIL_RETRY || status == TX_FAIL_INVALID ||
+		      status == TX_FAIL_OTHER);
 
 	/*
 	 * Update TX statistics.
@@ -230,9 +284,11 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	tx_status->ack_signal = 0;
 	tx_status->excessive_retries = (status == TX_FAIL_RETRY);
 	tx_status->retry_count = retry;
+	rt2x00dev->link.tx_success += success;
+	rt2x00dev->link.tx_failed += retry + fail;
 
 	if (!(tx_status->control.flags & IEEE80211_TXCTL_NO_ACK)) {
-		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
+		if (success)
 			tx_status->flags |= IEEE80211_TX_STATUS_ACK;
 		else
 			stats->dot11ACKFailureCount++;
@@ -242,7 +298,7 @@ void rt2x00lib_txdone(struct data_entry *entry,
 	tx_status->queue_number = tx_status->control.queue;
 
 	if (tx_status->control.flags & IEEE80211_TXCTL_USE_RTS_CTS) {
-		if (status == TX_SUCCESS || status == TX_SUCCESS_RETRY)
+		if (success)
 			stats->dot11RTSSuccessCount++;
 		else
 			stats->dot11RTSFailureCount++;
@@ -293,7 +349,9 @@ void rt2x00lib_rxdone(struct data_entry *entry, char *data,
 		}
 	}
 
+	rt2x00dev->link.rx_success++;
 	rx_status->rate = val;
+	rx_status->signal = rt2x00lib_calculate_link_signal(rt2x00dev);
 	rx_status->ssi = rssi;
 	rt2x00_update_link_rssi(&rt2x00dev->link, rssi);
 
