@@ -248,7 +248,8 @@ void bcm43xx_raw_phy_unlock(struct bcm43xx_wldev *dev)
  * This adjusts (and does sanity checks on) the routing flags.
  */
 static inline u16 adjust_phyreg_for_phytype(struct bcm43xx_phy *phy,
-					    u16 offset)
+					    u16 offset,
+					    struct bcm43xx_wldev *dev)
 {
 	if (phy->type == BCM43xx_PHYTYPE_A) {
 		/* OFDM registers are base-registers for the A-PHY. */
@@ -257,9 +258,9 @@ static inline u16 adjust_phyreg_for_phytype(struct bcm43xx_phy *phy,
 	if (offset & BCM43xx_PHYROUTE_EXT_GPHY) {
 		/* Ext-G registers are only available on G-PHYs */
 		if (phy->type != BCM43xx_PHYTYPE_G) {
-			dprintk(KERN_ERR PFX "EXT-G PHY access at "
-				"0x%04X on %u type PHY\n",
-				offset, phy->type);
+			bcmdbg(dev->wl, "EXT-G PHY access at "
+			       "0x%04X on %u type PHY\n",
+			       offset, phy->type);
 		}
 	}
 
@@ -270,7 +271,7 @@ u16 bcm43xx_phy_read(struct bcm43xx_wldev *dev, u16 offset)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
-	offset = adjust_phyreg_for_phytype(phy, offset);
+	offset = adjust_phyreg_for_phytype(phy, offset, dev);
 	bcm43xx_write16(dev, BCM43xx_MMIO_PHY_CONTROL, offset);
 	return bcm43xx_read16(dev, BCM43xx_MMIO_PHY_DATA);
 }
@@ -279,7 +280,7 @@ void bcm43xx_phy_write(struct bcm43xx_wldev *dev, u16 offset, u16 val)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
-	offset = adjust_phyreg_for_phytype(phy, offset);
+	offset = adjust_phyreg_for_phytype(phy, offset, dev);
 	bcm43xx_write16(dev, BCM43xx_MMIO_PHY_CONTROL, offset);
 	mmiowb();
 	bcm43xx_write16(dev, BCM43xx_MMIO_PHY_DATA, val);
@@ -311,10 +312,10 @@ void bcm43xx_set_txpower_g(struct bcm43xx_wldev *dev,
 	memcpy(&phy->bbatt, bbatt, sizeof(*bbatt));
 
 	if (bcm43xx_debug(dev, BCM43xx_DBG_XMITPOWER)) {
-		dprintk(KERN_DEBUG PFX "Tuning TX-power to bbatt(%u), "
-			"rfatt(%u), tx_control(0x%02X), "
-			"tx_bias(0x%02X), tx_magn(0x%02X)\n",
-			bb, rf, tx_control, tx_bias, tx_magn);
+		bcmdbg(dev->wl, "Tuning TX-power to bbatt(%u), "
+		       "rfatt(%u), tx_control(0x%02X), "
+		       "tx_bias(0x%02X), tx_magn(0x%02X)\n",
+		       bb, rf, tx_control, tx_bias, tx_magn);
 	}
 
 	bcm43xx_phy_set_baseband_attenuation(dev, bb);
@@ -739,9 +740,9 @@ static void bcm43xx_phy_init_pctl(struct bcm43xx_wldev *dev)
 		if (BCM43xx_DEBUG) {
 			/* Current-Idle-TSSI sanity check. */
 			if (abs(phy->cur_idle_tssi - phy->tgt_idle_tssi) >= 20) {
-				dprintk(KERN_ERR PFX "!WARNING! Idle-TSSI phy->cur_idle_tssi "
-					"measuring failed. (cur=%d, tgt=%d). Disabling TX power "
-					"adjustment.\n", phy->cur_idle_tssi, phy->tgt_idle_tssi);
+				bcmdbg(dev->wl, "!WARNING! Idle-TSSI phy->cur_idle_tssi "
+				       "measuring failed. (cur=%d, tgt=%d). Disabling TX power "
+				       "adjustment.\n", phy->cur_idle_tssi, phy->tgt_idle_tssi);
 				phy->cur_idle_tssi = 0;
 			}
 		}
@@ -957,12 +958,8 @@ static void bcm43xx_phy_setupg(struct bcm43xx_wldev *dev)
 	if (phy->rev == 1) {
 		for (i = 0; i < BCM43xx_TAB_RETARD_SIZE; i++)
 			bcm43xx_ofdmtab_write32(dev, 0x2400, i, bcm43xx_tab_retard[i]);
-		for (i = 0; i < 4; i++) {
-			bcm43xx_ofdmtab_write16(dev, 0x5404, i, 0x0020);
-			bcm43xx_ofdmtab_write16(dev, 0x5408, i, 0x0020);
-			bcm43xx_ofdmtab_write16(dev, 0x540C, i, 0x0020);
-			bcm43xx_ofdmtab_write16(dev, 0x5410, i, 0x0020);
-		}
+		for (i = 4; i < 20; i++)
+			bcm43xx_ofdmtab_write16(dev, 0x5400, i, 0x0020);
 		bcm43xx_phy_agcsetup(dev);
 
 		if ((bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM) &&
@@ -973,7 +970,7 @@ static void bcm43xx_phy_setupg(struct bcm43xx_wldev *dev)
 		bcm43xx_ofdmtab_write16(dev, 0x5001, 0, 0x0002);
 		bcm43xx_ofdmtab_write16(dev, 0x5002, 0, 0x0001);
 	} else {
-		for (i = 0; i <= 0x2F; i++)
+		for (i = 0; i < 0x20; i++)
 			bcm43xx_ofdmtab_write16(dev, 0x1000, i, 0x0820);
 		bcm43xx_phy_agcsetup(dev);
 		bcm43xx_phy_read(dev, 0x0400); /* dummy read */
@@ -1895,7 +1892,7 @@ void bcm43xx_phy_set_baseband_attenuation(struct bcm43xx_wldev *dev,
 		bcm43xx_write16(dev, BCM43xx_MMIO_PHY0,
 				(bcm43xx_read16(dev, BCM43xx_MMIO_PHY0)
 				 & 0xFFF0) | baseband_attenuation);
-	} else if (phy->analog == 1) {
+	} else if (phy->analog > 1) {
 		bcm43xx_phy_write(dev, BCM43xx_PHY_DACCTL,
 				  (bcm43xx_phy_read(dev, BCM43xx_PHY_DACCTL)
 				   & 0xFFC3) | (baseband_attenuation << 2));
@@ -2065,7 +2062,7 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 		    (phy->type == BCM43xx_PHYTYPE_G))
 			max_pwr -= 0x3;
 		if (unlikely(max_pwr <= 0)) {
-			printk(KERN_ERR PFX "Invalid max-TX-power value in SPROM.\n");
+			bcmwarn(dev->wl, "Invalid max-TX-power value in SPROM.\n");
 			max_pwr = 60; /* fake it */
 			dev->dev->bus->sprom.r1.maxpwr_bg = max_pwr;
 		}
@@ -2079,10 +2076,9 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 		/* Convert the desired_pwr to Q5.2 and limit it. */
 		desired_pwr = limit_value((desired_pwr << 2), 0, max_pwr);
 		if (bcm43xx_debug(dev, BCM43xx_DBG_XMITPOWER)) {
-			dprintk(KERN_DEBUG PFX
-				"Current TX power output: " Q52_FMT " dBm, "
-				"Desired TX power output: " Q52_FMT " dBm\n",
-				Q52_ARG(estimated_pwr), Q52_ARG(desired_pwr));
+			bcmdbg(dev->wl, "Current TX power output: " Q52_FMT " dBm, "
+			       "Desired TX power output: " Q52_FMT " dBm\n",
+			       Q52_ARG(estimated_pwr), Q52_ARG(desired_pwr));
 		}
 
 		pwr_adjust = desired_pwr - estimated_pwr;
@@ -2210,15 +2206,15 @@ int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_wldev *dev)
 		}
 		dyn_tssi2dbm = kmalloc(64, GFP_KERNEL);
 		if (dyn_tssi2dbm == NULL) {
-			printk(KERN_ERR PFX "Could not allocate memory"
-					    "for tssi2dbm table\n");
+			bcmerr(dev->wl, "Could not allocate memory"
+			       "for tssi2dbm table\n");
 			return -ENOMEM;
 		}
 		for (idx = 0; idx < 64; idx++)
 			if (bcm43xx_tssi2dbm_entry(dyn_tssi2dbm, idx, pab0, pab1, pab2)) {
 				phy->tssi2dbm = NULL;
-				printk(KERN_ERR PFX "Could not generate "
-						    "tssi2dBm table\n");
+				bcmerr(dev->wl, "Could not generate "
+				       "tssi2dBm table\n");
 				kfree(dyn_tssi2dbm);
 				return -ENODEV;
 			}
@@ -2230,8 +2226,8 @@ int bcm43xx_phy_init_tssi2dbm_table(struct bcm43xx_wldev *dev)
 		case BCM43xx_PHYTYPE_A:
 			/* APHY needs a generated table. */
 			phy->tssi2dbm = NULL;
-			printk(KERN_ERR PFX "Could not generate tssi2dBm "
-					    "table (wrong SPROM info)!\n");
+			bcmerr(dev->wl, "Could not generate tssi2dBm "
+			       "table (wrong SPROM info)!\n");
 			return -ENODEV;
 		case BCM43xx_PHYTYPE_B:
 			phy->tgt_idle_tssi = 0x34;
@@ -2285,7 +2281,7 @@ int bcm43xx_phy_init(struct bcm43xx_wldev *dev)
 		break;
 	}
 	if (err)
-		printk(KERN_WARNING PFX "Unknown PHYTYPE found!\n");
+		bcmerr(dev->wl, "Unknown PHYTYPE found\n");
 
 	return err;
 }
@@ -4342,7 +4338,7 @@ void bcm43xx_radio_turn_on(struct bcm43xx_wldev *dev)
 		assert(0);
 	}
 	phy->radio_on = 1;
-	dprintk(KERN_INFO PFX "Radio turned on\n");
+	bcmdbg(dev->wl, "Radio turned on\n");
 }
 
 void bcm43xx_radio_turn_off(struct bcm43xx_wldev *dev)
@@ -4361,5 +4357,5 @@ void bcm43xx_radio_turn_off(struct bcm43xx_wldev *dev)
 	} else
 		bcm43xx_phy_write(dev, 0x0015, 0xAA00);
 	phy->radio_on = 0;
-	dprintk(KERN_INFO PFX "Radio turned off\n");
+	bcmdbg(dev->wl, "Radio turned off\n");
 }
