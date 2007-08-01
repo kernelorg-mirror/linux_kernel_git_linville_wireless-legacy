@@ -216,6 +216,7 @@ static void ssb_pcmcia_write32(struct ssb_device *dev, u16 offset, u32 value)
 	writew(value, bus->mmio + offset);
 }
 
+/* Not "static", as it's used in main.c */
 const struct ssb_bus_ops ssb_pcmcia_ops = {
 	.read16		= ssb_pcmcia_read16,
 	.read32		= ssb_pcmcia_read32,
