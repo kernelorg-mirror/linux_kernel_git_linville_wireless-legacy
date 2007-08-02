@@ -2118,9 +2118,13 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 				}
 			}
 		}
+		/* Save the control values */
 		phy->tx_control = tx_control;
 		bcm43xx_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
+		phy->rfatt.att = rfatt;
+		phy->bbatt.att = bbatt;
 
+		/* Adjust the hardware */
 		bcm43xx_phy_lock(dev, phylock_flags);
 		bcm43xx_radio_lock(dev);
 		bcm43xx_set_txpower_g(dev, &phy->bbatt, &phy->rfatt, phy->tx_control);
