@@ -13,7 +13,7 @@
 #include <linux/delay.h>
 #include <linux/ssb/ssb.h>
 #include <linux/ssb/ssb_regs.h>
-
+#include <linux/dma-mapping.h>
 #include <linux/pci.h>
 
 #include <pcmcia/cs_types.h>
