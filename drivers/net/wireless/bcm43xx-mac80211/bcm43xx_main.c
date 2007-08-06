@@ -3805,6 +3805,12 @@ static void bcm43xx_sprom_fixup(struct ssb_bus *bus)
 	    bus->boardinfo.rev > 0x40)
 		bus->sprom.r1.boardflags_lo |= BCM43xx_BFL_PACTRL;
 
+	/* Handle case when gain is not set in sprom */
+	if (bus->sprom.r1.antenna_gain_a == 0xFF)
+		bus->sprom.r1.antenna_gain_a = 2;
+	if (bus->sprom.r1.antenna_gain_bg == 0xFF)
+		bus->sprom.r1.antenna_gain_bg = 2;
+
 	/* Convert Antennagain values to Q5.2 */
 	bus->sprom.r1.antenna_gain_a <<= 2;
 	bus->sprom.r1.antenna_gain_bg <<= 2;
