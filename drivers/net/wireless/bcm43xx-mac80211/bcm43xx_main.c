@@ -3014,13 +3014,13 @@ static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev)
 		       dev->dev->irq);
 		goto out;
 	}
-	bcm43xx_interrupt_enable(dev, dev->irq_savedstate);
 	bcm43xx_mac_enable(dev);
 
 	bcm43xx_periodic_tasks_setup(dev);
 
 	ieee80211_start_queues(dev->wl->hw);
 	bcm43xx_set_status(dev, BCM43xx_STAT_STARTED);
+	bcm43xx_interrupt_enable(dev, dev->irq_savedstate);
 	bcmdbg(dev->wl, "Wireless interface started\n");
 out:
 	return err;
