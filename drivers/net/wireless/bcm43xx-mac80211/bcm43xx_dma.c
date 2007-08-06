@@ -441,14 +441,10 @@ void sync_descbuffer_for_device(struct bcm43xx_dmaring *ring,
 
 static inline
 void free_descriptor_buffer(struct bcm43xx_dmaring *ring,
-			    struct bcm43xx_dmadesc_meta *meta,
-			    int irq_context)
+			    struct bcm43xx_dmadesc_meta *meta)
 {
 	if (meta->skb) {
-		if (irq_context)
-			dev_kfree_skb_irq(meta->skb);
-		else
-			dev_kfree_skb(meta->skb);
+		dev_kfree_skb_any(meta->skb);
 		meta->skb = NULL;
 	}
 }
@@ -777,7 +773,7 @@ static void free_all_descbuffers(struct bcm43xx_dmaring *ring)
 			unmap_descbuffer(ring, meta->dmaaddr,
 					ring->rx_buffersize, 0);
 		}
-		free_descriptor_buffer(ring, meta, 0);
+		free_descriptor_buffer(ring, meta);
 	}
 }
 

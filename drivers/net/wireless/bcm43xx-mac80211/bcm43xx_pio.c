@@ -208,17 +208,12 @@ static void pio_tx_write_fragment(struct bcm43xx_pioqueue *queue,
 	tx_complete(queue, skb);
 }
 
-static void free_txpacket(struct bcm43xx_pio_txpacket *packet,
-			  int irq_context)
+static void free_txpacket(struct bcm43xx_pio_txpacket *packet)
 {
 	struct bcm43xx_pioqueue *queue = packet->queue;
 
-	if (packet->skb) {
-		if (irq_context)
-			dev_kfree_skb_irq(packet->skb);
-		else
-			dev_kfree_skb(packet->skb);
-	}
+	if (packet->skb)
+		dev_kfree_skb_any(packet->skb);
 	list_move(&packet->list, &queue->txfree);
 	queue->nr_txfree++;
 }
@@ -234,7 +229,7 @@ static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 		bcmwarn(queue->dev->wl, "PIO queue too small. "
 			"Dropping packet.\n");
 		/* Drop it silently (return success) */
-		free_txpacket(packet, 1);
+		free_txpacket(packet);
 		return 0;
 	}
 	assert(queue->tx_devq_packets <= BCM43xx_PIO_MAXTXDEVQPACKETS);
@@ -371,9 +366,9 @@ static void cancel_transfers(struct bcm43xx_pioqueue *queue)
 	tasklet_disable(&queue->txtask);
 
 	list_for_each_entry_safe(packet, tmp_packet, &queue->txrunning, list)
-		free_txpacket(packet, 0);
+		free_txpacket(packet);
 	list_for_each_entry_safe(packet, tmp_packet, &queue->txqueue, list)
-		free_txpacket(packet, 0);
+		free_txpacket(packet);
 }
 
 static void bcm43xx_destroy_pioqueue(struct bcm43xx_pioqueue *queue)
@@ -498,7 +493,7 @@ void bcm43xx_pio_handle_txstatus(struct bcm43xx_wldev *dev,
 				    &(packet->txstat));
 	packet->skb = NULL;
 
-	free_txpacket(packet, 1);
+	free_txpacket(packet);
 	/* If there are packets on the txqueue, poke the tasklet
 	 * to transmit them.
 	 */
