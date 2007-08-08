@@ -5107,9 +5107,12 @@ static void iwl_error_recovery(struct iwl_priv *priv)
 
 static void iwl_irq_tasklet(struct iwl_priv *priv)
 {
-	u32 inta, inta_mask, handled = 0;
+	u32 inta, handled = 0;
 	u32 inta_fh;
 	unsigned long flags;
+#ifdef CONFIG_IWLWIFI_DEBUG
+	u32 inta_mask;
+#endif
 
 	spin_lock_irqsave(&priv->lock, flags);
 
