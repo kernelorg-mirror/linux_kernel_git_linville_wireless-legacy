@@ -314,7 +314,9 @@ struct iwl_link_quality_cmd {
 	__le16 control;
 	struct iwl_link_qual_general_params general_params;
 	struct iwl_link_qual_agg_params agg_params;
-	struct iwl_rate rate_scale_table[LINK_QUAL_MAX_RETRY_NUM];
+	struct {
+		__le32 rate_n_flags;
+	} rs_table[LINK_QUAL_MAX_RETRY_NUM];
 	__le32 reserved2;
 } __attribute__ ((packed));
 

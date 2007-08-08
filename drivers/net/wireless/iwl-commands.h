@@ -214,17 +214,6 @@ struct iwl_rate {
 		__le16 rate_n_flags;
 	};
 } __attribute__ ((packed));
-#elif IWL == 4965
-struct iwl_rate {
-	union {
-		struct {
-			u8 rate;
-			u8 flags;
-			__le16 ext_flags;
-		} s;
-		__le32 rate_n_flags;
-	};
-} __attribute__ ((packed));
 #endif
 
 struct iwl_dram_scratch {
