@@ -314,9 +314,8 @@ static inline const char *iwl_escape_essid(const char *essid, u8 essid_len)
 			*d++ = '\\';
 			*d++ = '0';
 			s++;
-		} else {
+		} else
 			*d++ = *s++;
-		}
 	}
 	*d = '\0';
 	return escaped;
@@ -334,7 +333,7 @@ static inline unsigned long elapsed_jiffies(unsigned long start,
 
 
 static inline int snprint_line(char *buf, size_t count,
-			       const u8 * data, u32 len, u32 ofs)
+			       const u8 *data, u32 len, u32 ofs)
 {
 	int out, i, j, l;
 	char c;
