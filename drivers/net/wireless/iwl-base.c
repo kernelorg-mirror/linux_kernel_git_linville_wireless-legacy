@@ -7135,9 +7135,9 @@ static void iwl_bg_request_scan(struct work_struct *data)
 	 * Avoid A (0x1) because of its off-channel reception on A-band.
 	 * MIMO is not used here, but value is required to make uCode happy. */
 	scan->rx_chain = RXON_RX_CHAIN_DRIVER_FORCE_MSK |
-			(0x7 << RXON_RX_CHAIN_VALID_POS) |
+			cpu_to_le16((0x7 << RXON_RX_CHAIN_VALID_POS) |
 			(0x6 << RXON_RX_CHAIN_FORCE_SEL_POS) |
-			(0x7 << RXON_RX_CHAIN_FORCE_MIMO_SEL_POS);
+			(0x7 << RXON_RX_CHAIN_FORCE_MIMO_SEL_POS));
 #endif
 
 	if (priv->iw_mode == IEEE80211_IF_TYPE_MNTR)
