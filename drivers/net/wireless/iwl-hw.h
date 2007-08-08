@@ -179,6 +179,8 @@ struct iwl_error_resp {
 } __attribute__ ((packed));
 
 #define PCI_LINK_CTRL      0x0F0
+#define PCI_POWER_SOURCE   0x0C8
+#define PCI_REG_WUM8       0x0E8
 
 /*
  * Rx config defines & structure
