@@ -560,9 +560,9 @@ struct iwl_missed_beacon_notif {
 } __attribute__ ((packed));
 
 struct iwl_ct_kill_config {
-	u32   reserved;
-	u32   critical_temperature_M;
-	u32   critical_temperature_R;
+	__le32   reserved;
+	__le32   critical_temperature_M;
+	__le32   critical_temperature_R;
 }  __attribute__ ((packed));
 /*
  * Add/Modify Station Command & Response
