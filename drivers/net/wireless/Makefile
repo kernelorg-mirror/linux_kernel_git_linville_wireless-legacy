@@ -47,3 +47,6 @@ obj-$(CONFIG_LIBERTAS_USB)     += libertas/
 
 rtl8187-objs		:= rtl8187_dev.o rtl8187_rtl8225.o
 obj-$(CONFIG_RTL8187)	+= rtl8187.o
+
+obj-$(CONFIG_ATH5K)	+= ath5k.o
+ath5k-objs		= ath5k_base.o ath5k_hw.o ath5k_regdom.o
