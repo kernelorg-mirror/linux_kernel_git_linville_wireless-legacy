@@ -1679,6 +1679,9 @@ static int bcm43xx_request_firmware(struct bcm43xx_wldev *dev)
 out:
 	return err;
 error:
+	bcmerr(dev->wl, "You must go to "
+	       "http://linuxwireless.org/en/users/Drivers/bcm43xx#devicefirmware "
+	       "and download the correct firmware (version 4)\n");
 	bcm43xx_release_firmware(dev);
 	goto out;
 err_noinitval:
