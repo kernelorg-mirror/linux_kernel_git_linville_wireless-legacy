@@ -870,8 +870,12 @@ void bcmdbg(struct bcm43xx_wl *wl, const char *fmt, ...)
 		__value;				\
 	})
 
+/* Convert an integer to a Q5.2 value */
+#define INT_TO_Q52(i)	((i) << 2)
+/* Convert a Q5.2 value to an integer (precision loss!) */
+#define Q52_TO_INT(q52)	((q52) >> 2)
 /* Macros for printing a value in Q5.2 format */
 #define Q52_FMT		"%u.%u"
-#define Q52_ARG(q52)	((q52) / 4), ((((q52) & 3) * 100) / 4)
+#define Q52_ARG(q52)	Q52_TO_INT(q52), ((((q52) & 0x3) * 100) / 4)
 
 #endif /* BCM43xx_H_ */

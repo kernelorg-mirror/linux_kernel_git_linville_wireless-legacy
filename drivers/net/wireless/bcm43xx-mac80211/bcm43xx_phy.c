@@ -2098,18 +2098,33 @@ void bcm43xx_phy_xmitpower(struct bcm43xx_wldev *dev)
 			where REG is the max power as per the regulatory domain
 		*/
 
-		desired_pwr = phy->power_level;
-		/* Convert the desired_pwr to Q5.2 and limit it. */
-		desired_pwr = limit_value((desired_pwr << 2), 0, max_pwr);
+		/* Get desired power (in Q5.2) */
+		desired_pwr = INT_TO_Q52(phy->power_level);
+		/* And limit it. max_pwr already is Q5.2 */
+		desired_pwr = limit_value(desired_pwr, 0, max_pwr);
 		if (bcm43xx_debug(dev, BCM43xx_DBG_XMITPOWER)) {
 			bcmdbg(dev->wl, "Current TX power output: " Q52_FMT " dBm, "
 			       "Desired TX power output: " Q52_FMT " dBm\n",
 			       Q52_ARG(estimated_pwr), Q52_ARG(desired_pwr));
 		}
 
+		/* Calculate the adjustment delta. */
 		pwr_adjust = desired_pwr - estimated_pwr;
-		rfatt_delta = -((pwr_adjust + 7) >> 3);
-		bbatt_delta = (-(pwr_adjust >> 1)) - (4 * rfatt_delta);
+
+		/* RF attenuation delta. */
+		rfatt_delta = ((pwr_adjust + 7) / 8);
+		/* Lower attenuation => Bigger power output. Negate it. */
+		rfatt_delta = -rfatt_delta;
+
+		/* Baseband attenuation delta. */
+		bbatt_delta = pwr_adjust / 2;
+		/* Lower attenuation => Bigger power output. Negate it. */
+		bbatt_delta = -bbatt_delta;
+		/* RF att affects power level 4 times as much as
+		 * Baseband attennuation. Subtract it. */
+		bbatt_delta -= 4 * rfatt_delta;
+
+		/* So do we finally need to adjust something? */
 		if ((rfatt_delta == 0) && (bbatt_delta == 0)) {
 			bcm43xx_lo_g_ctl_mark_cur_used(dev);
 			return;
