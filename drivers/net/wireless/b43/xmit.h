@@ -1,7 +1,7 @@
 #ifndef B43_XMIT_H_
 #define B43_XMIT_H_
 
-#include "bcm43xx_main.h"
+#include "main.h"
 
 #define _b43_declare_plcp_hdr(size) \
 	struct b43_plcp_hdr##size {		\

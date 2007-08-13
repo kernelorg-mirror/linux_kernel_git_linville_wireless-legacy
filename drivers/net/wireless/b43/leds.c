@@ -25,9 +25,9 @@
 
 */
 
-#include "bcm43xx_leds.h"
-#include "bcm43xx.h"
-#include "bcm43xx_main.h"
+#include "b43.h"
+#include "leds.h"
+#include "main.h"
 
 static void b43_led_changestate(struct b43_led *led)
 {

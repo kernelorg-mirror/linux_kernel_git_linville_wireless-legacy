@@ -27,10 +27,10 @@
 
 */
 
-#include "bcm43xx.h"
-#include "bcm43xx_lo.h"
-#include "bcm43xx_phy.h"
-#include "bcm43xx_main.h"
+#include "b43.h"
+#include "lo.h"
+#include "phy.h"
+#include "main.h"
 
 #include <linux/delay.h>
 #include <linux/sched.h>

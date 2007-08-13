@@ -40,17 +40,17 @@
 #include <linux/skbuff.h>
 #include <linux/dma-mapping.h>
 
-#include "bcm43xx.h"
-#include "bcm43xx_main.h"
-#include "bcm43xx_debugfs.h"
-#include "bcm43xx_phy.h"
-#include "bcm43xx_dma.h"
-#include "bcm43xx_pio.h"
-#include "bcm43xx_sysfs.h"
-#include "bcm43xx_xmit.h"
-#include "bcm43xx_sysfs.h"
-#include "bcm43xx_lo.h"
-#include "bcm43xx_pcmcia.h"
+#include "b43.h"
+#include "main.h"
+#include "debugfs.h"
+#include "phy.h"
+#include "dma.h"
+#include "pio.h"
+#include "sysfs.h"
+#include "xmit.h"
+#include "sysfs.h"
+#include "lo.h"
+#include "pcmcia.h"
 
 MODULE_DESCRIPTION("Broadcom B43 wireless driver");
 MODULE_AUTHOR("Martin Langer");

@@ -7,7 +7,7 @@
 #include <linux/linkage.h>
 #include <asm/atomic.h>
 
-#include "bcm43xx.h"
+#include "b43.h"
 
 /* DMA-Interrupt reasons. */
 #define B43_DMAIRQ_FATALMASK	((1 << 10) | (1 << 11) | (1 << 12) \

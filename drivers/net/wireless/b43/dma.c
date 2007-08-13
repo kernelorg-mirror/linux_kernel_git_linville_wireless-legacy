@@ -27,11 +27,11 @@
 
 */
 
-#include "bcm43xx.h"
-#include "bcm43xx_dma.h"
-#include "bcm43xx_main.h"
-#include "bcm43xx_debugfs.h"
-#include "bcm43xx_xmit.h"
+#include "b43.h"
+#include "dma.h"
+#include "main.h"
+#include "debugfs.h"
+#include "xmit.h"
 
 #include <linux/dma-mapping.h>
 #include <linux/pci.h>

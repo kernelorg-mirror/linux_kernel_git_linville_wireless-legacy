@@ -23,10 +23,10 @@
 
 */
 
-#include "bcm43xx_sysfs.h"
-#include "bcm43xx.h"
-#include "bcm43xx_main.h"
-#include "bcm43xx_phy.h"
+#include "b43.h"
+#include "sysfs.h"
+#include "main.h"
+#include "phy.h"
 
 #include <linux/capability.h>
 

@@ -1,7 +1,7 @@
 #ifndef B43_PIO_H_
 #define B43_PIO_H_
 
-#include "bcm43xx.h"
+#include "b43.h"
 
 #include <linux/interrupt.h>
 #include <linux/list.h>

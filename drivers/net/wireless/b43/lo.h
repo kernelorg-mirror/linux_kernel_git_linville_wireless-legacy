@@ -1,7 +1,7 @@
 #ifndef B43_LO_H_
 #define B43_LO_H_
 
-#include "bcm43xx_phy.h"
+#include "phy.h"
 
 struct b43_wldev;
 

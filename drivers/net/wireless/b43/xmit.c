@@ -27,10 +27,10 @@
 
 */
 
-#include "bcm43xx_xmit.h"
-#include "bcm43xx_phy.h"
-#include "bcm43xx_dma.h"
-#include "bcm43xx_pio.h"
+#include "xmit.h"
+#include "phy.h"
+#include "dma.h"
+#include "pio.h"
 
 /* Extract the bitrate out of a CCK PLCP header. */
 static u8 b43_plcp_get_bitrate_cck(struct b43_plcp_hdr6 *plcp)

@@ -25,9 +25,9 @@
 
 */
 
-#include "bcm43xx.h"
-#include "bcm43xx_tables.h"
-#include "bcm43xx_phy.h"
+#include "b43.h"
+#include "tables.h"
+#include "phy.h"
 
 const u32 b43_tab_rotor[] = {
 	0xFEB93FFD, 0xFEC63FFD,	/* 0 */

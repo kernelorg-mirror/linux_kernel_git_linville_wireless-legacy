@@ -31,7 +31,7 @@
 #ifndef B43_MAIN_H_
 #define B43_MAIN_H_
 
-#include "bcm43xx.h"
+#include "b43.h"
 
 #define P4D_BYT3S(magic, nr_bytes)	u8 __p4dding##magic[nr_bytes]
 #define P4D_BYTES(line, nr_bytes)	P4D_BYT3S(line, nr_bytes)
