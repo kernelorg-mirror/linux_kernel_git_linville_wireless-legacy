@@ -138,10 +138,10 @@ static u16 generate_cookie(struct bcm43xx_pioqueue *queue,
 		cookie = 0x3000;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 	packetindex = pio_txpacket_getindex(packet);
-	assert(((u16)packetindex & 0xF000) == 0x0000);
+	BCM43xx_WARN_ON(packetindex & ~0x0FFF);
 	cookie |= (u16)packetindex;
 
 	return cookie;
@@ -170,10 +170,10 @@ struct bcm43xx_pioqueue * parse_cookie(struct bcm43xx_wldev *dev,
 		queue = pio->queue3;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 	packetindex = (cookie & 0x0FFF);
-	assert(packetindex >= 0 && packetindex < BCM43xx_PIO_MAXTXPACKETS);
+	BCM43xx_WARN_ON(!(packetindex >= 0 && packetindex < BCM43xx_PIO_MAXTXPACKETS));
 	*packet = &(queue->tx_packets_cache[packetindex]);
 
 	return queue;
@@ -194,7 +194,7 @@ static void pio_tx_write_fragment(struct bcm43xx_pioqueue *queue,
 
 	txhdr = (u8 *)(&txhdr_data.txhdr_fw4);
 
-	assert(skb_shinfo(skb)->nr_frags == 0);
+	BCM43xx_WARN_ON(skb_shinfo(skb)->nr_frags);
 	bcm43xx_generate_txhdr(queue->dev,
 			       txhdr, skb->data, skb->len,
 			       &packet->txstat.control,
@@ -232,8 +232,8 @@ static int pio_tx_packet(struct bcm43xx_pio_txpacket *packet)
 		free_txpacket(packet);
 		return 0;
 	}
-	assert(queue->tx_devq_packets <= BCM43xx_PIO_MAXTXDEVQPACKETS);
-	assert(queue->tx_devq_used <= queue->tx_devq_size);
+	BCM43xx_WARN_ON(queue->tx_devq_packets > BCM43xx_PIO_MAXTXDEVQPACKETS);
+	BCM43xx_WARN_ON(queue->tx_devq_used > queue->tx_devq_size);
 	/* Check if there is sufficient free space on the device
 	 * TX queue. If not, return and let the TX tasklet
 	 * retry later.
@@ -451,8 +451,8 @@ int bcm43xx_pio_tx(struct bcm43xx_wldev *dev,
 	struct bcm43xx_pioqueue *queue = dev->pio.queue1;
 	struct bcm43xx_pio_txpacket *packet;
 
-	assert(!queue->tx_suspended);
-	assert(!list_empty(&queue->txfree));
+	BCM43xx_WARN_ON(queue->tx_suspended);
+	BCM43xx_WARN_ON(list_empty(&queue->txfree));
 
 	packet = list_entry(queue->txfree.next, struct bcm43xx_pio_txpacket, list);
 	packet->skb = skb;
@@ -463,7 +463,7 @@ int bcm43xx_pio_tx(struct bcm43xx_wldev *dev,
 	list_move_tail(&packet->list, &queue->txqueue);
 	queue->nr_txfree--;
 	queue->nr_tx_packets++;
-	assert(queue->nr_txfree < BCM43xx_PIO_MAXTXPACKETS);
+	BCM43xx_WARN_ON(queue->nr_txfree >= BCM43xx_PIO_MAXTXPACKETS);
 
 	tasklet_schedule(&queue->txtask);
 
@@ -477,7 +477,8 @@ void bcm43xx_pio_handle_txstatus(struct bcm43xx_wldev *dev,
 	struct bcm43xx_pio_txpacket *packet;
 
 	queue = parse_cookie(dev, status->cookie, &packet);
-	assert(queue);
+	if (BCM43xx_WARN_ON(!queue))
+		return;
 
 	queue->tx_devq_packets--;
 	queue->tx_devq_used -= (packet->skb->len + sizeof(struct bcm43xx_txhdr_fw4));
@@ -525,7 +526,7 @@ static void pio_rx_error(struct bcm43xx_pioqueue *queue,
 	bcm43xx_pio_write(queue, BCM43xx_PIO_RXCTL,
 			  BCM43xx_PIO_RXCTL_READY);
 	if (clear_buffers) {
-		assert(queue->mmio_base == BCM43xx_MMIO_PIO1_BASE);
+		BCM43xx_WARN_ON(queue->mmio_base != BCM43xx_MMIO_PIO1_BASE);
 		for (i = 0; i < 15; i++) {
 			/* Dummy read. */
 			bcm43xx_pio_read(queue, BCM43xx_PIO_RXDATA);
@@ -641,7 +642,7 @@ void bcm43xx_pio_freeze_txqueues(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_pio *pio;
 
-	assert(bcm43xx_using_pio(dev));
+	BCM43xx_WARN_ON(!bcm43xx_using_pio(dev));
 	pio = &dev->pio;
 	pio->queue0->tx_frozen = 1;
 	pio->queue1->tx_frozen = 1;
@@ -653,7 +654,7 @@ void bcm43xx_pio_thaw_txqueues(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_pio *pio;
 
-	assert(bcm43xx_using_pio(dev));
+	BCM43xx_WARN_ON(!bcm43xx_using_pio(dev));
 	pio = &dev->pio;
 	pio->queue0->tx_frozen = 0;
 	pio->queue1->tx_frozen = 0;

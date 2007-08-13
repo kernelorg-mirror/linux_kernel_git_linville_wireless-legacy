@@ -46,7 +46,7 @@ static u8 bcm43xx_plcp_get_bitrate_cck(struct bcm43xx_plcp_hdr6 *plcp)
 	case 0x6E:
 		return BCM43xx_CCK_RATE_11MB;
 	}
-	assert(0);
+	BCM43xx_WARN_ON(1);
 	return 0;
 }
 
@@ -71,7 +71,7 @@ static u8 bcm43xx_plcp_get_bitrate_ofdm(struct bcm43xx_plcp_hdr6 *plcp)
 	case 0xC:
 		return BCM43xx_OFDM_RATE_54MB;
 	}
-	assert(0);
+	BCM43xx_WARN_ON(1);
 	return 0;
 }
 
@@ -87,7 +87,7 @@ u8 bcm43xx_plcp_get_ratecode_cck(const u8 bitrate)
 	case BCM43xx_CCK_RATE_11MB:
 		return 0x6E;
 	}
-	assert(0);
+	BCM43xx_WARN_ON(1);
 	return 0;
 }
 
@@ -111,7 +111,7 @@ u8 bcm43xx_plcp_get_ratecode_ofdm(const u8 bitrate)
 	case BCM43xx_OFDM_RATE_54MB:
 		return 0xC;
 	}
-	assert(0);
+	BCM43xx_WARN_ON(1);
 	return 0;
 }
 
@@ -123,7 +123,7 @@ void bcm43xx_generate_plcp_hdr(struct bcm43xx_plcp_hdr4 *plcp,
 
 	if (bcm43xx_is_ofdm_rate(bitrate)) {
 		*data = bcm43xx_plcp_get_ratecode_ofdm(bitrate);
-		assert(!(octets & 0xF000));
+		BCM43xx_WARN_ON(octets & 0xF000);
 		*data |= (octets << 5);
 		*data = cpu_to_le32(*data);
 	} else {
@@ -172,7 +172,7 @@ static u8 bcm43xx_calc_fallback_rate(u8 bitrate)
 	case BCM43xx_OFDM_RATE_54MB:
 		return BCM43xx_OFDM_RATE_48MB;
 	}
-	assert(0);
+	BCM43xx_WARN_ON(1);
 	return 0;
 }
 
@@ -232,7 +232,7 @@ static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 		int wlhdr_len;
 		size_t iv_len;
 
-		assert(key_idx < dev->max_nr_keys);
+		BCM43xx_WARN_ON(key_idx >= dev->max_nr_keys);
 		key = &(dev->key[key_idx]);
 
 		if (key->enabled) {
@@ -281,7 +281,7 @@ static void generate_txhdr_fw4(struct bcm43xx_wldev *dev,
 		phy_ctl |= BCM43xx_TX4_PHY_ANT1;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 
 	/* MAC control */
@@ -495,11 +495,11 @@ void bcm43xx_rx(struct bcm43xx_wldev *dev,
 		 * key index, but the ucode passed it slightly different.
 		 */
 		keyidx = bcm43xx_kidx_to_raw(dev, keyidx);
-		assert(keyidx < dev->max_nr_keys);
+		BCM43xx_WARN_ON(keyidx >= dev->max_nr_keys);
 
 		if (dev->key[keyidx].algorithm != BCM43xx_SEC_ALGO_NONE) {
 			/* Remove PROTECTED flag to mark it as decrypted. */
-			assert(fctl & IEEE80211_FCTL_PROTECTED);
+			BCM43xx_WARN_ON(!(fctl & IEEE80211_FCTL_PROTECTED));
 			fctl &= ~IEEE80211_FCTL_PROTECTED;
 			wlhdr->frame_control = cpu_to_le16(fctl);
 
@@ -564,7 +564,7 @@ void bcm43xx_rx(struct bcm43xx_wldev *dev,
 		status.channel = bcm43xx_freq_to_channel_bg(chanid + 2400);
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 
 	dev->stats.last_rx = jiffies;

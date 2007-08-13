@@ -94,7 +94,7 @@ static ssize_t bcm43xx_attr_interfmode_show(struct device *dev,
 		count = snprintf(buf, PAGE_SIZE, "2 (WLAN Interference Mitigation)\n");
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 
 	mutex_unlock(&wldev->wl->mutex);
@@ -207,7 +207,7 @@ int bcm43xx_sysfs_register(struct bcm43xx_wldev *wldev)
 	struct device *dev = wldev->dev->dev;
 	int err;
 
-	assert(bcm43xx_status(wldev) == BCM43xx_STAT_INITIALIZED);
+	BCM43xx_WARN_ON(bcm43xx_status(wldev) != BCM43xx_STAT_INITIALIZED);
 
 	err = device_create_file(dev, &dev_attr_interference);
 	if (err)

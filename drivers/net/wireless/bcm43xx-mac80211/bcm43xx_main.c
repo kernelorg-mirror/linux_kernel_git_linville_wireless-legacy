@@ -265,7 +265,7 @@ static void bcm43xx_ram_write(struct bcm43xx_wldev *dev, u16 offset, u32 val)
 {
 	u32 status;
 
-	assert(offset % 4 == 0);
+	BCM43xx_WARN_ON(offset % 4 != 0);
 
 	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
 	if (status & BCM43xx_SBF_XFER_REG_BYTESWAP)
@@ -296,7 +296,7 @@ u32 bcm43xx_shm_read32(struct bcm43xx_wldev *dev,
 	u32 ret;
 
 	if (routing == BCM43xx_SHM_SHARED) {
-		assert((offset & 0x0001) == 0);
+		BCM43xx_WARN_ON(offset & 0x0001);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
@@ -323,7 +323,7 @@ u16 bcm43xx_shm_read16(struct bcm43xx_wldev *dev,
 	u16 ret;
 
 	if (routing == BCM43xx_SHM_SHARED) {
-		assert((offset & 0x0001) == 0);
+		BCM43xx_WARN_ON(offset & 0x0001);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
@@ -345,7 +345,7 @@ void bcm43xx_shm_write32(struct bcm43xx_wldev *dev,
 			 u32 value)
 {
 	if (routing == BCM43xx_SHM_SHARED) {
-		assert((offset & 0x0001) == 0);
+		BCM43xx_WARN_ON(offset & 0x0001);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
@@ -371,7 +371,7 @@ void bcm43xx_shm_write16(struct bcm43xx_wldev *dev,
 			 u16 value)
 {
 	if (routing == BCM43xx_SHM_SHARED) {
-		assert((offset & 0x0001) == 0);
+		BCM43xx_WARN_ON(offset & 0x0001);
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			bcm43xx_shm_control_word(dev, routing, offset >> 2);
@@ -667,7 +667,7 @@ void bcm43xx_dummy_transmission(struct bcm43xx_wldev *dev)
 		buffer[0] = 0x000B846E;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 		return;
 	}
 
@@ -742,7 +742,7 @@ static void keymac_write(struct bcm43xx_wldev *dev,
 {
 	u32 addrtmp[2];
 
-	assert(index >= 4 + 4);
+	BCM43xx_WARN_ON(index < 4 + 4);
 	memcpy(dev->key[index].address, addr, 6);
 	/* We have two default TX keys and two default RX keys.
 	 * Physical mac 0 is mapped to physical key 8.
@@ -788,8 +788,8 @@ static void do_key_write(struct bcm43xx_wldev *dev,
 {
 	u8 buf[BCM43xx_SEC_KEYSIZE];
 
-	assert(index < dev->max_nr_keys);
-	assert(key_len <= BCM43xx_SEC_KEYSIZE);
+	BCM43xx_WARN_ON(index >= dev->max_nr_keys);
+	BCM43xx_WARN_ON(key_len > BCM43xx_SEC_KEYSIZE);
 
 	memset(buf, 0, sizeof(buf));
 	if (index >= 8)
@@ -843,12 +843,12 @@ static int bcm43xx_key_write(struct bcm43xx_wldev *dev,
 			return -ENOBUFS;
 		}
 	} else
-		assert(index <= 3);
+		BCM43xx_WARN_ON(index > 3);
 
 	do_key_write(dev, index, algorithm, key, key_len, mac_addr);
 	if ((index <= 3) && !bcm43xx_new_kidx_api(dev)) {
 		/* Default RX key */
-		assert(mac_addr == NULL);
+		BCM43xx_WARN_ON(mac_addr);
 		do_key_write(dev, index + 4, algorithm, key, key_len, NULL);
 	}
 	keyconf->hw_key_idx = index;
@@ -979,7 +979,7 @@ static void bcm43xx_generate_noise_sample(struct bcm43xx_wldev *dev)
 	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS2_BITFIELD,
 			bcm43xx_read32(dev, BCM43xx_MMIO_STATUS2_BITFIELD)
 			| (1 << 4));
-	assert(dev->noisecalc.channel_at_start == dev->phy.channel);
+	BCM43xx_WARN_ON(dev->noisecalc.channel_at_start != dev->phy.channel);
 }
 
 static void bcm43xx_calculate_link_quality(struct bcm43xx_wldev *dev)
@@ -1005,7 +1005,7 @@ static void handle_irq_noise(struct bcm43xx_wldev *dev)
 
 	/* Bottom half of Link Quality calculation. */
 
-	assert(dev->noisecalc.calculation_running);
+	BCM43xx_WARN_ON(!dev->noisecalc.calculation_running);
 	if (dev->noisecalc.channel_at_start != phy->channel)
 		goto drop_calculation;
 	*((u32 *)noise) = cpu_to_le32(bcm43xx_jssi_read(dev));
@@ -1014,7 +1014,7 @@ static void handle_irq_noise(struct bcm43xx_wldev *dev)
 		goto generate_new;
 
 	/* Get the noise samples. */
-	assert(dev->noisecalc.nr_samples < 8);
+	BCM43xx_WARN_ON(dev->noisecalc.nr_samples >= 8);
 	i = dev->noisecalc.nr_samples;
 	noise[0] = limit_value(noise[0], 0, ARRAY_SIZE(phy->nrssi_lt) - 1);
 	noise[1] = limit_value(noise[1], 0, ARRAY_SIZE(phy->nrssi_lt) - 1);
@@ -1133,7 +1133,7 @@ static void bcm43xx_write_beacon_template(struct bcm43xx_wldev *dev,
 	int len;
 	const u8 *data;
 
-	assert(dev->cached_beacon);
+	BCM43xx_WARN_ON(!dev->cached_beacon);
 	len = min((size_t)dev->cached_beacon->len,
 		  0x200 - sizeof(struct bcm43xx_plcp_hdr6));
 	data = (const u8 *)(dev->cached_beacon->data);
@@ -1179,7 +1179,7 @@ static u8 * bcm43xx_generate_probe_resp(struct bcm43xx_wldev *dev,
 	__le16 dur;
 	struct ieee80211_hdr *hdr;
 
-	assert(dev->cached_beacon);
+	BCM43xx_WARN_ON(!dev->cached_beacon);
 	src_size = dev->cached_beacon->len;
 	src_data = (const u8*)dev->cached_beacon->data;
 
@@ -1227,7 +1227,7 @@ static void bcm43xx_write_probe_resp_template(struct bcm43xx_wldev *dev,
 	u8* probe_resp_data;
 	u16 size;
 
-	assert(dev->cached_beacon);
+	BCM43xx_WARN_ON(!dev->cached_beacon);
 	size = dev->cached_beacon->len;
 	probe_resp_data = bcm43xx_generate_probe_resp(dev, &size, rate);
 	if (unlikely(!probe_resp_data))
@@ -1267,7 +1267,7 @@ static void bcm43xx_update_templates(struct bcm43xx_wldev *dev)
 {
 	u32 status;
 
-	assert(dev->cached_beacon);
+	BCM43xx_WARN_ON(!dev->cached_beacon);
 
 	bcm43xx_write_beacon_template(dev, 0x68, 0x18,
 				      BCM43xx_CCK_RATE_1MB);
@@ -1378,7 +1378,7 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_wldev *dev)
 
 	spin_lock_irqsave(&dev->wl->irq_lock, flags);
 
-	assert(bcm43xx_status(dev) == BCM43xx_STAT_STARTED);
+	BCM43xx_WARN_ON(bcm43xx_status(dev) != BCM43xx_STAT_STARTED);
 
 	reason = dev->irq_reason;
 	for (i = 0; i < ARRAY_SIZE(dma_reason); i++) {
@@ -1439,8 +1439,8 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_wldev *dev)
 			bcm43xx_dma_rx(dev->dma.rx_ring0);
 		/* We intentionally don't set "activity" to 1, here. */
 	}
-	assert(!(dma_reason[1] & BCM43xx_DMAIRQ_RX_DONE));
-	assert(!(dma_reason[2] & BCM43xx_DMAIRQ_RX_DONE));
+	BCM43xx_WARN_ON(dma_reason[1] & BCM43xx_DMAIRQ_RX_DONE);
+	BCM43xx_WARN_ON(dma_reason[2] & BCM43xx_DMAIRQ_RX_DONE);
 	if (dma_reason[3] & BCM43xx_DMAIRQ_RX_DONE) {
 		if (bcm43xx_using_pio(dev))
 			bcm43xx_pio_rx(dev->pio.queue3);
@@ -1448,8 +1448,8 @@ static void bcm43xx_interrupt_tasklet(struct bcm43xx_wldev *dev)
 			bcm43xx_dma_rx(dev->dma.rx_ring3);
 		activity = 1;
 	}
-	assert(!(dma_reason[4] & BCM43xx_DMAIRQ_RX_DONE));
-	assert(!(dma_reason[5] & BCM43xx_DMAIRQ_RX_DONE));
+	BCM43xx_WARN_ON(dma_reason[4] & BCM43xx_DMAIRQ_RX_DONE);
+	BCM43xx_WARN_ON(dma_reason[5] & BCM43xx_DMAIRQ_RX_DONE);
 
 	if (reason & BCM43xx_IRQ_TX_OK) {
 		handle_irq_transmit_status(dev);
@@ -1525,8 +1525,6 @@ static irqreturn_t bcm43xx_interrupt_handler(int irq, void *dev_id)
 	reason &= bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_MASK);
 	if (!reason)
 		goto out;
-
-	assert(bcm43xx_status(dev) == BCM43xx_STAT_STARTED);
 
 	dev->dma_reason[0] = bcm43xx_read32(dev, BCM43xx_MMIO_DMA0_REASON)
 			     & 0x0001DC00;
@@ -1897,7 +1895,7 @@ static void bcm43xx_gpio_cleanup(struct bcm43xx_wldev *dev)
 void bcm43xx_mac_enable(struct bcm43xx_wldev *dev)
 {
 	dev->mac_suspended--;
-	assert(dev->mac_suspended >= 0);
+	BCM43xx_WARN_ON(dev->mac_suspended < 0);
 	if (dev->mac_suspended == 0) {
 		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
 		                bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD)
@@ -1916,7 +1914,7 @@ void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev)
 	int i;
 	u32 tmp;
 
-	assert(dev->mac_suspended >= 0);
+	BCM43xx_WARN_ON(dev->mac_suspended < 0);
 	if (dev->mac_suspended == 0) {
 		bcm43xx_power_saving_ctl_bits(dev, -1, 1);
 		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
@@ -1964,7 +1962,7 @@ static void bcm43xx_adjust_opmode(struct bcm43xx_wldev *dev)
 		case IEEE80211_IF_TYPE_WDS:
 			break;
 		default:
-			assert(0);
+			BCM43xx_WARN_ON(1);
 		}
 	}
 	if (wl->monitor) {
@@ -2035,7 +2033,7 @@ static void bcm43xx_rate_memory_init(struct bcm43xx_wldev *dev)
 		bcm43xx_rate_memory_write(dev, BCM43xx_CCK_RATE_11MB, 0);
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 }
 
@@ -2057,7 +2055,7 @@ static void bcm43xx_mgmtframe_txantenna(struct bcm43xx_wldev *dev,
 		ant |= BCM43xx_TX4_PHY_ANTLAST;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 
 	/* FIXME We also need to set the other flags of the PHY control field somewhere. */
@@ -2196,7 +2194,7 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 	bcm43xx_write16(dev, BCM43xx_MMIO_POWERUP_DELAY,
 			dev->dev->bus->chipco.fast_pwrup_delay);
 
-	assert(err == 0);
+	err = 0;
 	bcmdbg(dev->wl, "Chip initialized\n");
 out:
 	return err;
@@ -2420,7 +2418,7 @@ error:
 static void bcm43xx_security_init(struct bcm43xx_wldev *dev)
 {
 	dev->max_nr_keys = (dev->dev->id.revision >= 5) ? 58 : 20;
-	assert(dev->max_nr_keys <= ARRAY_SIZE(dev->key));
+	BCM43xx_WARN_ON(dev->max_nr_keys > ARRAY_SIZE(dev->key));
 	dev->ktp = bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED,
 				      BCM43xx_SHM_SH_KTP);
 	/* KTP is a word address, but we address SHM bytewise.
@@ -2571,7 +2569,7 @@ static const char * phymode_to_string(unsigned int phymode)
 	case BCM43xx_PHYMODE_G:
 		return "G";
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 	return "";
 }
@@ -2679,7 +2677,7 @@ static int bcm43xx_switch_phymode(struct bcm43xx_wl *wl,
 			goto init_failure;
 		}
 	}
-	assert(bcm43xx_status(up_dev) == prev_status);
+	BCM43xx_WARN_ON(bcm43xx_status(up_dev) != prev_status);
 
 	wl->current_dev = up_dev;
 
@@ -2734,7 +2732,7 @@ static int bcm43xx_dev_config(struct ieee80211_hw *hw,
 		new_phymode = BCM43xx_PHYMODE_G;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 	err = bcm43xx_switch_phymode(wl, new_phymode);
 	if (err)
@@ -2761,7 +2759,7 @@ static int bcm43xx_dev_config(struct ieee80211_hw *hw,
 
 	/* Enable/Disable ShortSlot timing. */
 	if ((!!(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME)) != dev->short_slot) {
-		assert(phy->type == BCM43xx_PHYTYPE_G);
+		BCM43xx_WARN_ON(phy->type != BCM43xx_PHYTYPE_G);
 		if (conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME)
 			bcm43xx_short_slot_timing_enable(dev);
 		else
@@ -2839,7 +2837,7 @@ static int bcm43xx_dev_set_key(struct ieee80211_hw *hw,
 		algorithm = BCM43xx_SEC_ALGO_AES;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 		goto out;
 	}
 
@@ -2912,7 +2910,7 @@ static int bcm43xx_dev_set_key(struct ieee80211_hw *hw,
 		err = 0;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 out_unlock:
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
@@ -2960,10 +2958,10 @@ static int bcm43xx_config_interface(struct ieee80211_hw *hw,
 	mutex_lock(&wl->mutex);
 	spin_lock_irqsave(&wl->irq_lock, flags);
 	if (conf->type != IEEE80211_IF_TYPE_MNTR) {
-		assert(wl->if_id == if_id);
+		BCM43xx_WARN_ON(wl->if_id != if_id);
 		wl->bssid = conf->bssid;
 		if (bcm43xx_is_mode(wl, IEEE80211_IF_TYPE_AP)) {
-			assert(conf->type == IEEE80211_IF_TYPE_AP);
+			BCM43xx_WARN_ON(conf->type != IEEE80211_IF_TYPE_AP);
 			bcm43xx_set_ssid(dev, conf->ssid, conf->ssid_len);
 			if (conf->beacon)
 				bcm43xx_refresh_templates(dev, conf->beacon);
@@ -3011,7 +3009,7 @@ static int bcm43xx_wireless_core_start(struct bcm43xx_wldev *dev)
 {
 	int err;
 
-	assert(bcm43xx_status(dev) == BCM43xx_STAT_INITIALIZED);
+	BCM43xx_WARN_ON(bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED);
 
 	drain_txstatus_queue(dev);
 	err = request_irq(dev->dev->irq, bcm43xx_interrupt_handler,
@@ -3115,7 +3113,7 @@ static int bcm43xx_phy_versioning(struct bcm43xx_wldev *dev)
 			unsupported = 1;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 	if (unsupported) {
 		bcmerr(dev->wl, "FOUND UNSUPPORTED RADIO "
@@ -3257,7 +3255,7 @@ static void bcm43xx_wireless_core_exit(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
 
-	assert(bcm43xx_status(dev) <= BCM43xx_STAT_INITIALIZED);
+	BCM43xx_WARN_ON(bcm43xx_status(dev) > BCM43xx_STAT_INITIALIZED);
 	if (bcm43xx_status(dev) != BCM43xx_STAT_INITIALIZED)
 		return;
 
@@ -3286,7 +3284,7 @@ static int bcm43xx_wireless_core_init(struct bcm43xx_wldev *dev)
 	int err;
 	u32 hf, tmp;
 
-	assert(bcm43xx_status(dev) == BCM43xx_STAT_UNINIT);
+	BCM43xx_WARN_ON(bcm43xx_status(dev) != BCM43xx_STAT_UNINIT);
 
 	err = ssb_bus_powerup(bus, 0);
 	if (err)
@@ -3407,7 +3405,7 @@ err_kfree_lo_control:
 	phy->lo_control = NULL;
 err_busdown:
 	ssb_bus_may_powerdown(bus);
-	assert(bcm43xx_status(dev) == BCM43xx_STAT_UNINIT);
+	BCM43xx_WARN_ON(bcm43xx_status(dev) != BCM43xx_STAT_UNINIT);
 	return err;
 }
 
@@ -3476,9 +3474,9 @@ static void bcm43xx_remove_interface(struct ieee80211_hw *hw,
 	mutex_lock(&wl->mutex);
 	if (conf->type == IEEE80211_IF_TYPE_MNTR) {
 		wl->monitor--;
-		assert(wl->monitor >= 0);
+		BCM43xx_WARN_ON(wl->monitor < 0);
 	} else {
-		assert(wl->operating);
+		BCM43xx_WARN_ON(!wl->operating);
 		wl->operating = 0;
 	}
 
@@ -3572,7 +3570,7 @@ have_aphy = 0;
 	phy->possible_phymodes = 0;
 	for ( ; 1; cnt++) {
 		if (have_aphy) {
-			assert(cnt < BCM43xx_MAX_PHYHWMODES);
+			BCM43xx_WARN_ON(cnt >= BCM43xx_MAX_PHYHWMODES);
 			mode = &phy->hwmodes[cnt];
 
 			mode->mode = MODE_IEEE80211A;
@@ -3589,7 +3587,7 @@ have_aphy = 0;
 			continue;
 		}
 		if (have_bphy) {
-			assert(cnt < BCM43xx_MAX_PHYHWMODES);
+			BCM43xx_WARN_ON(cnt >= BCM43xx_MAX_PHYHWMODES);
 			mode = &phy->hwmodes[cnt];
 
 			mode->mode = MODE_IEEE80211B;
@@ -3606,7 +3604,7 @@ have_aphy = 0;
 			continue;
 		}
 		if (have_gphy) {
-			assert(cnt < BCM43xx_MAX_PHYHWMODES);
+			BCM43xx_WARN_ON(cnt >= BCM43xx_MAX_PHYHWMODES);
 			mode = &phy->hwmodes[cnt];
 
 			mode->mode = MODE_IEEE80211G;
@@ -3698,7 +3696,7 @@ static int bcm43xx_wireless_core_attach(struct bcm43xx_wldev *dev)
 			have_gphy = 1;
 			break;
 		default:
-			assert(0);
+			BCM43xx_WARN_ON(1);
 		}
 	}
 	dev->phy.gmode = (have_gphy || have_bphy);
@@ -3895,7 +3893,7 @@ static int bcm43xx_probe(struct ssb_device *dev,
 		if (err)
 			goto out;
 		wl = ssb_get_devtypedata(dev);
-		assert(wl);
+		BCM43xx_WARN_ON(!wl);
 	}
 	err = bcm43xx_one_core_attach(dev, wl);
 	if (err)
@@ -3923,7 +3921,7 @@ static void bcm43xx_remove(struct ssb_device *dev)
 	struct bcm43xx_wl *wl = ssb_get_devtypedata(dev);
 	struct bcm43xx_wldev *wldev = ssb_get_drvdata(dev);
 
-	assert(wl);
+	BCM43xx_WARN_ON(!wl);
 	if (wl->current_dev == wldev)
 		ieee80211_unregister_hw(wl->hw);
 

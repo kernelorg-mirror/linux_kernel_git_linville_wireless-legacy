@@ -23,6 +23,13 @@
 #include "bcm43xx_phy.h"
 
 
+#ifdef CONFIG_BCM43XX_MAC80211_DEBUG
+# define BCM43xx_DEBUG	1
+#else
+# define BCM43xx_DEBUG	0
+#endif
+
+
 #define BCM43xx_IRQWAIT_MAX_RETRIES	50
 
 #define BCM43xx_IO_SIZE			8192
@@ -434,25 +441,6 @@ enum {
 };
 
 
-#ifdef assert
-# undef assert
-#endif
-#ifdef CONFIG_BCM43XX_MAC80211_DEBUG
-# define assert(expr) \
-	do {								\
-		if (unlikely(!(expr))) {				\
-		printk(KERN_ERR KBUILD_MODNAME ": "			\
-		       "ASSERTION FAILED (%s) at: %s:%d:%s()\n",	\
-			#expr, __FILE__, __LINE__, __FUNCTION__);	\
-		}							\
-	} while (0)
-# define BCM43xx_DEBUG	1
-#else
-# define assert(expr)	do { /* nothing */ } while (0)
-# define BCM43xx_DEBUG	0
-#endif
-
-
 struct net_device;
 struct pci_dev;
 struct bcm43xx_dmaring;
@@ -852,6 +840,15 @@ void bcmdbg(struct bcm43xx_wl *wl, const char *fmt, ...)
 #else /* DEBUG */
 # define bcmdbg(wl, fmt...) do { /* nothing */ } while (0)
 #endif /* DEBUG */
+
+/* A WARN_ON variant that vanishes when bcm43xx debugging is disabled.
+ * This _also_ evaluates the arg with debugging disabled. */
+#if BCM43xx_DEBUG
+# define BCM43xx_WARN_ON(x)	WARN_ON(x)
+#else
+static inline bool __bcm43xx_warn_on_dummy(bool x) { return x; }
+# define BCM43xx_WARN_ON(x)	__bcm43xx_warn_on_dummy(unlikely(!!(x)))
+#endif
 
 
 /** Limit a value between two limits */

@@ -250,10 +250,10 @@ static u16 lo_measure_feedthrough(struct bcm43xx_wldev *dev,
 		lna <<= BCM43xx_PHY_RFOVERVAL_LNA_SHIFT;
 		pga <<= BCM43xx_PHY_RFOVERVAL_PGA_SHIFT;
 
-		assert((lna & ~BCM43xx_PHY_RFOVERVAL_LNA) == 0);
-		assert((pga & ~BCM43xx_PHY_RFOVERVAL_PGA) == 0);
-/*FIXME This assertion fails		assert((trsw_rx & ~(BCM43xx_PHY_RFOVERVAL_TRSWRX |
-				    BCM43xx_PHY_RFOVERVAL_BW)) == 0);
+		BCM43xx_WARN_ON(lna & ~BCM43xx_PHY_RFOVERVAL_LNA);
+		BCM43xx_WARN_ON(pga & ~BCM43xx_PHY_RFOVERVAL_PGA);
+/*FIXME This assertion fails		BCM43xx_WARN_ON(trsw_rx & ~(BCM43xx_PHY_RFOVERVAL_TRSWRX |
+				    BCM43xx_PHY_RFOVERVAL_BW));
 */
 trsw_rx &= (BCM43xx_PHY_RFOVERVAL_TRSWRX | BCM43xx_PHY_RFOVERVAL_BW);
 
@@ -839,7 +839,7 @@ static int lo_probe_possible_loctls(struct bcm43xx_wldev *dev,
 	i = begin;
 	d->current_state = i;
 	while (1) {
-		assert(i >= 1 && i <= 8);
+		BCM43xx_WARN_ON(!(i >= 1 && i <= 8));
 		memcpy(&test_loctl, &orig_loctl, sizeof(struct bcm43xx_loctl));
 		test_loctl.i += modifiers[i - 1].i * d->state_val_multiplier;
 		test_loctl.q += modifiers[i - 1].q * d->state_val_multiplier;
@@ -911,7 +911,7 @@ static void lo_probe_loctls_statemachine(struct bcm43xx_wldev *dev,
 
 		d.current_state = 0;
 		do {
-			assert(d.current_state >= 0 && d.current_state <= 8);
+			BCM43xx_WARN_ON(!(d.current_state >= 0 && d.current_state <= 8));
 			memcpy(&probe_loctl, &d.min_loctl, sizeof(struct bcm43xx_loctl));
 			found_lower = lo_probe_possible_loctls(dev, &probe_loctl, &d);
 			if (!found_lower)
@@ -1030,8 +1030,8 @@ void bcm43xx_lo_g_measure(struct bcm43xx_wldev *dev)
 	struct bcm43xx_phy *phy = &dev->phy;
 	struct lo_g_saved_values sav;
 
-	assert(phy->type == BCM43xx_PHYTYPE_B ||
-	       phy->type == BCM43xx_PHYTYPE_G);
+	BCM43xx_WARN_ON((phy->type != BCM43xx_PHYTYPE_B) &&
+			(phy->type != BCM43xx_PHYTYPE_G));
 
 	sav.old_channel = phy->channel;
 	lo_measure_setup(dev, &sav);

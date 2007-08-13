@@ -36,8 +36,8 @@ static void bcm43xx_led_changestate(struct bcm43xx_led *led)
 	const u16 mask = (1 << index);
 	u16 ledctl;
 
-	assert(index >= 0 && index < BCM43xx_NR_LEDS);
-	assert(led->blink_interval);
+	BCM43xx_WARN_ON(!(index >= 0 && index < BCM43xx_NR_LEDS));
+	BCM43xx_WARN_ON(!led->blink_interval);
 	ledctl = bcm43xx_read16(dev, BCM43xx_MMIO_GPIO_CONTROL);
 	ledctl = (ledctl & mask) ? (ledctl & ~mask) : (ledctl | mask);
 	bcm43xx_write16(dev, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
@@ -83,7 +83,7 @@ static void bcm43xx_led_blink_stop(struct bcm43xx_led *led, int sync)
 	led->blink_interval = 0;
 
 	/* Make sure the LED is turned off. */
-	assert(index >= 0 && index < BCM43xx_NR_LEDS);
+	BCM43xx_WARN_ON(!(index >= 0 && index < BCM43xx_NR_LEDS));
 	ledctl = bcm43xx_read16(dev, BCM43xx_MMIO_GPIO_CONTROL);
 	if (led->activelow)
 		ledctl |= (1 << index);
@@ -124,7 +124,7 @@ static void bcm43xx_led_init_hardcoded(struct bcm43xx_wldev *dev,
 		led->behaviour = BCM43xx_LED_OFF;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 }
 
@@ -258,7 +258,7 @@ void bcm43xx_leds_update(struct bcm43xx_wldev *dev, int activity)
 			continue;
 #endif /* CONFIG_BCM43XX_DEBUG */
 		default:
-			assert(0);
+			BCM43xx_WARN_ON(1);
 		};
 
 		if (led->activelow)

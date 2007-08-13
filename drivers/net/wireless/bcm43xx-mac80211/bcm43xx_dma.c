@@ -67,7 +67,7 @@ static void op32_fill_descriptor(struct bcm43xx_dmaring *ring,
 	u32 addrext;
 
 	slot = (int)(&(desc->dma32) - descbase);
-	assert(slot >= 0 && slot < ring->nr_slots);
+	BCM43xx_WARN_ON(!(slot >= 0 && slot < ring->nr_slots));
 
 	addr = (u32)(dmaaddr & ~SSB_DMA_TRANSLATION_MASK);
 	addrext = (u32)(dmaaddr & SSB_DMA_TRANSLATION_MASK)
@@ -164,7 +164,7 @@ static void op64_fill_descriptor(struct bcm43xx_dmaring *ring,
 	u32 addrext;
 
 	slot = (int)(&(desc->dma64) - descbase);
-	assert(slot >= 0 && slot < ring->nr_slots);
+	BCM43xx_WARN_ON(!(slot >= 0 && slot < ring->nr_slots));
 
 	addrlo = (u32)(dmaaddr & 0xFFFFFFFF);
 	addrhi = (((u64)dmaaddr >> 32) & ~SSB_DMA_TRANSLATION_MASK);
@@ -245,7 +245,7 @@ static inline int free_slots(struct bcm43xx_dmaring *ring)
 
 static inline int next_slot(struct bcm43xx_dmaring *ring, int slot)
 {
-	assert(slot >= -1 && slot <= ring->nr_slots - 1);
+	BCM43xx_WARN_ON(!(slot >= -1 && slot <= ring->nr_slots - 1));
 	if (slot == ring->nr_slots - 1)
 		return 0;
 	return slot + 1;
@@ -253,7 +253,7 @@ static inline int next_slot(struct bcm43xx_dmaring *ring, int slot)
 
 static inline int prev_slot(struct bcm43xx_dmaring *ring, int slot)
 {
-	assert(slot >= 0 && slot <= ring->nr_slots - 1);
+	BCM43xx_WARN_ON(!(slot >= 0 && slot <= ring->nr_slots - 1));
 	if (slot == 0)
 		return ring->nr_slots - 1;
 	return slot - 1;
@@ -287,9 +287,9 @@ int request_slot(struct bcm43xx_dmaring *ring)
 {
 	int slot;
 
-	assert(ring->tx);
-	assert(!ring->stopped);
-	assert(free_slots(ring) != 0);
+	BCM43xx_WARN_ON(!ring->tx);
+	BCM43xx_WARN_ON(ring->stopped);
+	BCM43xx_WARN_ON(free_slots(ring) == 0);
 
 	slot = next_slot(ring, ring->current_slot);
 	ring->current_slot = slot;
@@ -312,7 +312,7 @@ return dev->dma.tx_ring1;
 	/* 0 = highest priority */
 	switch (queue_priority) {
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 		/* fallthrough */
 	case 0:
 		ring = dev->dma.tx_ring3;
@@ -370,12 +370,12 @@ u16 bcm43xx_dmacontroller_base(int dma64bit, int controller_idx)
 	};
 
 	if (dma64bit) {
-		assert(controller_idx >= 0 &&
-		       controller_idx < ARRAY_SIZE(map64));
+		BCM43xx_WARN_ON(!(controller_idx >= 0 &&
+				  controller_idx < ARRAY_SIZE(map64)));
 		return map64[controller_idx];
 	}
-	assert(controller_idx >= 0 &&
-	       controller_idx < ARRAY_SIZE(map32));
+	BCM43xx_WARN_ON(!(controller_idx >= 0 &&
+			  controller_idx < ARRAY_SIZE(map32)));
 	return map32[controller_idx];
 }
 
@@ -422,8 +422,7 @@ void sync_descbuffer_for_cpu(struct bcm43xx_dmaring *ring,
 			     dma_addr_t addr,
 			     size_t len)
 {
-	assert(!ring->tx);
-
+	BCM43xx_WARN_ON(ring->tx);
 	dma_sync_single_for_cpu(ring->dev->dev->dev,
 				addr, len, DMA_FROM_DEVICE);
 }
@@ -433,8 +432,7 @@ void sync_descbuffer_for_device(struct bcm43xx_dmaring *ring,
 				dma_addr_t addr,
 				size_t len)
 {
-	assert(!ring->tx);
-
+	BCM43xx_WARN_ON(ring->tx);
 	dma_sync_single_for_device(ring->dev->dev->dev,
 				   addr, len, DMA_FROM_DEVICE);
 }
@@ -578,7 +576,7 @@ static int setup_rx_descbuffer(struct bcm43xx_dmaring *ring,
 	dma_addr_t dmaaddr;
 	struct sk_buff *skb;
 
-	assert(!ring->tx);
+	BCM43xx_WARN_ON(ring->tx);
 
 	skb = __dev_alloc_skb(ring->rx_buffersize, gfp_flags);
 	if (unlikely(!skb))
@@ -763,7 +761,7 @@ static void free_all_descbuffers(struct bcm43xx_dmaring *ring)
 		desc = ring->ops->idx2desc(ring, i, &meta);
 
 		if (!meta->skb) {
-			assert(ring->tx);
+			BCM43xx_WARN_ON(!ring->tx);
 			continue;
 		}
 		if (ring->tx) {
@@ -875,7 +873,7 @@ struct bcm43xx_dmaring * bcm43xx_setup_dmaring(struct bcm43xx_wldev *dev,
 			ring->rx_buffersize = BCM43xx_DMA3_RX_BUFFERSIZE;
 			ring->frameoffset = BCM43xx_DMA3_RX_FRAMEOFFSET;
 		} else
-			assert(0);
+			BCM43xx_WARN_ON(1);
 	}
 	spin_lock_init(&ring->lock);
 #ifdef CONFIG_BCM43XX_MAC80211_DEBUG
@@ -1088,7 +1086,7 @@ static u16 generate_cookie(struct bcm43xx_dmaring *ring,
 		cookie = 0xF000;
 		break;
 	}
-	assert(((u16)slot & 0xF000) == 0x0000);
+	BCM43xx_WARN_ON(slot & ~0x0FFF);
 	cookie |= (u16)slot;
 
 	return cookie;
@@ -1122,10 +1120,10 @@ struct bcm43xx_dmaring * parse_cookie(struct bcm43xx_wldev *dev,
 		ring = dma->tx_ring5;
 		break;
 	default:
-		assert(0);
+		BCM43xx_WARN_ON(1);
 	}
 	*slot = (cookie & 0x0FFF);
-	assert(ring && *slot >= 0 && *slot < ring->nr_slots);
+	BCM43xx_WARN_ON(!(ring && *slot >= 0 && *slot < ring->nr_slots));
 
 	return ring;
 }
@@ -1144,7 +1142,7 @@ static int dma_tx_fragment(struct bcm43xx_dmaring *ring,
 	struct sk_buff *bounce_skb;
 
 #define SLOTS_PER_PACKET  2
-	assert(skb_shinfo(skb)->nr_frags == 0);
+	BCM43xx_WARN_ON(skb_shinfo(skb)->nr_frags);
 
 	/* Get a slot for the header. */
 	slot = request_slot(ring);
@@ -1240,7 +1238,7 @@ int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 
 	ring = priority_to_txring(dev, ctl->queue);
 	spin_lock_irqsave(&ring->lock, flags);
-	assert(ring->tx);
+	BCM43xx_WARN_ON(!ring->tx);
 	if (unlikely(free_slots(ring) < SLOTS_PER_PACKET)) {
 		bcmwarn(dev->wl, "DMA queue overflow\n");
 		err = -ENOSPC;
@@ -1249,7 +1247,7 @@ int bcm43xx_dma_tx(struct bcm43xx_wldev *dev,
 	/* Check if the queue was stopped in mac80211,
 	 * but we got called nevertheless.
 	 * That would be a mac80211 bug. */
-	assert(!ring->stopped);
+	BCM43xx_WARN_ON(ring->stopped);
 
 	err = dma_tx_fragment(ring, skb, ctl);
 	if (unlikely(err)) {
@@ -1285,13 +1283,13 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 	ring = parse_cookie(dev, status->cookie, &slot);
 	if (unlikely(!ring))
 		return;
-	assert(irqs_disabled());
+	BCM43xx_WARN_ON(!irqs_disabled());
 	spin_lock(&ring->lock);
 
-	assert(ring->tx);
+	BCM43xx_WARN_ON(!ring->tx);
 	ops = ring->ops;
 	while (1) {
-		assert(slot >= 0 && slot < ring->nr_slots);
+		BCM43xx_WARN_ON(!(slot >= 0 && slot < ring->nr_slots));
 		desc = ops->idx2desc(ring, slot, &meta);
 
 		if (meta->skb)
@@ -1300,7 +1298,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 			unmap_descbuffer(ring, meta->dmaaddr, sizeof(struct bcm43xx_txhdr_fw4), 1);
 
 		if (meta->is_last_fragment) {
-			assert(meta->skb);
+			BCM43xx_WARN_ON(!meta->skb);
 			/* Call back to inform the ieee80211 subsystem about the
 			 * status of the transmission.
 			 * Some fields of txstat are already filled in dma_tx().
@@ -1319,7 +1317,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 			/* No need to call free_descriptor_buffer here, as
 			 * this is only the txhdr, which is not allocated.
 			 */
-			assert(meta->skb == NULL);
+			BCM43xx_WARN_ON(meta->skb);
 		}
 
 		/* Everything unmapped and free'd. So it's not used anymore. */
@@ -1331,7 +1329,7 @@ void bcm43xx_dma_handle_txstatus(struct bcm43xx_wldev *dev,
 	}
 	dev->stats.last_tx = jiffies;
 	if (ring->stopped) {
-		assert(free_slots(ring) >= SLOTS_PER_PACKET);
+		BCM43xx_WARN_ON(free_slots(ring) < SLOTS_PER_PACKET);
 		ieee80211_wake_queue(dev->wl->hw, txring_to_priority(ring));
 		ring->stopped = 0;
 		if (bcm43xx_debug(dev, BCM43xx_DBG_DMAVERBOSE)) {
@@ -1466,9 +1464,9 @@ void bcm43xx_dma_rx(struct bcm43xx_dmaring *ring)
 	int slot, current_slot;
 	int used_slots = 0;
 
-	assert(!ring->tx);
+	BCM43xx_WARN_ON(ring->tx);
 	current_slot = ops->get_current_rxslot(ring);
-	assert(current_slot >= 0 && current_slot < ring->nr_slots);
+	BCM43xx_WARN_ON(!(current_slot >= 0 && current_slot < ring->nr_slots));
 
 	slot = ring->current_slot;
 	for ( ; slot != current_slot; slot = next_slot(ring, slot)) {
@@ -1484,7 +1482,7 @@ static void bcm43xx_dma_tx_suspend_ring(struct bcm43xx_dmaring *ring)
 	unsigned long flags;
 
 	spin_lock_irqsave(&ring->lock, flags);
-	assert(ring->tx);
+	BCM43xx_WARN_ON(!ring->tx);
 	ring->ops->tx_suspend(ring);
 	spin_unlock_irqrestore(&ring->lock, flags);
 }
@@ -1494,7 +1492,7 @@ static void bcm43xx_dma_tx_resume_ring(struct bcm43xx_dmaring *ring)
 	unsigned long flags;
 
 	spin_lock_irqsave(&ring->lock, flags);
-	assert(ring->tx);
+	BCM43xx_WARN_ON(!ring->tx);
 	ring->ops->tx_resume(ring);
 	spin_unlock_irqrestore(&ring->lock, flags);
 }

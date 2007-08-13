@@ -448,7 +448,7 @@ void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev)
 	struct bcm43xx_txstatus_log *log;
 	char devdir[16];
 
-	assert(dev);
+	BCM43xx_WARN_ON(!dev);
 	e = kzalloc(sizeof(*e), GFP_KERNEL);
 	if (!e) {
 		bcmerr(dev->wl, "debugfs: add device OOM\n");
@@ -535,7 +535,7 @@ void bcm43xx_debugfs_log_txstat(struct bcm43xx_wldev *dev,
 	if (!e)
 		return;
 	log = &e->txstatlog;
-	assert(irqs_disabled());
+	BCM43xx_WARN_ON(!irqs_disabled());
 	spin_lock(&log->lock);
 	i = log->end + 1;
 	if (i == BCM43xx_NR_LOGGED_TXSTATUS)
