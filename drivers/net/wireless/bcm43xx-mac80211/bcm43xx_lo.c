@@ -1028,7 +1028,7 @@ static inline void validate_all_loctls(struct bcm43xx_wldev *dev) { }
 void bcm43xx_lo_g_measure(struct bcm43xx_wldev *dev)
 {
 	struct bcm43xx_phy *phy = &dev->phy;
-	struct lo_g_saved_values sav;
+	struct lo_g_saved_values uninitialized_var(sav);
 
 	BCM43xx_WARN_ON((phy->type != BCM43xx_PHYTYPE_B) &&
 			(phy->type != BCM43xx_PHYTYPE_G));
