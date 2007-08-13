@@ -2800,6 +2800,7 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 	u8 index;
 	int err = -EINVAL;
 
+	key->flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
 	if (!dev)
 		return -ENODEV;
 	switch (key->alg) {
@@ -2831,7 +2832,7 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 	mutex_lock(&wl->mutex);
 	spin_lock_irqsave(&wl->irq_lock, flags);
 
-	if (b43_status(dev) != B43_STAT_INITIALIZED) {
+	if (b43_status(dev) < B43_STAT_INITIALIZED) {
 		err = -ENODEV;
 		goto out_unlock;
 	}
@@ -2867,22 +2868,22 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 				     b43_hf_read(dev) & ~B43_HF_USEDEFKEYS);
 		}
 		break;
-	case DISABLE_KEY:{
-			static const u8 zero[B43_SEC_KEYSIZE] = { 0 };
+	case DISABLE_KEY: {
+		static const u8 zero[B43_SEC_KEYSIZE] = { 0 };
 
-			algorithm = B43_SEC_ALGO_NONE;
-			if (is_broadcast_ether_addr(addr)) {
-				err = b43_key_write(dev, index, algorithm,
-						    zero, B43_SEC_KEYSIZE,
-						    NULL, key);
-			} else {
-				err = b43_key_write(dev, -1, algorithm,
-						    zero, B43_SEC_KEYSIZE,
-						    addr, key);
-			}
-			dev->key[key->hw_key_idx].enabled = 0;
-			break;
+		algorithm = B43_SEC_ALGO_NONE;
+		if (is_broadcast_ether_addr(addr)) {
+			err = b43_key_write(dev, index, algorithm,
+					    zero, B43_SEC_KEYSIZE,
+					    NULL, key);
+		} else {
+			err = b43_key_write(dev, -1, algorithm,
+					    zero, B43_SEC_KEYSIZE,
+					    addr, key);
 		}
+		dev->key[key->hw_key_idx].enabled = 0;
+		break;
+	}
 	case REMOVE_ALL_KEYS:
 		b43_clear_keys(dev);
 		err = 0;
@@ -2890,10 +2891,10 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 	default:
 		B43_WARN_ON(1);
 	}
-      out_unlock:
+out_unlock:
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
 	mutex_unlock(&wl->mutex);
-      out:
+out:
 	if (!err) {
 		bcmdbg(wl, "Using %s based encryption for keyidx: %d, "
 		       "mac: " MAC_FMT "\n",
@@ -2915,7 +2916,7 @@ static void b43_set_multicast_list(struct ieee80211_hw *hw,
 	spin_lock_irqsave(&wl->irq_lock, flags);
 	if (wl->promisc != !!(netflags & IFF_PROMISC)) {
 		wl->promisc = !!(netflags & IFF_PROMISC);
-		if (b43_status(dev) == B43_STAT_INITIALIZED)
+		if (b43_status(dev) >= B43_STAT_INITIALIZED)
 			b43_adjust_opmode(dev);
 	}
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
