@@ -19,30 +19,30 @@
 # define B43_DEBUG	0
 #endif
 
-#define B43_RX_MAX_SSI		60
+#define B43_RX_MAX_SSI			60
 
 /* MMIO offsets */
-#define B43_MMIO_DMA0_REASON	0x20
-#define B43_MMIO_DMA0_IRQ_MASK	0x24
-#define B43_MMIO_DMA1_REASON	0x28
-#define B43_MMIO_DMA1_IRQ_MASK	0x2C
-#define B43_MMIO_DMA2_REASON	0x30
-#define B43_MMIO_DMA2_IRQ_MASK	0x34
-#define B43_MMIO_DMA3_REASON	0x38
-#define B43_MMIO_DMA3_IRQ_MASK	0x3C
-#define B43_MMIO_DMA4_REASON	0x40
-#define B43_MMIO_DMA4_IRQ_MASK	0x44
-#define B43_MMIO_DMA5_REASON	0x48
-#define B43_MMIO_DMA5_IRQ_MASK	0x4C
-#define B43_MMIO_MACCTL		0x120
+#define B43_MMIO_DMA0_REASON		0x20
+#define B43_MMIO_DMA0_IRQ_MASK		0x24
+#define B43_MMIO_DMA1_REASON		0x28
+#define B43_MMIO_DMA1_IRQ_MASK		0x2C
+#define B43_MMIO_DMA2_REASON		0x30
+#define B43_MMIO_DMA2_IRQ_MASK		0x34
+#define B43_MMIO_DMA3_REASON		0x38
+#define B43_MMIO_DMA3_IRQ_MASK		0x3C
+#define B43_MMIO_DMA4_REASON		0x40
+#define B43_MMIO_DMA4_IRQ_MASK		0x44
+#define B43_MMIO_DMA5_REASON		0x48
+#define B43_MMIO_DMA5_IRQ_MASK		0x4C
+#define B43_MMIO_MACCTL			0x120
 #define B43_MMIO_STATUS2_BITFIELD	0x124
-#define B43_MMIO_GEN_IRQ_REASON	0x128
-#define B43_MMIO_GEN_IRQ_MASK	0x12C
-#define B43_MMIO_RAM_CONTROL	0x130
+#define B43_MMIO_GEN_IRQ_REASON		0x128
+#define B43_MMIO_GEN_IRQ_MASK		0x12C
+#define B43_MMIO_RAM_CONTROL		0x130
 #define B43_MMIO_RAM_DATA		0x134
 #define B43_MMIO_PS_STATUS		0x140
 #define B43_MMIO_RADIO_HWENABLED_HI	0x158
-#define B43_MMIO_SHM_CONTROL	0x160
+#define B43_MMIO_SHM_CONTROL		0x160
 #define B43_MMIO_SHM_DATA		0x164
 #define B43_MMIO_SHM_DATA_UNALIGNED	0x166
 #define B43_MMIO_XMITSTAT_0		0x170
@@ -51,19 +51,19 @@
 #define B43_MMIO_REV3PLUS_TSF_HIGH	0x184	/* core rev >= 3 only */
 
 /* 32-bit DMA */
-#define B43_MMIO_DMA32_BASE0	0x200
-#define B43_MMIO_DMA32_BASE1	0x220
-#define B43_MMIO_DMA32_BASE2	0x240
-#define B43_MMIO_DMA32_BASE3	0x260
-#define B43_MMIO_DMA32_BASE4	0x280
-#define B43_MMIO_DMA32_BASE5	0x2A0
+#define B43_MMIO_DMA32_BASE0		0x200
+#define B43_MMIO_DMA32_BASE1		0x220
+#define B43_MMIO_DMA32_BASE2		0x240
+#define B43_MMIO_DMA32_BASE3		0x260
+#define B43_MMIO_DMA32_BASE4		0x280
+#define B43_MMIO_DMA32_BASE5		0x2A0
 /* 64-bit DMA */
-#define B43_MMIO_DMA64_BASE0	0x200
-#define B43_MMIO_DMA64_BASE1	0x240
-#define B43_MMIO_DMA64_BASE2	0x280
-#define B43_MMIO_DMA64_BASE3	0x2C0
-#define B43_MMIO_DMA64_BASE4	0x300
-#define B43_MMIO_DMA64_BASE5	0x340
+#define B43_MMIO_DMA64_BASE0		0x200
+#define B43_MMIO_DMA64_BASE1		0x240
+#define B43_MMIO_DMA64_BASE2		0x280
+#define B43_MMIO_DMA64_BASE3		0x2C0
+#define B43_MMIO_DMA64_BASE4		0x300
+#define B43_MMIO_DMA64_BASE5		0x340
 /* PIO */
 #define B43_MMIO_PIO1_BASE		0x300
 #define B43_MMIO_PIO2_BASE		0x310
@@ -72,45 +72,45 @@
 
 #define B43_MMIO_PHY_VER		0x3E0
 #define B43_MMIO_PHY_RADIO		0x3E2
-#define B43_MMIO_PHY0		0x3E6
+#define B43_MMIO_PHY0			0x3E6
 #define B43_MMIO_ANTENNA		0x3E8
 #define B43_MMIO_CHANNEL		0x3F0
-#define B43_MMIO_CHANNEL_EXT	0x3F4
-#define B43_MMIO_RADIO_CONTROL	0x3F6
+#define B43_MMIO_CHANNEL_EXT		0x3F4
+#define B43_MMIO_RADIO_CONTROL		0x3F6
 #define B43_MMIO_RADIO_DATA_HIGH	0x3F8
-#define B43_MMIO_RADIO_DATA_LOW	0x3FA
-#define B43_MMIO_PHY_CONTROL	0x3FC
+#define B43_MMIO_RADIO_DATA_LOW		0x3FA
+#define B43_MMIO_PHY_CONTROL		0x3FC
 #define B43_MMIO_PHY_DATA		0x3FE
 #define B43_MMIO_MACFILTER_CONTROL	0x420
-#define B43_MMIO_MACFILTER_DATA	0x422
-#define B43_MMIO_RCMTA_COUNT	0x43C
+#define B43_MMIO_MACFILTER_DATA		0x422
+#define B43_MMIO_RCMTA_COUNT		0x43C
 #define B43_MMIO_RADIO_HWENABLED_LO	0x49A
-#define B43_MMIO_GPIO_CONTROL	0x49C
+#define B43_MMIO_GPIO_CONTROL		0x49C
 #define B43_MMIO_GPIO_MASK		0x49E
-#define B43_MMIO_TSF_0		0x632	/* core rev < 3 only */
-#define B43_MMIO_TSF_1		0x634	/* core rev < 3 only */
-#define B43_MMIO_TSF_2		0x636	/* core rev < 3 only */
-#define B43_MMIO_TSF_3		0x638	/* core rev < 3 only */
-#define B43_MMIO_RNG		0x65A
-#define B43_MMIO_POWERUP_DELAY	0x6A8
+#define B43_MMIO_TSF_0			0x632	/* core rev < 3 only */
+#define B43_MMIO_TSF_1			0x634	/* core rev < 3 only */
+#define B43_MMIO_TSF_2			0x636	/* core rev < 3 only */
+#define B43_MMIO_TSF_3			0x638	/* core rev < 3 only */
+#define B43_MMIO_RNG			0x65A
+#define B43_MMIO_POWERUP_DELAY		0x6A8
 
 /* SPROM boardflags_lo values */
 #define B43_BFL_BTCOEXIST		0x0001	/* implements Bluetooth coexistance */
-#define B43_BFL_PACTRL		0x0002	/* GPIO 9 controlling the PA */
+#define B43_BFL_PACTRL			0x0002	/* GPIO 9 controlling the PA */
 #define B43_BFL_AIRLINEMODE		0x0004	/* implements GPIO 13 radio disable indication */
-#define B43_BFL_RSSI		0x0008	/* software calculates nrssi slope. */
-#define B43_BFL_ENETSPI		0x0010	/* has ephy roboswitch spi */
+#define B43_BFL_RSSI			0x0008	/* software calculates nrssi slope. */
+#define B43_BFL_ENETSPI			0x0010	/* has ephy roboswitch spi */
 #define B43_BFL_XTAL_NOSLOW		0x0020	/* no slow clock available */
 #define B43_BFL_CCKHIPWR		0x0040	/* can do high power CCK transmission */
-#define B43_BFL_ENETADM		0x0080	/* has ADMtek switch */
+#define B43_BFL_ENETADM			0x0080	/* has ADMtek switch */
 #define B43_BFL_ENETVLAN		0x0100	/* can do vlan */
 #define B43_BFL_AFTERBURNER		0x0200	/* supports Afterburner mode */
-#define B43_BFL_NOPCI		0x0400	/* leaves PCI floating */
+#define B43_BFL_NOPCI			0x0400	/* leaves PCI floating */
 #define B43_BFL_FEM			0x0800	/* supports the Front End Module */
-#define B43_BFL_EXTLNA		0x1000	/* has an external LNA */
-#define B43_BFL_HGPA		0x2000	/* had high gain PA */
-#define B43_BFL_BTCMOD		0x4000	/* BFL_BTCOEXIST is given in alternate GPIOs */
-#define B43_BFL_ALTIQ		0x8000	/* alternate I/Q settings */
+#define B43_BFL_EXTLNA			0x1000	/* has an external LNA */
+#define B43_BFL_HGPA			0x2000	/* had high gain PA */
+#define B43_BFL_BTCMOD			0x4000	/* BFL_BTCOEXIST is given in alternate GPIOs */
+#define B43_BFL_ALTIQ			0x8000	/* alternate I/Q settings */
 
 /* GPIO register offset, in both ChipCommon and PCI core. */
 #define B43_GPIO_CONTROL		0x6c
@@ -130,8 +130,8 @@ enum {
 					 B43_SHM_AUTOINC_W)
 
 /* Misc SHM_SHARED offsets */
-#define B43_SHM_SH_WLCOREREV	0x0016	/* 802.11 core revision */
-#define B43_SHM_SH_PCTLWDPOS	0x0008
+#define B43_SHM_SH_WLCOREREV		0x0016	/* 802.11 core revision */
+#define B43_SHM_SH_PCTLWDPOS		0x0008
 #define B43_SHM_SH_RXPADOFF		0x0034	/* RX Padding data offset (PIO only) */
 #define B43_SHM_SH_PHYVER		0x0050	/* PHY version */
 #define B43_SHM_SH_PHYTYPE		0x0052	/* PHY type */
@@ -142,9 +142,9 @@ enum {
 #define B43_SHM_SH_RADAR		0x0066	/* Radar register */
 #define B43_SHM_SH_PHYTXNOI		0x006E	/* PHY noise directly after TX (lower 8bit only) */
 #define B43_SHM_SH_RFRXSP1		0x0072	/* RF RX SP Register 1 */
-#define B43_SHM_SH_CHAN		0x00A0	/* Current channel (low 8bit only) */
-#define  B43_SHM_SH_CHAN_5GHZ	0x0100	/* Bit set, if 5Ghz channel */
-#define B43_SHM_SH_BCMCFIFOID	0x0108	/* Last posted cookie to the bcast/mcast FIFO */
+#define B43_SHM_SH_CHAN			0x00A0	/* Current channel (low 8bit only) */
+#define  B43_SHM_SH_CHAN_5GHZ		0x0100	/* Bit set, if 5Ghz channel */
+#define B43_SHM_SH_BCMCFIFOID		0x0108	/* Last posted cookie to the bcast/mcast FIFO */
 /* SHM_SHARED TX FIFO variables */
 #define B43_SHM_SH_SIZE01		0x0098	/* TX FIFO size for FIFO 0 (low) and 1 (high) */
 #define B43_SHM_SH_SIZE23		0x009A	/* TX FIFO size for FIFO 2 and 3 */
@@ -155,12 +155,12 @@ enum {
 #define B43_SHM_SH_JSSI1		0x008A	/* Measure JSSI 1 */
 #define B43_SHM_SH_JSSIAUX		0x008C	/* Measure JSSI AUX */
 /* SHM_SHARED crypto engine */
-#define B43_SHM_SH_DEFAULTIV	0x003C	/* Default IV location */
-#define B43_SHM_SH_NRRXTRANS	0x003E	/* # of soft RX transmitter addresses (max 8) */
-#define B43_SHM_SH_KTP		0x0056	/* Key table pointer */
-#define B43_SHM_SH_TKIPTSCTTAK	0x0318
-#define B43_SHM_SH_KEYIDXBLOCK	0x05D4	/* Key index/algorithm block (v4 firmware) */
-#define B43_SHM_SH_PSM		0x05F4	/* PSM transmitter address match block (rev < 5) */
+#define B43_SHM_SH_DEFAULTIV		0x003C	/* Default IV location */
+#define B43_SHM_SH_NRRXTRANS		0x003E	/* # of soft RX transmitter addresses (max 8) */
+#define B43_SHM_SH_KTP			0x0056	/* Key table pointer */
+#define B43_SHM_SH_TKIPTSCTTAK		0x0318
+#define B43_SHM_SH_KEYIDXBLOCK		0x05D4	/* Key index/algorithm block (v4 firmware) */
+#define B43_SHM_SH_PSM			0x05F4	/* PSM transmitter address match block (rev < 5) */
 /* SHM_SHARED WME variables */
 #define B43_SHM_SH_EDCFSTAT		0x000E	/* EDCF status */
 #define B43_SHM_SH_TXFCUR		0x0030	/* TXF current index */
@@ -170,38 +170,38 @@ enum {
 #define B43_SHM_SH_DTIMPER		0x0012	/* DTIM period */
 #define B43_SHM_SH_NOSLPZNATDTIM	0x004C	/* NOSLPZNAT DTIM */
 /* SHM_SHARED beacon variables */
-#define B43_SHM_SH_BTL0		0x0018	/* Beacon template length 0 */
-#define B43_SHM_SH_BTL1		0x001A	/* Beacon template length 1 */
+#define B43_SHM_SH_BTL0			0x0018	/* Beacon template length 0 */
+#define B43_SHM_SH_BTL1			0x001A	/* Beacon template length 1 */
 #define B43_SHM_SH_BTSFOFF		0x001C	/* Beacon TSF offset */
 #define B43_SHM_SH_TIMBPOS		0x001E	/* TIM B position in beacon */
 #define B43_SHM_SH_SFFBLIM		0x0044	/* Short frame fallback retry limit */
 #define B43_SHM_SH_LFFBLIM		0x0046	/* Long frame fallback retry limit */
-#define B43_SHM_SH_BEACPHYCTL	0x0054	/* Beacon PHY TX control word (see PHY TX control) */
+#define B43_SHM_SH_BEACPHYCTL		0x0054	/* Beacon PHY TX control word (see PHY TX control) */
 /* SHM_SHARED ACK/CTS control */
-#define B43_SHM_SH_ACKCTSPHYCTL	0x0022	/* ACK/CTS PHY control word (see PHY TX control) */
+#define B43_SHM_SH_ACKCTSPHYCTL		0x0022	/* ACK/CTS PHY control word (see PHY TX control) */
 /* SHM_SHARED probe response variables */
 #define B43_SHM_SH_PRSSID		0x0160	/* Probe Response SSID */
-#define B43_SHM_SH_PRSSIDLEN	0x0048	/* Probe Response SSID length */
+#define B43_SHM_SH_PRSSIDLEN		0x0048	/* Probe Response SSID length */
 #define B43_SHM_SH_PRTLEN		0x004A	/* Probe Response template length */
-#define B43_SHM_SH_PRMAXTIME	0x0074	/* Probe Response max time */
+#define B43_SHM_SH_PRMAXTIME		0x0074	/* Probe Response max time */
 #define B43_SHM_SH_PRPHYCTL		0x0188	/* Probe Response PHY TX control word */
 /* SHM_SHARED rate tables */
-#define B43_SHM_SH_OFDMDIRECT	0x01C0	/* Pointer to OFDM direct map */
-#define B43_SHM_SH_OFDMBASIC	0x01E0	/* Pointer to OFDM basic rate map */
-#define B43_SHM_SH_CCKDIRECT	0x0200	/* Pointer to CCK direct map */
+#define B43_SHM_SH_OFDMDIRECT		0x01C0	/* Pointer to OFDM direct map */
+#define B43_SHM_SH_OFDMBASIC		0x01E0	/* Pointer to OFDM basic rate map */
+#define B43_SHM_SH_CCKDIRECT		0x0200	/* Pointer to CCK direct map */
 #define B43_SHM_SH_CCKBASIC		0x0220	/* Pointer to CCK basic rate map */
 /* SHM_SHARED microcode soft registers */
 #define B43_SHM_SH_UCODEREV		0x0000	/* Microcode revision */
-#define B43_SHM_SH_UCODEPATCH	0x0002	/* Microcode patchlevel */
-#define B43_SHM_SH_UCODEDATE	0x0004	/* Microcode date */
-#define B43_SHM_SH_UCODETIME	0x0006	/* Microcode time */
-#define B43_SHM_SH_UCODESTAT	0x0040	/* Microcode debug status code */
+#define B43_SHM_SH_UCODEPATCH		0x0002	/* Microcode patchlevel */
+#define B43_SHM_SH_UCODEDATE		0x0004	/* Microcode date */
+#define B43_SHM_SH_UCODETIME		0x0006	/* Microcode time */
+#define B43_SHM_SH_UCODESTAT		0x0040	/* Microcode debug status code */
 #define  B43_SHM_SH_UCODESTAT_INVALID	0
-#define  B43_SHM_SH_UCODESTAT_INIT		1
+#define  B43_SHM_SH_UCODESTAT_INIT	1
 #define  B43_SHM_SH_UCODESTAT_ACTIVE	2
-#define  B43_SHM_SH_UCODESTAT_SUSP		3	/* suspended */
-#define  B43_SHM_SH_UCODESTAT_SLEEP		4	/* asleep (PS) */
-#define B43_SHM_SH_MAXBFRAMES	0x0080	/* Maximum number of frames in a burst */
+#define  B43_SHM_SH_UCODESTAT_SUSP	3	/* suspended */
+#define  B43_SHM_SH_UCODESTAT_SLEEP	4	/* asleep (PS) */
+#define B43_SHM_SH_MAXBFRAMES		0x0080	/* Maximum number of frames in a burst */
 #define B43_SHM_SH_SPUWKUP		0x0094	/* pre-wakeup for synth PU in us */
 #define B43_SHM_SH_PRETBTT		0x0096	/* pre-TBTT in us */
 
@@ -214,8 +214,8 @@ enum {
 #define B43_SHM_SC_DTIMC		0x0008	/* Current DTIM count */
 #define B43_SHM_SC_BTL0LEN		0x0015	/* Beacon 0 template length */
 #define B43_SHM_SC_BTL1LEN		0x0016	/* Beacon 1 template length */
-#define B43_SHM_SC_SCFB		0x0017	/* Short frame transmit count threshold for rate fallback */
-#define B43_SHM_SC_LCFB		0x0018	/* Long frame transmit count threshold for rate fallback */
+#define B43_SHM_SC_SCFB			0x0017	/* Short frame transmit count threshold for rate fallback */
+#define B43_SHM_SC_LCFB			0x0018	/* Long frame transmit count threshold for rate fallback */
 
 /* Hardware Radio Enable masks */
 #define B43_MMIO_RADIO_HWENABLED_HI_MASK (1 << 16)
@@ -224,29 +224,29 @@ enum {
 /* HostFlags. See b43_hf_read/write() */
 #define B43_HF_ANTDIVHELP		0x00000001	/* ucode antenna div helper */
 #define B43_HF_SYMW			0x00000002	/* G-PHY SYM workaround */
-#define B43_HF_RXPULLW		0x00000004	/* RX pullup workaround */
-#define B43_HF_CCKBOOST		0x00000008	/* 4dB CCK power boost (exclusive with OFDM boost) */
-#define B43_HF_BTCOEX		0x00000010	/* Bluetooth coexistance */
+#define B43_HF_RXPULLW			0x00000004	/* RX pullup workaround */
+#define B43_HF_CCKBOOST			0x00000008	/* 4dB CCK power boost (exclusive with OFDM boost) */
+#define B43_HF_BTCOEX			0x00000010	/* Bluetooth coexistance */
 #define B43_HF_GDCW			0x00000020	/* G-PHY DV canceller filter bw workaround */
 #define B43_HF_OFDMPABOOST		0x00000040	/* Enable PA gain boost for OFDM */
 #define B43_HF_ACPR			0x00000080	/* Disable for Japan, channel 14 */
 #define B43_HF_EDCF			0x00000100	/* on if WME and MAC suspended */
 #define B43_HF_TSSIRPSMW		0x00000200	/* TSSI reset PSM ucode workaround */
-#define B43_HF_DSCRQ		0x00000400	/* Disable slow clock request in ucode */
+#define B43_HF_DSCRQ			0x00000400	/* Disable slow clock request in ucode */
 #define B43_HF_ACIW			0x00000800	/* ACI workaround: shift bits by 2 on PHY CRS */
-#define B43_HF_2060W		0x00001000	/* 2060 radio workaround */
-#define B43_HF_RADARW		0x00002000	/* Radar workaround */
+#define B43_HF_2060W			0x00001000	/* 2060 radio workaround */
+#define B43_HF_RADARW			0x00002000	/* Radar workaround */
 #define B43_HF_USEDEFKEYS		0x00004000	/* Enable use of default keys */
 #define B43_HF_BT4PRIOCOEX		0x00010000	/* Bluetooth 2-priority coexistance */
-#define B43_HF_FWKUP		0x00020000	/* Fast wake-up ucode */
+#define B43_HF_FWKUP			0x00020000	/* Fast wake-up ucode */
 #define B43_HF_VCORECALC		0x00040000	/* Force VCO recalculation when powering up synthpu */
-#define B43_HF_PCISCW		0x00080000	/* PCI slow clock workaround */
-#define B43_HF_4318TSSI		0x00200000	/* 4318 TSSI */
+#define B43_HF_PCISCW			0x00080000	/* PCI slow clock workaround */
+#define B43_HF_4318TSSI			0x00200000	/* 4318 TSSI */
 #define B43_HF_FBCMCFIFO		0x00400000	/* Flush bcast/mcast FIFO immediately */
-#define B43_HF_HWPCTL		0x00800000	/* Enable hardwarre power control */
+#define B43_HF_HWPCTL			0x00800000	/* Enable hardwarre power control */
 #define B43_HF_BTCOEXALT		0x01000000	/* Bluetooth coexistance in alternate pins */
 #define B43_HF_TXBTCHECK		0x02000000	/* Bluetooth check during transmission */
-#define B43_HF_SKCFPUP		0x04000000	/* Skip CFP update */
+#define B43_HF_SKCFPUP			0x04000000	/* Skip CFP update */
 
 /* MacFilter offsets. */
 #define B43_MACFILTER_SELF		0x0000
@@ -254,74 +254,74 @@ enum {
 
 /* PowerControl */
 #define B43_PCTL_IN			0xB0
-#define B43_PCTL_OUT		0xB4
+#define B43_PCTL_OUT			0xB4
 #define B43_PCTL_OUTENABLE		0xB8
-#define B43_PCTL_XTAL_POWERUP	0x40
-#define B43_PCTL_PLL_POWERDOWN	0x80
+#define B43_PCTL_XTAL_POWERUP		0x40
+#define B43_PCTL_PLL_POWERDOWN		0x80
 
 /* PowerControl Clock Modes */
 #define B43_PCTL_CLK_FAST		0x00
 #define B43_PCTL_CLK_SLOW		0x01
-#define B43_PCTL_CLK_DYNAMIC	0x02
+#define B43_PCTL_CLK_DYNAMIC		0x02
 
 #define B43_PCTL_FORCE_SLOW		0x0800
 #define B43_PCTL_FORCE_PLL		0x1000
 #define B43_PCTL_DYN_XTAL		0x2000
 
 /* PHYVersioning */
-#define B43_PHYTYPE_A		0x00
-#define B43_PHYTYPE_B		0x01
-#define B43_PHYTYPE_G		0x02
+#define B43_PHYTYPE_A			0x00
+#define B43_PHYTYPE_B			0x01
+#define B43_PHYTYPE_G			0x02
 
 /* PHYRegisters */
 #define B43_PHY_ILT_A_CTRL		0x0072
 #define B43_PHY_ILT_A_DATA1		0x0073
 #define B43_PHY_ILT_A_DATA2		0x0074
-#define B43_PHY_G_LO_CONTROL	0x0810
+#define B43_PHY_G_LO_CONTROL		0x0810
 #define B43_PHY_ILT_G_CTRL		0x0472
 #define B43_PHY_ILT_G_DATA1		0x0473
 #define B43_PHY_ILT_G_DATA2		0x0474
-#define B43_PHY_A_PCTL		0x007B
-#define B43_PHY_G_PCTL		0x0029
-#define B43_PHY_A_CRS		0x0029
-#define B43_PHY_RADIO_BITFIELD	0x0401
-#define B43_PHY_G_CRS		0x0429
-#define B43_PHY_NRSSILT_CTRL	0x0803
-#define B43_PHY_NRSSILT_DATA	0x0804
+#define B43_PHY_A_PCTL			0x007B
+#define B43_PHY_G_PCTL			0x0029
+#define B43_PHY_A_CRS			0x0029
+#define B43_PHY_RADIO_BITFIELD		0x0401
+#define B43_PHY_G_CRS			0x0429
+#define B43_PHY_NRSSILT_CTRL		0x0803
+#define B43_PHY_NRSSILT_DATA		0x0804
 
 /* RadioRegisters */
-#define B43_RADIOCTL_ID		0x01
+#define B43_RADIOCTL_ID			0x01
 
 /* MAC Control bitfield */
 #define B43_MACCTL_ENABLED		0x00000001	/* MAC Enabled */
 #define B43_MACCTL_PSM_RUN		0x00000002	/* Run Microcode */
 #define B43_MACCTL_PSM_JMP0		0x00000004	/* Microcode jump to 0 */
-#define B43_MACCTL_SHM_ENABLED	0x00000100	/* SHM Enabled */
-#define B43_MACCTL_SHM_UPPER	0x00000200	/* SHM Upper */
-#define B43_MACCTL_IHR_ENABLED	0x00000400	/* IHR Region Enabled */
+#define B43_MACCTL_SHM_ENABLED		0x00000100	/* SHM Enabled */
+#define B43_MACCTL_SHM_UPPER		0x00000200	/* SHM Upper */
+#define B43_MACCTL_IHR_ENABLED		0x00000400	/* IHR Region Enabled */
 #define B43_MACCTL_PSM_DBG		0x00002000	/* Microcode debugging enabled */
-#define B43_MACCTL_GPOUTSMSK	0x0000C000	/* GPOUT Select Mask */
-#define B43_MACCTL_BE		0x00010000	/* Big Endian mode */
+#define B43_MACCTL_GPOUTSMSK		0x0000C000	/* GPOUT Select Mask */
+#define B43_MACCTL_BE			0x00010000	/* Big Endian mode */
 #define B43_MACCTL_INFRA		0x00020000	/* Infrastructure mode */
-#define B43_MACCTL_AP		0x00040000	/* AccessPoint mode */
-#define B43_MACCTL_RADIOLOCK	0x00080000	/* Radio lock */
-#define B43_MACCTL_BEACPROMISC	0x00100000	/* Beacon Promiscuous */
-#define B43_MACCTL_KEEP_BADPLCP	0x00200000	/* Keep frames with bad PLCP */
+#define B43_MACCTL_AP			0x00040000	/* AccessPoint mode */
+#define B43_MACCTL_RADIOLOCK		0x00080000	/* Radio lock */
+#define B43_MACCTL_BEACPROMISC		0x00100000	/* Beacon Promiscuous */
+#define B43_MACCTL_KEEP_BADPLCP		0x00200000	/* Keep frames with bad PLCP */
 #define B43_MACCTL_KEEP_CTL		0x00400000	/* Keep control frames */
 #define B43_MACCTL_KEEP_BAD		0x00800000	/* Keep bad frames (FCS) */
 #define B43_MACCTL_PROMISC		0x01000000	/* Promiscuous mode */
-#define B43_MACCTL_HWPS		0x02000000	/* Hardware Power Saving */
+#define B43_MACCTL_HWPS			0x02000000	/* Hardware Power Saving */
 #define B43_MACCTL_AWAKE		0x04000000	/* Device is awake */
-#define B43_MACCTL_CLOSEDNET	0x08000000	/* Closed net (no SSID bcast) */
+#define B43_MACCTL_CLOSEDNET		0x08000000	/* Closed net (no SSID bcast) */
 #define B43_MACCTL_TBTTHOLD		0x10000000	/* TBTT Hold */
-#define B43_MACCTL_DISCTXSTAT	0x20000000	/* Discard TX status */
+#define B43_MACCTL_DISCTXSTAT		0x20000000	/* Discard TX status */
 #define B43_MACCTL_DISCPMQ		0x40000000	/* Discard Power Management Queue */
 #define B43_MACCTL_GMODE		0x80000000	/* G Mode */
 
 /* 802.11 core specific TM State Low flags */
 #define B43_TMSLOW_GMODE		0x20000000	/* G Mode Enable */
-#define B43_TMSLOW_PLLREFSEL	0x00200000	/* PLL Frequency Reference Select */
-#define B43_TMSLOW_MACPHYCLKEN	0x00100000	/* MAC PHY Clock Control Enable (rev >= 5) */
+#define B43_TMSLOW_PLLREFSEL		0x00200000	/* PLL Frequency Reference Select */
+#define B43_TMSLOW_MACPHYCLKEN		0x00100000	/* MAC PHY Clock Control Enable (rev >= 5) */
 #define B43_TMSLOW_PHYRESET		0x00080000	/* PHY Reset */
 #define B43_TMSLOW_PHYCLKEN		0x00040000	/* PHY Clock Enable */
 
@@ -331,42 +331,42 @@ enum {
 #define B43_TMSHIGH_GPHY		0x00010000	/* G-PHY available (rev >= 5) */
 
 /* Generic-Interrupt reasons. */
-#define B43_IRQ_MAC_SUSPENDED	0x00000001
-#define B43_IRQ_BEACON		0x00000002
+#define B43_IRQ_MAC_SUSPENDED		0x00000001
+#define B43_IRQ_BEACON			0x00000002
 #define B43_IRQ_TBTT_INDI		0x00000004
-#define B43_IRQ_BEACON_TX_OK	0x00000008
-#define B43_IRQ_BEACON_CANCEL	0x00000010
+#define B43_IRQ_BEACON_TX_OK		0x00000008
+#define B43_IRQ_BEACON_CANCEL		0x00000010
 #define B43_IRQ_ATIM_END		0x00000020
 #define B43_IRQ_PMQ			0x00000040
-#define B43_IRQ_PIO_WORKAROUND	0x00000100
+#define B43_IRQ_PIO_WORKAROUND		0x00000100
 #define B43_IRQ_MAC_TXERR		0x00000200
 #define B43_IRQ_PHY_TXERR		0x00000800
-#define B43_IRQ_PMEVENT		0x00001000
-#define B43_IRQ_TIMER0		0x00002000
-#define B43_IRQ_TIMER1		0x00004000
+#define B43_IRQ_PMEVENT			0x00001000
+#define B43_IRQ_TIMER0			0x00002000
+#define B43_IRQ_TIMER1			0x00004000
 #define B43_IRQ_DMA			0x00008000
-#define B43_IRQ_TXFIFO_FLUSH_OK	0x00010000
-#define B43_IRQ_CCA_MEASURE_OK	0x00020000
-#define B43_IRQ_NOISESAMPLE_OK	0x00040000
+#define B43_IRQ_TXFIFO_FLUSH_OK		0x00010000
+#define B43_IRQ_CCA_MEASURE_OK		0x00020000
+#define B43_IRQ_NOISESAMPLE_OK		0x00040000
 #define B43_IRQ_UCODE_DEBUG		0x08000000
-#define B43_IRQ_RFKILL		0x10000000
-#define B43_IRQ_TX_OK		0x20000000
-#define B43_IRQ_PHY_G_CHANGED	0x40000000
-#define B43_IRQ_TIMEOUT		0x80000000
+#define B43_IRQ_RFKILL			0x10000000
+#define B43_IRQ_TX_OK			0x20000000
+#define B43_IRQ_PHY_G_CHANGED		0x40000000
+#define B43_IRQ_TIMEOUT			0x80000000
 
 #define B43_IRQ_ALL			0xFFFFFFFF
-#define B43_IRQ_MASKTEMPLATE	(B43_IRQ_MAC_SUSPENDED |	\
-					 B43_IRQ_BEACON |		\
-					 B43_IRQ_TBTT_INDI |	\
-					 B43_IRQ_ATIM_END |		\
-					 B43_IRQ_PMQ |		\
-					 B43_IRQ_MAC_TXERR |	\
-					 B43_IRQ_PHY_TXERR |	\
-					 B43_IRQ_DMA |		\
-					 B43_IRQ_TXFIFO_FLUSH_OK |	\
-					 B43_IRQ_NOISESAMPLE_OK |	\
-					 B43_IRQ_UCODE_DEBUG |	\
-					 B43_IRQ_RFKILL |		\
+#define B43_IRQ_MASKTEMPLATE		(B43_IRQ_MAC_SUSPENDED | \
+					 B43_IRQ_BEACON | \
+					 B43_IRQ_TBTT_INDI | \
+					 B43_IRQ_ATIM_END | \
+					 B43_IRQ_PMQ | \
+					 B43_IRQ_MAC_TXERR | \
+					 B43_IRQ_PHY_TXERR | \
+					 B43_IRQ_DMA | \
+					 B43_IRQ_TXFIFO_FLUSH_OK | \
+					 B43_IRQ_NOISESAMPLE_OK | \
+					 B43_IRQ_UCODE_DEBUG | \
+					 B43_IRQ_RFKILL | \
 					 B43_IRQ_TX_OK)
 
 /* Device specific rate values.
@@ -411,10 +411,10 @@ struct b43_initval {
 	u32 value;
 } __attribute__ ((__packed__));
 
-#define B43_PHYMODE(phytype)	(1 << (phytype))
-#define B43_PHYMODE_A		B43_PHYMODE(B43_PHYTYPE_A)
-#define B43_PHYMODE_B		B43_PHYMODE(B43_PHYTYPE_B)
-#define B43_PHYMODE_G		B43_PHYMODE(B43_PHYTYPE_G)
+#define B43_PHYMODE(phytype)		(1 << (phytype))
+#define B43_PHYMODE_A			B43_PHYMODE(B43_PHYTYPE_A)
+#define B43_PHYMODE_B			B43_PHYMODE(B43_PHYTYPE_B)
+#define B43_PHYMODE_G			B43_PHYMODE(B43_PHYTYPE_G)
 
 struct b43_phy {
 	/* Possible PHYMODEs on this PHY */
@@ -791,11 +791,7 @@ void bcmdbg(struct b43_wl *wl, const char *fmt, ...)
 #if B43_DEBUG
 # define B43_WARN_ON(x)	WARN_ON(x)
 #else
-static inline bool __b43_warn_on_dummy(bool x)
-{
-	return x;
-}
-
+static inline bool __b43_warn_on_dummy(bool x) { return x; }
 # define B43_WARN_ON(x)	__b43_warn_on_dummy(unlikely(!!(x)))
 #endif
 
