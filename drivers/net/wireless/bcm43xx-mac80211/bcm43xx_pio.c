@@ -312,7 +312,6 @@ struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_wldev *dev,
 						 u16 pio_mmio_base)
 {
 	struct bcm43xx_pioqueue *queue;
-	u32 value;
 	u16 qsize;
 
 	queue = kzalloc(sizeof(*queue), GFP_KERNEL);
@@ -329,9 +328,9 @@ struct bcm43xx_pioqueue * bcm43xx_setup_pioqueue(struct bcm43xx_wldev *dev,
 	tasklet_init(&queue->txtask, tx_tasklet,
 		     (unsigned long)queue);
 
-	value = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	value &= ~BCM43xx_SBF_XFER_REG_BYTESWAP;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, value);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+			bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+			& ~BCM43xx_MACCTL_BE);
 
 	qsize = bcm43xx_read16(dev, queue->mmio_base + BCM43xx_PIO_TXQBUFSIZE);
 	if (qsize == 0) {

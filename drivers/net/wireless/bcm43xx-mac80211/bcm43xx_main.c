@@ -263,12 +263,12 @@ void bcmdbg(struct bcm43xx_wl *wl, const char *fmt, ...)
 
 static void bcm43xx_ram_write(struct bcm43xx_wldev *dev, u16 offset, u32 val)
 {
-	u32 status;
+	u32 macctl;
 
 	BCM43xx_WARN_ON(offset % 4 != 0);
 
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	if (status & BCM43xx_SBF_XFER_REG_BYTESWAP)
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	if (macctl & BCM43xx_MACCTL_BE)
 		val = swab32(val);
 
 	bcm43xx_write32(dev, BCM43xx_MMIO_RAM_CONTROL, offset);
@@ -462,21 +462,24 @@ void bcm43xx_tsf_read(struct bcm43xx_wldev *dev, u64 *tsf)
 
 static void bcm43xx_time_lock(struct bcm43xx_wldev *dev)
 {
-	u32 status;
+	u32 macctl;
 
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	status |= BCM43xx_SBF_TIME_UPDATE;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, status);
-	mmiowb();
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	macctl |= BCM43xx_MACCTL_TBTTHOLD;
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
+	/* Commit the write */
+	bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
 }
 
 static void bcm43xx_time_unlock(struct bcm43xx_wldev *dev)
 {
-	u32 status;
+	u32 macctl;
 
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	status &= ~BCM43xx_SBF_TIME_UPDATE;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, status);
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	macctl &= ~BCM43xx_MACCTL_TBTTHOLD;
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
+	/* Commit the write */
+	bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
 }
 
 static void bcm43xx_tsf_write_locked(struct bcm43xx_wldev *dev, u64 tsf)
@@ -674,7 +677,8 @@ void bcm43xx_dummy_transmission(struct bcm43xx_wldev *dev)
 	for (i = 0; i < 5; i++)
 		bcm43xx_ram_write(dev, i * 4, buffer[i]);
 
-	bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD); /* dummy read */
+	/* Commit writes */
+	bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
 
 	bcm43xx_write16(dev, 0x0568, 0x0000);
 	bcm43xx_write16(dev, 0x07C0, 0x0000);
@@ -1722,7 +1726,10 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 	}
 
 	bcm43xx_write32(dev, BCM43xx_MMIO_GEN_IRQ_REASON, BCM43xx_IRQ_ALL);
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, 0x00020402);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+			BCM43xx_MACCTL_PSM_RUN |
+			BCM43xx_MACCTL_IHR_ENABLED |
+			BCM43xx_MACCTL_INFRA);
 
 	/* Wait for the microcode to load and respond */
 	i = 0;
@@ -1731,7 +1738,7 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 		if (tmp == BCM43xx_IRQ_MAC_SUSPENDED)
 			break;
 		i++;
-		if (i >= BCM43xx_IRQWAIT_MAX_RETRIES) {
+		if (i >= 50) {
 			bcmerr(dev->wl, "Microcode not responding\n");
 			err = -ENODEV;
 			goto out;
@@ -1754,7 +1761,7 @@ static int bcm43xx_upload_microcode(struct bcm43xx_wldev *dev)
 		bcmerr(dev->wl, "YOUR FIRMWARE IS TOO OLD. Firmware from "
 		       "binary drivers older than version 4.x is unsupported. "
 		       "You must upgrade your firmware files.\n");
-		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, 0);
+		bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, 0);
 		err = -EOPNOTSUPP;
 		goto out;
 	}
@@ -1831,9 +1838,9 @@ static int bcm43xx_gpio_init(struct bcm43xx_wldev *dev)
 	struct ssb_device *gpiodev, *pcidev = NULL;
 	u32 mask, set;
 
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
-			bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD)
-			& 0xFFFF3FFF);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+			bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+			& ~BCM43xx_MACCTL_GPOUTSMSK);
 
 	bcm43xx_leds_switch_all(dev, 0);
 	bcm43xx_write16(dev, BCM43xx_MMIO_GPIO_MASK,
@@ -1897,13 +1904,14 @@ void bcm43xx_mac_enable(struct bcm43xx_wldev *dev)
 	dev->mac_suspended--;
 	BCM43xx_WARN_ON(dev->mac_suspended < 0);
 	if (dev->mac_suspended == 0) {
-		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
-		                bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD)
-				| BCM43xx_SBF_MAC_ENABLED);
+		bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+				bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+				| BCM43xx_MACCTL_ENABLED);
 		bcm43xx_write32(dev, BCM43xx_MMIO_GEN_IRQ_REASON,
 				BCM43xx_IRQ_MAC_SUSPENDED);
-		bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD); /* dummy read */
-		bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_REASON); /* dummy read */
+		/* Commit writes */
+		bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+		bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_REASON);
 		bcm43xx_power_saving_ctl_bits(dev, -1, -1);
 	}
 }
@@ -1917,11 +1925,11 @@ void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev)
 	BCM43xx_WARN_ON(dev->mac_suspended < 0);
 	if (dev->mac_suspended == 0) {
 		bcm43xx_power_saving_ctl_bits(dev, -1, 1);
-		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
-		                bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD)
-				& ~BCM43xx_SBF_MAC_ENABLED);
+		bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+				bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+				& ~BCM43xx_MACCTL_ENABLED);
 		/* force pci to flush the write */
-		bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
+		bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
 		for (i = 10000; i; i--) {
 			tmp = bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_REASON);
 			if (tmp & BCM43xx_IRQ_MAC_SUSPENDED)
@@ -2100,9 +2108,9 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 	u32 value32;
 	u16 value16;
 
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
-			BCM43xx_SBF_CORE_READY
-			| BCM43xx_SBF_400);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+			BCM43xx_MACCTL_PSM_JMP0 |
+			BCM43xx_MACCTL_IHR_ENABLED);
 
 	err = bcm43xx_request_firmware(dev);
 	if (err)
@@ -2144,16 +2152,16 @@ static int bcm43xx_chip_init(struct bcm43xx_wldev *dev)
 	if (dev->dev->id.revision < 5)
 		bcm43xx_write32(dev, 0x010C, 0x01000000);
 
-	value32 = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	value32 &= ~ BCM43xx_SBF_MODE_NOTADHOC;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, value32);
-	value32 = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	value32 |= BCM43xx_SBF_MODE_NOTADHOC;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, value32);
-
-	value32 = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	value32 |= 0x100000;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, value32);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+			bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+			& ~BCM43xx_MACCTL_INFRA);
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+			bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+			| BCM43xx_MACCTL_INFRA);
+	/* Let beacons come through */
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+			bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+			| BCM43xx_MACCTL_BEACPROMISC);
 
 	if (bcm43xx_using_pio(dev)) {
 		bcm43xx_write32(dev, 0x0210, 0x00000100);
@@ -2776,13 +2784,13 @@ static int bcm43xx_dev_config(struct ieee80211_hw *hw,
 
 	/* Hide/Show the SSID (AP mode only). */
 	if (conf->flags & IEEE80211_CONF_SSID_HIDDEN) {
-		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
-				bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD)
-				| BCM43xx_SBF_NO_SSID_BCAST);
+		bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+				bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+				| BCM43xx_MACCTL_CLOSEDNET);
 	} else {
-		bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD,
-				bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD)
-				& ~BCM43xx_SBF_NO_SSID_BCAST);
+		bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
+				bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
+				& ~BCM43xx_MACCTL_CLOSEDNET);
 	}
 
 	/* Antennas for RX and management frame TX. */

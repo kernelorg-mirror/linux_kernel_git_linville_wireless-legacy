@@ -232,10 +232,12 @@ void bcm43xx_raw_phy_lock(struct bcm43xx_wldev *dev)
 	struct bcm43xx_phy *phy = &dev->phy;
 
 	BCM43xx_WARN_ON(!irqs_disabled());
-	if (bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD) == 0) {
-		phy->locked = 0;
-		return;
-	}
+
+	/* We had a check for MACCTL==0 here, but I think that doesn't
+	 * make sense, as MACCTL is never 0 when this is called.
+	 * 	--mb */
+	BCM43xx_WARN_ON(bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL) == 0);
+
 	if (dev->dev->id.revision < 3) {
 		bcm43xx_mac_suspend(dev);
 		spin_lock(&phy->lock);
@@ -494,7 +496,9 @@ void bcm43xx_phy_early_init(struct bcm43xx_wldev *dev)
 	default_radio_attenuation(dev, &phy->rfatt);
 	phy->tx_control = (default_tx_control(dev) << 4);
 
-	bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD); /* Dummy read. */
+	/* Commit previous writes */
+	bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+
 	if (phy->type == BCM43xx_PHYTYPE_B ||
 	    phy->type == BCM43xx_PHYTYPE_G) {
 		generate_rfatt_list(dev, &lo->rfatt_list);
@@ -2445,24 +2449,27 @@ u16 channel2freq_a(u8 channel)
 
 void bcm43xx_radio_lock(struct bcm43xx_wldev *dev)
 {
-	u32 status;
+	u32 macctl;
 
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	status |= BCM43xx_SBF_RADIOREG_LOCK;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, status);
-	mmiowb();
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	macctl |= BCM43xx_MACCTL_RADIOLOCK;
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
+	/* Commit the write and wait for the device
+	 * to exit any radio register access. */
+	bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
 	udelay(10);
 }
 
 void bcm43xx_radio_unlock(struct bcm43xx_wldev *dev)
 {
-	u32 status;
+	u32 macctl;
 
-	bcm43xx_read16(dev, BCM43xx_MMIO_PHY_VER); /* dummy read */
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
-	status &= ~BCM43xx_SBF_RADIOREG_LOCK;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, status);
-	mmiowb();
+	/* Commit any write */
+	bcm43xx_read16(dev, BCM43xx_MMIO_PHY_VER);
+	/* unlock */
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	macctl &= ~BCM43xx_MACCTL_RADIOLOCK;
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
 }
 
 u16 bcm43xx_radio_read16(struct bcm43xx_wldev *dev, u16 offset)

@@ -47,7 +47,7 @@ void bcm43xx_power_saving_ctl_bits(struct bcm43xx_wldev *dev,
 				   int bit25, int bit26)
 {
 	int i;
-	u32 status;
+	u32 macctl;
 
 //FIXME: Force 25 to off and 26 to on for now:
 bit25 = 0;
@@ -62,16 +62,16 @@ bit26 = 1;
 		//	or we are associated, or FIXME, or the latest PS-Poll packet sent was
 		//	successful, set bit26
 	}
-	status = bcm43xx_read32(dev, BCM43xx_MMIO_STATUS_BITFIELD);
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
 	if (bit25)
-		status |= BCM43xx_SBF_PS1;
+		macctl |= BCM43xx_MACCTL_HWPS;
 	else
-		status &= ~BCM43xx_SBF_PS1;
+		macctl &= ~BCM43xx_MACCTL_HWPS;
 	if (bit26)
-		status |= BCM43xx_SBF_PS2;
+		macctl |= BCM43xx_MACCTL_AWAKE;
 	else
-		status &= ~BCM43xx_SBF_PS2;
-	bcm43xx_write32(dev, BCM43xx_MMIO_STATUS_BITFIELD, status);
+		macctl &= ~BCM43xx_MACCTL_AWAKE;
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
 	if (bit26 && dev->dev->id.revision >= 5) {
 		for (i = 0; i < 100; i++) {
 			if (bcm43xx_shm_read32(dev, BCM43xx_SHM_SHARED, 0x0040) != 4)
