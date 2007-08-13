@@ -32,7 +32,6 @@
 #include "bcm43xx_phy.h"
 #include "bcm43xx_main.h"
 #include "bcm43xx_tables.h"
-#include "bcm43xx_power.h"
 #include "bcm43xx_lo.h"
 
 
@@ -243,7 +242,7 @@ void bcm43xx_raw_phy_lock(struct bcm43xx_wldev *dev)
 		spin_lock(&phy->lock);
 	} else {
 		if (!bcm43xx_is_mode(dev->wl, IEEE80211_IF_TYPE_AP))
-			bcm43xx_power_saving_ctl_bits(dev, -1, 1);
+			bcm43xx_power_saving_ctl_bits(dev, BCM43xx_PS_AWAKE);
 	}
 	phy->locked = 1;
 }
@@ -260,7 +259,7 @@ void bcm43xx_raw_phy_unlock(struct bcm43xx_wldev *dev)
 		}
 	} else {
 		if (!bcm43xx_is_mode(dev->wl, IEEE80211_IF_TYPE_AP))
-			bcm43xx_power_saving_ctl_bits(dev, -1, -1);
+			bcm43xx_power_saving_ctl_bits(dev, 0);
 	}
 	phy->locked = 0;
 }

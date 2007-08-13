@@ -46,7 +46,6 @@
 #include "bcm43xx_phy.h"
 #include "bcm43xx_dma.h"
 #include "bcm43xx_pio.h"
-#include "bcm43xx_power.h"
 #include "bcm43xx_sysfs.h"
 #include "bcm43xx_xmit.h"
 #include "bcm43xx_sysfs.h"
@@ -874,6 +873,66 @@ static void bcm43xx_clear_keys(struct bcm43xx_wldev *dev)
 	}
 }
 
+void bcm43xx_power_saving_ctl_bits(struct bcm43xx_wldev *dev,
+				   unsigned int ps_flags)
+{
+	u32 macctl;
+	u16 ucstat;
+	bool hwps;
+	bool awake;
+	int i;
+
+	BCM43xx_WARN_ON((ps_flags & BCM43xx_PS_ENABLED) &&
+			(ps_flags & BCM43xx_PS_DISABLED));
+	BCM43xx_WARN_ON((ps_flags & BCM43xx_PS_AWAKE) &&
+			(ps_flags & BCM43xx_PS_ASLEEP));
+
+	if (ps_flags & BCM43xx_PS_ENABLED) {
+		hwps = 1;
+	} else if (ps_flags & BCM43xx_PS_DISABLED) {
+		hwps = 0;
+	} else {
+		//TODO: If powersave is not off and FIXME is not set and we are not in adhoc
+		//	and thus is not an AP and we are associated, set bit 25
+	}
+	if (ps_flags & BCM43xx_PS_AWAKE) {
+		awake = 1;
+	} else if (ps_flags & BCM43xx_PS_ASLEEP) {
+		awake = 0;
+	} else {
+		//TODO: If the device is awake or this is an AP, or we are scanning, or FIXME,
+		//	or we are associated, or FIXME, or the latest PS-Poll packet sent was
+		//	successful, set bit26
+	}
+
+/* FIXME: For now we force awake-on and hwps-off */
+hwps = 0;
+awake = 1;
+
+	macctl = bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	if (hwps)
+		macctl |= BCM43xx_MACCTL_HWPS;
+	else
+		macctl &= ~BCM43xx_MACCTL_HWPS;
+	if (awake)
+		macctl |= BCM43xx_MACCTL_AWAKE;
+	else
+		macctl &= ~BCM43xx_MACCTL_AWAKE;
+	bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL, macctl);
+	/* Commit write */
+	bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
+	if (awake && dev->dev->id.revision >= 5) {
+		/* Wait for the microcode to wake up. */
+		for (i = 0; i < 100; i++) {
+			ucstat = bcm43xx_shm_read16(dev, BCM43xx_SHM_SHARED,
+						    BCM43xx_SHM_SH_UCODESTAT);
+			if (ucstat != BCM43xx_SHM_SH_UCODESTAT_SLEEP)
+				break;
+			udelay(10);
+		}
+	}
+}
+
 /* Turn the Analog ON/OFF */
 static void bcm43xx_switch_analog(struct bcm43xx_wldev *dev, int on)
 {
@@ -1066,7 +1125,7 @@ static void handle_irq_tbtt_indication(struct bcm43xx_wldev *dev)
 		///TODO: PS TBTT
 	} else {
 		if (1/*FIXME: the last PSpoll frame was sent successfully */)
-			bcm43xx_power_saving_ctl_bits(dev, -1, -1);
+			bcm43xx_power_saving_ctl_bits(dev, 0);
 	}
 	dev->reg124_set_0x4 = 0;
 	if (bcm43xx_is_mode(dev->wl, IEEE80211_IF_TYPE_IBSS))
@@ -1912,7 +1971,7 @@ void bcm43xx_mac_enable(struct bcm43xx_wldev *dev)
 		/* Commit writes */
 		bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL);
 		bcm43xx_read32(dev, BCM43xx_MMIO_GEN_IRQ_REASON);
-		bcm43xx_power_saving_ctl_bits(dev, -1, -1);
+		bcm43xx_power_saving_ctl_bits(dev, 0);
 	}
 }
 
@@ -1924,7 +1983,7 @@ void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev)
 
 	BCM43xx_WARN_ON(dev->mac_suspended < 0);
 	if (dev->mac_suspended == 0) {
-		bcm43xx_power_saving_ctl_bits(dev, -1, 1);
+		bcm43xx_power_saving_ctl_bits(dev, BCM43xx_PS_AWAKE);
 		bcm43xx_write32(dev, BCM43xx_MMIO_MACCTL,
 				bcm43xx_read32(dev, BCM43xx_MMIO_MACCTL)
 				& ~BCM43xx_MACCTL_ENABLED);

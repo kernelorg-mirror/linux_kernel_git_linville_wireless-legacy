@@ -153,4 +153,11 @@ void bcm43xx_mac_enable(struct bcm43xx_wldev *dev);
 
 void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason);
 
+#define BCM43xx_PS_ENABLED	(1 << 0) /* Force enable hardware power saving */
+#define BCM43xx_PS_DISABLED	(1 << 1) /* Force disable hardware power saving */
+#define BCM43xx_PS_AWAKE	(1 << 2) /* Force device awake */
+#define BCM43xx_PS_ASLEEP	(1 << 3) /* Force device asleep */
+void bcm43xx_power_saving_ctl_bits(struct bcm43xx_wldev *dev,
+				   unsigned int ps_flags);
+
 #endif /* BCM43xx_MAIN_H_ */

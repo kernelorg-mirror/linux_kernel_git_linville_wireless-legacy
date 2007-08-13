@@ -27,7 +27,6 @@
 #include "bcm43xx_pio.h"
 #include "bcm43xx_main.h"
 #include "bcm43xx_xmit.h"
-#include "bcm43xx_power.h"
 
 #include <linux/delay.h>
 
@@ -622,7 +621,7 @@ data_ready:
 
 void bcm43xx_pio_tx_suspend(struct bcm43xx_pioqueue *queue)
 {
-	bcm43xx_power_saving_ctl_bits(queue->dev, -1, 1);
+	bcm43xx_power_saving_ctl_bits(queue->dev, BCM43xx_PS_AWAKE);
 	bcm43xx_pio_write(queue, BCM43xx_PIO_TXCTL,
 			  bcm43xx_pio_read(queue, BCM43xx_PIO_TXCTL)
 			  | BCM43xx_PIO_TXCTL_SUSPEND);
@@ -633,7 +632,7 @@ void bcm43xx_pio_tx_resume(struct bcm43xx_pioqueue *queue)
 	bcm43xx_pio_write(queue, BCM43xx_PIO_TXCTL,
 			  bcm43xx_pio_read(queue, BCM43xx_PIO_TXCTL)
 			  & ~BCM43xx_PIO_TXCTL_SUSPEND);
-	bcm43xx_power_saving_ctl_bits(queue->dev, -1, -1);
+	bcm43xx_power_saving_ctl_bits(queue->dev, 0);
 	tasklet_schedule(&queue->txtask);
 }
 

@@ -31,7 +31,6 @@
 #include "bcm43xx_dma.h"
 #include "bcm43xx_main.h"
 #include "bcm43xx_debugfs.h"
-#include "bcm43xx_power.h"
 #include "bcm43xx_xmit.h"
 
 #include <linux/dma-mapping.h>
@@ -1499,7 +1498,7 @@ static void bcm43xx_dma_tx_resume_ring(struct bcm43xx_dmaring *ring)
 
 void bcm43xx_dma_tx_suspend(struct bcm43xx_wldev *dev)
 {
-	bcm43xx_power_saving_ctl_bits(dev, -1, 1);
+	bcm43xx_power_saving_ctl_bits(dev, BCM43xx_PS_AWAKE);
 	bcm43xx_dma_tx_suspend_ring(dev->dma.tx_ring0);
 	bcm43xx_dma_tx_suspend_ring(dev->dma.tx_ring1);
 	bcm43xx_dma_tx_suspend_ring(dev->dma.tx_ring2);
@@ -1516,5 +1515,5 @@ void bcm43xx_dma_tx_resume(struct bcm43xx_wldev *dev)
 	bcm43xx_dma_tx_resume_ring(dev->dma.tx_ring2);
 	bcm43xx_dma_tx_resume_ring(dev->dma.tx_ring1);
 	bcm43xx_dma_tx_resume_ring(dev->dma.tx_ring0);
-	bcm43xx_power_saving_ctl_bits(dev, -1, -1);
+	bcm43xx_power_saving_ctl_bits(dev, 0);
 }
