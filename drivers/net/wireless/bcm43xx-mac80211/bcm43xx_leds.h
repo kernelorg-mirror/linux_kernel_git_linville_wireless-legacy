@@ -4,7 +4,6 @@
 #include <linux/types.h>
 #include <linux/timer.h>
 
-
 struct b43_led {
 	u8 behaviour:7;
 	u8 activelow:1;
@@ -24,7 +23,7 @@ struct b43_led {
 
 #define B43_LED_BEHAVIOUR		0x7F
 #define B43_LED_ACTIVELOW		0x80
-enum { /* LED behaviour values */
+enum {				/* LED behaviour values */
 	B43_LED_OFF,
 	B43_LED_ON,
 	B43_LED_ACTIVITY,
@@ -34,7 +33,7 @@ enum { /* LED behaviour values */
 	B43_LED_MODE_BG,
 	B43_LED_TRANSFER,
 	B43_LED_APTRANSFER,
-	B43_LED_WEIRD,//FIXME
+	B43_LED_WEIRD,		//FIXME
 	B43_LED_ASSOC,
 	B43_LED_INACTIVE,
 

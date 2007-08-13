@@ -29,9 +29,9 @@ struct b43_txpower_lo_control {
 #define B43_NR_BB	9
 #define B43_NR_RF	16
 	/* LO Control values, with PAD Mixer */
-	struct b43_loctl with_padmix[ B43_NR_BB ][ B43_NR_RF ];
+	struct b43_loctl with_padmix[B43_NR_BB][B43_NR_RF];
 	/* LO Control values, without PAD Mixer */
-	struct b43_loctl no_padmix[ B43_NR_BB ][ B43_NR_RF ];
+	struct b43_loctl no_padmix[B43_NR_BB][B43_NR_RF];
 
 	/* Flag to indicate a complete rebuild of the two tables above
 	 * to the LO measuring code. */
@@ -53,7 +53,6 @@ struct b43_txpower_lo_control {
 	u64 power_vector;
 };
 
-
 /* Measure the BPHY Local Oscillator. */
 void b43_lo_b_measure(struct b43_wldev *dev);
 /* Measure the BPHY/GPHY Local Oscillator. */
@@ -65,12 +64,12 @@ void b43_lo_g_measure(struct b43_wldev *dev);
 void b43_lo_g_adjust(struct b43_wldev *dev);
 /* Adjust to specific values. */
 void b43_lo_g_adjust_to(struct b43_wldev *dev,
-			  u16 rfatt, u16 bbatt, u16 tx_control);
+			u16 rfatt, u16 bbatt, u16 tx_control);
 
 /* Returns the b43_lo_g_ctl corresponding to the current
  * attenuation values.
  */
-struct b43_loctl * b43_lo_g_ctl_current(struct b43_wldev *dev);
+struct b43_loctl *b43_lo_g_ctl_current(struct b43_wldev *dev);
 /* Mark all possible b43_lo_g_ctl as "unused" */
 void b43_lo_g_ctl_mark_all_unused(struct b43_wldev *dev);
 /* Mark the b43_lo_g_ctl corresponding to the current
@@ -81,8 +80,8 @@ void b43_lo_g_ctl_mark_cur_used(struct b43_wldev *dev);
 /* Get a reference to a LO Control value pair in the
  * TX Power LO Control Array.
  */
-struct b43_loctl * b43_get_lo_g_ctl(struct b43_wldev *dev,
-					 const struct b43_rfatt *rfatt,
-					 const struct b43_bbatt *bbatt);
+struct b43_loctl *b43_get_lo_g_ctl(struct b43_wldev *dev,
+				   const struct b43_rfatt *rfatt,
+				   const struct b43_bbatt *bbatt);
 
 #endif /* B43_LO_H_ */

@@ -52,16 +52,13 @@
 #include "bcm43xx_lo.h"
 #include "bcm43xx_pcmcia.h"
 
-
 MODULE_DESCRIPTION("Broadcom B43 wireless driver");
 MODULE_AUTHOR("Martin Langer");
 MODULE_AUTHOR("Stefano Brivio");
 MODULE_AUTHOR("Michael Buesch");
 MODULE_LICENSE("GPL");
 
-
 extern char *nvram_get(char *name);
-
 
 #if defined(CONFIG_B43_DMA) && defined(CONFIG_B43_PIO)
 static int modparam_pio;
@@ -75,7 +72,8 @@ MODULE_PARM_DESC(pio, "enable(1) / disable(0) PIO mode");
 
 static int modparam_bad_frames_preempt;
 module_param_named(bad_frames_preempt, modparam_bad_frames_preempt, int, 0444);
-MODULE_PARM_DESC(bad_frames_preempt, "enable(1) / disable(0) Bad Frames Preemption");
+MODULE_PARM_DESC(bad_frames_preempt,
+		 "enable(1) / disable(0) Bad Frames Preemption");
 
 static int modparam_short_retry = B43_DEFAULT_SHORT_RETRY_LIMIT;
 module_param_named(short_retry, modparam_short_retry, int, 0444);
@@ -105,13 +103,12 @@ static int modparam_hwpctl;
 module_param_named(hwpctl, modparam_hwpctl, int, 0444);
 MODULE_PARM_DESC(hwpctl, "Enable hardware-side power control (default off)");
 
-
 static const struct ssb_device_id b43_ssb_tbl[] = {
 	SSB_DEVICE(SSB_VENDOR_BROADCOM, SSB_DEV_80211, SSB_ANY_REV),
 	SSB_DEVTABLE_END
 };
-MODULE_DEVICE_TABLE(ssb, b43_ssb_tbl);
 
+MODULE_DEVICE_TABLE(ssb, b43_ssb_tbl);
 
 /* Channel and ratetables are shared for all devices.
  * They can't be const, because ieee80211 puts some precalculated
@@ -138,6 +135,7 @@ static struct ieee80211_rate __b43_ratetable[] = {
 	RATETAB_ENT(B43_OFDM_RATE_48MB, IEEE80211_RATE_OFDM),
 	RATETAB_ENT(B43_OFDM_RATE_54MB, IEEE80211_RATE_OFDM),
 };
+
 #define b43_a_ratetable		(__b43_ratetable + 4)
 #define b43_a_ratetable_size	8
 #define b43_b_ratetable		(__b43_ratetable + 0)
@@ -172,6 +170,7 @@ static struct ieee80211_channel b43_bg_chantable[] = {
 	CHANTAB_ENT(13, 2472),
 	CHANTAB_ENT(14, 2484),
 };
+
 #define b43_bg_chantable_size	ARRAY_SIZE(b43_bg_chantable)
 static struct ieee80211_channel b43_a_chantable[] = {
 	CHANTAB_ENT(36, 5180),
@@ -188,14 +187,13 @@ static struct ieee80211_channel b43_a_chantable[] = {
 	CHANTAB_ENT(161, 5805),
 	CHANTAB_ENT(165, 5825),
 };
-#define b43_a_chantable_size	ARRAY_SIZE(b43_a_chantable)
 
+#define b43_a_chantable_size	ARRAY_SIZE(b43_a_chantable)
 
 static void b43_wireless_core_exit(struct b43_wldev *dev);
 static int b43_wireless_core_init(struct b43_wldev *dev);
 static void b43_wireless_core_stop(struct b43_wldev *dev);
 static int b43_wireless_core_start(struct b43_wldev *dev);
-
 
 static int b43_ratelimit(struct b43_wl *wl)
 {
@@ -276,8 +274,7 @@ static void b43_ram_write(struct b43_wldev *dev, u16 offset, u32 val)
 }
 
 static inline
-void b43_shm_control_word(struct b43_wldev *dev,
-			      u16 routing, u16 offset)
+    void b43_shm_control_word(struct b43_wldev *dev, u16 routing, u16 offset)
 {
 	u32 control;
 
@@ -289,8 +286,7 @@ void b43_shm_control_word(struct b43_wldev *dev,
 	b43_write32(dev, B43_MMIO_SHM_CONTROL, control);
 }
 
-u32 b43_shm_read32(struct b43_wldev *dev,
-		       u16 routing, u16 offset)
+u32 b43_shm_read32(struct b43_wldev *dev, u16 routing, u16 offset)
 {
 	u32 ret;
 
@@ -299,12 +295,10 @@ u32 b43_shm_read32(struct b43_wldev *dev,
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			b43_shm_control_word(dev, routing, offset >> 2);
-			ret = b43_read16(dev,
-					     B43_MMIO_SHM_DATA_UNALIGNED);
+			ret = b43_read16(dev, B43_MMIO_SHM_DATA_UNALIGNED);
 			ret <<= 16;
 			b43_shm_control_word(dev, routing, (offset >> 2) + 1);
-			ret |= b43_read16(dev,
-					      B43_MMIO_SHM_DATA);
+			ret |= b43_read16(dev, B43_MMIO_SHM_DATA);
 
 			return ret;
 		}
@@ -316,8 +310,7 @@ u32 b43_shm_read32(struct b43_wldev *dev,
 	return ret;
 }
 
-u16 b43_shm_read16(struct b43_wldev *dev,
-		       u16 routing, u16 offset)
+u16 b43_shm_read16(struct b43_wldev * dev, u16 routing, u16 offset)
 {
 	u16 ret;
 
@@ -326,8 +319,7 @@ u16 b43_shm_read16(struct b43_wldev *dev,
 		if (offset & 0x0003) {
 			/* Unaligned access */
 			b43_shm_control_word(dev, routing, offset >> 2);
-			ret = b43_read16(dev,
-					     B43_MMIO_SHM_DATA_UNALIGNED);
+			ret = b43_read16(dev, B43_MMIO_SHM_DATA_UNALIGNED);
 
 			return ret;
 		}
@@ -339,9 +331,7 @@ u16 b43_shm_read16(struct b43_wldev *dev,
 	return ret;
 }
 
-void b43_shm_write32(struct b43_wldev *dev,
-			 u16 routing, u16 offset,
-			 u32 value)
+void b43_shm_write32(struct b43_wldev *dev, u16 routing, u16 offset, u32 value)
 {
 	if (routing == B43_SHM_SHARED) {
 		B43_WARN_ON(offset & 0x0001);
@@ -350,12 +340,11 @@ void b43_shm_write32(struct b43_wldev *dev,
 			b43_shm_control_word(dev, routing, offset >> 2);
 			mmiowb();
 			b43_write16(dev, B43_MMIO_SHM_DATA_UNALIGNED,
-					(value >> 16) & 0xffff);
+				    (value >> 16) & 0xffff);
 			mmiowb();
 			b43_shm_control_word(dev, routing, (offset >> 2) + 1);
 			mmiowb();
-			b43_write16(dev, B43_MMIO_SHM_DATA,
-					value & 0xffff);
+			b43_write16(dev, B43_MMIO_SHM_DATA, value & 0xffff);
 			return;
 		}
 		offset >>= 2;
@@ -365,9 +354,7 @@ void b43_shm_write32(struct b43_wldev *dev,
 	b43_write32(dev, B43_MMIO_SHM_DATA, value);
 }
 
-void b43_shm_write16(struct b43_wldev *dev,
-			 u16 routing, u16 offset,
-			 u16 value)
+void b43_shm_write16(struct b43_wldev *dev, u16 routing, u16 offset, u16 value)
 {
 	if (routing == B43_SHM_SHARED) {
 		B43_WARN_ON(offset & 0x0001);
@@ -375,8 +362,7 @@ void b43_shm_write16(struct b43_wldev *dev,
 			/* Unaligned access */
 			b43_shm_control_word(dev, routing, offset >> 2);
 			mmiowb();
-			b43_write16(dev, B43_MMIO_SHM_DATA_UNALIGNED,
-					value);
+			b43_write16(dev, B43_MMIO_SHM_DATA_UNALIGNED, value);
 			return;
 		}
 		offset >>= 2;
@@ -387,15 +373,13 @@ void b43_shm_write16(struct b43_wldev *dev,
 }
 
 /* Read HostFlags */
-u32 b43_hf_read(struct b43_wldev *dev)
+u32 b43_hf_read(struct b43_wldev * dev)
 {
 	u32 ret;
 
-	ret = b43_shm_read16(dev, B43_SHM_SHARED,
-				 B43_SHM_SH_HOSTFHI);
+	ret = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_HOSTFHI);
 	ret <<= 16;
-	ret |= b43_shm_read16(dev, B43_SHM_SHARED,
-				  B43_SHM_SH_HOSTFLO);
+	ret |= b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_HOSTFLO);
 
 	return ret;
 }
@@ -404,14 +388,12 @@ u32 b43_hf_read(struct b43_wldev *dev)
 void b43_hf_write(struct b43_wldev *dev, u32 value)
 {
 	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_HOSTFLO,
-			    (value & 0x0000FFFF));
+			B43_SHM_SH_HOSTFLO, (value & 0x0000FFFF));
 	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_HOSTFHI,
-			    ((value & 0xFFFF0000) >> 16));
+			B43_SHM_SH_HOSTFHI, ((value & 0xFFFF0000) >> 16));
 }
 
-void b43_tsf_read(struct b43_wldev *dev, u64 *tsf)
+void b43_tsf_read(struct b43_wldev *dev, u64 * tsf)
 {
 	/* We need to be careful. As we read the TSF from multiple
 	 * registers, we should take care of register overflows.
@@ -522,9 +504,7 @@ void b43_tsf_write(struct b43_wldev *dev, u64 tsf)
 }
 
 static
-void b43_macfilter_set(struct b43_wldev *dev,
-			   u16 offset,
-			   const u8 *mac)
+void b43_macfilter_set(struct b43_wldev *dev, u16 offset, const u8 * mac)
 {
 	static const u8 zero_addr[ETH_ALEN] = { 0 };
 	u16 data;
@@ -569,16 +549,16 @@ static void b43_write_mac_bssid_templates(struct b43_wldev *dev)
 
 	/* Write our MAC address and BSSID to template ram */
 	for (i = 0; i < ARRAY_SIZE(mac_bssid); i += sizeof(u32)) {
-		tmp =  (u32)(mac_bssid[i + 0]);
-		tmp |= (u32)(mac_bssid[i + 1]) << 8;
-		tmp |= (u32)(mac_bssid[i + 2]) << 16;
-		tmp |= (u32)(mac_bssid[i + 3]) << 24;
+		tmp = (u32) (mac_bssid[i + 0]);
+		tmp |= (u32) (mac_bssid[i + 1]) << 8;
+		tmp |= (u32) (mac_bssid[i + 2]) << 16;
+		tmp |= (u32) (mac_bssid[i + 3]) << 24;
 		b43_ram_write(dev, 0x20 + i, tmp);
 	}
 }
 
 static void b43_upload_card_macaddress(struct b43_wldev *dev,
-					   const u8 *mac_addr)
+				       const u8 * mac_addr)
 {
 	dev->wl->mac_addr = mac_addr;
 	b43_write_mac_bssid_templates(dev);
@@ -716,7 +696,7 @@ void b43_dummy_transmission(struct b43_wldev *dev)
 }
 
 static void key_write(struct b43_wldev *dev,
-		      u8 index, u8 algorithm, const u8 *key)
+		      u8 index, u8 algorithm, const u8 * key)
 {
 	unsigned int i;
 	u32 offset;
@@ -727,21 +707,18 @@ static void key_write(struct b43_wldev *dev,
 	kidx = b43_kidx_to_fw(dev, index);
 	value = ((kidx << 4) | algorithm);
 	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_KEYIDXBLOCK +
-			    (kidx * 2), value);
+			B43_SHM_SH_KEYIDXBLOCK + (kidx * 2), value);
 
 	/* Write the key to the Key Table Pointer offset */
 	offset = dev->ktp + (index * B43_SEC_KEYSIZE);
 	for (i = 0; i < B43_SEC_KEYSIZE; i += 2) {
 		value = key[i];
-		value |= (u16)(key[i + 1]) << 8;
-		b43_shm_write16(dev, B43_SHM_SHARED,
-				    offset + i, value);
+		value |= (u16) (key[i + 1]) << 8;
+		b43_shm_write16(dev, B43_SHM_SHARED, offset + i, value);
 	}
 }
 
-static void keymac_write(struct b43_wldev *dev,
-			 u8 index, const u8 *addr)
+static void keymac_write(struct b43_wldev *dev, u8 index, const u8 * addr)
 {
 	u32 addrtmp[2];
 
@@ -754,18 +731,18 @@ static void keymac_write(struct b43_wldev *dev,
 	index -= 8;
 
 	addrtmp[0] = addr[0];
-	addrtmp[0] |= ((u32)(addr[1]) << 8);
-	addrtmp[0] |= ((u32)(addr[2]) << 16);
-	addrtmp[0] |= ((u32)(addr[3]) << 24);
+	addrtmp[0] |= ((u32) (addr[1]) << 8);
+	addrtmp[0] |= ((u32) (addr[2]) << 16);
+	addrtmp[0] |= ((u32) (addr[3]) << 24);
 	addrtmp[1] = addr[4];
-	addrtmp[1] |= ((u32)(addr[5]) << 8);
+	addrtmp[1] |= ((u32) (addr[5]) << 8);
 
 	if (dev->dev->id.revision >= 5) {
 		/* Receive match transmitter address mechanism */
 		b43_shm_write32(dev, B43_SHM_RCMTA,
-				    (index * 2) + 0, addrtmp[0]);
+				(index * 2) + 0, addrtmp[0]);
 		b43_shm_write16(dev, B43_SHM_RCMTA,
-				    (index * 2) + 1, addrtmp[1]);
+				(index * 2) + 1, addrtmp[1]);
 	} else {
 		/* RXE (Receive Engine) and
 		 * PSM (Programmable State Machine) mechanism
@@ -775,19 +752,18 @@ static void keymac_write(struct b43_wldev *dev,
 			TODO();
 		} else {
 			b43_shm_write32(dev, B43_SHM_SHARED,
-					    B43_SHM_SH_PSM + (index * 6) + 0,
-					    addrtmp[0]);
+					B43_SHM_SH_PSM + (index * 6) + 0,
+					addrtmp[0]);
 			b43_shm_write16(dev, B43_SHM_SHARED,
-					    B43_SHM_SH_PSM + (index * 6) + 4,
-					    addrtmp[1]);
+					B43_SHM_SH_PSM + (index * 6) + 4,
+					addrtmp[1]);
 		}
 	}
 }
 
 static void do_key_write(struct b43_wldev *dev,
 			 u8 index, u8 algorithm,
-			 const u8 *key, size_t key_len,
-			 const u8 *mac_addr)
+			 const u8 * key, size_t key_len, const u8 * mac_addr)
 {
 	u8 buf[B43_SEC_KEYSIZE];
 
@@ -796,7 +772,7 @@ static void do_key_write(struct b43_wldev *dev,
 
 	memset(buf, 0, sizeof(buf));
 	if (index >= 8)
-		keymac_write(dev, index, buf); /* First zero out mac. */
+		keymac_write(dev, index, buf);	/* First zero out mac. */
 	memcpy(buf, key, key_len);
 	key_write(dev, index, algorithm, buf);
 	if (index >= 8)
@@ -806,10 +782,10 @@ static void do_key_write(struct b43_wldev *dev,
 }
 
 static int b43_key_write(struct b43_wldev *dev,
-			     int index, u8 algorithm,
-			     const u8 *key, size_t key_len,
-			     const u8 *mac_addr,
-			     struct ieee80211_key_conf *keyconf)
+			 int index, u8 algorithm,
+			 const u8 * key, size_t key_len,
+			 const u8 * mac_addr,
+			 struct ieee80211_key_conf *keyconf)
 {
 	int i;
 	int sta_keys_start;
@@ -826,7 +802,8 @@ static int b43_key_write(struct b43_wldev *dev,
 		else
 			sta_keys_start = 8;
 		for (i = sta_keys_start; i < dev->max_nr_keys; i++) {
-			if (compare_ether_addr(dev->key[i].address, mac_addr) == 0) {
+			if (compare_ether_addr(dev->key[i].address, mac_addr) ==
+			    0) {
 				/* found existing */
 				index = i;
 				break;
@@ -867,14 +844,12 @@ static void b43_clear_keys(struct b43_wldev *dev)
 	BUILD_BUG_ON(B43_SEC_KEYSIZE < ETH_ALEN);
 	for (i = 0; i < dev->max_nr_keys; i++) {
 		do_key_write(dev, i, B43_SEC_ALGO_NONE,
-			     zero, B43_SEC_KEYSIZE,
-			     zero);
+			     zero, B43_SEC_KEYSIZE, zero);
 		dev->key[i].enabled = 0;
 	}
 }
 
-void b43_power_saving_ctl_bits(struct b43_wldev *dev,
-				   unsigned int ps_flags)
+void b43_power_saving_ctl_bits(struct b43_wldev *dev, unsigned int ps_flags)
 {
 	u32 macctl;
 	u16 ucstat;
@@ -883,9 +858,8 @@ void b43_power_saving_ctl_bits(struct b43_wldev *dev,
 	int i;
 
 	B43_WARN_ON((ps_flags & B43_PS_ENABLED) &&
-			(ps_flags & B43_PS_DISABLED));
-	B43_WARN_ON((ps_flags & B43_PS_AWAKE) &&
-			(ps_flags & B43_PS_ASLEEP));
+		    (ps_flags & B43_PS_DISABLED));
+	B43_WARN_ON((ps_flags & B43_PS_AWAKE) && (ps_flags & B43_PS_ASLEEP));
 
 	if (ps_flags & B43_PS_ENABLED) {
 		hwps = 1;
@@ -893,7 +867,7 @@ void b43_power_saving_ctl_bits(struct b43_wldev *dev,
 		hwps = 0;
 	} else {
 		//TODO: If powersave is not off and FIXME is not set and we are not in adhoc
-		//	and thus is not an AP and we are associated, set bit 25
+		//      and thus is not an AP and we are associated, set bit 25
 	}
 	if (ps_flags & B43_PS_AWAKE) {
 		awake = 1;
@@ -901,13 +875,13 @@ void b43_power_saving_ctl_bits(struct b43_wldev *dev,
 		awake = 0;
 	} else {
 		//TODO: If the device is awake or this is an AP, or we are scanning, or FIXME,
-		//	or we are associated, or FIXME, or the latest PS-Poll packet sent was
-		//	successful, set bit26
+		//      or we are associated, or FIXME, or the latest PS-Poll packet sent was
+		//      successful, set bit26
 	}
 
 /* FIXME: For now we force awake-on and hwps-off */
-hwps = 0;
-awake = 1;
+	hwps = 0;
+	awake = 1;
 
 	macctl = b43_read32(dev, B43_MMIO_MACCTL);
 	if (hwps)
@@ -925,7 +899,7 @@ awake = 1;
 		/* Wait for the microcode to wake up. */
 		for (i = 0; i < 100; i++) {
 			ucstat = b43_shm_read16(dev, B43_SHM_SHARED,
-						    B43_SHM_SH_UCODESTAT);
+						B43_SHM_SH_UCODESTAT);
 			if (ucstat != B43_SHM_SH_UCODESTAT_SLEEP)
 				break;
 			udelay(10);
@@ -947,18 +921,18 @@ void b43_wireless_core_reset(struct b43_wldev *dev, u32 flags)
 	flags |= B43_TMSLOW_PHYCLKEN;
 	flags |= B43_TMSLOW_PHYRESET;
 	ssb_device_enable(dev->dev, flags);
-	msleep(2); /* Wait for the PLL to turn on. */
+	msleep(2);		/* Wait for the PLL to turn on. */
 
 	/* Now take the PHY out of Reset again */
 	tmslow = ssb_read32(dev->dev, SSB_TMSLOW);
 	tmslow |= SSB_TMSLOW_FGC;
 	tmslow &= ~B43_TMSLOW_PHYRESET;
 	ssb_write32(dev->dev, SSB_TMSLOW, tmslow);
-	ssb_read32(dev->dev, SSB_TMSLOW); /* flush */
+	ssb_read32(dev->dev, SSB_TMSLOW);	/* flush */
 	msleep(1);
 	tmslow &= ~SSB_TMSLOW_FGC;
 	ssb_write32(dev->dev, SSB_TMSLOW, tmslow);
-	ssb_read32(dev->dev, SSB_TMSLOW); /* flush */
+	ssb_read32(dev->dev, SSB_TMSLOW);	/* flush */
 	msleep(1);
 
 	/* Turn Analog ON */
@@ -1030,18 +1004,16 @@ static u32 b43_jssi_read(struct b43_wldev *dev)
 
 static void b43_jssi_write(struct b43_wldev *dev, u32 jssi)
 {
-	b43_shm_write16(dev, B43_SHM_SHARED, 0x088,
-			    (jssi & 0x0000FFFF));
-	b43_shm_write16(dev, B43_SHM_SHARED, 0x08A,
-			    (jssi & 0xFFFF0000) >> 16);
+	b43_shm_write16(dev, B43_SHM_SHARED, 0x088, (jssi & 0x0000FFFF));
+	b43_shm_write16(dev, B43_SHM_SHARED, 0x08A, (jssi & 0xFFFF0000) >> 16);
 }
 
 static void b43_generate_noise_sample(struct b43_wldev *dev)
 {
 	b43_jssi_write(dev, 0x7F7F7F7F);
 	b43_write32(dev, B43_MMIO_STATUS2_BITFIELD,
-			b43_read32(dev, B43_MMIO_STATUS2_BITFIELD)
-			| (1 << 4));
+		    b43_read32(dev, B43_MMIO_STATUS2_BITFIELD)
+		    | (1 << 4));
 	B43_WARN_ON(dev->noisecalc.channel_at_start != dev->phy.channel);
 }
 
@@ -1071,7 +1043,7 @@ static void handle_irq_noise(struct b43_wldev *dev)
 	B43_WARN_ON(!dev->noisecalc.calculation_running);
 	if (dev->noisecalc.channel_at_start != phy->channel)
 		goto drop_calculation;
-	*((u32 *)noise) = cpu_to_le32(b43_jssi_read(dev));
+	*((u32 *) noise) = cpu_to_le32(b43_jssi_read(dev));
 	if (noise[0] == 0x7F || noise[1] == 0x7F ||
 	    noise[2] == 0x7F || noise[3] == 0x7F)
 		goto generate_new;
@@ -1111,11 +1083,11 @@ static void handle_irq_noise(struct b43_wldev *dev)
 			average -= 48;
 
 		dev->stats.link_noise = average;
-drop_calculation:
+	      drop_calculation:
 		dev->noisecalc.calculation_running = 0;
 		return;
 	}
-generate_new:
+      generate_new:
 	b43_generate_noise_sample(dev);
 }
 
@@ -1124,7 +1096,7 @@ static void handle_irq_tbtt_indication(struct b43_wldev *dev)
 	if (b43_is_mode(dev->wl, IEEE80211_IF_TYPE_AP)) {
 		///TODO: PS TBTT
 	} else {
-		if (1/*FIXME: the last PSpoll frame was sent successfully */)
+		if (1 /*FIXME: the last PSpoll frame was sent successfully */ )
 			b43_power_saving_ctl_bits(dev, 0);
 	}
 	dev->reg124_set_0x4 = 0;
@@ -1134,11 +1106,11 @@ static void handle_irq_tbtt_indication(struct b43_wldev *dev)
 
 static void handle_irq_atim_end(struct b43_wldev *dev)
 {
-	if (!dev->reg124_set_0x4 /*FIXME rename this variable*/)
+	if (!dev->reg124_set_0x4 /*FIXME rename this variable */ )
 		return;
 	b43_write32(dev, B43_MMIO_STATUS2_BITFIELD,
-			b43_read32(dev, B43_MMIO_STATUS2_BITFIELD)
-			| 0x4);
+		    b43_read32(dev, B43_MMIO_STATUS2_BITFIELD)
+		    | 0x4);
 }
 
 static void handle_irq_pmq(struct b43_wldev *dev)
@@ -1157,9 +1129,9 @@ static void handle_irq_pmq(struct b43_wldev *dev)
 }
 
 static void b43_write_template_common(struct b43_wldev *dev,
-					  const u8* data, u16 size,
-					  u16 ram_offset,
-					  u16 shm_size_offset, u8 rate)
+				      const u8 * data, u16 size,
+				      u16 ram_offset,
+				      u16 shm_size_offset, u8 rate)
 {
 	u32 i, tmp;
 	struct b43_plcp_hdr4 plcp;
@@ -1171,42 +1143,41 @@ static void b43_write_template_common(struct b43_wldev *dev,
 	/* The PLCP is 6 bytes long, but we only wrote 4 bytes, yet.
 	 * So leave the first two bytes of the next write blank.
 	 */
-	tmp = (u32)(data[0]) << 16;
-	tmp |= (u32)(data[1]) << 24;
+	tmp = (u32) (data[0]) << 16;
+	tmp |= (u32) (data[1]) << 24;
 	b43_ram_write(dev, ram_offset, tmp);
 	ram_offset += sizeof(u32);
 	for (i = 2; i < size; i += sizeof(u32)) {
-		tmp = (u32)(data[i + 0]);
+		tmp = (u32) (data[i + 0]);
 		if (i + 1 < size)
-			tmp |= (u32)(data[i + 1]) << 8;
+			tmp |= (u32) (data[i + 1]) << 8;
 		if (i + 2 < size)
-			tmp |= (u32)(data[i + 2]) << 16;
+			tmp |= (u32) (data[i + 2]) << 16;
 		if (i + 3 < size)
-			tmp |= (u32)(data[i + 3]) << 24;
+			tmp |= (u32) (data[i + 3]) << 24;
 		b43_ram_write(dev, ram_offset + i - 2, tmp);
 	}
 	b43_shm_write16(dev, B43_SHM_SHARED, shm_size_offset,
-			    size + sizeof(struct b43_plcp_hdr6));
+			size + sizeof(struct b43_plcp_hdr6));
 }
 
 static void b43_write_beacon_template(struct b43_wldev *dev,
-					  u16 ram_offset,
-					  u16 shm_size_offset, u8 rate)
+				      u16 ram_offset,
+				      u16 shm_size_offset, u8 rate)
 {
 	int len;
 	const u8 *data;
 
 	B43_WARN_ON(!dev->cached_beacon);
-	len = min((size_t)dev->cached_beacon->len,
+	len = min((size_t) dev->cached_beacon->len,
 		  0x200 - sizeof(struct b43_plcp_hdr6));
 	data = (const u8 *)(dev->cached_beacon->data);
 	b43_write_template_common(dev, data,
-				      len, ram_offset,
-				      shm_size_offset, rate);
+				  len, ram_offset, shm_size_offset, rate);
 }
 
 static void b43_write_probe_resp_plcp(struct b43_wldev *dev,
-					  u16 shm_offset, u16 size, u8 rate)
+				      u16 shm_offset, u16 size, u8 rate)
 {
 	struct b43_plcp_hdr4 plcp;
 	u32 tmp;
@@ -1219,12 +1190,9 @@ static void b43_write_probe_resp_plcp(struct b43_wldev *dev,
 					       B43_RATE_TO_BASE100KBPS(rate));
 	/* Write PLCP in two parts and timing for packet transfer */
 	tmp = le32_to_cpu(plcp.data);
-	b43_shm_write16(dev, B43_SHM_SHARED, shm_offset,
-			    tmp & 0xFFFF);
-	b43_shm_write16(dev, B43_SHM_SHARED, shm_offset + 2,
-			    tmp >> 16);
-	b43_shm_write16(dev, B43_SHM_SHARED, shm_offset + 6,
-			    le16_to_cpu(dur));
+	b43_shm_write16(dev, B43_SHM_SHARED, shm_offset, tmp & 0xFFFF);
+	b43_shm_write16(dev, B43_SHM_SHARED, shm_offset + 2, tmp >> 16);
+	b43_shm_write16(dev, B43_SHM_SHARED, shm_offset + 6, le16_to_cpu(dur));
 }
 
 /* Instead of using custom probe response template, this function
@@ -1233,8 +1201,8 @@ static void b43_write_probe_resp_plcp(struct b43_wldev *dev,
  * 2) Patching duration field
  * 3) Stripping TIM
  */
-static u8 * b43_generate_probe_resp(struct b43_wldev *dev,
-					u16* dest_size, u8 rate)
+static u8 *b43_generate_probe_resp(struct b43_wldev *dev,
+				   u16 * dest_size, u8 rate)
 {
 	const u8 *src_data;
 	u8 *dest_data;
@@ -1244,11 +1212,10 @@ static u8 * b43_generate_probe_resp(struct b43_wldev *dev,
 
 	B43_WARN_ON(!dev->cached_beacon);
 	src_size = dev->cached_beacon->len;
-	src_data = (const u8*)dev->cached_beacon->data;
+	src_data = (const u8 *)dev->cached_beacon->data;
 
 	if (unlikely(src_size < 0x24)) {
-		bcmdbg(dev->wl, "b43_generate_probe_resp: "
-		       "invalid beacon\n");
+		bcmdbg(dev->wl, "b43_generate_probe_resp: " "invalid beacon\n");
 		return NULL;
 	}
 
@@ -1261,9 +1228,9 @@ static u8 * b43_generate_probe_resp(struct b43_wldev *dev,
 	 */
 	memcpy(dest_data, src_data, 0x24);
 	src_pos = dest_pos = 0x24;
-	for ( ; src_pos < src_size - 2; src_pos += elem_size) {
+	for (; src_pos < src_size - 2; src_pos += elem_size) {
 		elem_size = src_data[src_pos + 1] + 2;
-		if (src_data[src_pos] != 0x05) { /* TIM */
+		if (src_data[src_pos] != 0x05) {	/* TIM */
 			memcpy(dest_data + dest_pos, src_data + src_pos,
 			       elem_size);
 			dest_pos += elem_size;
@@ -1284,10 +1251,10 @@ static u8 * b43_generate_probe_resp(struct b43_wldev *dev,
 }
 
 static void b43_write_probe_resp_template(struct b43_wldev *dev,
-					      u16 ram_offset,
-					      u16 shm_size_offset, u8 rate)
+					  u16 ram_offset,
+					  u16 shm_size_offset, u8 rate)
 {
-	u8* probe_resp_data;
+	u8 *probe_resp_data;
 	u16 size;
 
 	B43_WARN_ON(!dev->cached_beacon);
@@ -1299,25 +1266,19 @@ static void b43_write_probe_resp_template(struct b43_wldev *dev,
 	/* Looks like PLCP headers plus packet timings are stored for
 	 * all possible basic rates
 	 */
-	b43_write_probe_resp_plcp(dev, 0x31A, size,
-				      B43_CCK_RATE_1MB);
-	b43_write_probe_resp_plcp(dev, 0x32C, size,
-				      B43_CCK_RATE_2MB);
-	b43_write_probe_resp_plcp(dev, 0x33E, size,
-				      B43_CCK_RATE_5MB);
-	b43_write_probe_resp_plcp(dev, 0x350, size,
-				      B43_CCK_RATE_11MB);
+	b43_write_probe_resp_plcp(dev, 0x31A, size, B43_CCK_RATE_1MB);
+	b43_write_probe_resp_plcp(dev, 0x32C, size, B43_CCK_RATE_2MB);
+	b43_write_probe_resp_plcp(dev, 0x33E, size, B43_CCK_RATE_5MB);
+	b43_write_probe_resp_plcp(dev, 0x350, size, B43_CCK_RATE_11MB);
 
-	size = min((size_t)size,
-		   0x200 - sizeof(struct b43_plcp_hdr6));
+	size = min((size_t) size, 0x200 - sizeof(struct b43_plcp_hdr6));
 	b43_write_template_common(dev, probe_resp_data,
-				      size, ram_offset,
-				      shm_size_offset, rate);
+				  size, ram_offset, shm_size_offset, rate);
 	kfree(probe_resp_data);
 }
 
 static int b43_refresh_cached_beacon(struct b43_wldev *dev,
-					 struct sk_buff *beacon)
+				     struct sk_buff *beacon)
 {
 	if (dev->cached_beacon)
 		kfree_skb(dev->cached_beacon);
@@ -1332,20 +1293,16 @@ static void b43_update_templates(struct b43_wldev *dev)
 
 	B43_WARN_ON(!dev->cached_beacon);
 
-	b43_write_beacon_template(dev, 0x68, 0x18,
-				      B43_CCK_RATE_1MB);
-	b43_write_beacon_template(dev, 0x468, 0x1A,
-				      B43_CCK_RATE_1MB);
-	b43_write_probe_resp_template(dev, 0x268, 0x4A,
-					  B43_CCK_RATE_11MB);
+	b43_write_beacon_template(dev, 0x68, 0x18, B43_CCK_RATE_1MB);
+	b43_write_beacon_template(dev, 0x468, 0x1A, B43_CCK_RATE_1MB);
+	b43_write_probe_resp_template(dev, 0x268, 0x4A, B43_CCK_RATE_11MB);
 
 	status = b43_read32(dev, B43_MMIO_STATUS2_BITFIELD);
 	status |= 0x03;
 	b43_write32(dev, B43_MMIO_STATUS2_BITFIELD, status);
 }
 
-static void b43_refresh_templates(struct b43_wldev *dev,
-				      struct sk_buff *beacon)
+static void b43_refresh_templates(struct b43_wldev *dev, struct sk_buff *beacon)
 {
 	int err;
 
@@ -1355,26 +1312,23 @@ static void b43_refresh_templates(struct b43_wldev *dev,
 	b43_update_templates(dev);
 }
 
-static void b43_set_ssid(struct b43_wldev *dev,
-			     const u8 *ssid, u8 ssid_len)
+static void b43_set_ssid(struct b43_wldev *dev, const u8 * ssid, u8 ssid_len)
 {
 	u32 tmp;
 	u16 i, len;
 
-	len = min((u16)ssid_len, (u16)0x100);
+	len = min((u16) ssid_len, (u16) 0x100);
 	for (i = 0; i < len; i += sizeof(u32)) {
-		tmp = (u32)(ssid[i + 0]);
+		tmp = (u32) (ssid[i + 0]);
 		if (i + 1 < len)
-			tmp |= (u32)(ssid[i + 1]) << 8;
+			tmp |= (u32) (ssid[i + 1]) << 8;
 		if (i + 2 < len)
-			tmp |= (u32)(ssid[i + 2]) << 16;
+			tmp |= (u32) (ssid[i + 2]) << 16;
 		if (i + 3 < len)
-			tmp |= (u32)(ssid[i + 3]) << 24;
-		b43_shm_write32(dev, B43_SHM_SHARED,
-				    0x380 + i, tmp);
+			tmp |= (u32) (ssid[i + 3]) << 24;
+		b43_shm_write32(dev, B43_SHM_SHARED, 0x380 + i, tmp);
 	}
-	b43_shm_write16(dev, B43_SHM_SHARED,
-			    0x48, len);
+	b43_shm_write16(dev, B43_SHM_SHARED, 0x48, len);
 }
 
 static void b43_set_beacon_int(struct b43_wldev *dev, u16 beacon_int)
@@ -1401,8 +1355,7 @@ static void handle_irq_beacon(struct b43_wldev *dev)
 
 	if (!dev->cached_beacon || ((status & 0x1) && (status & 0x2))) {
 		/* ACK beacon IRQ. */
-		b43_write32(dev, B43_MMIO_GEN_IRQ_REASON,
-				B43_IRQ_BEACON);
+		b43_write32(dev, B43_MMIO_GEN_IRQ_REASON, B43_IRQ_BEACON);
 		dev->irq_savedstate |= B43_IRQ_BEACON;
 		if (dev->cached_beacon)
 			kfree_skb(dev->cached_beacon);
@@ -1410,18 +1363,14 @@ static void handle_irq_beacon(struct b43_wldev *dev)
 		return;
 	}
 	if (!(status & 0x1)) {
-		b43_write_beacon_template(dev, 0x68, 0x18,
-					      B43_CCK_RATE_1MB);
+		b43_write_beacon_template(dev, 0x68, 0x18, B43_CCK_RATE_1MB);
 		status |= 0x1;
-		b43_write32(dev, B43_MMIO_STATUS2_BITFIELD,
-				status);
+		b43_write32(dev, B43_MMIO_STATUS2_BITFIELD, status);
 	}
 	if (!(status & 0x2)) {
-		b43_write_beacon_template(dev, 0x468, 0x1A,
-					      B43_CCK_RATE_1MB);
+		b43_write_beacon_template(dev, 0x468, 0x1A, B43_CCK_RATE_1MB);
 		status |= 0x2;
-		b43_write32(dev, B43_MMIO_STATUS2_BITFIELD,
-				status);
+		b43_write32(dev, B43_MMIO_STATUS2_BITFIELD, status);
 	}
 }
 
@@ -1489,9 +1438,8 @@ static void b43_interrupt_tasklet(struct b43_wldev *dev)
 		handle_irq_beacon(dev);
 	if (reason & B43_IRQ_PMQ)
 		handle_irq_pmq(dev);
-	if (reason & B43_IRQ_TXFIFO_FLUSH_OK)
-		;/*TODO*/
-	if (reason & B43_IRQ_NOISESAMPLE_OK)
+	if (reason & B43_IRQ_TXFIFO_FLUSH_OK) ;
+	/*TODO*/ if (reason & B43_IRQ_NOISESAMPLE_OK)
 		handle_irq_noise(dev);
 
 	/* Check the DMA reason registers for received data. */
@@ -1527,8 +1475,7 @@ static void b43_interrupt_tasklet(struct b43_wldev *dev)
 	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 }
 
-static void pio_irq_workaround(struct b43_wldev *dev,
-			       u16 base, int queueidx)
+static void pio_irq_workaround(struct b43_wldev *dev, u16 base, int queueidx)
 {
 	u16 rxctl;
 
@@ -1553,18 +1500,12 @@ static void b43_interrupt_ack(struct b43_wldev *dev, u32 reason)
 
 	b43_write32(dev, B43_MMIO_GEN_IRQ_REASON, reason);
 
-	b43_write32(dev, B43_MMIO_DMA0_REASON,
-			dev->dma_reason[0]);
-	b43_write32(dev, B43_MMIO_DMA1_REASON,
-			dev->dma_reason[1]);
-	b43_write32(dev, B43_MMIO_DMA2_REASON,
-			dev->dma_reason[2]);
-	b43_write32(dev, B43_MMIO_DMA3_REASON,
-			dev->dma_reason[3]);
-	b43_write32(dev, B43_MMIO_DMA4_REASON,
-			dev->dma_reason[4]);
-	b43_write32(dev, B43_MMIO_DMA5_REASON,
-			dev->dma_reason[5]);
+	b43_write32(dev, B43_MMIO_DMA0_REASON, dev->dma_reason[0]);
+	b43_write32(dev, B43_MMIO_DMA1_REASON, dev->dma_reason[1]);
+	b43_write32(dev, B43_MMIO_DMA2_REASON, dev->dma_reason[2]);
+	b43_write32(dev, B43_MMIO_DMA3_REASON, dev->dma_reason[3]);
+	b43_write32(dev, B43_MMIO_DMA4_REASON, dev->dma_reason[4]);
+	b43_write32(dev, B43_MMIO_DMA5_REASON, dev->dma_reason[5]);
 }
 
 /* Interrupt handler top-half */
@@ -1582,7 +1523,7 @@ static irqreturn_t b43_interrupt_handler(int irq, void *dev_id)
 	if (b43_status(dev) < B43_STAT_STARTED)
 		goto out;
 	reason = b43_read32(dev, B43_MMIO_GEN_IRQ_REASON);
-	if (reason == 0xffffffff) /* shared IRQ */
+	if (reason == 0xffffffff)	/* shared IRQ */
 		goto out;
 	ret = IRQ_HANDLED;
 	reason &= b43_read32(dev, B43_MMIO_GEN_IRQ_MASK);
@@ -1590,17 +1531,17 @@ static irqreturn_t b43_interrupt_handler(int irq, void *dev_id)
 		goto out;
 
 	dev->dma_reason[0] = b43_read32(dev, B43_MMIO_DMA0_REASON)
-			     & 0x0001DC00;
+	    & 0x0001DC00;
 	dev->dma_reason[1] = b43_read32(dev, B43_MMIO_DMA1_REASON)
-			     & 0x0000DC00;
+	    & 0x0000DC00;
 	dev->dma_reason[2] = b43_read32(dev, B43_MMIO_DMA2_REASON)
-			     & 0x0000DC00;
+	    & 0x0000DC00;
 	dev->dma_reason[3] = b43_read32(dev, B43_MMIO_DMA3_REASON)
-			     & 0x0001DC00;
+	    & 0x0001DC00;
 	dev->dma_reason[4] = b43_read32(dev, B43_MMIO_DMA4_REASON)
-			     & 0x0000DC00;
+	    & 0x0000DC00;
 	dev->dma_reason[5] = b43_read32(dev, B43_MMIO_DMA5_REASON)
-			     & 0x0000DC00;
+	    & 0x0000DC00;
 
 	b43_interrupt_ack(dev, reason);
 	/* disable all IRQs. They are enabled again in the bottom half. */
@@ -1608,7 +1549,7 @@ static irqreturn_t b43_interrupt_handler(int irq, void *dev_id)
 	/* save the reason code and call our bottom half. */
 	dev->irq_reason = reason;
 	tasklet_schedule(&dev->isr_tasklet);
-out:
+      out:
 	mmiowb();
 	spin_unlock(&dev->wl->irq_lock);
 
@@ -1636,8 +1577,7 @@ static int b43_request_firmware(struct b43_wldev *dev)
 
 	if (!dev->fw.ucode) {
 		snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_microcode%d%s.fw",
-			 (rev >= 5 ? 5 : rev),
-			 modparam_fwpostfix);
+			 (rev >= 5 ? 5 : rev), modparam_fwpostfix);
 		err = request_firmware(&dev->fw.ucode, buf, dev->dev->dev);
 		if (err) {
 			bcmerr(dev->wl, "Microcode \"%s\" not "
@@ -1649,8 +1589,7 @@ static int b43_request_firmware(struct b43_wldev *dev)
 	if (!dev->fw.pcm) {
 		snprintf(buf, ARRAY_SIZE(buf),
 			 "bcm43xx_pcm%d%s.fw",
-			 (rev < 5 ? 4 : 5),
-			 modparam_fwpostfix);
+			 (rev < 5 ? 4 : 5), modparam_fwpostfix);
 		err = request_firmware(&dev->fw.pcm, buf, dev->dev->dev);
 		if (err) {
 			bcmerr(dev->wl, "PCM \"%s\" not available "
@@ -1708,7 +1647,8 @@ static int b43_request_firmware(struct b43_wldev *dev)
 
 			switch (dev->phy.type) {
 			case B43_PHYTYPE_A:
-				sbtmstatehigh = ssb_read32(dev->dev, SSB_TMSHIGH);
+				sbtmstatehigh =
+				    ssb_read32(dev->dev, SSB_TMSHIGH);
 				if (sbtmstatehigh & 0x00010000)
 					nr = 9;
 				else
@@ -1716,7 +1656,7 @@ static int b43_request_firmware(struct b43_wldev *dev)
 				break;
 			case B43_PHYTYPE_B:
 			case B43_PHYTYPE_G:
-					nr = 6;
+				nr = 6;
 				break;
 			default:
 				goto err_noinitval;
@@ -1724,28 +1664,31 @@ static int b43_request_firmware(struct b43_wldev *dev)
 			snprintf(buf, ARRAY_SIZE(buf), "bcm43xx_initval%02d%s.fw",
 				 nr, modparam_fwpostfix);
 
-			err = request_firmware(&dev->fw.initvals1, buf, dev->dev->dev);
+			err =
+			    request_firmware(&dev->fw.initvals1, buf,
+					     dev->dev->dev);
 			if (err) {
 				bcmerr(dev->wl, "InitVals \"%s\" not available "
 				       "or load failed.\n", buf);
 				goto error;
 			}
-			if (dev->fw.initvals1->size % sizeof(struct b43_initval)) {
+			if (dev->fw.initvals1->size %
+			    sizeof(struct b43_initval)) {
 				bcmerr(dev->wl, "InitVals fileformat error.\n");
 				goto error;
 			}
 		}
 	}
 
-out:
+      out:
 	return err;
-error:
+      error:
 	bcmerr(dev->wl, "You must go to "
 	       "http://linuxwireless.org/en/users/Drivers/b43#devicefirmware "
 	       "and download the correct firmware (version 4)\n");
 	b43_release_firmware(dev);
 	goto out;
-err_noinitval:
+      err_noinitval:
 	bcmerr(dev->wl, "No InitVals available\n");
 	err = -ENOENT;
 	goto error;
@@ -1760,35 +1703,30 @@ static int b43_upload_microcode(struct b43_wldev *dev)
 	int err = 0;
 
 	/* Upload Microcode. */
-	data = (__be32 *)(dev->fw.ucode->data);
+	data = (__be32 *) (dev->fw.ucode->data);
 	len = dev->fw.ucode->size / sizeof(__be32);
-	b43_shm_control_word(dev,
-				 B43_SHM_UCODE | B43_SHM_AUTOINC_W,
-				 0x0000);
+	b43_shm_control_word(dev, B43_SHM_UCODE | B43_SHM_AUTOINC_W, 0x0000);
 	for (i = 0; i < len; i++) {
-		b43_write32(dev, B43_MMIO_SHM_DATA,
-				be32_to_cpu(data[i]));
+		b43_write32(dev, B43_MMIO_SHM_DATA, be32_to_cpu(data[i]));
 		udelay(10);
 	}
 
 	/* Upload PCM data. */
-	data = (__be32 *)(dev->fw.pcm->data);
+	data = (__be32 *) (dev->fw.pcm->data);
 	len = dev->fw.pcm->size / sizeof(__be32);
 	b43_shm_control_word(dev, B43_SHM_HW, 0x01EA);
 	b43_write32(dev, B43_MMIO_SHM_DATA, 0x00004000);
 	/* No need for autoinc bit in SHM_HW */
 	b43_shm_control_word(dev, B43_SHM_HW, 0x01EB);
 	for (i = 0; i < len; i++) {
-		b43_write32(dev, B43_MMIO_SHM_DATA,
-				be32_to_cpu(data[i]));
+		b43_write32(dev, B43_MMIO_SHM_DATA, be32_to_cpu(data[i]));
 		udelay(10);
 	}
 
 	b43_write32(dev, B43_MMIO_GEN_IRQ_REASON, B43_IRQ_ALL);
 	b43_write32(dev, B43_MMIO_MACCTL,
-			B43_MACCTL_PSM_RUN |
-			B43_MACCTL_IHR_ENABLED |
-			B43_MACCTL_INFRA);
+		    B43_MACCTL_PSM_RUN |
+		    B43_MACCTL_IHR_ENABLED | B43_MACCTL_INFRA);
 
 	/* Wait for the microcode to load and respond */
 	i = 0;
@@ -1804,17 +1742,13 @@ static int b43_upload_microcode(struct b43_wldev *dev)
 		}
 		udelay(10);
 	}
-	b43_read32(dev, B43_MMIO_GEN_IRQ_REASON); /* dummy read */
+	b43_read32(dev, B43_MMIO_GEN_IRQ_REASON);	/* dummy read */
 
 	/* Get and check the revisions. */
-	fwrev = b43_shm_read16(dev, B43_SHM_SHARED,
-				   B43_SHM_SH_UCODEREV);
-	fwpatch = b43_shm_read16(dev, B43_SHM_SHARED,
-				     B43_SHM_SH_UCODEPATCH);
-	fwdate = b43_shm_read16(dev, B43_SHM_SHARED,
-				    B43_SHM_SH_UCODEDATE);
-	fwtime = b43_shm_read16(dev, B43_SHM_SHARED,
-				    B43_SHM_SH_UCODETIME);
+	fwrev = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_UCODEREV);
+	fwpatch = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_UCODEPATCH);
+	fwdate = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_UCODEDATE);
+	fwtime = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_UCODETIME);
 
 	if (fwrev <= 0x128) {
 		bcmerr(dev->wl, "YOUR FIRMWARE IS TOO OLD. Firmware from "
@@ -1833,13 +1767,13 @@ static int b43_upload_microcode(struct b43_wldev *dev)
 	dev->fw.rev = fwrev;
 	dev->fw.patch = fwpatch;
 
-out:
+      out:
 	return err;
 }
 
 static int b43_write_initvals(struct b43_wldev *dev,
-				  const struct b43_initval *data,
-				  const unsigned int len)
+			      const struct b43_initval *data,
+			      const unsigned int len)
 {
 	u16 offset, size;
 	u32 value;
@@ -1855,7 +1789,7 @@ static int b43_write_initvals(struct b43_wldev *dev,
 		if (size == 2) {
 			if (unlikely(value & 0xFFFF0000))
 				goto err_format;
-			b43_write16(dev, offset, (u16)value);
+			b43_write16(dev, offset, (u16) value);
 		} else if (size == 4) {
 			b43_write32(dev, offset, value);
 		} else
@@ -1864,7 +1798,7 @@ static int b43_write_initvals(struct b43_wldev *dev,
 
 	return 0;
 
-err_format:
+      err_format:
 	bcmerr(dev->wl, "InitVals (b43_initvalXX.fw) file-format error. "
 	       "Please fix your b43 firmware files.\n");
 	return -EPROTO;
@@ -1874,17 +1808,24 @@ static int b43_upload_initvals(struct b43_wldev *dev)
 {
 	int err;
 
-	err = b43_write_initvals(dev, (struct b43_initval *)dev->fw.initvals0->data,
-				     dev->fw.initvals0->size / sizeof(struct b43_initval));
+	err =
+	    b43_write_initvals(dev,
+			       (struct b43_initval *)dev->fw.initvals0->data,
+			       dev->fw.initvals0->size /
+			       sizeof(struct b43_initval));
 	if (err)
 		goto out;
 	if (dev->fw.initvals1) {
-		err = b43_write_initvals(dev, (struct b43_initval *)dev->fw.initvals1->data,
-					     dev->fw.initvals1->size / sizeof(struct b43_initval));
+		err =
+		    b43_write_initvals(dev,
+				       (struct b43_initval *)dev->fw.initvals1->
+				       data,
+				       dev->fw.initvals1->size /
+				       sizeof(struct b43_initval));
 		if (err)
 			goto out;
 	}
-out:
+      out:
 	return err;
 }
 
@@ -1897,14 +1838,12 @@ static int b43_gpio_init(struct b43_wldev *dev)
 	struct ssb_device *gpiodev, *pcidev = NULL;
 	u32 mask, set;
 
-	b43_write32(dev, B43_MMIO_MACCTL,
-			b43_read32(dev, B43_MMIO_MACCTL)
-			& ~B43_MACCTL_GPOUTSMSK);
+	b43_write32(dev, B43_MMIO_MACCTL, b43_read32(dev, B43_MMIO_MACCTL)
+		    & ~B43_MACCTL_GPOUTSMSK);
 
 	b43_leds_switch_all(dev, 0);
-	b43_write16(dev, B43_MMIO_GPIO_MASK,
-			b43_read16(dev, B43_MMIO_GPIO_MASK)
-			| 0x000F);
+	b43_write16(dev, B43_MMIO_GPIO_MASK, b43_read16(dev, B43_MMIO_GPIO_MASK)
+		    | 0x000F);
 
 	mask = 0x0000001F;
 	set = 0x0000000F;
@@ -1912,22 +1851,22 @@ static int b43_gpio_init(struct b43_wldev *dev)
 		mask |= 0x0060;
 		set |= 0x0060;
 	}
-	if (0 /* FIXME: conditional unknown */) {
+	if (0 /* FIXME: conditional unknown */ ) {
 		b43_write16(dev, B43_MMIO_GPIO_MASK,
-				b43_read16(dev, B43_MMIO_GPIO_MASK)
-				| 0x0100);
+			    b43_read16(dev, B43_MMIO_GPIO_MASK)
+			    | 0x0100);
 		mask |= 0x0180;
 		set |= 0x0180;
 	}
 	if (dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_PACTRL) {
 		b43_write16(dev, B43_MMIO_GPIO_MASK,
-				b43_read16(dev, B43_MMIO_GPIO_MASK)
-				| 0x0200);
+			    b43_read16(dev, B43_MMIO_GPIO_MASK)
+			    | 0x0200);
 		mask |= 0x0200;
 		set |= 0x0200;
 	}
 	if (dev->dev->id.revision >= 2)
-		mask  |= 0x0010; /* FIXME: This is redundant. */
+		mask |= 0x0010;	/* FIXME: This is redundant. */
 
 #ifdef CONFIG_SSB_DRIVER_PCICORE
 	pcidev = bus->pcicore.dev;
@@ -1964,10 +1903,10 @@ void b43_mac_enable(struct b43_wldev *dev)
 	B43_WARN_ON(dev->mac_suspended < 0);
 	if (dev->mac_suspended == 0) {
 		b43_write32(dev, B43_MMIO_MACCTL,
-				b43_read32(dev, B43_MMIO_MACCTL)
-				| B43_MACCTL_ENABLED);
+			    b43_read32(dev, B43_MMIO_MACCTL)
+			    | B43_MACCTL_ENABLED);
 		b43_write32(dev, B43_MMIO_GEN_IRQ_REASON,
-				B43_IRQ_MAC_SUSPENDED);
+			    B43_IRQ_MAC_SUSPENDED);
 		/* Commit writes */
 		b43_read32(dev, B43_MMIO_MACCTL);
 		b43_read32(dev, B43_MMIO_GEN_IRQ_REASON);
@@ -1985,8 +1924,8 @@ void b43_mac_suspend(struct b43_wldev *dev)
 	if (dev->mac_suspended == 0) {
 		b43_power_saving_ctl_bits(dev, B43_PS_AWAKE);
 		b43_write32(dev, B43_MMIO_MACCTL,
-				b43_read32(dev, B43_MMIO_MACCTL)
-				& ~B43_MACCTL_ENABLED);
+			    b43_read32(dev, B43_MMIO_MACCTL)
+			    & ~B43_MACCTL_ENABLED);
 		/* force pci to flush the write */
 		b43_read32(dev, B43_MMIO_MACCTL);
 		for (i = 10000; i; i--) {
@@ -1997,7 +1936,7 @@ void b43_mac_suspend(struct b43_wldev *dev)
 		}
 		bcmerr(dev->wl, "MAC suspend failed\n");
 	}
-out:
+      out:
 	dev->mac_suspended++;
 }
 
@@ -2050,8 +1989,7 @@ static void b43_adjust_opmode(struct b43_wldev *dev)
 	b43_write32(dev, B43_MMIO_MACCTL, ctl);
 
 	cfp_pretbtt = 2;
-	if ((ctl & B43_MACCTL_INFRA) &&
-	    !(ctl & B43_MACCTL_AP)) {
+	if ((ctl & B43_MACCTL_INFRA) && !(ctl & B43_MACCTL_AP)) {
 		if (dev->dev->bus->chip_id == 0x4306 &&
 		    dev->dev->bus->chip_rev == 3)
 			cfp_pretbtt = 100;
@@ -2061,9 +1999,7 @@ static void b43_adjust_opmode(struct b43_wldev *dev)
 	b43_write16(dev, 0x612, cfp_pretbtt);
 }
 
-static void b43_rate_memory_write(struct b43_wldev *dev,
-				      u16 rate,
-				      int is_ofdm)
+static void b43_rate_memory_write(struct b43_wldev *dev, u16 rate, int is_ofdm)
 {
 	u16 offset;
 
@@ -2075,7 +2011,7 @@ static void b43_rate_memory_write(struct b43_wldev *dev,
 		offset += (b43_plcp_get_ratecode_cck(rate) & 0x000F) * 2;
 	}
 	b43_shm_write16(dev, B43_SHM_SHARED, offset + 0x20,
-			    b43_shm_read16(dev, B43_SHM_SHARED, offset));
+			b43_shm_read16(dev, B43_SHM_SHARED, offset));
 }
 
 static void b43_rate_memory_init(struct b43_wldev *dev)
@@ -2105,8 +2041,7 @@ static void b43_rate_memory_init(struct b43_wldev *dev)
 }
 
 /* Set the TX-Antenna for management frames sent by firmware. */
-static void b43_mgmtframe_txantenna(struct b43_wldev *dev,
-					int antenna)
+static void b43_mgmtframe_txantenna(struct b43_wldev *dev, int antenna)
 {
 	u16 ant = 0;
 	u16 tmp;
@@ -2128,23 +2063,17 @@ static void b43_mgmtframe_txantenna(struct b43_wldev *dev,
 	/* FIXME We also need to set the other flags of the PHY control field somewhere. */
 
 	/* For Beacons */
-	tmp = b43_shm_read16(dev, B43_SHM_SHARED,
-				 B43_SHM_SH_BEACPHYCTL);
+	tmp = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_BEACPHYCTL);
 	tmp = (tmp & ~B43_TX4_PHY_ANT) | ant;
-	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_BEACPHYCTL, tmp);
+	b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_BEACPHYCTL, tmp);
 	/* For ACK/CTS */
-	tmp = b43_shm_read16(dev, B43_SHM_SHARED,
-				 B43_SHM_SH_ACKCTSPHYCTL);
+	tmp = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_ACKCTSPHYCTL);
 	tmp = (tmp & ~B43_TX4_PHY_ANT) | ant;
-	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_ACKCTSPHYCTL, tmp);
+	b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_ACKCTSPHYCTL, tmp);
 	/* For Probe Resposes */
-	tmp = b43_shm_read16(dev, B43_SHM_SHARED,
-				 B43_SHM_SH_PRPHYCTL);
+	tmp = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_PRPHYCTL);
 	tmp = (tmp & ~B43_TX4_PHY_ANT) | ant;
-	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_PRPHYCTL, tmp);
+	b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_PRPHYCTL, tmp);
 }
 
 /* This is the opposite of b43_chip_init() */
@@ -2168,19 +2097,18 @@ static int b43_chip_init(struct b43_wldev *dev)
 	u16 value16;
 
 	b43_write32(dev, B43_MMIO_MACCTL,
-			B43_MACCTL_PSM_JMP0 |
-			B43_MACCTL_IHR_ENABLED);
+		    B43_MACCTL_PSM_JMP0 | B43_MACCTL_IHR_ENABLED);
 
 	err = b43_request_firmware(dev);
 	if (err)
 		goto out;
 	err = b43_upload_microcode(dev);
 	if (err)
-		goto out; /* firmware is released later */
+		goto out;	/* firmware is released later */
 
 	err = b43_gpio_init(dev);
 	if (err)
-		goto out; /* firmware is released later */
+		goto out;	/* firmware is released later */
 	err = b43_upload_initvals(dev);
 	if (err)
 		goto err_gpio_cleanup;
@@ -2211,16 +2139,13 @@ static int b43_chip_init(struct b43_wldev *dev)
 	if (dev->dev->id.revision < 5)
 		b43_write32(dev, 0x010C, 0x01000000);
 
-	b43_write32(dev, B43_MMIO_MACCTL,
-			b43_read32(dev, B43_MMIO_MACCTL)
-			& ~B43_MACCTL_INFRA);
-	b43_write32(dev, B43_MMIO_MACCTL,
-			b43_read32(dev, B43_MMIO_MACCTL)
-			| B43_MACCTL_INFRA);
+	b43_write32(dev, B43_MMIO_MACCTL, b43_read32(dev, B43_MMIO_MACCTL)
+		    & ~B43_MACCTL_INFRA);
+	b43_write32(dev, B43_MMIO_MACCTL, b43_read32(dev, B43_MMIO_MACCTL)
+		    | B43_MACCTL_INFRA);
 	/* Let beacons come through */
-	b43_write32(dev, B43_MMIO_MACCTL,
-			b43_read32(dev, B43_MMIO_MACCTL)
-			| B43_MACCTL_BEACPROMISC);
+	b43_write32(dev, B43_MMIO_MACCTL, b43_read32(dev, B43_MMIO_MACCTL)
+		    | B43_MACCTL_BEACPROMISC);
 
 	if (b43_using_pio(dev)) {
 		b43_write32(dev, 0x0210, 0x00000100);
@@ -2259,16 +2184,16 @@ static int b43_chip_init(struct b43_wldev *dev)
 	ssb_write32(dev->dev, SSB_TMSLOW, value32);
 
 	b43_write16(dev, B43_MMIO_POWERUP_DELAY,
-			dev->dev->bus->chipco.fast_pwrup_delay);
+		    dev->dev->bus->chipco.fast_pwrup_delay);
 
 	err = 0;
 	bcmdbg(dev->wl, "Chip initialized\n");
-out:
+      out:
 	return err;
 
-err_radio_off:
+      err_radio_off:
 	b43_radio_turn_off(dev);
-err_gpio_cleanup:
+      err_gpio_cleanup:
 	b43_gpio_cleanup(dev);
 	goto out;
 }
@@ -2309,18 +2234,18 @@ static void b43_periodic_every15sec(struct b43_wldev *dev)
 		//TODO: update_aci_moving_average
 		if (phy->aci_enable && phy->aci_wlan_automatic) {
 			b43_mac_suspend(dev);
-			if (!phy->aci_enable && 1 /*TODO: not scanning? */) {
-				if (0 /*TODO: bunch of conditions*/) {
-					b43_radio_set_interference_mitigation(dev,
-										  B43_INTERFMODE_MANUALWLAN);
+			if (!phy->aci_enable && 1 /*TODO: not scanning? */ ) {
+				if (0 /*TODO: bunch of conditions */ ) {
+					b43_radio_set_interference_mitigation
+					    (dev, B43_INTERFMODE_MANUALWLAN);
 				}
-			} else if (1/*TODO*/) {
+			} else if (1 /*TODO*/) {
 				/*
-				if ((aci_average > 1000) && !(b43_radio_aci_scan(dev))) {
-					b43_radio_set_interference_mitigation(dev,
-										  B43_INTERFMODE_NONE);
-				}
-				*/
+				   if ((aci_average > 1000) && !(b43_radio_aci_scan(dev))) {
+				   b43_radio_set_interference_mitigation(dev,
+				   B43_INTERFMODE_NONE);
+				   }
+				 */
 			}
 			b43_mac_enable(dev);
 		} else if (phy->interfmode == B43_INTERFMODE_NONWLAN &&
@@ -2328,7 +2253,7 @@ static void b43_periodic_every15sec(struct b43_wldev *dev)
 			//TODO: implement rev1 workaround
 		}
 	}
-	b43_phy_xmitpower(dev); //FIXME: unless scanning?
+	b43_phy_xmitpower(dev);	//FIXME: unless scanning?
 	//TODO for APHY (temperature?)
 }
 
@@ -2370,13 +2295,13 @@ static int estimate_periodic_work_badness(unsigned int state)
 {
 	int badness = 0;
 
-	if (state % 120 == 0) /* every 120 sec */
+	if (state % 120 == 0)	/* every 120 sec */
 		badness += 10;
-	if (state % 60 == 0) /* every 60 sec */
+	if (state % 60 == 0)	/* every 60 sec */
 		badness += 5;
-	if (state % 30 == 0) /* every 30 sec */
+	if (state % 30 == 0)	/* every 30 sec */
 		badness += 1;
-	if (state % 15 == 0) /* every 15 sec */
+	if (state % 15 == 0)	/* every 15 sec */
 		badness += 1;
 
 #define BADNESS_LIMIT	4
@@ -2386,7 +2311,7 @@ static int estimate_periodic_work_badness(unsigned int state)
 static void b43_periodic_work_handler(struct work_struct *work)
 {
 	struct b43_wldev *dev =
-		container_of(work, struct b43_wldev, periodic_work.work);
+	    container_of(work, struct b43_wldev, periodic_work.work);
 	unsigned long flags, delay;
 	u32 savedirqs = 0;
 	int badness;
@@ -2427,14 +2352,13 @@ static void b43_periodic_work_handler(struct work_struct *work)
 		spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	}
 	dev->periodic_state++;
-out_requeue:
+      out_requeue:
 	if (b43_debug(dev, B43_DBG_PWORK_FAST))
 		delay = msecs_to_jiffies(50);
 	else
 		delay = round_jiffies(HZ);
-	queue_delayed_work(dev->wl->hw->workqueue,
-			   &dev->periodic_work, delay);
-out:
+	queue_delayed_work(dev->wl->hw->workqueue, &dev->periodic_work, delay);
+      out:
 	mutex_unlock(&dev->wl->mutex);
 }
 
@@ -2477,7 +2401,7 @@ static int b43_validate_chipaccess(struct b43_wldev *dev)
 		goto error;
 
 	return 0;
-error:
+      error:
 	bcmerr(dev->wl, "Failed to validate the chipaccess\n");
 	return -ENODEV;
 }
@@ -2486,21 +2410,19 @@ static void b43_security_init(struct b43_wldev *dev)
 {
 	dev->max_nr_keys = (dev->dev->id.revision >= 5) ? 58 : 20;
 	B43_WARN_ON(dev->max_nr_keys > ARRAY_SIZE(dev->key));
-	dev->ktp = b43_shm_read16(dev, B43_SHM_SHARED,
-				      B43_SHM_SH_KTP);
+	dev->ktp = b43_shm_read16(dev, B43_SHM_SHARED, B43_SHM_SH_KTP);
 	/* KTP is a word address, but we address SHM bytewise.
 	 * So multiply by two.
 	 */
 	dev->ktp *= 2;
 	if (dev->dev->id.revision >= 5) {
 		/* Number of RCMTA address slots */
-		b43_write16(dev, B43_MMIO_RCMTA_COUNT,
-				dev->max_nr_keys - 8);
+		b43_write16(dev, B43_MMIO_RCMTA_COUNT, dev->max_nr_keys - 8);
 	}
 	b43_clear_keys(dev);
 }
 
-static int b43_rng_read(struct hwrng *rng, u32 *data)
+static int b43_rng_read(struct hwrng *rng, u32 * data)
 {
 	struct b43_wl *wl = (struct b43_wl *)rng->priv;
 	unsigned long flags;
@@ -2543,8 +2465,7 @@ static int b43_rng_init(struct b43_wl *wl)
 }
 
 static int b43_tx(struct ieee80211_hw *hw,
-		      struct sk_buff *skb,
-		      struct ieee80211_tx_control *ctl)
+		  struct sk_buff *skb, struct ieee80211_tx_control *ctl)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev = wl->current_dev;
@@ -2562,21 +2483,21 @@ static int b43_tx(struct ieee80211_hw *hw,
 		spin_unlock_irqrestore(&wl->irq_lock, flags);
 	} else
 		err = b43_dma_tx(dev, skb, ctl);
-out:
+      out:
 	if (unlikely(err))
 		return NETDEV_TX_BUSY;
 	return NETDEV_TX_OK;
 }
 
 static int b43_conf_tx(struct ieee80211_hw *hw,
-			   int queue,
-			   const struct ieee80211_tx_queue_params *params)
+		       int queue,
+		       const struct ieee80211_tx_queue_params *params)
 {
 	return 0;
 }
 
 static int b43_get_tx_stats(struct ieee80211_hw *hw,
-				struct ieee80211_tx_queue_stats *stats)
+			    struct ieee80211_tx_queue_stats *stats)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev = wl->current_dev;
@@ -2594,12 +2515,12 @@ static int b43_get_tx_stats(struct ieee80211_hw *hw,
 		err = 0;
 	}
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
-out:
+      out:
 	return err;
 }
 
 static int b43_get_stats(struct ieee80211_hw *hw,
-			     struct ieee80211_low_level_stats *stats)
+			 struct ieee80211_low_level_stats *stats)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	unsigned long flags;
@@ -2626,7 +2547,7 @@ static int b43_dev_reset(struct ieee80211_hw *hw)
 	return 0;
 }
 
-static const char * phymode_to_string(unsigned int phymode)
+static const char *phymode_to_string(unsigned int phymode)
 {
 	switch (phymode) {
 	case B43_PHYMODE_A:
@@ -2643,8 +2564,7 @@ static const char * phymode_to_string(unsigned int phymode)
 
 static int find_wldev_for_phymode(struct b43_wl *wl,
 				  unsigned int phymode,
-				  struct b43_wldev **dev,
-				  bool *gmode)
+				  struct b43_wldev **dev, bool * gmode)
 {
 	struct b43_wldev *d;
 
@@ -2686,8 +2606,7 @@ static void b43_put_phy_into_reset(struct b43_wldev *dev)
 }
 
 /* Expects wl->mutex locked */
-static int b43_switch_phymode(struct b43_wl *wl,
-				  unsigned int new_mode)
+static int b43_switch_phymode(struct b43_wl *wl, unsigned int new_mode)
 {
 	struct b43_wldev *up_dev;
 	struct b43_wldev *down_dev;
@@ -2749,7 +2668,7 @@ static int b43_switch_phymode(struct b43_wl *wl,
 	wl->current_dev = up_dev;
 
 	return 0;
-init_failure:
+      init_failure:
 	/* Whoops, failed to init the new core. No core is operating now. */
 	wl->current_dev = NULL;
 	return err;
@@ -2758,19 +2677,18 @@ init_failure:
 static int b43_antenna_from_ieee80211(u8 antenna)
 {
 	switch (antenna) {
-	case 0: /* default/diversity */
+	case 0:		/* default/diversity */
 		return B43_ANTENNA_DEFAULT;
-	case 1: /* Antenna 0 */
+	case 1:		/* Antenna 0 */
 		return B43_ANTENNA0;
-	case 2: /* Antenna 1 */
+	case 2:		/* Antenna 1 */
 		return B43_ANTENNA1;
 	default:
 		return B43_ANTENNA_DEFAULT;
 	}
 }
 
-static int b43_dev_config(struct ieee80211_hw *hw,
-			      struct ieee80211_conf *conf)
+static int b43_dev_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev;
@@ -2825,7 +2743,8 @@ static int b43_dev_config(struct ieee80211_hw *hw,
 		b43_radio_selectchannel(dev, conf->channel_val, 0);
 
 	/* Enable/Disable ShortSlot timing. */
-	if ((!!(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME)) != dev->short_slot) {
+	if ((!!(conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME)) !=
+	    dev->short_slot) {
 		B43_WARN_ON(phy->type != B43_PHYTYPE_G);
 		if (conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME)
 			b43_short_slot_timing_enable(dev);
@@ -2844,12 +2763,12 @@ static int b43_dev_config(struct ieee80211_hw *hw,
 	/* Hide/Show the SSID (AP mode only). */
 	if (conf->flags & IEEE80211_CONF_SSID_HIDDEN) {
 		b43_write32(dev, B43_MMIO_MACCTL,
-				b43_read32(dev, B43_MMIO_MACCTL)
-				| B43_MACCTL_CLOSEDNET);
+			    b43_read32(dev, B43_MMIO_MACCTL)
+			    | B43_MACCTL_CLOSEDNET);
 	} else {
 		b43_write32(dev, B43_MMIO_MACCTL,
-				b43_read32(dev, B43_MMIO_MACCTL)
-				& ~B43_MACCTL_CLOSEDNET);
+			    b43_read32(dev, B43_MMIO_MACCTL)
+			    & ~B43_MACCTL_CLOSEDNET);
 	}
 
 	/* Antennas for RX and management frame TX. */
@@ -2860,22 +2779,19 @@ static int b43_dev_config(struct ieee80211_hw *hw,
 	if (b43_is_mode(wl, IEEE80211_IF_TYPE_AP))
 		b43_set_beacon_int(dev, conf->beacon_int);
 
-
 	spin_lock_irqsave(&wl->irq_lock, flags);
 	b43_interrupt_enable(dev, savedirqs);
 	mmiowb();
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
-out_unlock_mutex:
+      out_unlock_mutex:
 	mutex_unlock(&wl->mutex);
 
 	return err;
 }
 
 static int b43_dev_set_key(struct ieee80211_hw *hw,
-			       set_key_cmd cmd,
-			       u8 *addr,
-			       struct ieee80211_key_conf *key,
-			       int aid)
+			   set_key_cmd cmd,
+			   u8 * addr, struct ieee80211_key_conf *key, int aid)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev = wl->current_dev;
@@ -2908,7 +2824,7 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 		goto out;
 	}
 
-	index = (u8)(key->keyidx);
+	index = (u8) (key->keyidx);
 	if (index > 3)
 		goto out;
 
@@ -2932,12 +2848,10 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 		if (is_broadcast_ether_addr(addr)) {
 			/* addr is FF:FF:FF:FF:FF:FF for default keys */
 			err = b43_key_write(dev, index, algorithm,
-						key->key, key->keylen,
-						NULL, key);
+					    key->key, key->keylen, NULL, key);
 		} else {
 			err = b43_key_write(dev, -1, algorithm,
-						key->key, key->keylen,
-						addr, key);
+					    key->key, key->keylen, addr, key);
 		}
 		if (err) {
 			key->flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
@@ -2947,31 +2861,28 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 
 		if (algorithm == B43_SEC_ALGO_WEP40 ||
 		    algorithm == B43_SEC_ALGO_WEP104) {
-			b43_hf_write(dev,
-					 b43_hf_read(dev) |
-					 B43_HF_USEDEFKEYS);
+			b43_hf_write(dev, b43_hf_read(dev) | B43_HF_USEDEFKEYS);
 		} else {
 			b43_hf_write(dev,
-					 b43_hf_read(dev) &
-					 ~B43_HF_USEDEFKEYS);
+				     b43_hf_read(dev) & ~B43_HF_USEDEFKEYS);
 		}
 		break;
-	case DISABLE_KEY: {
-		static const u8 zero[B43_SEC_KEYSIZE] = { 0 };
+	case DISABLE_KEY:{
+			static const u8 zero[B43_SEC_KEYSIZE] = { 0 };
 
-		algorithm = B43_SEC_ALGO_NONE;
-		if (is_broadcast_ether_addr(addr)) {
-			err = b43_key_write(dev, index, algorithm,
-						zero, B43_SEC_KEYSIZE,
-						NULL, key);
-		} else {
-			err = b43_key_write(dev, -1, algorithm,
-						zero, B43_SEC_KEYSIZE,
-						addr, key);
+			algorithm = B43_SEC_ALGO_NONE;
+			if (is_broadcast_ether_addr(addr)) {
+				err = b43_key_write(dev, index, algorithm,
+						    zero, B43_SEC_KEYSIZE,
+						    NULL, key);
+			} else {
+				err = b43_key_write(dev, -1, algorithm,
+						    zero, B43_SEC_KEYSIZE,
+						    addr, key);
+			}
+			dev->key[key->hw_key_idx].enabled = 0;
+			break;
 		}
-		dev->key[key->hw_key_idx].enabled = 0;
-		break;
-	}
 	case REMOVE_ALL_KEYS:
 		b43_clear_keys(dev);
 		err = 0;
@@ -2979,23 +2890,21 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 	default:
 		B43_WARN_ON(1);
 	}
-out_unlock:
+      out_unlock:
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
 	mutex_unlock(&wl->mutex);
-out:
+      out:
 	if (!err) {
 		bcmdbg(wl, "Using %s based encryption for keyidx: %d, "
 		       "mac: " MAC_FMT "\n",
 		       (key->flags & IEEE80211_KEY_FORCE_SW_ENCRYPT) ?
-		       "software" : "hardware",
-		       key->keyidx, MAC_ARG(addr));
+		       "software" : "hardware", key->keyidx, MAC_ARG(addr));
 	}
 	return err;
 }
 
 static void b43_set_multicast_list(struct ieee80211_hw *hw,
-				       unsigned short netflags,
-				       int mc_count)
+				   unsigned short netflags, int mc_count)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev = wl->current_dev;
@@ -3013,8 +2922,7 @@ static void b43_set_multicast_list(struct ieee80211_hw *hw,
 }
 
 static int b43_config_interface(struct ieee80211_hw *hw,
-				    int if_id,
-				    struct ieee80211_if_conf *conf)
+				int if_id, struct ieee80211_if_conf *conf)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev = wl->current_dev;
@@ -3057,12 +2965,12 @@ static void b43_wireless_core_stop(struct b43_wldev *dev)
 	flush_workqueue(dev->wl->hw->workqueue);
 	mutex_lock(&wl->mutex);
 
-	ieee80211_stop_queues(wl->hw); //FIXME this could cause a deadlock, as mac80211 seems buggy.
+	ieee80211_stop_queues(wl->hw);	//FIXME this could cause a deadlock, as mac80211 seems buggy.
 
 	/* Disable and sync interrupts. */
 	spin_lock_irqsave(&wl->irq_lock, flags);
 	dev->irq_savedstate = b43_interrupt_disable(dev, B43_IRQ_ALL);
-	b43_read32(dev, B43_MMIO_GEN_IRQ_MASK); /* flush */
+	b43_read32(dev, B43_MMIO_GEN_IRQ_MASK);	/* flush */
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
 	b43_synchronize_irq(dev);
 
@@ -3082,8 +2990,7 @@ static int b43_wireless_core_start(struct b43_wldev *dev)
 	err = request_irq(dev->dev->irq, b43_interrupt_handler,
 			  IRQF_SHARED, KBUILD_MODNAME, dev);
 	if (err) {
-		bcmerr(dev->wl, "Cannot request IRQ-%d\n",
-		       dev->dev->irq);
+		bcmerr(dev->wl, "Cannot request IRQ-%d\n", dev->dev->irq);
 		goto out;
 	}
 
@@ -3099,7 +3006,7 @@ static int b43_wireless_core_start(struct b43_wldev *dev)
 	b43_periodic_tasks_setup(dev);
 
 	bcmdbg(dev->wl, "Wireless interface started\n");
-out:
+      out:
 	return err;
 }
 
@@ -3127,7 +3034,8 @@ static int b43_phy_versioning(struct b43_wldev *dev)
 			unsupported = 1;
 		break;
 	case B43_PHYTYPE_B:
-		if (phy_rev != 2 && phy_rev != 4 && phy_rev != 6 && phy_rev != 7)
+		if (phy_rev != 2 && phy_rev != 4 && phy_rev != 6
+		    && phy_rev != 7)
 			unsupported = 1;
 		break;
 	case B43_PHYTYPE_G:
@@ -3146,7 +3054,6 @@ static int b43_phy_versioning(struct b43_wldev *dev)
 	bcmdbg(dev->wl, "Found PHY: Analog %u, Type %u, Revision %u\n",
 	       analog_type, phy_type, phy_rev);
 
-
 	/* Get RADIO versioning */
 	if (dev->dev->bus->chip_id == 0x4317) {
 		if (dev->dev->bus->chip_rev == 0)
@@ -3156,12 +3063,10 @@ static int b43_phy_versioning(struct b43_wldev *dev)
 		else
 			tmp = 0x5205017F;
 	} else {
-		b43_write16(dev, B43_MMIO_RADIO_CONTROL,
-				B43_RADIOCTL_ID);
+		b43_write16(dev, B43_MMIO_RADIO_CONTROL, B43_RADIOCTL_ID);
 		tmp = b43_read16(dev, B43_MMIO_RADIO_DATA_HIGH);
 		tmp <<= 16;
-		b43_write16(dev, B43_MMIO_RADIO_CONTROL,
-				B43_RADIOCTL_ID);
+		b43_write16(dev, B43_MMIO_RADIO_CONTROL, B43_RADIOCTL_ID);
 		tmp |= b43_read16(dev, B43_MMIO_RADIO_DATA_LOW);
 	}
 	radio_manuf = (tmp & 0x00000FFF);
@@ -3195,7 +3100,6 @@ static int b43_phy_versioning(struct b43_wldev *dev)
 	}
 	bcmdbg(dev->wl, "Found Radio: Manuf 0x%X, Version 0x%X, Revision %u\n",
 	       radio_manuf, radio_ver, radio_rev);
-
 
 	phy->radio_manuf = radio_manuf;
 	phy->radio_ver = radio_ver;
@@ -3292,7 +3196,7 @@ static void b43_bluetooth_coext_enable(struct b43_wldev *dev)
 }
 
 static void b43_bluetooth_coext_disable(struct b43_wldev *dev)
-{//TODO
+{				//TODO
 }
 
 static void b43_imcfglo_timeouts_workaround(struct b43_wldev *dev)
@@ -3367,7 +3271,8 @@ static int b43_wireless_core_init(struct b43_wldev *dev)
 	}
 
 	if ((phy->type == B43_PHYTYPE_B) || (phy->type == B43_PHYTYPE_G)) {
-		phy->lo_control = kzalloc(sizeof(*(phy->lo_control)), GFP_KERNEL);
+		phy->lo_control =
+		    kzalloc(sizeof(*(phy->lo_control)), GFP_KERNEL);
 		if (!phy->lo_control) {
 			err = -ENOMEM;
 			goto err_busdown;
@@ -3389,8 +3294,7 @@ static int b43_wireless_core_init(struct b43_wldev *dev)
 	if (err)
 		goto err_kfree_tssitbl;
 	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_WLCOREREV,
-			    dev->dev->id.revision);
+			B43_SHM_SH_WLCOREREV, dev->dev->id.revision);
 	hf = b43_hf_read(dev);
 	if (phy->type == B43_PHYTYPE_G) {
 		hf |= B43_HF_SYMW;
@@ -3410,30 +3314,23 @@ static int b43_wireless_core_init(struct b43_wldev *dev)
 	 * the chip-internal counter.
 	 */
 	tmp = limit_value(modparam_short_retry, 0, 0xF);
-	b43_shm_write16(dev, B43_SHM_SCRATCH,
-			    B43_SHM_SC_SRLIMIT, tmp);
+	b43_shm_write16(dev, B43_SHM_SCRATCH, B43_SHM_SC_SRLIMIT, tmp);
 	tmp = limit_value(modparam_long_retry, 0, 0xF);
-	b43_shm_write16(dev, B43_SHM_SCRATCH,
-			    B43_SHM_SC_LRLIMIT, tmp);
+	b43_shm_write16(dev, B43_SHM_SCRATCH, B43_SHM_SC_LRLIMIT, tmp);
 
-	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_SFFBLIM, 3);
-	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_LFFBLIM, 2);
+	b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_SFFBLIM, 3);
+	b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_LFFBLIM, 2);
 
 	b43_rate_memory_init(dev);
 
 	/* Minimum Contention Window */
 	if (phy->type == B43_PHYTYPE_B) {
-		b43_shm_write16(dev, B43_SHM_SCRATCH,
-				    B43_SHM_SC_MINCONT, 0x1F);
+		b43_shm_write16(dev, B43_SHM_SCRATCH, B43_SHM_SC_MINCONT, 0x1F);
 	} else {
-		b43_shm_write16(dev, B43_SHM_SCRATCH,
-				    B43_SHM_SC_MINCONT, 0xF);
+		b43_shm_write16(dev, B43_SHM_SCRATCH, B43_SHM_SC_MINCONT, 0xF);
 	}
 	/* Maximum Contention Window */
-	b43_shm_write16(dev, B43_SHM_SCRATCH,
-			    B43_SHM_SC_MAXCONT, 0x3FF);
+	b43_shm_write16(dev, B43_SHM_SCRATCH, B43_SHM_SC_MAXCONT, 0x3FF);
 
 	do {
 		if (b43_using_pio(dev)) {
@@ -3456,7 +3353,7 @@ static int b43_wireless_core_init(struct b43_wldev *dev)
 
 	b43_bluetooth_coext_enable(dev);
 
-	ssb_bus_powerup(bus, 1); /* Enable dynamic PCTL */
+	ssb_bus_powerup(bus, 1);	/* Enable dynamic PCTL */
 	wl->bssid = NULL;
 	b43_upload_card_macaddress(dev, NULL);
 	b43_security_init(dev);
@@ -3464,25 +3361,25 @@ static int b43_wireless_core_init(struct b43_wldev *dev)
 
 	b43_set_status(dev, B43_STAT_INITIALIZED);
 
-out:
+      out:
 	return err;
 
-err_chip_exit:
+      err_chip_exit:
 	b43_chip_exit(dev);
-err_kfree_tssitbl:
+      err_kfree_tssitbl:
 	if (phy->dyn_tssi_tbl)
 		kfree(phy->tssi2dbm);
-err_kfree_lo_control:
+      err_kfree_lo_control:
 	kfree(phy->lo_control);
 	phy->lo_control = NULL;
-err_busdown:
+      err_busdown:
 	ssb_bus_may_powerdown(bus);
 	B43_WARN_ON(b43_status(dev) != B43_STAT_UNINIT);
 	return err;
 }
 
 static int b43_add_interface(struct ieee80211_hw *hw,
-				 struct ieee80211_if_init_conf *conf)
+			     struct ieee80211_if_init_conf *conf)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev;
@@ -3491,8 +3388,7 @@ static int b43_add_interface(struct ieee80211_hw *hw,
 	int did_init = 0;
 
 	mutex_lock(&wl->mutex);
-	if ((conf->type != IEEE80211_IF_TYPE_MNTR) &&
-	    wl->operating)
+	if ((conf->type != IEEE80211_IF_TYPE_MNTR) && wl->operating)
 		goto out_mutex_unlock;
 
 	bcmdbg(wl, "Adding Interface type %d\n", conf->type);
@@ -3528,14 +3424,14 @@ static int b43_add_interface(struct ieee80211_hw *hw,
 	spin_unlock_irqrestore(&wl->irq_lock, flags);
 
 	err = 0;
-out_mutex_unlock:
+      out_mutex_unlock:
 	mutex_unlock(&wl->mutex);
 
 	return err;
 }
 
 static void b43_remove_interface(struct ieee80211_hw *hw,
-				     struct ieee80211_if_init_conf *conf)
+				 struct ieee80211_if_init_conf *conf)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev;
@@ -3569,7 +3465,6 @@ static void b43_remove_interface(struct ieee80211_hw *hw,
 	mutex_unlock(&wl->mutex);
 }
 
-
 static const struct ieee80211_ops b43_hw_ops = {
 	.tx = b43_tx,
 	.conf_tx = b43_conf_tx,
@@ -3590,7 +3485,7 @@ static const struct ieee80211_ops b43_hw_ops = {
 static void b43_chip_reset(struct work_struct *work)
 {
 	struct b43_wldev *dev =
-		container_of(work, struct b43_wldev, restart_work);
+	    container_of(work, struct b43_wldev, restart_work);
 	struct b43_wl *wl = dev->wl;
 	int err = 0;
 	int prev_status;
@@ -3617,7 +3512,7 @@ static void b43_chip_reset(struct work_struct *work)
 			goto out;
 		}
 	}
-out:
+      out:
 	mutex_unlock(&wl->mutex);
 	if (err)
 		bcmerr(wl, "Controller restart FAILED\n");
@@ -3626,9 +3521,7 @@ out:
 }
 
 static int b43_setup_modes(struct b43_wldev *dev,
-			       int have_aphy,
-			       int have_bphy,
-			       int have_gphy)
+			   int have_aphy, int have_bphy, int have_gphy)
 {
 	struct ieee80211_hw *hw = dev->wl->hw;
 	struct ieee80211_hw_mode *mode;
@@ -3637,10 +3530,10 @@ static int b43_setup_modes(struct b43_wldev *dev,
 	int err;
 
 /*FIXME: Don't tell ieee80211 about an A-PHY, because we currently don't support A-PHY. */
-have_aphy = 0;
+	have_aphy = 0;
 
 	phy->possible_phymodes = 0;
-	for ( ; 1; cnt++) {
+	for (; 1; cnt++) {
 		if (have_aphy) {
 			B43_WARN_ON(cnt >= B43_MAX_PHYHWMODES);
 			mode = &phy->hwmodes[cnt];
@@ -3751,8 +3644,7 @@ static int b43_wireless_core_attach(struct b43_wldev *dev)
 	/* Check if this device supports multiband. */
 	if (!pdev ||
 	    (pdev->device != 0x4312 &&
-	     pdev->device != 0x4319 &&
-	     pdev->device != 0x4324)) {
+	     pdev->device != 0x4319 && pdev->device != 0x4324)) {
 		/* No multiband support. */
 		have_aphy = 0;
 		have_bphy = 0;
@@ -3778,8 +3670,7 @@ static int b43_wireless_core_attach(struct b43_wldev *dev)
 	err = b43_validate_chipaccess(dev);
 	if (err)
 		goto err_leds_exit;
-	err = b43_setup_modes(dev, have_aphy,
-				  have_bphy, have_gphy);
+	err = b43_setup_modes(dev, have_aphy, have_bphy, have_gphy);
 	if (err)
 		goto err_leds_exit;
 
@@ -3793,10 +3684,10 @@ static int b43_wireless_core_attach(struct b43_wldev *dev)
 	ssb_device_disable(dev->dev, 0);
 	ssb_bus_may_powerdown(bus);
 
-out:
+      out:
 	return err;
 
-err_leds_exit:
+      err_leds_exit:
 	b43_leds_exit(dev);
 	return err;
 }
@@ -3816,8 +3707,7 @@ static void b43_one_core_detach(struct ssb_device *dev)
 	kfree(wldev);
 }
 
-static int b43_one_core_attach(struct ssb_device *dev,
-				   struct b43_wl *wl)
+static int b43_one_core_attach(struct ssb_device *dev, struct b43_wl *wl)
 {
 	struct b43_wldev *wldev;
 	struct pci_dev *pdev;
@@ -3833,8 +3723,7 @@ static int b43_one_core_attach(struct ssb_device *dev,
 		 */
 		if (!pdev ||
 		    ((pdev->device != 0x4321) &&
-		     (pdev->device != 0x4313) &&
-		     (pdev->device != 0x431A))) {
+		     (pdev->device != 0x4313) && (pdev->device != 0x431A))) {
 			bcmdbg(wl, "Ignoring unconnected 802.11 core\n");
 			return -ENODEV;
 		}
@@ -3864,10 +3753,10 @@ static int b43_one_core_attach(struct ssb_device *dev,
 	ssb_set_drvdata(dev, wldev);
 	b43_debugfs_add_device(wldev);
 
-out:
+      out:
 	return err;
 
-err_kfree_wldev:
+      err_kfree_wldev:
 	kfree(wldev);
 	return err;
 }
@@ -3876,12 +3765,10 @@ static void b43_sprom_fixup(struct ssb_bus *bus)
 {
 	/* boardflags workarounds */
 	if (bus->boardinfo.vendor == SSB_BOARDVENDOR_DELL &&
-	    bus->chip_id == 0x4301 &&
-	    bus->boardinfo.rev == 0x74)
+	    bus->chip_id == 0x4301 && bus->boardinfo.rev == 0x74)
 		bus->sprom.r1.boardflags_lo |= B43_BFL_BTCOEXIST;
 	if (bus->boardinfo.vendor == PCI_VENDOR_ID_APPLE &&
-	    bus->boardinfo.type == 0x4E &&
-	    bus->boardinfo.rev > 0x40)
+	    bus->boardinfo.type == 0x4E && bus->boardinfo.rev > 0x40)
 		bus->sprom.r1.boardflags_lo |= B43_BFL_PACTRL;
 
 	/* Handle case when gain is not set in sprom */
@@ -3895,8 +3782,7 @@ static void b43_sprom_fixup(struct ssb_bus *bus)
 	bus->sprom.r1.antenna_gain_bg <<= 2;
 }
 
-static void b43_wireless_exit(struct ssb_device *dev,
-				  struct b43_wl *wl)
+static void b43_wireless_exit(struct ssb_device *dev, struct b43_wl *wl)
 {
 	struct ieee80211_hw *hw = wl->hw;
 
@@ -3921,13 +3807,12 @@ static int b43_wireless_init(struct ssb_device *dev)
 
 	/* fill hw info */
 	hw->flags = IEEE80211_HW_HOST_GEN_BEACON_TEMPLATE |
-		    IEEE80211_HW_MONITOR_DURING_OPER |
-		    IEEE80211_HW_DEVICE_HIDES_WEP |
-		    IEEE80211_HW_WEP_INCLUDE_IV;
+	    IEEE80211_HW_MONITOR_DURING_OPER |
+	    IEEE80211_HW_DEVICE_HIDES_WEP | IEEE80211_HW_WEP_INCLUDE_IV;
 	hw->max_signal = 100;
 	hw->max_rssi = -110;
 	hw->max_noise = -110;
-	hw->queues = 1; /* FIXME: hardware has more queues */
+	hw->queues = 1;		/* FIXME: hardware has more queues */
 	SET_IEEE80211_DEV(hw, dev->dev);
 	if (is_valid_ether_addr(sprom->r1.et1mac))
 		SET_IEEE80211_PERM_ADDR(hw, sprom->r1.et1mac);
@@ -3946,12 +3831,11 @@ static int b43_wireless_init(struct ssb_device *dev)
 	ssb_set_devtypedata(dev, wl);
 	bcminfo(wl, "Broadcom %04X WLAN found\n", dev->bus->chip_id);
 	err = 0;
-out:
+      out:
 	return err;
 }
 
-static int b43_probe(struct ssb_device *dev,
-			 const struct ssb_device_id *id)
+static int b43_probe(struct ssb_device *dev, const struct ssb_device_id *id)
 {
 	struct b43_wl *wl;
 	int err;
@@ -3977,12 +3861,12 @@ static int b43_probe(struct ssb_device *dev,
 			goto err_one_core_detach;
 	}
 
-out:
+      out:
 	return err;
 
-err_one_core_detach:
+      err_one_core_detach:
 	b43_one_core_detach(dev);
-err_wireless_exit:
+      err_wireless_exit:
 	if (first)
 		b43_wireless_exit(dev, wl);
 	return err;
@@ -4068,43 +3952,44 @@ static int b43_resume(struct ssb_device *dev)
 	mutex_unlock(&wl->mutex);
 
 	bcmdbg(wl, "Device resumed.\n");
-out:
+      out:
 	return err;
 }
 
-#else	/* CONFIG_PM */
+#else /* CONFIG_PM */
 # define b43_suspend	NULL
 # define b43_resume		NULL
-#endif	/* CONFIG_PM */
+#endif /* CONFIG_PM */
 
 static struct ssb_driver b43_ssb_driver = {
-	.name		= KBUILD_MODNAME,
-	.id_table	= b43_ssb_tbl,
-	.probe		= b43_probe,
-	.remove		= b43_remove,
-	.suspend	= b43_suspend,
-	.resume		= b43_resume,
+	.name = KBUILD_MODNAME,
+	.id_table = b43_ssb_tbl,
+	.probe = b43_probe,
+	.remove = b43_remove,
+	.suspend = b43_suspend,
+	.resume = b43_resume,
 };
 
 #ifdef CONFIG_B43_PCI
 /* The PCI frontend stub */
 static const struct pci_device_id b43_pci_tbl[] = {
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4307) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4311) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4312) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4318) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4319) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4320) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4321) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4324) },
-	{ PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4325) },
-	{ 0 },
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4307)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4311)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4312)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4318)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4319)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4320)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4321)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4324)},
+	{PCI_DEVICE(PCI_VENDOR_ID_BROADCOM, 0x4325)},
+	{0},
 };
+
 MODULE_DEVICE_TABLE(pci, b43_pci_tbl);
 
 static struct pci_driver b43_pci_driver = {
-	.name		= "b43-pci",
-	.id_table	= b43_pci_tbl,
+	.name = "b43-pci",
+	.id_table = b43_pci_tbl,
 };
 #endif /* CONFIG_B43_PCI */
 
@@ -4127,13 +4012,13 @@ static int __init b43_init(void)
 
 	return err;
 
-err_pcmcia_exit:
+      err_pcmcia_exit:
 	b43_pcmcia_exit();
-err_pci_exit:
+      err_pci_exit:
 #ifdef CONFIG_B43_PCI
 	ssb_pcihost_unregister(&b43_pci_driver);
 #endif
-err_dfs_exit:
+      err_dfs_exit:
 	b43_debugfs_exit();
 	return err;
 }
@@ -4149,4 +4034,4 @@ static void __exit b43_exit(void)
 }
 
 module_init(b43_init)
-module_exit(b43_exit)
+    module_exit(b43_exit)

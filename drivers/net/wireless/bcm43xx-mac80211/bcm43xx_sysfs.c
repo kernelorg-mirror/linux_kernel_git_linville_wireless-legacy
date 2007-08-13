@@ -30,9 +30,7 @@
 
 #include <linux/capability.h>
 
-
 #define GENERIC_FILESIZE	64
-
 
 static int get_integer(const char *buf, size_t count)
 {
@@ -41,10 +39,10 @@ static int get_integer(const char *buf, size_t count)
 
 	if (count == 0)
 		goto out;
-	count = min(count, (size_t)10);
+	count = min(count, (size_t) 10);
 	memcpy(tmp, buf, count);
 	ret = simple_strtol(tmp, NULL, 10);
-out:
+      out:
 	return ret;
 }
 
@@ -72,8 +70,8 @@ static int get_boolean(const char *buf, size_t count)
 }
 
 static ssize_t b43_attr_interfmode_show(struct device *dev,
-					    struct device_attribute *attr,
-					    char *buf)
+					struct device_attribute *attr,
+					char *buf)
 {
 	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	ssize_t count = 0;
@@ -85,13 +83,19 @@ static ssize_t b43_attr_interfmode_show(struct device *dev,
 
 	switch (wldev->phy.interfmode) {
 	case B43_INTERFMODE_NONE:
-		count = snprintf(buf, PAGE_SIZE, "0 (No Interference Mitigation)\n");
+		count =
+		    snprintf(buf, PAGE_SIZE,
+			     "0 (No Interference Mitigation)\n");
 		break;
 	case B43_INTERFMODE_NONWLAN:
-		count = snprintf(buf, PAGE_SIZE, "1 (Non-WLAN Interference Mitigation)\n");
+		count =
+		    snprintf(buf, PAGE_SIZE,
+			     "1 (Non-WLAN Interference Mitigation)\n");
 		break;
 	case B43_INTERFMODE_MANUALWLAN:
-		count = snprintf(buf, PAGE_SIZE, "2 (WLAN Interference Mitigation)\n");
+		count =
+		    snprintf(buf, PAGE_SIZE,
+			     "2 (WLAN Interference Mitigation)\n");
 		break;
 	default:
 		B43_WARN_ON(1);
@@ -103,8 +107,8 @@ static ssize_t b43_attr_interfmode_show(struct device *dev,
 }
 
 static ssize_t b43_attr_interfmode_store(struct device *dev,
-					     struct device_attribute *attr,
-					     const char *buf, size_t count)
+					 struct device_attribute *attr,
+					 const char *buf, size_t count)
 {
 	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	unsigned long flags;
@@ -148,12 +152,10 @@ static ssize_t b43_attr_interfmode_store(struct device *dev,
 }
 
 static DEVICE_ATTR(interference, 0644,
-		   b43_attr_interfmode_show,
-		   b43_attr_interfmode_store);
+		   b43_attr_interfmode_show, b43_attr_interfmode_store);
 
 static ssize_t b43_attr_preamble_show(struct device *dev,
-					  struct device_attribute *attr,
-					  char *buf)
+				      struct device_attribute *attr, char *buf)
 {
 	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	ssize_t count;
@@ -164,9 +166,11 @@ static ssize_t b43_attr_preamble_show(struct device *dev,
 	mutex_lock(&wldev->wl->mutex);
 
 	if (wldev->short_preamble)
-		count = snprintf(buf, PAGE_SIZE, "1 (Short Preamble enabled)\n");
+		count =
+		    snprintf(buf, PAGE_SIZE, "1 (Short Preamble enabled)\n");
 	else
-		count = snprintf(buf, PAGE_SIZE, "0 (Short Preamble disabled)\n");
+		count =
+		    snprintf(buf, PAGE_SIZE, "0 (Short Preamble disabled)\n");
 
 	mutex_unlock(&wldev->wl->mutex);
 
@@ -174,8 +178,8 @@ static ssize_t b43_attr_preamble_show(struct device *dev,
 }
 
 static ssize_t b43_attr_preamble_store(struct device *dev,
-					   struct device_attribute *attr,
-					   const char *buf, size_t count)
+				       struct device_attribute *attr,
+				       const char *buf, size_t count)
 {
 	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	unsigned long flags;
@@ -199,8 +203,7 @@ static ssize_t b43_attr_preamble_store(struct device *dev,
 }
 
 static DEVICE_ATTR(shortpreamble, 0644,
-		   b43_attr_preamble_show,
-		   b43_attr_preamble_store);
+		   b43_attr_preamble_show, b43_attr_preamble_store);
 
 int b43_sysfs_register(struct b43_wldev *wldev)
 {
@@ -216,9 +219,9 @@ int b43_sysfs_register(struct b43_wldev *wldev)
 	if (err)
 		goto err_remove_interfmode;
 
-out:
+      out:
 	return err;
-err_remove_interfmode:
+      err_remove_interfmode:
 	device_remove_file(dev, &dev_attr_interference);
 	goto out;
 }

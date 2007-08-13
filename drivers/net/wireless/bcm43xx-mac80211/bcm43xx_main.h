@@ -33,21 +33,17 @@
 
 #include "bcm43xx.h"
 
-
 #define P4D_BYT3S(magic, nr_bytes)	u8 __p4dding##magic[nr_bytes]
 #define P4D_BYTES(line, nr_bytes)	P4D_BYT3S(line, nr_bytes)
 /* Magic helper macro to pad structures. Ignore those above. It's magic. */
 #define PAD_BYTES(nr_bytes)		P4D_BYTES( __LINE__ , (nr_bytes))
 
-
 /* Lightweight function to convert a frequency (in Mhz) to a channel number. */
-static inline
-u8 b43_freq_to_channel_a(int freq)
+static inline u8 b43_freq_to_channel_a(int freq)
 {
 	return ((freq - 5000) / 5);
 }
-static inline
-u8 b43_freq_to_channel_bg(int freq)
+static inline u8 b43_freq_to_channel_bg(int freq)
 {
 	u8 channel;
 
@@ -58,9 +54,7 @@ u8 b43_freq_to_channel_bg(int freq)
 
 	return channel;
 }
-static inline
-u8 b43_freq_to_channel(struct b43_wldev *dev,
-			   int freq)
+static inline u8 b43_freq_to_channel(struct b43_wldev *dev, int freq)
 {
 	if (dev->phy.type == B43_PHYTYPE_A)
 		return b43_freq_to_channel_a(freq);
@@ -68,13 +62,11 @@ u8 b43_freq_to_channel(struct b43_wldev *dev,
 }
 
 /* Lightweight function to convert a channel number to a frequency (in Mhz). */
-static inline
-int b43_channel_to_freq_a(u8 channel)
+static inline int b43_channel_to_freq_a(u8 channel)
 {
 	return (5000 + (5 * channel));
 }
-static inline
-int b43_channel_to_freq_bg(u8 channel)
+static inline int b43_channel_to_freq_bg(u8 channel)
 {
 	int freq;
 
@@ -85,32 +77,26 @@ int b43_channel_to_freq_bg(u8 channel)
 
 	return freq;
 }
-static inline
-int b43_channel_to_freq(struct b43_wldev *dev,
-			    u8 channel)
+static inline int b43_channel_to_freq(struct b43_wldev *dev, u8 channel)
 {
 	if (dev->phy.type == B43_PHYTYPE_A)
 		return b43_channel_to_freq_a(channel);
 	return b43_channel_to_freq_bg(channel);
 }
 
-static inline
-int b43_is_cck_rate(int rate)
+static inline int b43_is_cck_rate(int rate)
 {
 	return (rate == B43_CCK_RATE_1MB ||
 		rate == B43_CCK_RATE_2MB ||
-		rate == B43_CCK_RATE_5MB ||
-		rate == B43_CCK_RATE_11MB);
+		rate == B43_CCK_RATE_5MB || rate == B43_CCK_RATE_11MB);
 }
 
-static inline
-int b43_is_ofdm_rate(int rate)
+static inline int b43_is_ofdm_rate(int rate)
 {
 	return !b43_is_cck_rate(rate);
 }
 
-static inline
-int b43_is_hw_radio_enabled(struct b43_wldev *dev)
+static inline int b43_is_hw_radio_enabled(struct b43_wldev *dev)
 {
 	/* function to return state of hardware enable of radio
 	 * returns 0 if radio disabled, 1 if radio enabled
@@ -119,27 +105,21 @@ int b43_is_hw_radio_enabled(struct b43_wldev *dev)
 
 	if (phy->rev >= 3)
 		return ((b43_read32(dev, B43_MMIO_RADIO_HWENABLED_HI)
-					& B43_MMIO_RADIO_HWENABLED_HI_MASK)
-					== 0) ? 1 : 0;
+			 & B43_MMIO_RADIO_HWENABLED_HI_MASK)
+			== 0) ? 1 : 0;
 	else
 		return ((b43_read16(dev, B43_MMIO_RADIO_HWENABLED_LO)
-					& B43_MMIO_RADIO_HWENABLED_LO_MASK)
-					== 0) ? 0 : 1;
+			 & B43_MMIO_RADIO_HWENABLED_LO_MASK)
+			== 0) ? 0 : 1;
 }
 
-void b43_tsf_read(struct b43_wldev *dev, u64 *tsf);
+void b43_tsf_read(struct b43_wldev *dev, u64 * tsf);
 void b43_tsf_write(struct b43_wldev *dev, u64 tsf);
 
-u32 b43_shm_read32(struct b43_wldev *dev,
-		       u16 routing, u16 offset);
-u16 b43_shm_read16(struct b43_wldev *dev,
-		       u16 routing, u16 offset);
-void b43_shm_write32(struct b43_wldev *dev,
-			 u16 routing, u16 offset,
-			 u32 value);
-void b43_shm_write16(struct b43_wldev *dev,
-			 u16 routing, u16 offset,
-			 u16 value);
+u32 b43_shm_read32(struct b43_wldev *dev, u16 routing, u16 offset);
+u16 b43_shm_read16(struct b43_wldev *dev, u16 routing, u16 offset);
+void b43_shm_write32(struct b43_wldev *dev, u16 routing, u16 offset, u32 value);
+void b43_shm_write16(struct b43_wldev *dev, u16 routing, u16 offset, u16 value);
 
 u32 b43_hf_read(struct b43_wldev *dev);
 void b43_hf_write(struct b43_wldev *dev, u32 value);
@@ -153,11 +133,10 @@ void b43_mac_enable(struct b43_wldev *dev);
 
 void b43_controller_restart(struct b43_wldev *dev, const char *reason);
 
-#define B43_PS_ENABLED	(1 << 0) /* Force enable hardware power saving */
-#define B43_PS_DISABLED	(1 << 1) /* Force disable hardware power saving */
-#define B43_PS_AWAKE	(1 << 2) /* Force device awake */
-#define B43_PS_ASLEEP	(1 << 3) /* Force device asleep */
-void b43_power_saving_ctl_bits(struct b43_wldev *dev,
-				   unsigned int ps_flags);
+#define B43_PS_ENABLED	(1 << 0)	/* Force enable hardware power saving */
+#define B43_PS_DISABLED	(1 << 1)	/* Force disable hardware power saving */
+#define B43_PS_AWAKE	(1 << 2)	/* Force device awake */
+#define B43_PS_ASLEEP	(1 << 3)	/* Force device asleep */
+void b43_power_saving_ctl_bits(struct b43_wldev *dev, unsigned int ps_flags);
 
 #endif /* B43_MAIN_H_ */

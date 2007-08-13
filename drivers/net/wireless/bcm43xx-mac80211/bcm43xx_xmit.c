@@ -32,7 +32,6 @@
 #include "bcm43xx_dma.h"
 #include "bcm43xx_pio.h"
 
-
 /* Extract the bitrate out of a CCK PLCP header. */
 static u8 b43_plcp_get_bitrate_cck(struct b43_plcp_hdr6 *plcp)
 {
@@ -116,7 +115,7 @@ u8 b43_plcp_get_ratecode_ofdm(const u8 bitrate)
 }
 
 void b43_generate_plcp_hdr(struct b43_plcp_hdr4 *plcp,
-			       const u16 octets, const u8 bitrate)
+			   const u16 octets, const u8 bitrate)
 {
 	__le32 *data = &(plcp->data);
 	__u8 *raw = plcp->raw;
@@ -184,9 +183,10 @@ static void generate_txhdr_fw4(struct b43_wldev *dev,
 			       u16 cookie)
 {
 	const struct b43_phy *phy = &dev->phy;
-	const struct ieee80211_hdr *wlhdr = (const struct ieee80211_hdr *)fragment_data;
-	int use_encryption = ((!(txctl->flags & IEEE80211_TXCTL_DO_NOT_ENCRYPT)) &&
-			      (txctl->key_idx >= 0));
+	const struct ieee80211_hdr *wlhdr =
+	    (const struct ieee80211_hdr *)fragment_data;
+	int use_encryption = ((!(txctl->flags & IEEE80211_TXCTL_DO_NOT_ENCRYPT))
+			      && (txctl->key_idx >= 0));
 	u16 fctl = le16_to_cpu(wlhdr->frame_control);
 	u8 rate, rate_fb;
 	int rate_ofdm, rate_fb_ofdm;
@@ -227,7 +227,7 @@ static void generate_txhdr_fw4(struct b43_wldev *dev,
 
 	plcp_fragment_len = fragment_len + FCS_LEN;
 	if (use_encryption) {
-		u8 key_idx = (u16)(txctl->key_idx);
+		u8 key_idx = (u16) (txctl->key_idx);
 		struct b43_key *key;
 		int wlhdr_len;
 		size_t iv_len;
@@ -241,19 +241,21 @@ static void generate_txhdr_fw4(struct b43_wldev *dev,
 
 			key_idx = b43_kidx_to_fw(dev, key_idx);
 			mac_ctl |= (key_idx << B43_TX4_MAC_KEYIDX_SHIFT) &
-				   B43_TX4_MAC_KEYIDX;
-			mac_ctl |= (key->algorithm << B43_TX4_MAC_KEYALG_SHIFT) &
-				   B43_TX4_MAC_KEYALG;
+			    B43_TX4_MAC_KEYIDX;
+			mac_ctl |=
+			    (key->
+			     algorithm << B43_TX4_MAC_KEYALG_SHIFT) &
+			    B43_TX4_MAC_KEYALG;
 			wlhdr_len = ieee80211_get_hdrlen(fctl);
-			iv_len = min((size_t)txctl->iv_len,
+			iv_len = min((size_t) txctl->iv_len,
 				     ARRAY_SIZE(txhdr->iv));
-			memcpy(txhdr->iv, ((u8 *)wlhdr) + wlhdr_len, iv_len);
+			memcpy(txhdr->iv, ((u8 *) wlhdr) + wlhdr_len, iv_len);
 		}
 	}
 	b43_generate_plcp_hdr((struct b43_plcp_hdr4 *)(&txhdr->plcp),
-				  plcp_fragment_len, rate);
+			      plcp_fragment_len, rate);
 	b43_generate_plcp_hdr((struct b43_plcp_hdr4 *)(&txhdr->plcp_fb),
-				  plcp_fragment_len, rate_fb);
+			      plcp_fragment_len, rate_fb);
 
 	/* Extra Frame Types */
 	if (rate_fb_ofdm)
@@ -310,29 +312,36 @@ static void generate_txhdr_fw4(struct b43_wldev *dev,
 
 		if (txctl->flags & IEEE80211_TXCTL_USE_CTS_PROTECT) {
 			ieee80211_ctstoself_get(dev->wl->hw, dev->wl->if_id,
-						fragment_data, fragment_len, txctl,
-						(struct ieee80211_cts *)(txhdr->rts_frame));
+						fragment_data, fragment_len,
+						txctl,
+						(struct ieee80211_cts *)(txhdr->
+									 rts_frame));
 			mac_ctl |= B43_TX4_MAC_SENDCTS;
 			len = sizeof(struct ieee80211_cts);
 		} else {
 			ieee80211_rts_get(dev->wl->hw, dev->wl->if_id,
 					  fragment_data, fragment_len, txctl,
-					  (struct ieee80211_rts *)(txhdr->rts_frame));
+					  (struct ieee80211_rts *)(txhdr->
+								   rts_frame));
 			mac_ctl |= B43_TX4_MAC_SENDRTS;
 			len = sizeof(struct ieee80211_rts);
 		}
 		len += FCS_LEN;
-		b43_generate_plcp_hdr((struct b43_plcp_hdr4 *)(&txhdr->rts_plcp),
-					  len, rts_rate);
-		b43_generate_plcp_hdr((struct b43_plcp_hdr4 *)(&txhdr->rts_plcp_fb),
-					  len, rts_rate_fb);
+		b43_generate_plcp_hdr((struct b43_plcp_hdr4 *)(&txhdr->
+							       rts_plcp), len,
+				      rts_rate);
+		b43_generate_plcp_hdr((struct b43_plcp_hdr4 *)(&txhdr->
+							       rts_plcp_fb),
+				      len, rts_rate_fb);
 		hdr = (struct ieee80211_hdr *)(&txhdr->rts_frame);
 		txhdr->rts_dur_fb = hdr->duration_id;
 		if (rts_rate_ofdm) {
 			extra_ft |= B43_TX4_EFT_RTSOFDM;
-			txhdr->phy_rate_rts = b43_plcp_get_ratecode_ofdm(rts_rate);
+			txhdr->phy_rate_rts =
+			    b43_plcp_get_ratecode_ofdm(rts_rate);
 		} else
-			txhdr->phy_rate_rts = b43_plcp_get_ratecode_cck(rts_rate);
+			txhdr->phy_rate_rts =
+			    b43_plcp_get_ratecode_cck(rts_rate);
 		if (rts_rate_fb_ofdm)
 			extra_ft |= B43_TX4_EFT_RTSFBOFDM;
 		mac_ctl |= B43_TX4_MAC_LONGFRAME;
@@ -348,20 +357,18 @@ static void generate_txhdr_fw4(struct b43_wldev *dev,
 }
 
 void b43_generate_txhdr(struct b43_wldev *dev,
-			    u8 *txhdr,
-			    const unsigned char *fragment_data,
-			    unsigned int fragment_len,
-			    const struct ieee80211_tx_control *txctl,
-			    u16 cookie)
+			u8 * txhdr,
+			const unsigned char *fragment_data,
+			unsigned int fragment_len,
+			const struct ieee80211_tx_control *txctl, u16 cookie)
 {
 	generate_txhdr_fw4(dev, (struct b43_txhdr_fw4 *)txhdr,
-			   fragment_data, fragment_len,
-			   txctl, cookie);
+			   fragment_data, fragment_len, txctl, cookie);
 }
 
 static s8 b43_rssi_postprocess(struct b43_wldev *dev,
-				   u8 in_rssi, int ofdm,
-				   int adjust_2053, int adjust_2050)
+			       u8 in_rssi, int ofdm,
+			       int adjust_2053, int adjust_2050)
 {
 	struct b43_phy *phy = &dev->phy;
 	s32 tmp;
@@ -379,7 +386,8 @@ static s8 b43_rssi_postprocess(struct b43_wldev *dev,
 			else
 				tmp -= 3;
 		} else {
-			if (dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_RSSI) {
+			if (dev->dev->bus->sprom.r1.
+			    boardflags_lo & B43_BFL_RSSI) {
 				if (in_rssi > 63)
 					in_rssi = 63;
 				tmp = phy->nrssi_lt[in_rssi];
@@ -394,8 +402,7 @@ static s8 b43_rssi_postprocess(struct b43_wldev *dev,
 				tmp /= 128;
 				tmp -= 68;
 			}
-			if (phy->type == B43_PHYTYPE_G &&
-			    adjust_2050)
+			if (phy->type == B43_PHYTYPE_G && adjust_2050)
 				tmp += 25;
 		}
 		break;
@@ -416,13 +423,12 @@ static s8 b43_rssi_postprocess(struct b43_wldev *dev,
 			tmp -= 83;
 	}
 
-	return (s8)tmp;
+	return (s8) tmp;
 }
 
 //TODO
 #if 0
-static s8 b43_rssinoise_postprocess(struct b43_wldev *dev,
-					u8 in_rssi)
+static s8 b43_rssinoise_postprocess(struct b43_wldev *dev, u8 in_rssi)
 {
 	struct b43_phy *phy = &dev->phy;
 	s8 ret;
@@ -437,9 +443,7 @@ static s8 b43_rssinoise_postprocess(struct b43_wldev *dev,
 }
 #endif
 
-void b43_rx(struct b43_wldev *dev,
-		struct sk_buff *skb,
-		const void *_rxhdr)
+void b43_rx(struct b43_wldev *dev, struct sk_buff *skb, const void *_rxhdr)
 {
 	struct ieee80211_rx_status status;
 	struct b43_plcp_hdr6 *plcp;
@@ -474,7 +478,7 @@ void b43_rx(struct b43_wldev *dev,
 	plcp = (struct b43_plcp_hdr6 *)(skb->data + padding);
 	skb_pull(skb, sizeof(struct b43_plcp_hdr6) + padding);
 	/* The skb contains the Wireless Header + payload data now */
-	if (unlikely(skb->len < (2+2+6/*minimum hdr*/ + FCS_LEN))) {
+	if (unlikely(skb->len < (2 + 2 + 6 /*minimum hdr */  + FCS_LEN))) {
 		bcmdbg(dev->wl, "RX: Packet size underrun (2)\n");
 		goto drop;
 	}
@@ -482,8 +486,7 @@ void b43_rx(struct b43_wldev *dev,
 	fctl = le16_to_cpu(wlhdr->frame_control);
 	skb_trim(skb, skb->len - FCS_LEN);
 
-	if ((macstat & B43_RX_MAC_DEC) &&
-	    !(macstat & B43_RX_MAC_DECERR)) {
+	if ((macstat & B43_RX_MAC_DEC) && !(macstat & B43_RX_MAC_DECERR)) {
 		unsigned int keyidx;
 		int wlhdr_len;
 		int iv_len;
@@ -505,7 +508,8 @@ void b43_rx(struct b43_wldev *dev,
 
 			wlhdr_len = ieee80211_get_hdrlen(fctl);
 			if (unlikely(skb->len < (wlhdr_len + 3))) {
-				bcmdbg(dev->wl, "RX: Packet size underrun (3)\n");
+				bcmdbg(dev->wl,
+				       "RX: Packet size underrun (3)\n");
 				goto drop;
 			}
 			if (skb->data[wlhdr_len + 3] & (1 << 5)) {
@@ -519,7 +523,8 @@ void b43_rx(struct b43_wldev *dev,
 				icv_len = 4;
 			}
 			if (unlikely(skb->len < (wlhdr_len + iv_len + icv_len))) {
-				bcmdbg(dev->wl, "RX: Packet size underrun (4)\n");
+				bcmdbg(dev->wl,
+				       "RX: Packet size underrun (4)\n");
 				goto drop;
 			}
 			/* Remove the IV */
@@ -533,9 +538,9 @@ void b43_rx(struct b43_wldev *dev,
 	}
 
 	status.ssi = b43_rssi_postprocess(dev, jssi,
-					      (phystat0 & B43_RX_PHYST0_OFDM),
-					      (phystat0 & B43_RX_PHYST0_GAINCTL),
-					      (phystat3 & B43_RX_PHYST3_TRSTATE));
+					  (phystat0 & B43_RX_PHYST0_OFDM),
+					  (phystat0 & B43_RX_PHYST0_GAINCTL),
+					  (phystat3 & B43_RX_PHYST3_TRSTATE));
 	status.noise = dev->stats.link_noise;
 	/* the next line looks wrong, but is what mac80211 wants */
 	status.signal = (jssi * 100) / B43_RX_MAX_SSI;
@@ -571,13 +576,13 @@ void b43_rx(struct b43_wldev *dev,
 	ieee80211_rx_irqsafe(dev->wl->hw, skb, &status);
 
 	return;
-drop:
+      drop:
 	bcmdbg(dev->wl, "RX: Packet dropped\n");
 	dev_kfree_skb_any(skb);
 }
 
 void b43_handle_txstatus(struct b43_wldev *dev,
-			     const struct b43_txstatus *status)
+			 const struct b43_txstatus *status)
 {
 	b43_debugfs_log_txstat(dev, status);
 
@@ -588,7 +593,7 @@ void b43_handle_txstatus(struct b43_wldev *dev,
 	if (!status->acked)
 		dev->wl->ieee_stats.dot11ACKFailureCount++;
 	if (status->rts_count) {
-		if (status->rts_count == 0xF) //FIXME
+		if (status->rts_count == 0xF)	//FIXME
 			dev->wl->ieee_stats.dot11RTSFailureCount++;
 		else
 			dev->wl->ieee_stats.dot11RTSSuccessCount++;
@@ -602,7 +607,7 @@ void b43_handle_txstatus(struct b43_wldev *dev,
 
 /* Handle TX status report as received through DMA/PIO queues */
 void b43_handle_hwtxstatus(struct b43_wldev *dev,
-			       const struct b43_hwtxstatus *hw)
+			   const struct b43_hwtxstatus *hw)
 {
 	struct b43_txstatus status;
 	u8 tmp;
@@ -643,14 +648,13 @@ void b43_tx_resume(struct b43_wldev *dev)
 
 #if 0
 static void upload_qos_parms(struct b43_wldev *dev,
-			     const u16 *parms,
-			     u16 offset)
+			     const u16 * parms, u16 offset)
 {
 	int i;
 
 	for (i = 0; i < B43_NR_QOSPARMS; i++) {
 		b43_shm_write16(dev, B43_SHM_SHARED,
-				    offset + (i * 2), parms[i]);
+				offset + (i * 2), parms[i]);
 	}
 }
 #endif
@@ -660,13 +664,11 @@ void b43_qos_init(struct b43_wldev *dev)
 {
 	/* FIXME: This function must probably be called from the mac80211
 	 * config callback. */
-return;
+	return;
 
 	b43_hf_write(dev, b43_hf_read(dev) | B43_HF_EDCF);
 	//FIXME kill magic
-	b43_write16(dev, 0x688,
-			b43_read16(dev, 0x688) | 0x4);
-
+	b43_write16(dev, 0x688, b43_read16(dev, 0x688) | 0x4);
 
 	/*TODO: We might need some stack support here to get the values. */
 }

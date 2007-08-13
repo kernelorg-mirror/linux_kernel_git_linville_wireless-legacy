@@ -4,7 +4,7 @@
 struct b43_wldev;
 struct b43_txstatus;
 
-enum b43_dyndbg { /* Dynamic debugging features */
+enum b43_dyndbg {		/* Dynamic debugging features */
 	B43_DBG_XMITPOWER,
 	B43_DBG_DMAOVERFLOW,
 	B43_DBG_DMAVERBOSE,
@@ -12,7 +12,6 @@ enum b43_dyndbg { /* Dynamic debugging features */
 	B43_DBG_PWORK_STOP,
 	__B43_NR_DYNDBG,
 };
-
 
 #ifdef CONFIG_B43_DEBUG
 
@@ -58,29 +57,34 @@ void b43_debugfs_exit(void);
 void b43_debugfs_add_device(struct b43_wldev *dev);
 void b43_debugfs_remove_device(struct b43_wldev *dev);
 void b43_debugfs_log_txstat(struct b43_wldev *dev,
-				const struct b43_txstatus *status);
+			    const struct b43_txstatus *status);
 
-#else /* CONFIG_B43_DEBUG*/
+#else /* CONFIG_B43_DEBUG */
 
-static inline
-int b43_debug(struct b43_wldev *dev, enum b43_dyndbg feature)
+static inline int b43_debug(struct b43_wldev *dev, enum b43_dyndbg feature)
 {
 	return 0;
 }
 
+static inline void b43_debugfs_init(void)
+{
+}
+static inline void b43_debugfs_exit(void)
+{
+}
+static inline void b43_debugfs_add_device(struct b43_wldev *dev)
+{
+}
+static inline void b43_debugfs_remove_device(struct b43_wldev *dev)
+{
+}
 static inline
-void b43_debugfs_init(void) { }
-static inline
-void b43_debugfs_exit(void) { }
-static inline
-void b43_debugfs_add_device(struct b43_wldev *dev) { }
-static inline
-void b43_debugfs_remove_device(struct b43_wldev *dev) { }
-static inline
-void b43_debugfs_log_txstat(struct b43_wldev *dev,
-				const struct b43_txstatus *status) { }
+    void b43_debugfs_log_txstat(struct b43_wldev *dev,
+				const struct b43_txstatus *status)
+{
+}
 
-#endif /* CONFIG_B43_DEBUG*/
+#endif /* CONFIG_B43_DEBUG */
 
 /* Ugly helper macros to make incomplete code more verbose on runtime */
 #ifdef TODO

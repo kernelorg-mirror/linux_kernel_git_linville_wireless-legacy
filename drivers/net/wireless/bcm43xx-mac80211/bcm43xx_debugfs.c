@@ -23,8 +23,6 @@
 
 */
 
-
-
 #include <linux/fs.h>
 #include <linux/debugfs.h>
 #include <linux/slab.h>
@@ -42,12 +40,11 @@
 #define REALLY_BIG_BUFFER_SIZE	(1024*256)
 
 static struct b43_debugfs fs;
-static char big_buffer[1024*256];
+static char big_buffer[1024 * 256];
 static DEFINE_MUTEX(big_buffer_mutex);
 
-
-static ssize_t write_file_dummy(struct file *file, const char __user *buf,
-				size_t count, loff_t *ppos)
+static ssize_t write_file_dummy(struct file *file, const char __user * buf,
+				size_t count, loff_t * ppos)
 {
 	return count;
 }
@@ -60,8 +57,8 @@ static int open_file_generic(struct inode *inode, struct file *file)
 
 #define fappend(fmt, x...)	pos += snprintf(buf + pos, len - pos, fmt , ##x)
 
-static ssize_t drvinfo_read_file(struct file *file, char __user *userbuf,
-				 size_t count, loff_t *ppos)
+static ssize_t drvinfo_read_file(struct file *file, char __user * userbuf,
+				 size_t count, loff_t * ppos)
 {
 	const size_t len = ARRAY_SIZE(big_buffer);
 	char *buf = big_buffer;
@@ -78,8 +75,8 @@ static ssize_t drvinfo_read_file(struct file *file, char __user *userbuf,
 	return res;
 }
 
-static ssize_t tsf_read_file(struct file *file, char __user *userbuf,
-			     size_t count, loff_t *ppos)
+static ssize_t tsf_read_file(struct file *file, char __user * userbuf,
+			     size_t count, loff_t * ppos)
 {
 	struct b43_wldev *dev = file->private_data;
 	const size_t len = ARRAY_SIZE(big_buffer);
@@ -101,7 +98,7 @@ static ssize_t tsf_read_file(struct file *file, char __user *userbuf,
 		(unsigned int)((tsf & 0xFFFFFFFF00000000ULL) >> 32),
 		(unsigned int)(tsf & 0xFFFFFFFFULL));
 
-out:
+      out:
 	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	mutex_unlock(&dev->wl->mutex);
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
@@ -110,8 +107,8 @@ out:
 	return res;
 }
 
-static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
-			      size_t count, loff_t *ppos)
+static ssize_t tsf_write_file(struct file *file, const char __user * user_buf,
+			      size_t count, loff_t * ppos)
 {
 	struct b43_wldev *dev = file->private_data;
 	char *buf = big_buffer;
@@ -123,7 +120,7 @@ static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 	mutex_lock(&big_buffer_mutex);
 	buf_size = min(count, ARRAY_SIZE(big_buffer) - 1);
 	if (copy_from_user(buf, user_buf, buf_size)) {
-	        res = -EFAULT;
+		res = -EFAULT;
 		goto out_unlock_bb;
 	}
 	mutex_lock(&dev->wl->mutex);
@@ -142,17 +139,17 @@ static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 	mmiowb();
 	res = buf_size;
 
-out_unlock:
+      out_unlock:
 	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	mutex_unlock(&dev->wl->mutex);
-out_unlock_bb:
+      out_unlock_bb:
 	mutex_unlock(&big_buffer_mutex);
 
 	return res;
 }
 
-static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
-				size_t count, loff_t *ppos)
+static ssize_t txstat_read_file(struct file *file, char __user * userbuf,
+				size_t count, loff_t * ppos)
 {
 	struct b43_wldev *dev = file->private_data;
 	struct b43_dfsentry *e = dev->dfsentry;
@@ -172,8 +169,7 @@ static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 		fappend("b43 TX status reports:\n\n"
 			"index | cookie | seq | phy_stat | frame_count | "
 			"rts_count | supp_reason | pm_indicated | "
-			"intermediate | for_ampdu | acked\n"
-			"---\n");
+			"intermediate | for_ampdu | acked\n" "---\n");
 		i = log->end + 1;
 		idx = 0;
 		while (1) {
@@ -200,13 +196,11 @@ static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 		}
 		log->buf_avail = pos;
 	}
-	memcpy(big_buffer, buf,
-	       min(log->buf_avail, ARRAY_SIZE(big_buffer)));
+	memcpy(big_buffer, buf, min(log->buf_avail, ARRAY_SIZE(big_buffer)));
 	spin_unlock_irqrestore(&log->lock, flags);
 
 	res = simple_read_from_buffer(userbuf, count, ppos,
-				      big_buffer,
-				      log->buf_avail);
+				      big_buffer, log->buf_avail);
 	if (*ppos == log->buf_avail) {
 		spin_lock_irqsave(&log->lock, flags);
 		log->printing = 0;
@@ -217,8 +211,9 @@ static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 	return res;
 }
 
-static ssize_t restart_write_file(struct file *file, const char __user *user_buf,
-				  size_t count, loff_t *ppos)
+static ssize_t restart_write_file(struct file *file,
+				  const char __user * user_buf, size_t count,
+				  loff_t * ppos)
 {
 	struct b43_wldev *dev = file->private_data;
 	char *buf = big_buffer;
@@ -229,7 +224,7 @@ static ssize_t restart_write_file(struct file *file, const char __user *user_buf
 	mutex_lock(&big_buffer_mutex);
 	buf_size = min(count, ARRAY_SIZE(big_buffer) - 1);
 	if (copy_from_user(buf, user_buf, buf_size)) {
-	        res = -EFAULT;
+		res = -EFAULT;
 		goto out_unlock_bb;
 	}
 	mutex_lock(&dev->wl->mutex);
@@ -245,17 +240,17 @@ static ssize_t restart_write_file(struct file *file, const char __user *user_buf
 	} else
 		res = -EINVAL;
 
-out_unlock:
+      out_unlock:
 	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	mutex_unlock(&dev->wl->mutex);
-out_unlock_bb:
+      out_unlock_bb:
 	mutex_unlock(&big_buffer_mutex);
 
 	return res;
 }
 
-static ssize_t txpower_g_read_file(struct file *file, char __user *userbuf,
-				   size_t count, loff_t *ppos)
+static ssize_t txpower_g_read_file(struct file *file, char __user * userbuf,
+				   size_t count, loff_t * ppos)
 {
 	struct b43_wldev *dev = file->private_data;
 	const size_t len = ARRAY_SIZE(big_buffer);
@@ -276,26 +271,27 @@ static ssize_t txpower_g_read_file(struct file *file, char __user *userbuf,
 		goto out;
 	}
 	fappend("Control:               %s\n", dev->phy.manual_txpower_control ?
-					       "MANUAL" : "AUTOMATIC");
+		"MANUAL" : "AUTOMATIC");
 	fappend("Baseband attenuation:  %u\n", dev->phy.bbatt.att);
 	fappend("Radio attenuation:     %u\n", dev->phy.rfatt.att);
-	fappend("TX Mixer Gain:         %s\n", (dev->phy.tx_control & B43_TXCTL_TXMIX) ?
-					       "ON" : "OFF");
-	fappend("PA Gain 2dB:           %s\n", (dev->phy.tx_control & B43_TXCTL_PA2DB) ?
-					       "ON" : "OFF");
-	fappend("PA Gain 3dB:           %s\n", (dev->phy.tx_control & B43_TXCTL_PA3DB) ?
-					       "ON" : "OFF");
+	fappend("TX Mixer Gain:         %s\n",
+		(dev->phy.tx_control & B43_TXCTL_TXMIX) ? "ON" : "OFF");
+	fappend("PA Gain 2dB:           %s\n",
+		(dev->phy.tx_control & B43_TXCTL_PA2DB) ? "ON" : "OFF");
+	fappend("PA Gain 3dB:           %s\n",
+		(dev->phy.tx_control & B43_TXCTL_PA3DB) ? "ON" : "OFF");
 	fappend("\n\n");
 	fappend("You can write to this file:\n");
 	fappend("Writing \"auto\" enables automatic txpower control.\n");
-	fappend("Writing the attenuation values as \"bbatt rfatt txmix pa2db pa3db\" "
-		"enables manual txpower control.\n");
+	fappend
+	    ("Writing the attenuation values as \"bbatt rfatt txmix pa2db pa3db\" "
+	     "enables manual txpower control.\n");
 	fappend("Example: 5 4 0 0 1\n");
 	fappend("Enables manual control with Baseband attenuation 5, "
 		"Radio attenuation 4, No TX Mixer Gain, "
 		"No PA Gain 2dB, With PA Gain 3dB.\n");
 
-out:
+      out:
 	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	mutex_unlock(&dev->wl->mutex);
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
@@ -304,8 +300,9 @@ out:
 	return res;
 }
 
-static ssize_t txpower_g_write_file(struct file *file, const char __user *user_buf,
-				    size_t count, loff_t *ppos)
+static ssize_t txpower_g_write_file(struct file *file,
+				    const char __user * user_buf, size_t count,
+				    loff_t * ppos)
 {
 	struct b43_wldev *dev = file->private_data;
 	char *buf = big_buffer;
@@ -316,7 +313,7 @@ static ssize_t txpower_g_write_file(struct file *file, const char __user *user_b
 	mutex_lock(&big_buffer_mutex);
 	buf_size = min(count, ARRAY_SIZE(big_buffer) - 1);
 	if (copy_from_user(buf, user_buf, buf_size)) {
-	        res = -EFAULT;
+		res = -EFAULT;
 		goto out_unlock_bb;
 	}
 	mutex_lock(&dev->wl->mutex);
@@ -340,7 +337,8 @@ static ssize_t txpower_g_write_file(struct file *file, const char __user *user_b
 		/* Manual control */
 		if (sscanf(buf, "%d %d %d %d %d", &bbatt, &rfatt,
 			   &txmix, &pa2db, &pa3db) != 5) {
-			bcmerr(dev->wl, "debugfs: invalid value for \"tx_power_g\"\n");
+			bcmerr(dev->wl,
+			       "debugfs: invalid value for \"tx_power_g\"\n");
 			res = -EINVAL;
 			goto out_unlock;
 		}
@@ -358,23 +356,21 @@ static ssize_t txpower_g_write_file(struct file *file, const char __user *user_b
 		b43_phy_lock(dev, phy_flags);
 		b43_radio_lock(dev);
 		b43_set_txpower_g(dev, &dev->phy.bbatt,
-				      &dev->phy.rfatt, dev->phy.tx_control);
+				  &dev->phy.rfatt, dev->phy.tx_control);
 		b43_radio_unlock(dev);
 		b43_phy_unlock(dev, phy_flags);
 	}
 	res = buf_size;
-out_unlock:
+      out_unlock:
 	spin_unlock_irqrestore(&dev->wl->irq_lock, flags);
 	mutex_unlock(&dev->wl->mutex);
-out_unlock_bb:
+      out_unlock_bb:
 	mutex_unlock(&big_buffer_mutex);
 
 	return res;
 }
 
-
 #undef fappend
-
 
 static struct file_operations drvinfo_fops = {
 	.read = drvinfo_read_file,
@@ -404,7 +400,6 @@ static struct file_operations restart_fops = {
 	.write = restart_write_file,
 	.open = open_file_generic,
 };
-
 
 int b43_debug(struct b43_wldev *dev, enum b43_dyndbg feature)
 {
@@ -457,8 +452,7 @@ void b43_debugfs_add_device(struct b43_wldev *dev)
 	e->dev = dev;
 	log = &e->txstatlog;
 	log->log = kcalloc(B43_NR_LOGGED_TXSTATUS,
-			   sizeof(struct b43_txstatus),
-			   GFP_KERNEL);
+			   sizeof(struct b43_txstatus), GFP_KERNEL);
 	if (!log->log) {
 		bcmerr(dev->wl, "debugfs: add device txstatus OOM\n");
 		kfree(e);
@@ -486,11 +480,11 @@ void b43_debugfs_add_device(struct b43_wldev *dev)
 	}
 
 	e->dentry_tsf = debugfs_create_file("tsf", 0600, e->subdir,
-	                                    dev, &tsf_fops);
+					    dev, &tsf_fops);
 	if (IS_ERR(e->dentry_tsf))
 		e->dentry_tsf = NULL;
 	e->dentry_txstat = debugfs_create_file("tx_status", 0400, e->subdir,
-						dev, &txstat_fops);
+					       dev, &txstat_fops);
 	if (IS_ERR(e->dentry_txstat))
 		e->dentry_txstat = NULL;
 	e->dentry_txpower_g = debugfs_create_file("tx_power_g", 0600, e->subdir,
@@ -525,7 +519,7 @@ void b43_debugfs_remove_device(struct b43_wldev *dev)
 }
 
 void b43_debugfs_log_txstat(struct b43_wldev *dev,
-				const struct b43_txstatus *status)
+			    const struct b43_txstatus *status)
 {
 	struct b43_dfsentry *e = dev->dfsentry;
 	struct b43_txstatus_log *log;

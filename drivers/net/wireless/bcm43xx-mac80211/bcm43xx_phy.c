@@ -34,7 +34,6 @@
 #include "bcm43xx_tables.h"
 #include "bcm43xx_lo.h"
 
-
 static const s8 b43_tssi2dbm_b_table[] = {
 	0x4D, 0x4C, 0x4B, 0x4A,
 	0x4A, 0x49, 0x48, 0x47,
@@ -49,26 +48,26 @@ static const s8 b43_tssi2dbm_b_table[] = {
 	0x25, 0x23, 0x21, 0x1F,
 	0x1D, 0x1A, 0x17, 0x14,
 	0x10, 0x0C, 0x06, 0x00,
-	  -7,   -7,   -7,   -7,
-	  -7,   -7,   -7,   -7,
-	  -7,   -7,   -7,   -7,
+	-7, -7, -7, -7,
+	-7, -7, -7, -7,
+	-7, -7, -7, -7,
 };
 
 static const s8 b43_tssi2dbm_g_table[] = {
-	 77,  77,  77,  76,
-	 76,  76,  75,  75,
-	 74,  74,  73,  73,
-	 73,  72,  72,  71,
-	 71,  70,  70,  69,
-	 68,  68,  67,  67,
-	 66,  65,  65,  64,
-	 63,  63,  62,  61,
-	 60,  59,  58,  57,
-	 56,  55,  54,  53,
-	 52,  50,  49,  47,
-	 45,  43,  40,  37,
-	 33,  28,  22,  14,
-	  5,  -7, -20, -20,
+	77, 77, 77, 76,
+	76, 76, 75, 75,
+	74, 74, 73, 73,
+	73, 72, 72, 71,
+	71, 70, 70, 69,
+	68, 68, 67, 67,
+	66, 65, 65, 64,
+	63, 63, 62, 61,
+	60, 59, 58, 57,
+	56, 55, 54, 53,
+	52, 50, 49, 47,
+	45, 43, 40, 37,
+	33, 28, 22, 14,
+	5, -7, -20, -20,
 	-20, -20, -20, -20,
 	-20, -20, -20, -20,
 };
@@ -79,7 +78,6 @@ const u8 b43_radio_channel_codes_bg[] = {
 	52, 57, 62, 67,
 	72, 84,
 };
-
 
 static void b43_phy_initg(struct b43_wldev *dev);
 
@@ -107,40 +105,40 @@ static void generate_rfatt_list(struct b43_wldev *dev,
 
 	/* APHY.rev < 5 || GPHY.rev < 6 */
 	static const struct b43_rfatt rfatt_0[] = {
-		{ .att = 3,  .with_padmix = 0, },
-		{ .att = 1,  .with_padmix = 0, },
-		{ .att = 5,  .with_padmix = 0, },
-		{ .att = 7,  .with_padmix = 0, },
-		{ .att = 9,  .with_padmix = 0, },
-		{ .att = 2,  .with_padmix = 0, },
-		{ .att = 0,  .with_padmix = 0, },
-		{ .att = 4,  .with_padmix = 0, },
-		{ .att = 6,  .with_padmix = 0, },
-		{ .att = 8,  .with_padmix = 0, },
-		{ .att = 1,  .with_padmix = 1, },
-		{ .att = 2,  .with_padmix = 1, },
-		{ .att = 3,  .with_padmix = 1, },
-		{ .att = 4,  .with_padmix = 1, },
+		{.att = 3,.with_padmix = 0,},
+		{.att = 1,.with_padmix = 0,},
+		{.att = 5,.with_padmix = 0,},
+		{.att = 7,.with_padmix = 0,},
+		{.att = 9,.with_padmix = 0,},
+		{.att = 2,.with_padmix = 0,},
+		{.att = 0,.with_padmix = 0,},
+		{.att = 4,.with_padmix = 0,},
+		{.att = 6,.with_padmix = 0,},
+		{.att = 8,.with_padmix = 0,},
+		{.att = 1,.with_padmix = 1,},
+		{.att = 2,.with_padmix = 1,},
+		{.att = 3,.with_padmix = 1,},
+		{.att = 4,.with_padmix = 1,},
 	};
 	/* Radio.rev == 8 && Radio.version == 0x2050 */
 	static const struct b43_rfatt rfatt_1[] = {
-		{ .att = 2,   .with_padmix = 1, },
-		{ .att = 4,   .with_padmix = 1, },
-		{ .att = 6,   .with_padmix = 1, },
-		{ .att = 8,   .with_padmix = 1, },
-		{ .att = 10,  .with_padmix = 1, },
-		{ .att = 12,  .with_padmix = 1, },
-		{ .att = 14,  .with_padmix = 1, },
+		{.att = 2,.with_padmix = 1,},
+		{.att = 4,.with_padmix = 1,},
+		{.att = 6,.with_padmix = 1,},
+		{.att = 8,.with_padmix = 1,},
+		{.att = 10,.with_padmix = 1,},
+		{.att = 12,.with_padmix = 1,},
+		{.att = 14,.with_padmix = 1,},
 	};
 	/* Otherwise */
 	static const struct b43_rfatt rfatt_2[] = {
-		{ .att = 0,  .with_padmix = 1, },
-		{ .att = 2,  .with_padmix = 1, },
-		{ .att = 4,  .with_padmix = 1, },
-		{ .att = 6,  .with_padmix = 1, },
-		{ .att = 8,  .with_padmix = 1, },
-		{ .att = 9,  .with_padmix = 1, },
-		{ .att = 9,  .with_padmix = 1, },
+		{.att = 0,.with_padmix = 1,},
+		{.att = 2,.with_padmix = 1,},
+		{.att = 4,.with_padmix = 1,},
+		{.att = 6,.with_padmix = 1,},
+		{.att = 8,.with_padmix = 1,},
+		{.att = 9,.with_padmix = 1,},
+		{.att = 9,.with_padmix = 1,},
 	};
 
 	if ((phy->type == B43_PHYTYPE_A && phy->rev < 5) ||
@@ -171,15 +169,15 @@ static void generate_bbatt_list(struct b43_wldev *dev,
 				struct b43_bbatt_list *list)
 {
 	static const struct b43_bbatt bbatt_0[] = {
-		{ .att = 0, },
-		{ .att = 1, },
-		{ .att = 2, },
-		{ .att = 3, },
-		{ .att = 4, },
-		{ .att = 5, },
-		{ .att = 6, },
-		{ .att = 7, },
-		{ .att = 8, },
+		{.att = 0,},
+		{.att = 1,},
+		{.att = 2,},
+		{.att = 3,},
+		{.att = 4,},
+		{.att = 5,},
+		{.att = 6,},
+		{.att = 7,},
+		{.att = 8,},
 	};
 
 	list->list = bbatt_0;
@@ -234,7 +232,7 @@ void b43_raw_phy_lock(struct b43_wldev *dev)
 
 	/* We had a check for MACCTL==0 here, but I think that doesn't
 	 * make sense, as MACCTL is never 0 when this is called.
-	 * 	--mb */
+	 *      --mb */
 	B43_WARN_ON(b43_read32(dev, B43_MMIO_MACCTL) == 0);
 
 	if (dev->dev->id.revision < 3) {
@@ -268,8 +266,7 @@ void b43_raw_phy_unlock(struct b43_wldev *dev)
  * This adjusts (and does sanity checks on) the routing flags.
  */
 static inline u16 adjust_phyreg_for_phytype(struct b43_phy *phy,
-					    u16 offset,
-					    struct b43_wldev *dev)
+					    u16 offset, struct b43_wldev *dev)
 {
 	if (phy->type == B43_PHYTYPE_A) {
 		/* OFDM registers are base-registers for the A-PHY. */
@@ -279,15 +276,14 @@ static inline u16 adjust_phyreg_for_phytype(struct b43_phy *phy,
 		/* Ext-G registers are only available on G-PHYs */
 		if (phy->type != B43_PHYTYPE_G) {
 			bcmdbg(dev->wl, "EXT-G PHY access at "
-			       "0x%04X on %u type PHY\n",
-			       offset, phy->type);
+			       "0x%04X on %u type PHY\n", offset, phy->type);
 		}
 	}
 
 	return offset;
 }
 
-u16 b43_phy_read(struct b43_wldev *dev, u16 offset)
+u16 b43_phy_read(struct b43_wldev * dev, u16 offset)
 {
 	struct b43_phy *phy = &dev->phy;
 
@@ -310,9 +306,8 @@ static void b43_radio_set_txpower_a(struct b43_wldev *dev, u16 txpower);
 
 /* Adjust the transmission power output (G-PHY) */
 void b43_set_txpower_g(struct b43_wldev *dev,
-			   const struct b43_bbatt *bbatt,
-			   const struct b43_rfatt *rfatt,
-			   u8 tx_control)
+		       const struct b43_bbatt *bbatt,
+		       const struct b43_rfatt *rfatt, u8 tx_control)
 {
 	struct b43_phy *phy = &dev->phy;
 	struct b43_txpower_lo_control *lo = phy->lo_control;
@@ -342,21 +337,19 @@ void b43_set_txpower_g(struct b43_wldev *dev,
 	b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_RFATT, rf);
 	if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
 		b43_radio_write16(dev, 0x43,
-				      (rf & 0x000F) | (tx_control & 0x0070));
+				  (rf & 0x000F) | (tx_control & 0x0070));
 	} else {
-		b43_radio_write16(dev, 0x43,
-				      (b43_radio_read16(dev, 0x43)
-				       & 0xFFF0) | (rf & 0x000F));
-		b43_radio_write16(dev, 0x52,
-				      (b43_radio_read16(dev, 0x52)
-				       & ~0x0070) | (tx_control & 0x0070));
+		b43_radio_write16(dev, 0x43, (b43_radio_read16(dev, 0x43)
+					      & 0xFFF0) | (rf & 0x000F));
+		b43_radio_write16(dev, 0x52, (b43_radio_read16(dev, 0x52)
+					      & ~0x0070) | (tx_control &
+							    0x0070));
 	}
 	if (has_tx_magnification(phy)) {
 		b43_radio_write16(dev, 0x52, tx_magn | tx_bias);
 	} else {
-		b43_radio_write16(dev, 0x52,
-				      (b43_radio_read16(dev, 0x52)
-				       & 0xFFF0) | (tx_bias & 0x000F));
+		b43_radio_write16(dev, 0x52, (b43_radio_read16(dev, 0x52)
+					      & 0xFFF0) | (tx_bias & 0x000F));
 	}
 	if (phy->type == B43_PHYTYPE_G)
 		b43_lo_g_adjust(dev);
@@ -412,19 +405,21 @@ static void default_radio_attenuation(struct b43_wldev *dev,
 			return;
 		case 1:
 			if (phy->type == B43_PHYTYPE_G) {
-				if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM &&
-				    bus->boardinfo.type == SSB_BOARD_BCM4309G &&
-				    bus->boardinfo.rev >= 30)
+				if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM
+				    && bus->boardinfo.type == SSB_BOARD_BCM4309G
+				    && bus->boardinfo.rev >= 30)
 					rf->att = 3;
-				else if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM &&
-					 bus->boardinfo.type == SSB_BOARD_BU4306)
+				else if (bus->boardinfo.vendor ==
+					 SSB_BOARDVENDOR_BCM
+					 && bus->boardinfo.type ==
+					 SSB_BOARD_BU4306)
 					rf->att = 3;
 				else
 					rf->att = 1;
 			} else {
-				if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM &&
-				    bus->boardinfo.type == SSB_BOARD_BCM4309G &&
-				    bus->boardinfo.rev >= 30)
+				if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM
+				    && bus->boardinfo.type == SSB_BOARD_BCM4309G
+				    && bus->boardinfo.rev >= 30)
 					rf->att = 7;
 				else
 					rf->att = 6;
@@ -432,12 +427,14 @@ static void default_radio_attenuation(struct b43_wldev *dev,
 			return;
 		case 2:
 			if (phy->type == B43_PHYTYPE_G) {
-				if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM &&
-				    bus->boardinfo.type == SSB_BOARD_BCM4309G &&
-				    bus->boardinfo.rev >= 30)
+				if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM
+				    && bus->boardinfo.type == SSB_BOARD_BCM4309G
+				    && bus->boardinfo.rev >= 30)
 					rf->att = 3;
-				else if (bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM &&
-					 bus->boardinfo.type == SSB_BOARD_BU4306)
+				else if (bus->boardinfo.vendor ==
+					 SSB_BOARDVENDOR_BCM
+					 && bus->boardinfo.type ==
+					 SSB_BOARD_BU4306)
 					rf->att = 5;
 				else if (bus->chip_id == 0x4320)
 					rf->att = 4;
@@ -498,8 +495,7 @@ void b43_phy_early_init(struct b43_wldev *dev)
 	/* Commit previous writes */
 	b43_read32(dev, B43_MMIO_MACCTL);
 
-	if (phy->type == B43_PHYTYPE_B ||
-	    phy->type == B43_PHYTYPE_G) {
+	if (phy->type == B43_PHYTYPE_B || phy->type == B43_PHYTYPE_G) {
 		generate_rfatt_list(dev, &lo->rfatt_list);
 		generate_bbatt_list(dev, &lo->bbatt_list);
 	}
@@ -526,8 +522,8 @@ static void b43_gphy_tssi_power_lt_init(struct b43_wldev *dev)
 	for (i = 32; i < 64; i++)
 		b43_ofdmtab_write16(dev, 0x3C00, i - 32, phy->tssi2dbm[i]);
 	for (i = 0; i < 64; i += 2) {
-		value = (u16)phy->tssi2dbm[i];
-		value |= ((u16)phy->tssi2dbm[i + 1]) << 8;
+		value = (u16) phy->tssi2dbm[i];
+		value |= ((u16) phy->tssi2dbm[i + 1]) << 8;
 		b43_phy_write(dev, 0x380 + (i / 2), value);
 	}
 }
@@ -557,8 +553,7 @@ static void b43_gphy_gain_lt_init(struct b43_wldev *dev)
 			else
 				tmp |= 0x40;
 			tmp |= lo->rfatt_list.list[rf].att;
-			b43_phy_write(dev, 0x3C0 + nr_written,
-					  tmp);
+			b43_phy_write(dev, 0x3C0 + nr_written, tmp);
 			nr_written++;
 		}
 	}
@@ -575,29 +570,28 @@ void b43_gphy_dc_lt_init(struct b43_wldev *dev)
 	int rf_offset, bb_offset;
 	u16 tmp;
 
-	for (i = 0;
-	     i < lo->rfatt_list.len + lo->bbatt_list.len;
-	     i += 2) {
+	for (i = 0; i < lo->rfatt_list.len + lo->bbatt_list.len; i += 2) {
 		rf_offset = i / lo->rfatt_list.len;
 		bb_offset = i % lo->rfatt_list.len;
 
 		loctl0 = b43_get_lo_g_ctl(dev, &lo->rfatt_list.list[rf_offset],
-					   &lo->bbatt_list.list[bb_offset]);
+					  &lo->bbatt_list.list[bb_offset]);
 		if (i + 1 < lo->rfatt_list.len * lo->bbatt_list.len) {
 			rf_offset = (i + 1) / lo->rfatt_list.len;
 			bb_offset = (i + 1) % lo->rfatt_list.len;
 
-			loctl1 = b43_get_lo_g_ctl(dev, &lo->rfatt_list.list[rf_offset],
-						   &lo->bbatt_list.list[bb_offset]);
+			loctl1 =
+			    b43_get_lo_g_ctl(dev,
+					     &lo->rfatt_list.list[rf_offset],
+					     &lo->bbatt_list.list[bb_offset]);
 		} else
 			loctl1 = loctl0;
 
-		tmp =  ((u16)loctl0->q & 0xF);
-		tmp |= ((u16)loctl0->i & 0xF) << 4;
-		tmp |= ((u16)loctl1->q & 0xF) << 8;
-		tmp |= ((u16)loctl1->i & 0xF) << 12;//FIXME?
-		b43_phy_write(dev, 0x3A0 + (i / 2),
-				  tmp);
+		tmp = ((u16) loctl0->q & 0xF);
+		tmp |= ((u16) loctl0->i & 0xF) << 4;
+		tmp |= ((u16) loctl1->q & 0xF) << 8;
+		tmp |= ((u16) loctl1->i & 0xF) << 12;	//FIXME?
+		b43_phy_write(dev, 0x3A0 + (i / 2), tmp);
 	}
 }
 
@@ -610,28 +604,22 @@ static void hardware_pctl_init_gphy(struct b43_wldev *dev)
 {
 	struct b43_phy *phy = &dev->phy;
 
-	b43_phy_write(dev, 0x0036,
-			  (b43_phy_read(dev, 0x0036) & 0xFFC0)
-			  | (phy->tgt_idle_tssi - phy->cur_idle_tssi));
-	b43_phy_write(dev, 0x0478,
-			  (b43_phy_read(dev, 0x0478) & 0xFF00)
-			  | (phy->tgt_idle_tssi - phy->cur_idle_tssi));
+	b43_phy_write(dev, 0x0036, (b43_phy_read(dev, 0x0036) & 0xFFC0)
+		      | (phy->tgt_idle_tssi - phy->cur_idle_tssi));
+	b43_phy_write(dev, 0x0478, (b43_phy_read(dev, 0x0478) & 0xFF00)
+		      | (phy->tgt_idle_tssi - phy->cur_idle_tssi));
 	b43_gphy_tssi_power_lt_init(dev);
 	b43_gphy_gain_lt_init(dev);
-	b43_phy_write(dev, 0x0060,
-			  b43_phy_read(dev, 0x0060) & 0xFFBF);
+	b43_phy_write(dev, 0x0060, b43_phy_read(dev, 0x0060) & 0xFFBF);
 	b43_phy_write(dev, 0x0014, 0x0000);
 
 	B43_WARN_ON(phy->rev < 6);
-	b43_phy_write(dev, 0x0478,
-			  b43_phy_read(dev, 0x0478)
-			  | 0x0800);
-	b43_phy_write(dev, 0x0478,
-			  b43_phy_read(dev, 0x0478)
-			  & 0xFEFF);
-	b43_phy_write(dev, 0x0801,
-			  b43_phy_read(dev, 0x0801)
-			  & 0xFFBF);
+	b43_phy_write(dev, 0x0478, b43_phy_read(dev, 0x0478)
+		      | 0x0800);
+	b43_phy_write(dev, 0x0478, b43_phy_read(dev, 0x0478)
+		      & 0xFEFF);
+	b43_phy_write(dev, 0x0801, b43_phy_read(dev, 0x0801)
+		      & 0xFFBF);
 
 	b43_gphy_dc_lt_init(dev);
 }
@@ -643,8 +631,7 @@ static void b43_hardware_pctl_init(struct b43_wldev *dev)
 
 	if (!b43_has_hardware_pctl(phy)) {
 		/* No hardware power control */
-		b43_hf_write(dev, b43_hf_read(dev) &
-				 ~B43_HF_HWPCTL);
+		b43_hf_write(dev, b43_hf_read(dev) & ~B43_HF_HWPCTL);
 		return;
 	}
 	/* Init the hwpctl related hardware */
@@ -659,8 +646,7 @@ static void b43_hardware_pctl_init(struct b43_wldev *dev)
 		B43_WARN_ON(1);
 	}
 	/* Enable hardware pctl in firmware. */
-	b43_hf_write(dev, b43_hf_read(dev) |
-			 B43_HF_HWPCTL);
+	b43_hf_write(dev, b43_hf_read(dev) | B43_HF_HWPCTL);
 }
 
 static void b43_hardware_pctl_early_init(struct b43_wldev *dev)
@@ -672,47 +658,34 @@ static void b43_hardware_pctl_early_init(struct b43_wldev *dev)
 		return;
 	}
 
-	b43_phy_write(dev, 0x0036,
-			  b43_phy_read(dev, 0x0036) & 0xFEFF);
+	b43_phy_write(dev, 0x0036, b43_phy_read(dev, 0x0036) & 0xFEFF);
 	b43_phy_write(dev, 0x002F, 0x0202);
-	b43_phy_write(dev, 0x047C,
-			  b43_phy_read(dev, 0x047C) | 0x0002);
-	b43_phy_write(dev, 0x047A,
-			  b43_phy_read(dev, 0x047A) | 0xF000);
+	b43_phy_write(dev, 0x047C, b43_phy_read(dev, 0x047C) | 0x0002);
+	b43_phy_write(dev, 0x047A, b43_phy_read(dev, 0x047A) | 0xF000);
 	if (phy->radio_ver == 0x2050 && phy->radio_rev == 8) {
-		b43_phy_write(dev, 0x047A,
-				  (b43_phy_read(dev, 0x047A)
-				   & 0xFF0F) | 0x0010);
-		b43_phy_write(dev, 0x005D,
-				  b43_phy_read(dev, 0x005D)
-				   | 0x8000);
-		b43_phy_write(dev, 0x004E,
-				  (b43_phy_read(dev, 0x004E)
-				   & 0xFFC0) | 0x0010);
+		b43_phy_write(dev, 0x047A, (b43_phy_read(dev, 0x047A)
+					    & 0xFF0F) | 0x0010);
+		b43_phy_write(dev, 0x005D, b43_phy_read(dev, 0x005D)
+			      | 0x8000);
+		b43_phy_write(dev, 0x004E, (b43_phy_read(dev, 0x004E)
+					    & 0xFFC0) | 0x0010);
 		b43_phy_write(dev, 0x002E, 0xC07F);
-		b43_phy_write(dev, 0x0036,
-				  b43_phy_read(dev, 0x0036)
-				   | 0x0400);
+		b43_phy_write(dev, 0x0036, b43_phy_read(dev, 0x0036)
+			      | 0x0400);
 	} else {
-		b43_phy_write(dev, 0x0036,
-				  b43_phy_read(dev, 0x0036)
-				   | 0x0200);
-		b43_phy_write(dev, 0x0036,
-				  b43_phy_read(dev, 0x0036)
-				   | 0x0400);
-		b43_phy_write(dev, 0x005D,
-				  b43_phy_read(dev, 0x005D)
-				   & 0x7FFF);
-		b43_phy_write(dev, 0x004F,
-				  b43_phy_read(dev, 0x004F)
-				   & 0xFFFE);
-		b43_phy_write(dev, 0x004E,
-				  (b43_phy_read(dev, 0x004E)
-				   & 0xFFC0) | 0x0010);
+		b43_phy_write(dev, 0x0036, b43_phy_read(dev, 0x0036)
+			      | 0x0200);
+		b43_phy_write(dev, 0x0036, b43_phy_read(dev, 0x0036)
+			      | 0x0400);
+		b43_phy_write(dev, 0x005D, b43_phy_read(dev, 0x005D)
+			      & 0x7FFF);
+		b43_phy_write(dev, 0x004F, b43_phy_read(dev, 0x004F)
+			      & 0xFFFE);
+		b43_phy_write(dev, 0x004E, (b43_phy_read(dev, 0x004E)
+					    & 0xFFC0) | 0x0010);
 		b43_phy_write(dev, 0x002E, 0xC07F);
-		b43_phy_write(dev, 0x047A,
-				  (b43_phy_read(dev, 0x047A)
-				   & 0xFF0F) | 0x0010);
+		b43_phy_write(dev, 0x047A, (b43_phy_read(dev, 0x047A)
+					    & 0xFF0F) | 0x0010);
 	}
 }
 
@@ -734,9 +707,8 @@ static void b43_phy_init_pctl(struct b43_wldev *dev)
 	b43_phy_write(dev, 0x0028, 0x8018);
 
 	/* This does something with the Analog... */
-	b43_write16(dev, B43_MMIO_PHY0,
-			b43_read16(dev, B43_MMIO_PHY0)
-			& 0xFFDF);
+	b43_write16(dev, B43_MMIO_PHY0, b43_read16(dev, B43_MMIO_PHY0)
+		    & 0xFFDF);
 
 	if (phy->type == B43_PHYTYPE_G && !phy->gmode)
 		return;
@@ -744,8 +716,8 @@ static void b43_phy_init_pctl(struct b43_wldev *dev)
 	if (phy->cur_idle_tssi == 0) {
 		if (phy->radio_ver == 0x2050 && phy->analog == 0) {
 			b43_radio_write16(dev, 0x0076,
-					      (b43_radio_read16(dev, 0x0076)
-					       & 0x00F7) | 0x0084);
+					  (b43_radio_read16(dev, 0x0076)
+					   & 0x00F7) | 0x0084);
 		} else {
 			struct b43_rfatt rfatt;
 			struct b43_bbatt bbatt;
@@ -769,19 +741,21 @@ static void b43_phy_init_pctl(struct b43_wldev *dev)
 		if (B43_DEBUG) {
 			/* Current-Idle-TSSI sanity check. */
 			if (abs(phy->cur_idle_tssi - phy->tgt_idle_tssi) >= 20) {
-				bcmdbg(dev->wl, "!WARNING! Idle-TSSI phy->cur_idle_tssi "
+				bcmdbg(dev->wl,
+				       "!WARNING! Idle-TSSI phy->cur_idle_tssi "
 				       "measuring failed. (cur=%d, tgt=%d). Disabling TX power "
-				       "adjustment.\n", phy->cur_idle_tssi, phy->tgt_idle_tssi);
+				       "adjustment.\n", phy->cur_idle_tssi,
+				       phy->tgt_idle_tssi);
 				phy->cur_idle_tssi = 0;
 			}
 		}
 		if (phy->radio_ver == 0x2050 && phy->analog == 0) {
 			b43_radio_write16(dev, 0x0076,
-					      b43_radio_read16(dev, 0x0076)
-					       & 0xFF7B);
+					  b43_radio_read16(dev, 0x0076)
+					  & 0xFF7B);
 		} else {
 			b43_set_txpower_g(dev, &old_bbatt,
-					      &old_rfatt, old_tx_control);
+					  &old_rfatt, old_tx_control);
 		}
 	}
 	b43_hardware_pctl_init(dev);
@@ -809,107 +783,81 @@ static void b43_phy_agcsetup(struct b43_wldev *dev)
 		b43_phy_write(dev, 0x0455, 0x0004);
 	}
 
-	b43_phy_write(dev, 0x04A5,
-			  (b43_phy_read(dev, 0x04A5)
-			   & 0x00FF) | 0x5700);
-	b43_phy_write(dev, 0x041A,
-			  (b43_phy_read(dev, 0x041A)
-			   & 0xFF80) | 0x000F);
-	b43_phy_write(dev, 0x041A,
-			  (b43_phy_read(dev, 0x041A)
-			   & 0xC07F) | 0x2B80);
-	b43_phy_write(dev, 0x048C,
-			  (b43_phy_read(dev, 0x048C)
-			   & 0xF0FF) | 0x0300);
+	b43_phy_write(dev, 0x04A5, (b43_phy_read(dev, 0x04A5)
+				    & 0x00FF) | 0x5700);
+	b43_phy_write(dev, 0x041A, (b43_phy_read(dev, 0x041A)
+				    & 0xFF80) | 0x000F);
+	b43_phy_write(dev, 0x041A, (b43_phy_read(dev, 0x041A)
+				    & 0xC07F) | 0x2B80);
+	b43_phy_write(dev, 0x048C, (b43_phy_read(dev, 0x048C)
+				    & 0xF0FF) | 0x0300);
 
-	b43_radio_write16(dev, 0x007A,
-			      b43_radio_read16(dev, 0x007A)
-			      | 0x0008);
+	b43_radio_write16(dev, 0x007A, b43_radio_read16(dev, 0x007A)
+			  | 0x0008);
 
-	b43_phy_write(dev, 0x04A0,
-			  (b43_phy_read(dev, 0x04A0)
-			   & 0xFFF0) | 0x0008);
-	b43_phy_write(dev, 0x04A1,
-			  (b43_phy_read(dev, 0x04A1)
-			   & 0xF0FF) | 0x0600);
-	b43_phy_write(dev, 0x04A2,
-			  (b43_phy_read(dev, 0x04A2)
-			   & 0xF0FF) | 0x0700);
-	b43_phy_write(dev, 0x04A0,
-			  (b43_phy_read(dev, 0x04A0)
-			   & 0xF0FF) | 0x0100);
+	b43_phy_write(dev, 0x04A0, (b43_phy_read(dev, 0x04A0)
+				    & 0xFFF0) | 0x0008);
+	b43_phy_write(dev, 0x04A1, (b43_phy_read(dev, 0x04A1)
+				    & 0xF0FF) | 0x0600);
+	b43_phy_write(dev, 0x04A2, (b43_phy_read(dev, 0x04A2)
+				    & 0xF0FF) | 0x0700);
+	b43_phy_write(dev, 0x04A0, (b43_phy_read(dev, 0x04A0)
+				    & 0xF0FF) | 0x0100);
 
 	if (phy->rev == 1) {
-		b43_phy_write(dev, 0x04A2,
-				  (b43_phy_read(dev, 0x04A2)
-				   & 0xFFF0) | 0x0007);
+		b43_phy_write(dev, 0x04A2, (b43_phy_read(dev, 0x04A2)
+					    & 0xFFF0) | 0x0007);
 	}
 
-	b43_phy_write(dev, 0x0488,
-			  (b43_phy_read(dev, 0x0488)
-			   & 0xFF00) | 0x001C);
-	b43_phy_write(dev, 0x0488,
-			  (b43_phy_read(dev, 0x0488)
-			   & 0xC0FF) | 0x0200);
-	b43_phy_write(dev, 0x0496,
-			  (b43_phy_read(dev, 0x0496)
-			   & 0xFF00) | 0x001C);
-	b43_phy_write(dev, 0x0489,
-			  (b43_phy_read(dev, 0x0489)
-			   & 0xFF00) | 0x0020);
-	b43_phy_write(dev, 0x0489,
-			  (b43_phy_read(dev, 0x0489)
-			   & 0xC0FF) | 0x0200);
-	b43_phy_write(dev, 0x0482,
-			  (b43_phy_read(dev, 0x0482)
-			   & 0xFF00) | 0x002E);
-	b43_phy_write(dev, 0x0496,
-			  (b43_phy_read(dev, 0x0496)
-			   & 0x00FF) | 0x1A00);
-	b43_phy_write(dev, 0x0481,
-			  (b43_phy_read(dev, 0x0481)
-			   & 0xFF00) | 0x0028);
-	b43_phy_write(dev, 0x0481,
-			  (b43_phy_read(dev, 0x0481)
-			   & 0x00FF) | 0x2C00);
+	b43_phy_write(dev, 0x0488, (b43_phy_read(dev, 0x0488)
+				    & 0xFF00) | 0x001C);
+	b43_phy_write(dev, 0x0488, (b43_phy_read(dev, 0x0488)
+				    & 0xC0FF) | 0x0200);
+	b43_phy_write(dev, 0x0496, (b43_phy_read(dev, 0x0496)
+				    & 0xFF00) | 0x001C);
+	b43_phy_write(dev, 0x0489, (b43_phy_read(dev, 0x0489)
+				    & 0xFF00) | 0x0020);
+	b43_phy_write(dev, 0x0489, (b43_phy_read(dev, 0x0489)
+				    & 0xC0FF) | 0x0200);
+	b43_phy_write(dev, 0x0482, (b43_phy_read(dev, 0x0482)
+				    & 0xFF00) | 0x002E);
+	b43_phy_write(dev, 0x0496, (b43_phy_read(dev, 0x0496)
+				    & 0x00FF) | 0x1A00);
+	b43_phy_write(dev, 0x0481, (b43_phy_read(dev, 0x0481)
+				    & 0xFF00) | 0x0028);
+	b43_phy_write(dev, 0x0481, (b43_phy_read(dev, 0x0481)
+				    & 0x00FF) | 0x2C00);
 
 	if (phy->rev == 1) {
 		b43_phy_write(dev, 0x0430, 0x092B);
-		b43_phy_write(dev, 0x041B,
-				  (b43_phy_read(dev, 0x041B)
-				   & 0xFFE1) | 0x0002);
+		b43_phy_write(dev, 0x041B, (b43_phy_read(dev, 0x041B)
+					    & 0xFFE1) | 0x0002);
 	} else {
-		b43_phy_write(dev, 0x041B,
-				  b43_phy_read(dev, 0x041B)
-				  & 0xFFE1);
+		b43_phy_write(dev, 0x041B, b43_phy_read(dev, 0x041B)
+			      & 0xFFE1);
 		b43_phy_write(dev, 0x041F, 0x287A);
-		b43_phy_write(dev, 0x0420,
-				  (b43_phy_read(dev, 0x0420)
-				   & 0xFFF0) | 0x0004);
+		b43_phy_write(dev, 0x0420, (b43_phy_read(dev, 0x0420)
+					    & 0xFFF0) | 0x0004);
 	}
 
 	if (phy->rev >= 6) {
 		b43_phy_write(dev, 0x0422, 0x287A);
-		b43_phy_write(dev, 0x0420,
-				  (b43_phy_read(dev, 0x0420)
-				   & 0x0FFF) | 0x3000);
+		b43_phy_write(dev, 0x0420, (b43_phy_read(dev, 0x0420)
+					    & 0x0FFF) | 0x3000);
 	}
 
-	b43_phy_write(dev, 0x04A8,
-			  (b43_phy_read(dev, 0x04A8)
-			   & 0x8080) | 0x7874);
+	b43_phy_write(dev, 0x04A8, (b43_phy_read(dev, 0x04A8)
+				    & 0x8080) | 0x7874);
 	b43_phy_write(dev, 0x048E, 0x1C00);
 
 	offset = 0x0800;
 	if (phy->rev == 1) {
 		offset = 0x5400;
-		b43_phy_write(dev, 0x04AB,
-				  (b43_phy_read(dev, 0x04AB)
-				   & 0xF0FF) | 0x0600);
+		b43_phy_write(dev, 0x04AB, (b43_phy_read(dev, 0x04AB)
+					    & 0xF0FF) | 0x0600);
 		b43_phy_write(dev, 0x048B, 0x005E);
-		b43_phy_write(dev, 0x048C,
-				  (b43_phy_read(dev, 0x048C)
-				   & 0xFF00) | 0x001E);
+		b43_phy_write(dev, 0x048C, (b43_phy_read(dev, 0x048C)
+					    & 0xFF00) | 0x001E);
 		b43_phy_write(dev, 0x048D, 0x0002);
 	}
 	b43_ofdmtab_write16(dev, offset, 0, 0x00);
@@ -918,12 +866,10 @@ static void b43_phy_agcsetup(struct b43_wldev *dev)
 	b43_ofdmtab_write16(dev, offset, 3, 0x1C);
 
 	if (phy->rev >= 6) {
-		b43_phy_write(dev, 0x0426,
-				  b43_phy_read(dev, 0x0426)
-				  & 0xFFFC);
-		b43_phy_write(dev, 0x0426,
-				  b43_phy_read(dev, 0x0426)
-				  & 0xEFFF);
+		b43_phy_write(dev, 0x0426, b43_phy_read(dev, 0x0426)
+			      & 0xFFFC);
+		b43_phy_write(dev, 0x0426, b43_phy_read(dev, 0x0426)
+			      & 0xEFFF);
 	}
 }
 
@@ -937,19 +883,21 @@ static void b43_phy_setupg(struct b43_wldev *dev)
 	if (phy->rev == 1) {
 		b43_phy_write(dev, 0x0406, 0x4F19);
 		b43_phy_write(dev, B43_PHY_G_CRS,
-				  (b43_phy_read(dev, B43_PHY_G_CRS) & 0xFC3F) | 0x0340);
+			      (b43_phy_read(dev, B43_PHY_G_CRS) & 0xFC3F) |
+			      0x0340);
 		b43_phy_write(dev, 0x042C, 0x005A);
 		b43_phy_write(dev, 0x0427, 0x001A);
 
 		for (i = 0; i < B43_TAB_FINEFREQG_SIZE; i++)
-			b43_ofdmtab_write16(dev, 0x5800, i, b43_tab_finefreqg[i]);
+			b43_ofdmtab_write16(dev, 0x5800, i,
+					    b43_tab_finefreqg[i]);
 		for (i = 0; i < B43_TAB_NOISEG1_SIZE; i++)
 			b43_ofdmtab_write16(dev, 0x1800, i, b43_tab_noiseg1[i]);
 		for (i = 0; i < B43_TAB_ROTOR_SIZE; i++)
 			b43_ofdmtab_write16(dev, 0x2000, i, b43_tab_rotor[i]);
 	} else {
 		/* nrssi values are signed 6-bit values. Not sure why we write 0x7654 here... */
-		b43_nrssi_hw_write(dev, 0xBA98, (s16)0x7654);
+		b43_nrssi_hw_write(dev, 0xBA98, (s16) 0x7654);
 
 		if (phy->rev == 2) {
 			b43_phy_write(dev, 0x04C0, 0x1861);
@@ -969,20 +917,25 @@ static void b43_phy_setupg(struct b43_wldev *dev)
 
 	if (phy->rev <= 2)
 		for (i = 0; i < B43_TAB_NOISESCALEG_SIZE; i++)
-			b43_ofdmtab_write16(dev, 0x1400, i, b43_tab_noisescaleg1[i]);
+			b43_ofdmtab_write16(dev, 0x1400, i,
+					    b43_tab_noisescaleg1[i]);
 	else if ((phy->rev >= 7) && (b43_phy_read(dev, 0x0449) & 0x0200))
 		for (i = 0; i < B43_TAB_NOISESCALEG_SIZE; i++)
-			b43_ofdmtab_write16(dev, 0x1400, i, b43_tab_noisescaleg3[i]);
+			b43_ofdmtab_write16(dev, 0x1400, i,
+					    b43_tab_noisescaleg3[i]);
 	else
 		for (i = 0; i < B43_TAB_NOISESCALEG_SIZE; i++)
-			b43_ofdmtab_write16(dev, 0x1400, i, b43_tab_noisescaleg2[i]);
+			b43_ofdmtab_write16(dev, 0x1400, i,
+					    b43_tab_noisescaleg2[i]);
 
 	if (phy->rev == 2)
 		for (i = 0; i < B43_TAB_SIGMASQR_SIZE; i++)
-			b43_ofdmtab_write16(dev, 0x5000, i, b43_tab_sigmasqr1[i]);
+			b43_ofdmtab_write16(dev, 0x5000, i,
+					    b43_tab_sigmasqr1[i]);
 	else if ((phy->rev > 2) && (phy->rev <= 8))
 		for (i = 0; i < B43_TAB_SIGMASQR_SIZE; i++)
-			b43_ofdmtab_write16(dev, 0x5000, i, b43_tab_sigmasqr2[i]);
+			b43_ofdmtab_write16(dev, 0x5000, i,
+					    b43_tab_sigmasqr2[i]);
 
 	if (phy->rev == 1) {
 		for (i = 0; i < B43_TAB_RETARD_SIZE; i++)
@@ -1002,7 +955,7 @@ static void b43_phy_setupg(struct b43_wldev *dev)
 		for (i = 0; i < 0x20; i++)
 			b43_ofdmtab_write16(dev, 0x1000, i, 0x0820);
 		b43_phy_agcsetup(dev);
-		b43_phy_read(dev, 0x0400); /* dummy read */
+		b43_phy_read(dev, 0x0400);	/* dummy read */
 		b43_phy_write(dev, 0x0403, 0x1000);
 		b43_ofdmtab_write16(dev, 0x3C02, 0, 0x000F);
 		b43_ofdmtab_write16(dev, 0x3C03, 0, 0x0014);
@@ -1069,12 +1022,10 @@ static void b43_phy_setupa(struct b43_wldev *dev)
 		b43_phy_write(dev, 0x001D, 0x0F40);
 		b43_phy_write(dev, 0x001F, 0x1C00);
 
-		b43_phy_write(dev, 0x002A,
-				  (b43_phy_read(dev, 0x002A)
-				   & 0x00FF) | 0x0400);
-		b43_phy_write(dev, 0x002B,
-				  b43_phy_read(dev, 0x002B)
-				  & 0xFBFF);
+		b43_phy_write(dev, 0x002A, (b43_phy_read(dev, 0x002A)
+					    & 0x00FF) | 0x0400);
+		b43_phy_write(dev, 0x002B, b43_phy_read(dev, 0x002B)
+			      & 0xFBFF);
 		b43_phy_write(dev, 0x008E, 0x58C1);
 
 		b43_ofdmtab_write16(dev, 0x0803, 0, 0x000F);
@@ -1101,10 +1052,13 @@ static void b43_phy_setupa(struct b43_wldev *dev)
 		b43_ofdmtab_write16(dev, 0x3003, 0, 0x1044);
 		b43_ofdmtab_write16(dev, 0x3004, 0, 0x7201);
 		b43_ofdmtab_write16(dev, 0x3006, 0, 0x0040);
-		b43_ofdmtab_write16(dev, 0x3001, 0, (b43_ofdmtab_read16(dev, 0x3001, 0) & 0x0010) | 0x0008);
+		b43_ofdmtab_write16(dev, 0x3001, 0,
+				    (b43_ofdmtab_read16(dev, 0x3001, 0) &
+				     0x0010) | 0x0008);
 
 		for (i = 0; i < B43_TAB_FINEFREQA_SIZE; i++)
-			b43_ofdmtab_write16(dev, 0x5800, i, b43_tab_finefreqa[i]);
+			b43_ofdmtab_write16(dev, 0x5800, i,
+					    b43_tab_finefreqa[i]);
 		for (i = 0; i < B43_TAB_NOISEA2_SIZE; i++)
 			b43_ofdmtab_write16(dev, 0x1800, i, b43_tab_noisea2[i]);
 		for (i = 0; i < B43_TAB_ROTOR_SIZE; i++)
@@ -1120,29 +1074,26 @@ static void b43_phy_setupa(struct b43_wldev *dev)
 		b43_ofdmtab_write16(dev, 0x3807, 0, 0x0051);
 
 		b43_phy_write(dev, 0x001C, 0x0FF9);
-		b43_phy_write(dev, 0x0020,
-				  b43_phy_read(dev, 0x0020) & 0xFF0F);
+		b43_phy_write(dev, 0x0020, b43_phy_read(dev, 0x0020) & 0xFF0F);
 		b43_radio_write16(dev, 0x0002, 0x07BF);
 
 		b43_phy_write(dev, 0x0024, 0x4680);
 		b43_phy_write(dev, 0x0020, 0x0003);
 		b43_phy_write(dev, 0x001D, 0x0F40);
 		b43_phy_write(dev, 0x001F, 0x1C00);
-		b43_phy_write(dev, 0x002A,
-				  (b43_phy_read(dev, 0x002A)
-				   & 0x00FF) | 0x0400);
+		b43_phy_write(dev, 0x002A, (b43_phy_read(dev, 0x002A)
+					    & 0x00FF) | 0x0400);
 
 		b43_ofdmtab_write16(dev, 0x3000, 1,
-				        (b43_ofdmtab_read16(dev, 0x3000, 1)
-				        & 0x0010) | 0x0008);
+				    (b43_ofdmtab_read16(dev, 0x3000, 1)
+				     & 0x0010) | 0x0008);
 		for (i = 0; i < B43_TAB_NOISEA3_SIZE; i++) {
-			b43_ofdmtab_write16(dev, 0x1800, i,
-						b43_tab_noisea3[i]);
+			b43_ofdmtab_write16(dev, 0x1800, i, b43_tab_noisea3[i]);
 		}
 		b43_phy_init_noisescaletbl(dev);
 		for (i = 0; i < B43_TAB_SIGMASQR_SIZE; i++) {
 			b43_ofdmtab_write16(dev, 0x5000, i,
-						b43_tab_sigmasqr1[i]);
+					    b43_tab_sigmasqr1[i]);
 		}
 
 		b43_phy_write(dev, 0x0003, 0x1808);
@@ -1193,19 +1144,19 @@ static void b43_phy_inita(struct b43_wldev *dev)
 	}
 
 	b43_phy_write(dev, B43_PHY_A_CRS,
-	                  (b43_phy_read(dev, B43_PHY_A_CRS) & 0xF83C) | 0x0340);
+		      (b43_phy_read(dev, B43_PHY_A_CRS) & 0xF83C) | 0x0340);
 	b43_phy_write(dev, 0x0034, 0x0001);
 
-	TODO();//TODO: RSSI AGC
+	TODO();			//TODO: RSSI AGC
 	b43_phy_write(dev, B43_PHY_A_CRS,
-	                  b43_phy_read(dev, B43_PHY_A_CRS) | (1 << 14));
+		      b43_phy_read(dev, B43_PHY_A_CRS) | (1 << 14));
 	b43_radio_init2060(dev);
 
 	if ((bus->boardinfo.vendor == SSB_BOARDVENDOR_BCM) &&
 	    ((bus->boardinfo.type == SSB_BOARD_BU4306) ||
 	     (bus->boardinfo.type == SSB_BOARD_BU4309))) {
 		if (phy->lofcal == 0xFFFF) {
-			TODO();//TODO: LOF Cal
+			TODO();	//TODO: LOF Cal
 			b43_radio_set_tx_iq(dev);
 		} else
 			b43_radio_write16(dev, 0x001E, phy->lofcal);
@@ -1220,12 +1171,14 @@ static void b43_phy_inita(struct b43_wldev *dev)
 		tval = b43_ofdmtab_read16(dev, 0x3001, 0);
 		if (phy->rev == 1) {
 			b43_ofdmtab_write16(dev, 0x3001, 0,
-					  (b43_ofdmtab_read16(dev, 0x3001, 0) & 0xFF87)
-					  | 0x0058);
+					    (b43_ofdmtab_read16(dev, 0x3001, 0)
+					     & 0xFF87)
+					    | 0x0058);
 		} else {
 			b43_ofdmtab_write16(dev, 0x3001, 0,
-					  (b43_ofdmtab_read16(dev, 0x3001, 0) & 0xFFC3)
-					  | 0x002C);
+					    (b43_ofdmtab_read16(dev, 0x3001, 0)
+					     & 0xFFC3)
+					    | 0x002C);
 		}
 		b43_dummy_transmission(dev);
 		phy->cur_idle_tssi = b43_phy_read(dev, B43_PHY_A_PCTL);
@@ -1353,32 +1306,30 @@ static void b43_phy_initb5(struct b43_wldev *dev)
 	u8 old_channel;
 
 	if (phy->analog == 1) {
-		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A)
-				      | 0x0050);
+		b43_radio_write16(dev, 0x007A, b43_radio_read16(dev, 0x007A)
+				  | 0x0050);
 	}
 	if ((bus->boardinfo.vendor != SSB_BOARDVENDOR_BCM) &&
 	    (bus->boardinfo.type != SSB_BOARD_BU4306)) {
 		value = 0x2120;
-		for (offset = 0x00A8 ; offset < 0x00C7; offset++) {
+		for (offset = 0x00A8; offset < 0x00C7; offset++) {
 			b43_phy_write(dev, offset, value);
 			value += 0x202;
 		}
 	}
-	b43_phy_write(dev, 0x0035,
-			  (b43_phy_read(dev, 0x0035) & 0xF0FF)
-			  | 0x0700);
+	b43_phy_write(dev, 0x0035, (b43_phy_read(dev, 0x0035) & 0xF0FF)
+		      | 0x0700);
 	if (phy->radio_ver == 0x2050)
 		b43_phy_write(dev, 0x0038, 0x0667);
 
 	if (phy->gmode || phy->rev >= 2) {
 		if (phy->radio_ver == 0x2050) {
 			b43_radio_write16(dev, 0x007A,
-					      b43_radio_read16(dev, 0x007A)
-					      | 0x0020);
+					  b43_radio_read16(dev, 0x007A)
+					  | 0x0020);
 			b43_radio_write16(dev, 0x0051,
-					      b43_radio_read16(dev, 0x0051)
-					      | 0x0004);
+					  b43_radio_read16(dev, 0x0051)
+					  | 0x0004);
 		}
 		b43_write16(dev, B43_MMIO_PHY_RADIO, 0x0000);
 
@@ -1387,14 +1338,18 @@ static void b43_phy_initb5(struct b43_wldev *dev)
 
 		b43_phy_write(dev, 0x001C, 0x186A);
 
-		b43_phy_write(dev, 0x0013, (b43_phy_read(dev, 0x0013) & 0x00FF) | 0x1900);
-		b43_phy_write(dev, 0x0035, (b43_phy_read(dev, 0x0035) & 0xFFC0) | 0x0064);
-		b43_phy_write(dev, 0x005D, (b43_phy_read(dev, 0x005D) & 0xFF80) | 0x000A);
+		b43_phy_write(dev, 0x0013,
+			      (b43_phy_read(dev, 0x0013) & 0x00FF) | 0x1900);
+		b43_phy_write(dev, 0x0035,
+			      (b43_phy_read(dev, 0x0035) & 0xFFC0) | 0x0064);
+		b43_phy_write(dev, 0x005D,
+			      (b43_phy_read(dev, 0x005D) & 0xFF80) | 0x000A);
 	}
 
 	if (dev->bad_frames_preempt) {
 		b43_phy_write(dev, B43_PHY_RADIO_BITFIELD,
-				  b43_phy_read(dev, B43_PHY_RADIO_BITFIELD) | (1 << 11));
+			      b43_phy_read(dev,
+					   B43_PHY_RADIO_BITFIELD) | (1 << 11));
 	}
 
 	if (phy->analog == 1) {
@@ -1460,7 +1415,7 @@ static void b43_phy_initb6(struct b43_wldev *dev)
 
 	b43_phy_write(dev, 0x003E, 0x817A);
 	b43_radio_write16(dev, 0x007A,
-	                      (b43_radio_read16(dev, 0x007A) | 0x0058));
+			  (b43_radio_read16(dev, 0x007A) | 0x0058));
 	if (phy->radio_rev == 4 || phy->radio_rev == 5) {
 		b43_radio_write16(dev, 0x51, 0x37);
 		b43_radio_write16(dev, 0x52, 0x70);
@@ -1472,9 +1427,9 @@ static void b43_phy_initb6(struct b43_wldev *dev)
 		b43_radio_write16(dev, 0x5E, 0x88);
 		b43_radio_write16(dev, 0x7D, 0x88);
 		b43_hf_write(dev, b43_hf_read(dev)
-				 | B43_HF_TSSIRPSMW);
+			     | B43_HF_TSSIRPSMW);
 	}
-	B43_WARN_ON(phy->radio_rev == 6 || phy->radio_rev == 7); /* We had code for these revs here...*/
+	B43_WARN_ON(phy->radio_rev == 6 || phy->radio_rev == 7);	/* We had code for these revs here... */
 	if (phy->radio_rev == 8) {
 		b43_radio_write16(dev, 0x51, 0);
 		b43_radio_write16(dev, 0x52, 0x40);
@@ -1512,13 +1467,11 @@ static void b43_phy_initb6(struct b43_wldev *dev)
 	}
 	if (phy->type == B43_PHYTYPE_G) {
 		b43_radio_write16(dev, 0x007A,
-		                      b43_radio_read16(dev, 0x007A) | 0x0020);
+				  b43_radio_read16(dev, 0x007A) | 0x0020);
 		b43_radio_write16(dev, 0x0051,
-		                      b43_radio_read16(dev, 0x0051) | 0x0004);
-		b43_phy_write(dev, 0x0802,
-		                  b43_phy_read(dev, 0x0802) | 0x0100);
-		b43_phy_write(dev, 0x042B,
-		                  b43_phy_read(dev, 0x042B) | 0x2000);
+				  b43_radio_read16(dev, 0x0051) | 0x0004);
+		b43_phy_write(dev, 0x0802, b43_phy_read(dev, 0x0802) | 0x0100);
+		b43_phy_write(dev, 0x042B, b43_phy_read(dev, 0x042B) | 0x2000);
 		b43_phy_write(dev, 0x5B, 0);
 		b43_phy_write(dev, 0x5C, 0);
 	}
@@ -1533,9 +1486,8 @@ static void b43_phy_initb6(struct b43_wldev *dev)
 	b43_radio_write16(dev, 0x0050, 0x0023);
 	udelay(40);
 	if (phy->radio_rev < 6 || phy->radio_rev == 8) {
-		b43_radio_write16(dev, 0x7C,
-				      (b43_radio_read16(dev, 0x7C)
-				       | 0x0002));
+		b43_radio_write16(dev, 0x7C, (b43_radio_read16(dev, 0x7C)
+					      | 0x0002));
 		b43_radio_write16(dev, 0x50, 0x20);
 	}
 	if (phy->radio_rev <= 2) {
@@ -1545,7 +1497,7 @@ static void b43_phy_initb6(struct b43_wldev *dev)
 		b43_radio_write16(dev, 0x5C, 0xB0);
 	}
 	b43_radio_write16(dev, 0x007A,
-	                      (b43_radio_read16(dev, 0x007A) & 0x00F8) | 0x0007);
+			  (b43_radio_read16(dev, 0x007A) & 0x00F8) | 0x0007);
 
 	b43_radio_selectchannel(dev, old_channel, 0);
 
@@ -1557,22 +1509,19 @@ static void b43_phy_initb6(struct b43_wldev *dev)
 	b43_phy_write(dev, 0x0038, 0x0668);
 	b43_set_txpower_g(dev, &phy->bbatt, &phy->rfatt, phy->tx_control);
 	if (phy->radio_rev <= 5) {
-		b43_phy_write(dev, 0x5D,
-				  (b43_phy_read(dev, 0x5D)
-				   & 0xFF80) | 0x0003);
+		b43_phy_write(dev, 0x5D, (b43_phy_read(dev, 0x5D)
+					  & 0xFF80) | 0x0003);
 	}
 	if (phy->radio_rev <= 2)
 		b43_radio_write16(dev, 0x005D, 0x000D);
 
 	if (phy->analog == 4) {
 		b43_write16(dev, 0x3E4, 9);
-		b43_phy_write(dev, 0x61,
-				  b43_phy_read(dev, 0x61)
-				  & 0x0FFF);
+		b43_phy_write(dev, 0x61, b43_phy_read(dev, 0x61)
+			      & 0x0FFF);
 	} else {
-		b43_phy_write(dev, 0x0002,
-				  (b43_phy_read(dev, 0x0002) & 0xFFC0)
-				  | 0x0004);
+		b43_phy_write(dev, 0x0002, (b43_phy_read(dev, 0x0002) & 0xFFC0)
+			      | 0x0004);
 	}
 	if (phy->type == B43_PHYTYPE_B) {
 		b43_write16(dev, 0x03E6, 0x8140);
@@ -1593,7 +1542,7 @@ static void b43_phy_initb6(struct b43_wldev *dev)
 static void b43_calc_loopback_gain(struct b43_wldev *dev)
 {
 	struct b43_phy *phy = &dev->phy;
-	u16 backup_phy[16] = {0};
+	u16 backup_phy[16] = { 0 };
 	u16 backup_radio[3];
 	u16 backup_bband;
 	u16 i, j, loop_i_max;
@@ -1604,7 +1553,7 @@ static void b43_calc_loopback_gain(struct b43_wldev *dev)
 	backup_phy[1] = b43_phy_read(dev, B43_PHY_CCKBBANDCFG);
 	backup_phy[2] = b43_phy_read(dev, B43_PHY_RFOVER);
 	backup_phy[3] = b43_phy_read(dev, B43_PHY_RFOVERVAL);
-	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+	if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 		backup_phy[4] = b43_phy_read(dev, B43_PHY_ANALOGOVER);
 		backup_phy[5] = b43_phy_read(dev, B43_PHY_ANALOGOVERVAL);
 	}
@@ -1624,60 +1573,62 @@ static void b43_calc_loopback_gain(struct b43_wldev *dev)
 	backup_radio[2] = b43_radio_read16(dev, 0x7A);
 
 	b43_phy_write(dev, B43_PHY_CRS0,
-			  b43_phy_read(dev, B43_PHY_CRS0) & 0x3FFF);
+		      b43_phy_read(dev, B43_PHY_CRS0) & 0x3FFF);
 	b43_phy_write(dev, B43_PHY_CCKBBANDCFG,
-			  b43_phy_read(dev, B43_PHY_CCKBBANDCFG) | 0x8000);
+		      b43_phy_read(dev, B43_PHY_CCKBBANDCFG) | 0x8000);
 	b43_phy_write(dev, B43_PHY_RFOVER,
-			  b43_phy_read(dev, B43_PHY_RFOVER) | 0x0002);
+		      b43_phy_read(dev, B43_PHY_RFOVER) | 0x0002);
 	b43_phy_write(dev, B43_PHY_RFOVERVAL,
-			  b43_phy_read(dev, B43_PHY_RFOVERVAL) & 0xFFFD);
+		      b43_phy_read(dev, B43_PHY_RFOVERVAL) & 0xFFFD);
 	b43_phy_write(dev, B43_PHY_RFOVER,
-			  b43_phy_read(dev, B43_PHY_RFOVER) | 0x0001);
+		      b43_phy_read(dev, B43_PHY_RFOVER) | 0x0001);
 	b43_phy_write(dev, B43_PHY_RFOVERVAL,
-			  b43_phy_read(dev, B43_PHY_RFOVERVAL) & 0xFFFE);
-	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		      b43_phy_read(dev, B43_PHY_RFOVERVAL) & 0xFFFE);
+	if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 		b43_phy_write(dev, B43_PHY_ANALOGOVER,
-				  b43_phy_read(dev, B43_PHY_ANALOGOVER) | 0x0001);
+			      b43_phy_read(dev, B43_PHY_ANALOGOVER) | 0x0001);
 		b43_phy_write(dev, B43_PHY_ANALOGOVERVAL,
-				  b43_phy_read(dev, B43_PHY_ANALOGOVERVAL) & 0xFFFE);
+			      b43_phy_read(dev,
+					   B43_PHY_ANALOGOVERVAL) & 0xFFFE);
 		b43_phy_write(dev, B43_PHY_ANALOGOVER,
-				  b43_phy_read(dev, B43_PHY_ANALOGOVER) | 0x0002);
+			      b43_phy_read(dev, B43_PHY_ANALOGOVER) | 0x0002);
 		b43_phy_write(dev, B43_PHY_ANALOGOVERVAL,
-				  b43_phy_read(dev, B43_PHY_ANALOGOVERVAL) & 0xFFFD);
+			      b43_phy_read(dev,
+					   B43_PHY_ANALOGOVERVAL) & 0xFFFD);
 	}
 	b43_phy_write(dev, B43_PHY_RFOVER,
-			  b43_phy_read(dev, B43_PHY_RFOVER) | 0x000C);
+		      b43_phy_read(dev, B43_PHY_RFOVER) | 0x000C);
 	b43_phy_write(dev, B43_PHY_RFOVERVAL,
-			  b43_phy_read(dev, B43_PHY_RFOVERVAL) | 0x000C);
+		      b43_phy_read(dev, B43_PHY_RFOVERVAL) | 0x000C);
 	b43_phy_write(dev, B43_PHY_RFOVER,
-			  b43_phy_read(dev, B43_PHY_RFOVER) | 0x0030);
+		      b43_phy_read(dev, B43_PHY_RFOVER) | 0x0030);
 	b43_phy_write(dev, B43_PHY_RFOVERVAL,
-			  (b43_phy_read(dev, B43_PHY_RFOVERVAL)
-			   & 0xFFCF) | 0x10);
+		      (b43_phy_read(dev, B43_PHY_RFOVERVAL)
+		       & 0xFFCF) | 0x10);
 
 	b43_phy_write(dev, B43_PHY_BASE(0x5A), 0x0780);
 	b43_phy_write(dev, B43_PHY_BASE(0x59), 0xC810);
 	b43_phy_write(dev, B43_PHY_BASE(0x58), 0x000D);
 
 	b43_phy_write(dev, B43_PHY_BASE(0x0A),
-			  b43_phy_read(dev, B43_PHY_BASE(0x0A)) | 0x2000);
-	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		      b43_phy_read(dev, B43_PHY_BASE(0x0A)) | 0x2000);
+	if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 		b43_phy_write(dev, B43_PHY_ANALOGOVER,
-				  b43_phy_read(dev, B43_PHY_ANALOGOVER) | 0x0004);
+			      b43_phy_read(dev, B43_PHY_ANALOGOVER) | 0x0004);
 		b43_phy_write(dev, B43_PHY_ANALOGOVERVAL,
-				  b43_phy_read(dev, B43_PHY_ANALOGOVERVAL) & 0xFFFB);
+			      b43_phy_read(dev,
+					   B43_PHY_ANALOGOVERVAL) & 0xFFFB);
 	}
 	b43_phy_write(dev, B43_PHY_BASE(0x03),
-			  (b43_phy_read(dev, B43_PHY_BASE(0x03))
-			   & 0xFF9F) | 0x40);
+		      (b43_phy_read(dev, B43_PHY_BASE(0x03))
+		       & 0xFF9F) | 0x40);
 
 	if (phy->radio_rev == 8) {
 		b43_radio_write16(dev, 0x43, 0x000F);
 	} else {
 		b43_radio_write16(dev, 0x52, 0);
-		b43_radio_write16(dev, 0x43,
-				      (b43_radio_read16(dev, 0x43)
-				       & 0xFFF0) | 0x9);
+		b43_radio_write16(dev, 0x43, (b43_radio_read16(dev, 0x43)
+					      & 0xFFF0) | 0x9);
 	}
 	b43_phy_set_baseband_attenuation(dev, 11);
 
@@ -1688,30 +1639,29 @@ static void b43_calc_loopback_gain(struct b43_wldev *dev)
 	b43_phy_write(dev, B43_PHY_LO_CTL, 0);
 
 	b43_phy_write(dev, B43_PHY_BASE(0x2B),
-			  (b43_phy_read(dev, B43_PHY_BASE(0x2B))
-			   & 0xFFC0) | 0x01);
+		      (b43_phy_read(dev, B43_PHY_BASE(0x2B))
+		       & 0xFFC0) | 0x01);
 	b43_phy_write(dev, B43_PHY_BASE(0x2B),
-			  (b43_phy_read(dev, B43_PHY_BASE(0x2B))
-			   & 0xC0FF) | 0x800);
+		      (b43_phy_read(dev, B43_PHY_BASE(0x2B))
+		       & 0xC0FF) | 0x800);
 
 	b43_phy_write(dev, B43_PHY_RFOVER,
-			  b43_phy_read(dev, B43_PHY_RFOVER) | 0x0100);
+		      b43_phy_read(dev, B43_PHY_RFOVER) | 0x0100);
 	b43_phy_write(dev, B43_PHY_RFOVERVAL,
-			  b43_phy_read(dev, B43_PHY_RFOVERVAL) & 0xCFFF);
+		      b43_phy_read(dev, B43_PHY_RFOVERVAL) & 0xCFFF);
 
 	if (dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_EXTLNA) {
 		if (phy->rev >= 7) {
 			b43_phy_write(dev, B43_PHY_RFOVER,
-					  b43_phy_read(dev, B43_PHY_RFOVER)
-					  | 0x0800);
+				      b43_phy_read(dev, B43_PHY_RFOVER)
+				      | 0x0800);
 			b43_phy_write(dev, B43_PHY_RFOVERVAL,
-					  b43_phy_read(dev, B43_PHY_RFOVERVAL)
-					  | 0x8000);
+				      b43_phy_read(dev, B43_PHY_RFOVERVAL)
+				      | 0x8000);
 		}
 	}
-	b43_radio_write16(dev, 0x7A,
-			      b43_radio_read16(dev, 0x7A)
-			      & 0x00F7);
+	b43_radio_write16(dev, 0x7A, b43_radio_read16(dev, 0x7A)
+			  & 0x00F7);
 
 	j = 0;
 	loop_i_max = (phy->radio_rev == 8) ? 15 : 9;
@@ -1719,37 +1669,37 @@ static void b43_calc_loopback_gain(struct b43_wldev *dev)
 		for (j = 0; j < 16; j++) {
 			b43_radio_write16(dev, 0x43, i);
 			b43_phy_write(dev, B43_PHY_RFOVERVAL,
-					  (b43_phy_read(dev, B43_PHY_RFOVERVAL)
-					   & 0xF0FF) | (j << 8));
+				      (b43_phy_read(dev, B43_PHY_RFOVERVAL)
+				       & 0xF0FF) | (j << 8));
 			b43_phy_write(dev, B43_PHY_PGACTL,
-					  (b43_phy_read(dev, B43_PHY_PGACTL)
-					   & 0x0FFF) | 0xA000);
+				      (b43_phy_read(dev, B43_PHY_PGACTL)
+				       & 0x0FFF) | 0xA000);
 			b43_phy_write(dev, B43_PHY_PGACTL,
-					  b43_phy_read(dev, B43_PHY_PGACTL)
-					  | 0xF000);
+				      b43_phy_read(dev, B43_PHY_PGACTL)
+				      | 0xF000);
 			udelay(20);
 			if (b43_phy_read(dev, B43_PHY_LO_LEAKAGE) >= 0xDFC)
 				goto exit_loop1;
 		}
 	}
-exit_loop1:
+      exit_loop1:
 	loop1_outer_done = i;
 	loop1_inner_done = j;
 	if (j >= 8) {
 		b43_phy_write(dev, B43_PHY_RFOVERVAL,
-				  b43_phy_read(dev, B43_PHY_RFOVERVAL)
-				  | 0x30);
+			      b43_phy_read(dev, B43_PHY_RFOVERVAL)
+			      | 0x30);
 		trsw_rx = 0x1B;
 		for (j = j - 8; j < 16; j++) {
 			b43_phy_write(dev, B43_PHY_RFOVERVAL,
-					  (b43_phy_read(dev, B43_PHY_RFOVERVAL)
-					   & 0xF0FF) | (j << 8));
+				      (b43_phy_read(dev, B43_PHY_RFOVERVAL)
+				       & 0xF0FF) | (j << 8));
 			b43_phy_write(dev, B43_PHY_PGACTL,
-					  (b43_phy_read(dev, B43_PHY_PGACTL)
-					   & 0x0FFF) | 0xA000);
+				      (b43_phy_read(dev, B43_PHY_PGACTL)
+				       & 0x0FFF) | 0xA000);
 			b43_phy_write(dev, B43_PHY_PGACTL,
-					  b43_phy_read(dev, B43_PHY_PGACTL)
-					  | 0xF000);
+				      b43_phy_read(dev, B43_PHY_PGACTL)
+				      | 0xF000);
 			udelay(20);
 			trsw_rx -= 3;
 			if (b43_phy_read(dev, B43_PHY_LO_LEAKAGE) >= 0xDFC)
@@ -1757,9 +1707,9 @@ exit_loop1:
 		}
 	} else
 		trsw_rx = 0x18;
-exit_loop2:
+      exit_loop2:
 
-	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+	if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 		b43_phy_write(dev, B43_PHY_ANALOGOVER, backup_phy[4]);
 		b43_phy_write(dev, B43_PHY_ANALOGOVERVAL, backup_phy[5]);
 	}
@@ -1786,7 +1736,8 @@ exit_loop2:
 	b43_phy_write(dev, B43_PHY_CRS0, backup_phy[0]);
 	b43_phy_write(dev, B43_PHY_CCKBBANDCFG, backup_phy[1]);
 
-	phy->max_lb_gain = ((loop1_inner_done * 6) - (loop1_outer_done * 4)) - 11;
+	phy->max_lb_gain =
+	    ((loop1_inner_done * 6) - (loop1_outer_done * 4)) - 11;
 	phy->trsw_rx_gain = trsw_rx * 2;
 }
 
@@ -1824,19 +1775,19 @@ static void b43_phy_initg(struct b43_wldev *dev)
 		}
 		if (tmp == 5) {
 			b43_phy_write(dev, B43_PHY_OFDM(0xCC),
-					  (b43_phy_read(dev, B43_PHY_OFDM(0xCC))
-					   & 0x00FF) | 0x1F00);
+				      (b43_phy_read(dev, B43_PHY_OFDM(0xCC))
+				       & 0x00FF) | 0x1F00);
 		}
 	}
 	if ((phy->rev <= 2 && phy->gmode) || phy->rev >= 2)
 		b43_phy_write(dev, B43_PHY_OFDM(0x7E), 0x78);
 	if (phy->radio_rev == 8) {
 		b43_phy_write(dev, B43_PHY_EXTG(0x01),
-				  b43_phy_read(dev, B43_PHY_EXTG(0x01))
-				  | 0x80);
+			      b43_phy_read(dev, B43_PHY_EXTG(0x01))
+			      | 0x80);
 		b43_phy_write(dev, B43_PHY_OFDM(0x3E),
-				  b43_phy_read(dev, B43_PHY_OFDM(0x3E))
-				  | 0x4);
+			      b43_phy_read(dev, B43_PHY_OFDM(0x3E))
+			      | 0x4);
 	}
 	if (has_loopback_gain(phy))
 		b43_calc_loopback_gain(dev);
@@ -1852,18 +1803,19 @@ static void b43_phy_initg(struct b43_wldev *dev)
 	} else {
 		if (has_tx_magnification(phy)) {
 			b43_radio_write16(dev, 0x52,
-					      (b43_radio_read16(dev, 0x52) & 0xFF00) |
-					      phy->lo_control->tx_bias |
-					      phy->lo_control->tx_magn);
+					  (b43_radio_read16(dev, 0x52) & 0xFF00)
+					  | phy->lo_control->tx_bias | phy->
+					  lo_control->tx_magn);
 		} else {
 			b43_radio_write16(dev, 0x52,
-					      (b43_radio_read16(dev, 0x52) & 0xFFF0) |
-					      phy->lo_control->tx_bias);
+					  (b43_radio_read16(dev, 0x52) & 0xFFF0)
+					  | phy->lo_control->tx_bias);
 		}
 		if (phy->rev >= 6) {
 			b43_phy_write(dev, B43_PHY_BASE(0x36),
-					  (b43_phy_read(dev, B43_PHY_BASE(0x36))
-					   & 0x0FFF) | (phy->lo_control->tx_bias << 12));
+				      (b43_phy_read(dev, B43_PHY_BASE(0x36))
+				       & 0x0FFF) | (phy->lo_control->
+						    tx_bias << 12));
 		}
 		if (dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_PACTRL)
 			b43_phy_write(dev, B43_PHY_BASE(0x2E), 0x8075);
@@ -1886,7 +1838,7 @@ static void b43_phy_initg(struct b43_wldev *dev)
 		 * Essentially, what we do here is resetting all NRSSI LT
 		 * entries to -32 (see the limit_value() in nrssi_hw_update())
 		 */
-		b43_nrssi_hw_update(dev, 0xFFFF);//FIXME?
+		b43_nrssi_hw_update(dev, 0xFFFF);	//FIXME?
 		b43_calc_nrssi_threshold(dev);
 	} else if (phy->gmode || phy->rev >= 2) {
 		if (phy->nrssi[0] == -1000) {
@@ -1899,36 +1851,36 @@ static void b43_phy_initg(struct b43_wldev *dev)
 		b43_phy_write(dev, B43_PHY_EXTG(0x05), 0x3230);
 	b43_phy_init_pctl(dev);
 	/* FIXME: The spec says in the following if, the 0 should be replaced
-                  'if OFDM may not be used in the current locale'
-		  but OFDM is legal everywhere */
-	if ((dev->dev->bus->chip_id == 0x4306 && dev->dev->bus->chip_package == 2) || 0) {
-		b43_phy_write(dev, B43_PHY_CRS0,
-				  b43_phy_read(dev, B43_PHY_CRS0)
-				  & 0xBFFF);
+	   'if OFDM may not be used in the current locale'
+	   but OFDM is legal everywhere */
+	if ((dev->dev->bus->chip_id == 0x4306
+	     && dev->dev->bus->chip_package == 2) || 0) {
+		b43_phy_write(dev, B43_PHY_CRS0, b43_phy_read(dev, B43_PHY_CRS0)
+			      & 0xBFFF);
 		b43_phy_write(dev, B43_PHY_OFDM(0xC3),
-				  b43_phy_read(dev, B43_PHY_OFDM(0xC3))
-				  & 0x7FFF);
+			      b43_phy_read(dev, B43_PHY_OFDM(0xC3))
+			      & 0x7FFF);
 	}
 }
 
 /* Set the baseband attenuation value on chip. */
 void b43_phy_set_baseband_attenuation(struct b43_wldev *dev,
-					  u16 baseband_attenuation)
+				      u16 baseband_attenuation)
 {
 	struct b43_phy *phy = &dev->phy;
 
 	if (phy->analog == 0) {
-		b43_write16(dev, B43_MMIO_PHY0,
-				(b43_read16(dev, B43_MMIO_PHY0)
-				 & 0xFFF0) | baseband_attenuation);
+		b43_write16(dev, B43_MMIO_PHY0, (b43_read16(dev, B43_MMIO_PHY0)
+						 & 0xFFF0) |
+			    baseband_attenuation);
 	} else if (phy->analog > 1) {
 		b43_phy_write(dev, B43_PHY_DACCTL,
-				  (b43_phy_read(dev, B43_PHY_DACCTL)
-				   & 0xFFC3) | (baseband_attenuation << 2));
+			      (b43_phy_read(dev, B43_PHY_DACCTL)
+			       & 0xFFC3) | (baseband_attenuation << 2));
 	} else {
 		b43_phy_write(dev, B43_PHY_DACCTL,
-				  (b43_phy_read(dev, B43_PHY_DACCTL)
-				   & 0xFF87) | (baseband_attenuation << 3));
+			      (b43_phy_read(dev, B43_PHY_DACCTL)
+			       & 0xFF87) | (baseband_attenuation << 3));
 	}
 }
 
@@ -1944,26 +1896,26 @@ static s8 b43_phy_estimate_power_out(struct b43_wldev *dev, s8 tssi)
 	tmp = (phy->tgt_idle_tssi - phy->cur_idle_tssi + tssi);
 
 	switch (phy->type) {
-		case B43_PHYTYPE_A:
-			tmp += 0x80;
-			tmp = limit_value(tmp, 0x00, 0xFF);
-			dbm = phy->tssi2dbm[tmp];
-			TODO(); //TODO: There's a FIXME on the specs
-			break;
-		case B43_PHYTYPE_B:
-		case B43_PHYTYPE_G:
-			tmp = limit_value(tmp, 0x00, 0x3F);
-			dbm = phy->tssi2dbm[tmp];
-			break;
-		default:
-			B43_WARN_ON(1);
+	case B43_PHYTYPE_A:
+		tmp += 0x80;
+		tmp = limit_value(tmp, 0x00, 0xFF);
+		dbm = phy->tssi2dbm[tmp];
+		TODO();		//TODO: There's a FIXME on the specs
+		break;
+	case B43_PHYTYPE_B:
+	case B43_PHYTYPE_G:
+		tmp = limit_value(tmp, 0x00, 0x3F);
+		dbm = phy->tssi2dbm[tmp];
+		break;
+	default:
+		B43_WARN_ON(1);
 	}
 
 	return dbm;
 }
 
 void b43_put_attenuation_into_ranges(struct b43_wldev *dev,
-					 int *_bbatt, int *_rfatt)
+				     int *_bbatt, int *_rfatt)
 {
 	int rfatt = *_rfatt;
 	int bbatt = *_bbatt;
@@ -1979,18 +1931,14 @@ void b43_put_attenuation_into_ranges(struct b43_wldev *dev,
 	const int bb_max = lo->bbatt_list.max_val;
 
 	while (1) {
-		if (rfatt > rf_max &&
-		    bbatt > bb_max - 4)
-			break; /* Can not get it into ranges */
-		if (rfatt < rf_min &&
-		    bbatt < bb_min + 4)
-			break; /* Can not get it into ranges */
-		if (bbatt > bb_max &&
-		    rfatt > rf_max - 1)
-			break; /* Can not get it into ranges */
-		if (bbatt < bb_min &&
-		    rfatt < rf_min + 1)
-			break; /* Can not get it into ranges */
+		if (rfatt > rf_max && bbatt > bb_max - 4)
+			break;	/* Can not get it into ranges */
+		if (rfatt < rf_min && bbatt < bb_min + 4)
+			break;	/* Can not get it into ranges */
+		if (bbatt > bb_max && rfatt > rf_max - 1)
+			break;	/* Can not get it into ranges */
+		if (bbatt < bb_min && rfatt < rf_min + 1)
+			break;	/* Can not get it into ranges */
 
 		if (bbatt > bb_max) {
 			bbatt -= 4;
@@ -2036,163 +1984,178 @@ void b43_phy_xmitpower(struct b43_wldev *dev)
 #endif
 
 	switch (phy->type) {
-	case B43_PHYTYPE_A: {
+	case B43_PHYTYPE_A:{
 
-		TODO(); //TODO: Nothing for A PHYs yet :-/
+			TODO();	//TODO: Nothing for A PHYs yet :-/
 
-		break;
-	}
+			break;
+		}
 	case B43_PHYTYPE_B:
-	case B43_PHYTYPE_G: {
-		u16 tmp;
-		s8 v0, v1, v2, v3;
-		s8 average;
-		int max_pwr;
-		int desired_pwr, estimated_pwr, pwr_adjust;
-		int rfatt_delta, bbatt_delta;
-		int rfatt, bbatt;
-		u8 tx_control;
-		unsigned long phylock_flags;
+	case B43_PHYTYPE_G:{
+			u16 tmp;
+			s8 v0, v1, v2, v3;
+			s8 average;
+			int max_pwr;
+			int desired_pwr, estimated_pwr, pwr_adjust;
+			int rfatt_delta, bbatt_delta;
+			int rfatt, bbatt;
+			u8 tx_control;
+			unsigned long phylock_flags;
 
-		tmp = b43_shm_read16(dev, B43_SHM_SHARED, 0x0058);
-		v0 = (s8)(tmp & 0x00FF);
-		v1 = (s8)((tmp & 0xFF00) >> 8);
-		tmp = b43_shm_read16(dev, B43_SHM_SHARED, 0x005A);
-		v2 = (s8)(tmp & 0x00FF);
-		v3 = (s8)((tmp & 0xFF00) >> 8);
-		tmp = 0;
+			tmp = b43_shm_read16(dev, B43_SHM_SHARED, 0x0058);
+			v0 = (s8) (tmp & 0x00FF);
+			v1 = (s8) ((tmp & 0xFF00) >> 8);
+			tmp = b43_shm_read16(dev, B43_SHM_SHARED, 0x005A);
+			v2 = (s8) (tmp & 0x00FF);
+			v3 = (s8) ((tmp & 0xFF00) >> 8);
+			tmp = 0;
 
-		if (v0 == 0x7F || v1 == 0x7F || v2 == 0x7F || v3 == 0x7F) {
-			tmp = b43_shm_read16(dev, B43_SHM_SHARED, 0x0070);
-			v0 = (s8)(tmp & 0x00FF);
-			v1 = (s8)((tmp & 0xFF00) >> 8);
-			tmp = b43_shm_read16(dev, B43_SHM_SHARED, 0x0072);
-			v2 = (s8)(tmp & 0x00FF);
-			v3 = (s8)((tmp & 0xFF00) >> 8);
-			if (v0 == 0x7F || v1 == 0x7F || v2 == 0x7F || v3 == 0x7F)
+			if (v0 == 0x7F || v1 == 0x7F || v2 == 0x7F
+			    || v3 == 0x7F) {
+				tmp =
+				    b43_shm_read16(dev, B43_SHM_SHARED, 0x0070);
+				v0 = (s8) (tmp & 0x00FF);
+				v1 = (s8) ((tmp & 0xFF00) >> 8);
+				tmp =
+				    b43_shm_read16(dev, B43_SHM_SHARED, 0x0072);
+				v2 = (s8) (tmp & 0x00FF);
+				v3 = (s8) ((tmp & 0xFF00) >> 8);
+				if (v0 == 0x7F || v1 == 0x7F || v2 == 0x7F
+				    || v3 == 0x7F)
+					return;
+				v0 = (v0 + 0x20) & 0x3F;
+				v1 = (v1 + 0x20) & 0x3F;
+				v2 = (v2 + 0x20) & 0x3F;
+				v3 = (v3 + 0x20) & 0x3F;
+				tmp = 1;
+			}
+			b43_shm_clear_tssi(dev);
+
+			average = (v0 + v1 + v2 + v3 + 2) / 4;
+
+			if (tmp
+			    && (b43_shm_read16(dev, B43_SHM_SHARED, 0x005E) &
+				0x8))
+				average -= 13;
+
+			estimated_pwr =
+			    b43_phy_estimate_power_out(dev, average);
+
+			max_pwr = dev->dev->bus->sprom.r1.maxpwr_bg;
+			if ((dev->dev->bus->sprom.r1.
+			     boardflags_lo & B43_BFL_PACTRL)
+			    && (phy->type == B43_PHYTYPE_G))
+				max_pwr -= 0x3;
+			if (unlikely(max_pwr <= 0)) {
+				bcmwarn(dev->wl,
+					"Invalid max-TX-power value in SPROM.\n");
+				max_pwr = 60;	/* fake it */
+				dev->dev->bus->sprom.r1.maxpwr_bg = max_pwr;
+			}
+
+			/*TODO:
+			   max_pwr = min(REG - dev->dev->bus->sprom.antennagain_bgphy - 0x6, max_pwr)
+			   where REG is the max power as per the regulatory domain
+			 */
+
+			/* Get desired power (in Q5.2) */
+			desired_pwr = INT_TO_Q52(phy->power_level);
+			/* And limit it. max_pwr already is Q5.2 */
+			desired_pwr = limit_value(desired_pwr, 0, max_pwr);
+			if (b43_debug(dev, B43_DBG_XMITPOWER)) {
+				bcmdbg(dev->wl,
+				       "Current TX power output: " Q52_FMT
+				       " dBm, " "Desired TX power output: "
+				       Q52_FMT " dBm\n", Q52_ARG(estimated_pwr),
+				       Q52_ARG(desired_pwr));
+			}
+
+			/* Calculate the adjustment delta. */
+			pwr_adjust = desired_pwr - estimated_pwr;
+
+			/* RF attenuation delta. */
+			rfatt_delta = ((pwr_adjust + 7) / 8);
+			/* Lower attenuation => Bigger power output. Negate it. */
+			rfatt_delta = -rfatt_delta;
+
+			/* Baseband attenuation delta. */
+			bbatt_delta = pwr_adjust / 2;
+			/* Lower attenuation => Bigger power output. Negate it. */
+			bbatt_delta = -bbatt_delta;
+			/* RF att affects power level 4 times as much as
+			 * Baseband attennuation. Subtract it. */
+			bbatt_delta -= 4 * rfatt_delta;
+
+			/* So do we finally need to adjust something? */
+			if ((rfatt_delta == 0) && (bbatt_delta == 0)) {
+				b43_lo_g_ctl_mark_cur_used(dev);
 				return;
-			v0 = (v0 + 0x20) & 0x3F;
-			v1 = (v1 + 0x20) & 0x3F;
-			v2 = (v2 + 0x20) & 0x3F;
-			v3 = (v3 + 0x20) & 0x3F;
-			tmp = 1;
-		}
-		b43_shm_clear_tssi(dev);
+			}
 
-		average = (v0 + v1 + v2 + v3 + 2) / 4;
+			/* Calculate the new attenuation values. */
+			bbatt = phy->bbatt.att;
+			bbatt += bbatt_delta;
+			rfatt = phy->rfatt.att;
+			rfatt += rfatt_delta;
 
-		if (tmp && (b43_shm_read16(dev, B43_SHM_SHARED, 0x005E) & 0x8))
-			average -= 13;
-
-		estimated_pwr = b43_phy_estimate_power_out(dev, average);
-
-		max_pwr = dev->dev->bus->sprom.r1.maxpwr_bg;
-		if ((dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_PACTRL) &&
-		    (phy->type == B43_PHYTYPE_G))
-			max_pwr -= 0x3;
-		if (unlikely(max_pwr <= 0)) {
-			bcmwarn(dev->wl, "Invalid max-TX-power value in SPROM.\n");
-			max_pwr = 60; /* fake it */
-			dev->dev->bus->sprom.r1.maxpwr_bg = max_pwr;
-		}
-
-		/*TODO:
-		max_pwr = min(REG - dev->dev->bus->sprom.antennagain_bgphy - 0x6, max_pwr)
-			where REG is the max power as per the regulatory domain
-		*/
-
-		/* Get desired power (in Q5.2) */
-		desired_pwr = INT_TO_Q52(phy->power_level);
-		/* And limit it. max_pwr already is Q5.2 */
-		desired_pwr = limit_value(desired_pwr, 0, max_pwr);
-		if (b43_debug(dev, B43_DBG_XMITPOWER)) {
-			bcmdbg(dev->wl, "Current TX power output: " Q52_FMT " dBm, "
-			       "Desired TX power output: " Q52_FMT " dBm\n",
-			       Q52_ARG(estimated_pwr), Q52_ARG(desired_pwr));
-		}
-
-		/* Calculate the adjustment delta. */
-		pwr_adjust = desired_pwr - estimated_pwr;
-
-		/* RF attenuation delta. */
-		rfatt_delta = ((pwr_adjust + 7) / 8);
-		/* Lower attenuation => Bigger power output. Negate it. */
-		rfatt_delta = -rfatt_delta;
-
-		/* Baseband attenuation delta. */
-		bbatt_delta = pwr_adjust / 2;
-		/* Lower attenuation => Bigger power output. Negate it. */
-		bbatt_delta = -bbatt_delta;
-		/* RF att affects power level 4 times as much as
-		 * Baseband attennuation. Subtract it. */
-		bbatt_delta -= 4 * rfatt_delta;
-
-		/* So do we finally need to adjust something? */
-		if ((rfatt_delta == 0) && (bbatt_delta == 0)) {
-			b43_lo_g_ctl_mark_cur_used(dev);
-			return;
-		}
-
-		/* Calculate the new attenuation values. */
-		bbatt = phy->bbatt.att;
-		bbatt += bbatt_delta;
-		rfatt = phy->rfatt.att;
-		rfatt += rfatt_delta;
-
-		b43_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
-		tx_control = phy->tx_control;
-		if ((phy->radio_ver == 0x2050) && (phy->radio_rev == 2)) {
-			if (rfatt <= 1) {
-				if (tx_control == 0) {
-					tx_control = B43_TXCTL_PA2DB | B43_TXCTL_TXMIX;
-					rfatt += 2;
-					bbatt += 2;
-				} else if (dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_PACTRL) {
-					bbatt += 4 * (rfatt - 2);
-					rfatt = 2;
-				}
-			} else if (rfatt > 4 && tx_control) {
-				tx_control = 0;
-				if (bbatt < 3) {
-					rfatt -= 3;
-					bbatt += 2;
-				} else {
-					rfatt -= 2;
-					bbatt -= 2;
+			b43_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
+			tx_control = phy->tx_control;
+			if ((phy->radio_ver == 0x2050) && (phy->radio_rev == 2)) {
+				if (rfatt <= 1) {
+					if (tx_control == 0) {
+						tx_control =
+						    B43_TXCTL_PA2DB |
+						    B43_TXCTL_TXMIX;
+						rfatt += 2;
+						bbatt += 2;
+					} else if (dev->dev->bus->sprom.r1.
+						   boardflags_lo &
+						   B43_BFL_PACTRL) {
+						bbatt += 4 * (rfatt - 2);
+						rfatt = 2;
+					}
+				} else if (rfatt > 4 && tx_control) {
+					tx_control = 0;
+					if (bbatt < 3) {
+						rfatt -= 3;
+						bbatt += 2;
+					} else {
+						rfatt -= 2;
+						bbatt -= 2;
+					}
 				}
 			}
-		}
-		/* Save the control values */
-		phy->tx_control = tx_control;
-		b43_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
-		phy->rfatt.att = rfatt;
-		phy->bbatt.att = bbatt;
+			/* Save the control values */
+			phy->tx_control = tx_control;
+			b43_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
+			phy->rfatt.att = rfatt;
+			phy->bbatt.att = bbatt;
 
-		/* Adjust the hardware */
-		b43_phy_lock(dev, phylock_flags);
-		b43_radio_lock(dev);
-		b43_set_txpower_g(dev, &phy->bbatt, &phy->rfatt, phy->tx_control);
-		b43_lo_g_ctl_mark_cur_used(dev);
-		b43_radio_unlock(dev);
-		b43_phy_unlock(dev, phylock_flags);
-		break;
-	}
+			/* Adjust the hardware */
+			b43_phy_lock(dev, phylock_flags);
+			b43_radio_lock(dev);
+			b43_set_txpower_g(dev, &phy->bbatt, &phy->rfatt,
+					  phy->tx_control);
+			b43_lo_g_ctl_mark_cur_used(dev);
+			b43_radio_unlock(dev);
+			b43_phy_unlock(dev, phylock_flags);
+			break;
+		}
 	default:
 		B43_WARN_ON(1);
 	}
 }
 
-static inline
-s32 b43_tssi2dbm_ad(s32 num, s32 den)
+static inline s32 b43_tssi2dbm_ad(s32 num, s32 den)
 {
 	if (num < 0)
-		return num/den;
+		return num / den;
 	else
-		return (num+den/2)/den;
+		return (num + den / 2) / den;
 }
 
 static inline
-s8 b43_tssi2dbm_entry(s8 entry [], u8 index, s16 pab0, s16 pab1, s16 pab2)
+    s8 b43_tssi2dbm_entry(s8 entry[], u8 index, s16 pab0, s16 pab1, s16 pab2)
 {
 	s32 m1, m2, f = 256, q, delta;
 	s8 i = 0;
@@ -2203,7 +2166,7 @@ s8 b43_tssi2dbm_entry(s8 entry [], u8 index, s16 pab0, s16 pab1, s16 pab2)
 		if (i > 15)
 			return -EINVAL;
 		q = b43_tssi2dbm_ad(f * 4096 -
-					b43_tssi2dbm_ad(m2 * f, 16) * f, 2048);
+				    b43_tssi2dbm_ad(m2 * f, 16) * f, 2048);
 		delta = abs(q - f);
 		f = q;
 		i++;
@@ -2221,13 +2184,13 @@ int b43_phy_init_tssi2dbm_table(struct b43_wldev *dev)
 	s8 *dyn_tssi2dbm;
 
 	if (phy->type == B43_PHYTYPE_A) {
-		pab0 = (s16)(dev->dev->bus->sprom.r1.pa1b0);
-		pab1 = (s16)(dev->dev->bus->sprom.r1.pa1b1);
-		pab2 = (s16)(dev->dev->bus->sprom.r1.pa1b2);
+		pab0 = (s16) (dev->dev->bus->sprom.r1.pa1b0);
+		pab1 = (s16) (dev->dev->bus->sprom.r1.pa1b1);
+		pab2 = (s16) (dev->dev->bus->sprom.r1.pa1b2);
 	} else {
-		pab0 = (s16)(dev->dev->bus->sprom.r1.pa0b0);
-		pab1 = (s16)(dev->dev->bus->sprom.r1.pa0b1);
-		pab2 = (s16)(dev->dev->bus->sprom.r1.pa0b2);
+		pab0 = (s16) (dev->dev->bus->sprom.r1.pa0b0);
+		pab1 = (s16) (dev->dev->bus->sprom.r1.pa0b1);
+		pab2 = (s16) (dev->dev->bus->sprom.r1.pa0b2);
 	}
 
 	if ((dev->dev->bus->chip_id == 0x4301) && (phy->radio_ver != 0x2050)) {
@@ -2240,15 +2203,17 @@ int b43_phy_init_tssi2dbm_table(struct b43_wldev *dev)
 	    pab0 != -1 && pab1 != -1 && pab2 != -1) {
 		/* The pabX values are set in SPROM. Use them. */
 		if (phy->type == B43_PHYTYPE_A) {
-			if ((s8)dev->dev->bus->sprom.r1.itssi_a != 0 &&
-			    (s8)dev->dev->bus->sprom.r1.itssi_a != -1)
-				phy->tgt_idle_tssi = (s8)(dev->dev->bus->sprom.r1.itssi_a);
+			if ((s8) dev->dev->bus->sprom.r1.itssi_a != 0 &&
+			    (s8) dev->dev->bus->sprom.r1.itssi_a != -1)
+				phy->tgt_idle_tssi =
+				    (s8) (dev->dev->bus->sprom.r1.itssi_a);
 			else
 				phy->tgt_idle_tssi = 62;
 		} else {
-			if ((s8)dev->dev->bus->sprom.r1.itssi_bg != 0 &&
-			    (s8)dev->dev->bus->sprom.r1.itssi_bg != -1)
-				phy->tgt_idle_tssi = (s8)(dev->dev->bus->sprom.r1.itssi_bg);
+			if ((s8) dev->dev->bus->sprom.r1.itssi_bg != 0 &&
+			    (s8) dev->dev->bus->sprom.r1.itssi_bg != -1)
+				phy->tgt_idle_tssi =
+				    (s8) (dev->dev->bus->sprom.r1.itssi_bg);
 			else
 				phy->tgt_idle_tssi = 62;
 		}
@@ -2259,7 +2224,8 @@ int b43_phy_init_tssi2dbm_table(struct b43_wldev *dev)
 			return -ENOMEM;
 		}
 		for (idx = 0; idx < 64; idx++)
-			if (b43_tssi2dbm_entry(dyn_tssi2dbm, idx, pab0, pab1, pab2)) {
+			if (b43_tssi2dbm_entry
+			    (dyn_tssi2dbm, idx, pab0, pab1, pab2)) {
 				phy->tssi2dbm = NULL;
 				bcmerr(dev->wl, "Could not generate "
 				       "tssi2dBm table\n");
@@ -2341,8 +2307,7 @@ void b43_set_rx_antenna(struct b43_wldev *dev, int antenna)
 	u16 tmp;
 	int autodiv = 0;
 
-	if (antenna == B43_ANTENNA_AUTO0 ||
-	    antenna == B43_ANTENNA_AUTO1)
+	if (antenna == B43_ANTENNA_AUTO0 || antenna == B43_ANTENNA_AUTO1)
 		autodiv = 1;
 
 	hf = b43_hf_read(dev);
@@ -2355,7 +2320,7 @@ void b43_set_rx_antenna(struct b43_wldev *dev, int antenna)
 		tmp = b43_phy_read(dev, B43_PHY_BBANDCFG);
 		tmp &= ~B43_PHY_BBANDCFG_RXANT;
 		tmp |= (autodiv ? B43_ANTENNA_AUTO0 : antenna)
-			<< B43_PHY_BBANDCFG_RXANT_SHIFT;
+		    << B43_PHY_BBANDCFG_RXANT_SHIFT;
 		b43_phy_write(dev, B43_PHY_BBANDCFG, tmp);
 
 		if (autodiv) {
@@ -2378,16 +2343,22 @@ void b43_set_rx_antenna(struct b43_wldev *dev, int antenna)
 				tmp |= B43_PHY_OFDM61_10;
 				b43_phy_write(dev, B43_PHY_OFDM61, tmp);
 
-				tmp = b43_phy_read(dev, B43_PHY_DIVSRCHGAINBACK);
+				tmp =
+				    b43_phy_read(dev, B43_PHY_DIVSRCHGAINBACK);
 				tmp = (tmp & 0xFF00) | 0x15;
-				b43_phy_write(dev, B43_PHY_DIVSRCHGAINBACK, tmp);
+				b43_phy_write(dev, B43_PHY_DIVSRCHGAINBACK,
+					      tmp);
 
 				if (phy->rev == 2) {
-					b43_phy_write(dev, B43_PHY_ADIVRELATED, 8);
+					b43_phy_write(dev, B43_PHY_ADIVRELATED,
+						      8);
 				} else {
-					tmp = b43_phy_read(dev, B43_PHY_ADIVRELATED);
+					tmp =
+					    b43_phy_read(dev,
+							 B43_PHY_ADIVRELATED);
 					tmp = (tmp & 0xFF00) | 8;
-					b43_phy_write(dev, B43_PHY_ADIVRELATED, tmp);
+					b43_phy_write(dev, B43_PHY_ADIVRELATED,
+						      tmp);
 				}
 			}
 			if (phy->rev >= 6)
@@ -2402,13 +2373,19 @@ void b43_set_rx_antenna(struct b43_wldev *dev, int antenna)
 				tmp |= 0x10;
 				b43_phy_write(dev, B43_PHY_OFDM61, tmp);
 				if (phy->analog == 3) {
-					b43_phy_write(dev, B43_PHY_CLIPPWRDOWNT, 0x1D);
-					b43_phy_write(dev, B43_PHY_ADIVRELATED, 8);
+					b43_phy_write(dev, B43_PHY_CLIPPWRDOWNT,
+						      0x1D);
+					b43_phy_write(dev, B43_PHY_ADIVRELATED,
+						      8);
 				} else {
-					b43_phy_write(dev, B43_PHY_CLIPPWRDOWNT, 0x3A);
-					tmp = b43_phy_read(dev, B43_PHY_ADIVRELATED);
+					b43_phy_write(dev, B43_PHY_CLIPPWRDOWNT,
+						      0x3A);
+					tmp =
+					    b43_phy_read(dev,
+							 B43_PHY_ADIVRELATED);
 					tmp = (tmp & 0xFF00) | 8;
-					b43_phy_write(dev, B43_PHY_ADIVRELATED, tmp);
+					b43_phy_write(dev, B43_PHY_ADIVRELATED,
+						      tmp);
 				}
 			}
 		}
@@ -2417,7 +2394,7 @@ void b43_set_rx_antenna(struct b43_wldev *dev, int antenna)
 		tmp = b43_phy_read(dev, B43_PHY_CCKBBANDCFG);
 		tmp &= ~B43_PHY_BBANDCFG_RXANT;
 		tmp |= (autodiv ? B43_ANTENNA_AUTO0 : antenna)
-			<< B43_PHY_BBANDCFG_RXANT_SHIFT;
+		    << B43_PHY_BBANDCFG_RXANT_SHIFT;
 		b43_phy_write(dev, B43_PHY_CCKBBANDCFG, tmp);
 		break;
 	default:
@@ -2429,8 +2406,7 @@ void b43_set_rx_antenna(struct b43_wldev *dev, int antenna)
 }
 
 /* Get the freq, as it has to be written to the device. */
-static inline
-u16 channel2freq_bg(u8 channel)
+static inline u16 channel2freq_bg(u8 channel)
 {
 	B43_WARN_ON(!(channel >= 1 && channel <= 14));
 
@@ -2438,8 +2414,7 @@ u16 channel2freq_bg(u8 channel)
 }
 
 /* Get the freq, as it has to be written to the device. */
-static inline
-u16 channel2freq_a(u8 channel)
+static inline u16 channel2freq_a(u8 channel)
 {
 	B43_WARN_ON(channel > 200);
 
@@ -2507,7 +2482,7 @@ void b43_radio_write16(struct b43_wldev *dev, u16 offset, u16 val)
 }
 
 static void b43_set_all_gains(struct b43_wldev *dev,
-				  s16 first, s16 second, s16 third)
+			      s16 first, s16 second, s16 third)
 {
 	struct b43_phy *phy = &dev->phy;
 	u16 i;
@@ -2530,13 +2505,13 @@ static void b43_set_all_gains(struct b43_wldev *dev,
 		b43_ofdmtab_write16(dev, table, i, second);
 
 	if (third != -1) {
-		tmp = ((u16)third << 14) | ((u16)third << 6);
+		tmp = ((u16) third << 14) | ((u16) third << 6);
 		b43_phy_write(dev, 0x04A0,
-		                  (b43_phy_read(dev, 0x04A0) & 0xBFBF) | tmp);
+			      (b43_phy_read(dev, 0x04A0) & 0xBFBF) | tmp);
 		b43_phy_write(dev, 0x04A1,
-		                  (b43_phy_read(dev, 0x04A1) & 0xBFBF) | tmp);
+			      (b43_phy_read(dev, 0x04A1) & 0xBFBF) | tmp);
 		b43_phy_write(dev, 0x04A2,
-		                  (b43_phy_read(dev, 0x04A2) & 0xBFBF) | tmp);
+			      (b43_phy_read(dev, 0x04A2) & 0xBFBF) | tmp);
 	}
 	b43_dummy_transmission(dev);
 }
@@ -2568,11 +2543,11 @@ static void b43_set_original_gains(struct b43_wldev *dev)
 		b43_ofdmtab_write16(dev, table, i, i - start);
 
 	b43_phy_write(dev, 0x04A0,
-	                  (b43_phy_read(dev, 0x04A0) & 0xBFBF) | 0x4040);
+		      (b43_phy_read(dev, 0x04A0) & 0xBFBF) | 0x4040);
 	b43_phy_write(dev, 0x04A1,
-	                  (b43_phy_read(dev, 0x04A1) & 0xBFBF) | 0x4040);
+		      (b43_phy_read(dev, 0x04A1) & 0xBFBF) | 0x4040);
 	b43_phy_write(dev, 0x04A2,
-	                  (b43_phy_read(dev, 0x04A2) & 0xBFBF) | 0x4000);
+		      (b43_phy_read(dev, 0x04A2) & 0xBFBF) | 0x4000);
 	b43_dummy_transmission(dev);
 }
 
@@ -2590,14 +2565,12 @@ static void b43_synth_pu_workaround(struct b43_wldev *dev, u8 channel)
 
 	if (channel <= 10) {
 		b43_write16(dev, B43_MMIO_CHANNEL,
-				channel2freq_bg(channel + 4));
+			    channel2freq_bg(channel + 4));
 	} else {
-		b43_write16(dev, B43_MMIO_CHANNEL,
-				channel2freq_bg(1));
+		b43_write16(dev, B43_MMIO_CHANNEL, channel2freq_bg(1));
 	}
 	msleep(1);
-	b43_write16(dev, B43_MMIO_CHANNEL,
-			channel2freq_bg(channel));
+	b43_write16(dev, B43_MMIO_CHANNEL, channel2freq_bg(channel));
 }
 
 u8 b43_radio_aci_detect(struct b43_wldev *dev, u8 channel)
@@ -2617,7 +2590,7 @@ u8 b43_radio_aci_detect(struct b43_wldev *dev, u8 channel)
 	/* clamp temp to signed 5bit */
 	if (rssi > 32)
 		rssi -= 64;
-	for (i = 0;i < 100; i++) {
+	for (i = 0; i < 100; i++) {
 		temp = (b43_phy_read(dev, 0x047F) >> 8) & 0x3F;
 		if (temp > 32)
 			temp -= 64;
@@ -2631,7 +2604,7 @@ u8 b43_radio_aci_detect(struct b43_wldev *dev, u8 channel)
 	return ret;
 }
 
-u8 b43_radio_aci_scan(struct b43_wldev *dev)
+u8 b43_radio_aci_scan(struct b43_wldev * dev)
 {
 	struct b43_phy *phy = &dev->phy;
 	u8 ret[13];
@@ -2644,10 +2617,9 @@ u8 b43_radio_aci_scan(struct b43_wldev *dev)
 
 	b43_phy_lock(dev, phylock_flags);
 	b43_radio_lock(dev);
-	b43_phy_write(dev, 0x0802,
-	                  b43_phy_read(dev, 0x0802) & 0xFFFC);
+	b43_phy_write(dev, 0x0802, b43_phy_read(dev, 0x0802) & 0xFFFC);
 	b43_phy_write(dev, B43_PHY_G_CRS,
-	                  b43_phy_read(dev, B43_PHY_G_CRS) & 0x7FFF);
+		      b43_phy_read(dev, B43_PHY_G_CRS) & 0x7FFF);
 	b43_set_all_gains(dev, 3, 8, 1);
 
 	start = (channel - 5 > 0) ? channel - 5 : 1;
@@ -2655,15 +2627,14 @@ u8 b43_radio_aci_scan(struct b43_wldev *dev)
 
 	for (i = start; i <= end; i++) {
 		if (abs(channel - i) > 2)
-			ret[i-1] = b43_radio_aci_detect(dev, i);
+			ret[i - 1] = b43_radio_aci_detect(dev, i);
 	}
 	b43_radio_selectchannel(dev, channel, 0);
 	b43_phy_write(dev, 0x0802,
-	                  (b43_phy_read(dev, 0x0802) & 0xFFFC) | 0x0003);
-	b43_phy_write(dev, 0x0403,
-	                  b43_phy_read(dev, 0x0403) & 0xFFF8);
+		      (b43_phy_read(dev, 0x0802) & 0xFFFC) | 0x0003);
+	b43_phy_write(dev, 0x0403, b43_phy_read(dev, 0x0403) & 0xFFF8);
 	b43_phy_write(dev, B43_PHY_G_CRS,
-	                  b43_phy_read(dev, B43_PHY_G_CRS) | 0x8000);
+		      b43_phy_read(dev, B43_PHY_G_CRS) | 0x8000);
 	b43_set_original_gains(dev);
 	for (i = 0; i < 13; i++) {
 		if (!ret[i])
@@ -2683,7 +2654,7 @@ void b43_nrssi_hw_write(struct b43_wldev *dev, u16 offset, s16 val)
 {
 	b43_phy_write(dev, B43_PHY_NRSSILT_CTRL, offset);
 	mmiowb();
-	b43_phy_write(dev, B43_PHY_NRSSILT_DATA, (u16)val);
+	b43_phy_write(dev, B43_PHY_NRSSILT_DATA, (u16) val);
 }
 
 /* http://bcm-specs.sipsolutions.net/NRSSILookupTable */
@@ -2694,7 +2665,7 @@ s16 b43_nrssi_hw_read(struct b43_wldev *dev, u16 offset)
 	b43_phy_write(dev, B43_PHY_NRSSILT_CTRL, offset);
 	val = b43_phy_read(dev, B43_PHY_NRSSILT_DATA);
 
-	return (s16)val;
+	return (s16) val;
 }
 
 /* http://bcm-specs.sipsolutions.net/NRSSILookupTable */
@@ -2739,7 +2710,7 @@ static void b43_calc_nrssi_offset(struct b43_wldev *dev)
 	backup[0] = b43_phy_read(dev, 0x0001);
 	backup[1] = b43_phy_read(dev, 0x0811);
 	backup[2] = b43_phy_read(dev, 0x0812);
-	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+	if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 		backup[3] = b43_phy_read(dev, 0x0814);
 		backup[4] = b43_phy_read(dev, 0x0815);
 	}
@@ -2751,16 +2722,13 @@ static void b43_calc_nrssi_offset(struct b43_wldev *dev)
 	backup[10] = b43_radio_read16(dev, 0x007A);
 	backup[11] = b43_radio_read16(dev, 0x0043);
 
-	b43_phy_write(dev, 0x0429,
-			  b43_phy_read(dev, 0x0429) & 0x7FFF);
+	b43_phy_write(dev, 0x0429, b43_phy_read(dev, 0x0429) & 0x7FFF);
 	b43_phy_write(dev, 0x0001,
-			  (b43_phy_read(dev, 0x0001) & 0x3FFF) | 0x4000);
-	b43_phy_write(dev, 0x0811,
-			  b43_phy_read(dev, 0x0811) | 0x000C);
+		      (b43_phy_read(dev, 0x0001) & 0x3FFF) | 0x4000);
+	b43_phy_write(dev, 0x0811, b43_phy_read(dev, 0x0811) | 0x000C);
 	b43_phy_write(dev, 0x0812,
-			  (b43_phy_read(dev, 0x0812) & 0xFFF3) | 0x0004);
-	b43_phy_write(dev, 0x0802,
-			  b43_phy_read(dev, 0x0802) & ~(0x1 | 0x2));
+		      (b43_phy_read(dev, 0x0812) & 0xFFF3) | 0x0004);
+	b43_phy_write(dev, 0x0802, b43_phy_read(dev, 0x0802) & ~(0x1 | 0x2));
 	if (phy->rev >= 6) {
 		backup[12] = b43_phy_read(dev, 0x002E);
 		backup[13] = b43_phy_read(dev, 0x002F);
@@ -2775,29 +2743,24 @@ static void b43_calc_nrssi_offset(struct b43_wldev *dev)
 		b43_phy_write(dev, 0x002F, 0);
 		b43_phy_write(dev, 0x080F, 0);
 		b43_phy_write(dev, 0x0810, 0);
-		b43_phy_write(dev, 0x0478,
-				  b43_phy_read(dev, 0x0478) | 0x0100);
-		b43_phy_write(dev, 0x0801,
-				  b43_phy_read(dev, 0x0801) | 0x0040);
-		b43_phy_write(dev, 0x0060,
-				  b43_phy_read(dev, 0x0060) | 0x0040);
-		b43_phy_write(dev, 0x0014,
-				  b43_phy_read(dev, 0x0014) | 0x0200);
+		b43_phy_write(dev, 0x0478, b43_phy_read(dev, 0x0478) | 0x0100);
+		b43_phy_write(dev, 0x0801, b43_phy_read(dev, 0x0801) | 0x0040);
+		b43_phy_write(dev, 0x0060, b43_phy_read(dev, 0x0060) | 0x0040);
+		b43_phy_write(dev, 0x0014, b43_phy_read(dev, 0x0014) | 0x0200);
 	}
-	b43_radio_write16(dev, 0x007A,
-			      b43_radio_read16(dev, 0x007A) | 0x0070);
-	b43_radio_write16(dev, 0x007A,
-			      b43_radio_read16(dev, 0x007A) | 0x0080);
+	b43_radio_write16(dev, 0x007A, b43_radio_read16(dev, 0x007A) | 0x0070);
+	b43_radio_write16(dev, 0x007A, b43_radio_read16(dev, 0x007A) | 0x0080);
 	udelay(30);
 
-	v47F = (s16)((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
+	v47F = (s16) ((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
 	if (v47F >= 0x20)
 		v47F -= 0x40;
 	if (v47F == 31) {
 		for (i = 7; i >= 4; i--) {
 			b43_radio_write16(dev, 0x007B, i);
 			udelay(20);
-			v47F = (s16)((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
+			v47F =
+			    (s16) ((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
 			if (v47F >= 0x20)
 				v47F -= 0x40;
 			if (v47F < 31 && saved == 0xFFFF)
@@ -2807,55 +2770,50 @@ static void b43_calc_nrssi_offset(struct b43_wldev *dev)
 			saved = 4;
 	} else {
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) & 0x007F);
-		if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+				  b43_radio_read16(dev, 0x007A) & 0x007F);
+		if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 			b43_phy_write(dev, 0x0814,
-					  b43_phy_read(dev, 0x0814) | 0x0001);
+				      b43_phy_read(dev, 0x0814) | 0x0001);
 			b43_phy_write(dev, 0x0815,
-					  b43_phy_read(dev, 0x0815) & 0xFFFE);
+				      b43_phy_read(dev, 0x0815) & 0xFFFE);
 		}
-		b43_phy_write(dev, 0x0811,
-				  b43_phy_read(dev, 0x0811) | 0x000C);
-		b43_phy_write(dev, 0x0812,
-				  b43_phy_read(dev, 0x0812) | 0x000C);
-		b43_phy_write(dev, 0x0811,
-				  b43_phy_read(dev, 0x0811) | 0x0030);
-		b43_phy_write(dev, 0x0812,
-				  b43_phy_read(dev, 0x0812) | 0x0030);
+		b43_phy_write(dev, 0x0811, b43_phy_read(dev, 0x0811) | 0x000C);
+		b43_phy_write(dev, 0x0812, b43_phy_read(dev, 0x0812) | 0x000C);
+		b43_phy_write(dev, 0x0811, b43_phy_read(dev, 0x0811) | 0x0030);
+		b43_phy_write(dev, 0x0812, b43_phy_read(dev, 0x0812) | 0x0030);
 		b43_phy_write(dev, 0x005A, 0x0480);
 		b43_phy_write(dev, 0x0059, 0x0810);
 		b43_phy_write(dev, 0x0058, 0x000D);
 		if (phy->rev == 0) {
 			b43_phy_write(dev, 0x0003, 0x0122);
 		} else {
-			b43_phy_write(dev, 0x000A,
-					  b43_phy_read(dev, 0x000A)
-					  | 0x2000);
+			b43_phy_write(dev, 0x000A, b43_phy_read(dev, 0x000A)
+				      | 0x2000);
 		}
-		if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+		if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 			b43_phy_write(dev, 0x0814,
-					  b43_phy_read(dev, 0x0814) | 0x0004);
+				      b43_phy_read(dev, 0x0814) | 0x0004);
 			b43_phy_write(dev, 0x0815,
-					  b43_phy_read(dev, 0x0815) & 0xFFFB);
+				      b43_phy_read(dev, 0x0815) & 0xFFFB);
 		}
-		b43_phy_write(dev, 0x0003,
-				  (b43_phy_read(dev, 0x0003) & 0xFF9F)
-				  | 0x0040);
+		b43_phy_write(dev, 0x0003, (b43_phy_read(dev, 0x0003) & 0xFF9F)
+			      | 0x0040);
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) | 0x000F);
+				  b43_radio_read16(dev, 0x007A) | 0x000F);
 		b43_set_all_gains(dev, 3, 0, 1);
-		b43_radio_write16(dev, 0x0043,
-				      (b43_radio_read16(dev, 0x0043)
-				       & 0x00F0) | 0x000F);
+		b43_radio_write16(dev, 0x0043, (b43_radio_read16(dev, 0x0043)
+						& 0x00F0) | 0x000F);
 		udelay(30);
-		v47F = (s16)((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
+		v47F = (s16) ((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
 		if (v47F >= 0x20)
 			v47F -= 0x40;
 		if (v47F == -32) {
 			for (i = 0; i < 4; i++) {
 				b43_radio_write16(dev, 0x007B, i);
 				udelay(20);
-				v47F = (s16)((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
+				v47F =
+				    (s16) ((b43_phy_read(dev, 0x047F) >> 8) &
+					   0x003F);
 				if (v47F >= 0x20)
 					v47F -= 0x40;
 				if (v47F > -31 && saved == 0xFFFF)
@@ -2874,7 +2832,7 @@ static void b43_calc_nrssi_offset(struct b43_wldev *dev)
 		b43_phy_write(dev, 0x080F, backup[14]);
 		b43_phy_write(dev, 0x0810, backup[15]);
 	}
-	if (phy->rev != 1) { /* Not in specs, but needed to prevent PPC machine check */
+	if (phy->rev != 1) {	/* Not in specs, but needed to prevent PPC machine check */
 		b43_phy_write(dev, 0x0814, backup[3]);
 		b43_phy_write(dev, 0x0815, backup[4]);
 	}
@@ -2885,10 +2843,8 @@ static void b43_calc_nrssi_offset(struct b43_wldev *dev)
 	b43_phy_write(dev, 0x0003, backup[9]);
 	b43_radio_write16(dev, 0x0043, backup[11]);
 	b43_radio_write16(dev, 0x007A, backup[10]);
-	b43_phy_write(dev, 0x0802,
-			  b43_phy_read(dev, 0x0802) | 0x1 | 0x2);
-	b43_phy_write(dev, 0x0429,
-			  b43_phy_read(dev, 0x0429) | 0x8000);
+	b43_phy_write(dev, 0x0802, b43_phy_read(dev, 0x0802) | 0x1 | 0x2);
+	b43_phy_write(dev, 0x0429, b43_phy_read(dev, 0x0429) | 0x8000);
 	b43_set_original_gains(dev);
 	if (phy->rev >= 6) {
 		b43_phy_write(dev, 0x0801, backup[16]);
@@ -2925,40 +2881,40 @@ void b43_calc_nrssi_slope(struct b43_wldev *dev)
 		backup[12] = b43_read16(dev, 0x03E6);
 		backup[13] = b43_read16(dev, B43_MMIO_CHANNEL_EXT);
 
-		tmp  = b43_radio_read16(dev, 0x007A);
+		tmp = b43_radio_read16(dev, 0x007A);
 		tmp &= (phy->rev >= 5) ? 0x007F : 0x000F;
 		b43_radio_write16(dev, 0x007A, tmp);
 		b43_phy_write(dev, 0x0030, 0x00FF);
 		b43_write16(dev, 0x03EC, 0x7F7F);
 		b43_phy_write(dev, 0x0026, 0x0000);
-		b43_phy_write(dev, 0x0015,
-				  b43_phy_read(dev, 0x0015) | 0x0020);
+		b43_phy_write(dev, 0x0015, b43_phy_read(dev, 0x0015) | 0x0020);
 		b43_phy_write(dev, 0x002A, 0x08A3);
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) | 0x0080);
+				  b43_radio_read16(dev, 0x007A) | 0x0080);
 
-		nrssi0 = (s16)b43_phy_read(dev, 0x0027);
+		nrssi0 = (s16) b43_phy_read(dev, 0x0027);
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) & 0x007F);
+				  b43_radio_read16(dev, 0x007A) & 0x007F);
 		if (phy->rev >= 2) {
 			b43_write16(dev, 0x03E6, 0x0040);
 		} else if (phy->rev == 0) {
 			b43_write16(dev, 0x03E6, 0x0122);
 		} else {
 			b43_write16(dev, B43_MMIO_CHANNEL_EXT,
-					b43_read16(dev, B43_MMIO_CHANNEL_EXT) & 0x2000);
+				    b43_read16(dev,
+					       B43_MMIO_CHANNEL_EXT) & 0x2000);
 		}
 		b43_phy_write(dev, 0x0020, 0x3F3F);
 		b43_phy_write(dev, 0x0015, 0xF330);
 		b43_radio_write16(dev, 0x005A, 0x0060);
 		b43_radio_write16(dev, 0x0043,
-				      b43_radio_read16(dev, 0x0043) & 0x00F0);
+				  b43_radio_read16(dev, 0x0043) & 0x00F0);
 		b43_phy_write(dev, 0x005A, 0x0480);
 		b43_phy_write(dev, 0x0059, 0x0810);
 		b43_phy_write(dev, 0x0058, 0x000D);
 		udelay(20);
 
-		nrssi1 = (s16)b43_phy_read(dev, 0x0027);
+		nrssi1 = (s16) b43_phy_read(dev, 0x0027);
 		b43_phy_write(dev, 0x0030, backup[3]);
 		b43_radio_write16(dev, 0x007A, backup[0]);
 		b43_write16(dev, 0x03E2, backup[11]);
@@ -2993,12 +2949,10 @@ void b43_calc_nrssi_slope(struct b43_wldev *dev)
 			b43_calc_nrssi_offset(dev);
 
 		b43_phy_write(dev, B43_PHY_G_CRS,
-				  b43_phy_read(dev, B43_PHY_G_CRS) & 0x7FFF);
-		b43_phy_write(dev, 0x0802,
-				  b43_phy_read(dev, 0x0802) & 0xFFFC);
+			      b43_phy_read(dev, B43_PHY_G_CRS) & 0x7FFF);
+		b43_phy_write(dev, 0x0802, b43_phy_read(dev, 0x0802) & 0xFFFC);
 		backup[7] = b43_read16(dev, 0x03E2);
-		b43_write16(dev, 0x03E2,
-				b43_read16(dev, 0x03E2) | 0x8000);
+		b43_write16(dev, 0x03E2, b43_read16(dev, 0x03E2) | 0x8000);
 		backup[0] = b43_radio_read16(dev, 0x007A);
 		backup[1] = b43_radio_read16(dev, 0x0052);
 		backup[2] = b43_radio_read16(dev, 0x0043);
@@ -3020,65 +2974,69 @@ void b43_calc_nrssi_slope(struct b43_wldev *dev)
 			b43_phy_write(dev, 0x002E, 0);
 			b43_phy_write(dev, B43_PHY_G_LO_CONTROL, 0);
 			switch (phy->rev) {
-			case 4: case 6: case 7:
+			case 4:
+			case 6:
+			case 7:
 				b43_phy_write(dev, 0x0478,
-						  b43_phy_read(dev, 0x0478)
-						  | 0x0100);
+					      b43_phy_read(dev, 0x0478)
+					      | 0x0100);
 				b43_phy_write(dev, 0x0801,
-						  b43_phy_read(dev, 0x0801)
-						  | 0x0040);
+					      b43_phy_read(dev, 0x0801)
+					      | 0x0040);
 				break;
-			case 3: case 5:
+			case 3:
+			case 5:
 				b43_phy_write(dev, 0x0801,
-						  b43_phy_read(dev, 0x0801)
-						  & 0xFFBF);
+					      b43_phy_read(dev, 0x0801)
+					      & 0xFFBF);
 				break;
 			}
-			b43_phy_write(dev, 0x0060,
-					  b43_phy_read(dev, 0x0060)
-					  | 0x0040);
-			b43_phy_write(dev, 0x0014,
-					  b43_phy_read(dev, 0x0014)
-					  | 0x0200);
+			b43_phy_write(dev, 0x0060, b43_phy_read(dev, 0x0060)
+				      | 0x0040);
+			b43_phy_write(dev, 0x0014, b43_phy_read(dev, 0x0014)
+				      | 0x0200);
 		}
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) | 0x0070);
+				  b43_radio_read16(dev, 0x007A) | 0x0070);
 		b43_set_all_gains(dev, 0, 8, 0);
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) & 0x00F7);
+				  b43_radio_read16(dev, 0x007A) & 0x00F7);
 		if (phy->rev >= 2) {
 			b43_phy_write(dev, 0x0811,
-					  (b43_phy_read(dev, 0x0811) & 0xFFCF) | 0x0030);
+				      (b43_phy_read(dev, 0x0811) & 0xFFCF) |
+				      0x0030);
 			b43_phy_write(dev, 0x0812,
-					  (b43_phy_read(dev, 0x0812) & 0xFFCF) | 0x0010);
+				      (b43_phy_read(dev, 0x0812) & 0xFFCF) |
+				      0x0010);
 		}
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) | 0x0080);
+				  b43_radio_read16(dev, 0x007A) | 0x0080);
 		udelay(20);
 
-		nrssi0 = (s16)((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
+		nrssi0 = (s16) ((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
 		if (nrssi0 >= 0x0020)
 			nrssi0 -= 0x0040;
 
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) & 0x007F);
+				  b43_radio_read16(dev, 0x007A) & 0x007F);
 		if (phy->rev >= 2) {
-			b43_phy_write(dev, 0x0003,
-					  (b43_phy_read(dev, 0x0003)
-					   & 0xFF9F) | 0x0040);
+			b43_phy_write(dev, 0x0003, (b43_phy_read(dev, 0x0003)
+						    & 0xFF9F) | 0x0040);
 		}
 
 		b43_write16(dev, B43_MMIO_CHANNEL_EXT,
-				b43_read16(dev, B43_MMIO_CHANNEL_EXT)
-				| 0x2000);
+			    b43_read16(dev, B43_MMIO_CHANNEL_EXT)
+			    | 0x2000);
 		b43_radio_write16(dev, 0x007A,
-				      b43_radio_read16(dev, 0x007A) | 0x000F);
+				  b43_radio_read16(dev, 0x007A) | 0x000F);
 		b43_phy_write(dev, 0x0015, 0xF330);
 		if (phy->rev >= 2) {
 			b43_phy_write(dev, 0x0812,
-					  (b43_phy_read(dev, 0x0812) & 0xFFCF) | 0x0020);
+				      (b43_phy_read(dev, 0x0812) & 0xFFCF) |
+				      0x0020);
 			b43_phy_write(dev, 0x0811,
-					  (b43_phy_read(dev, 0x0811) & 0xFFCF) | 0x0020);
+				      (b43_phy_read(dev, 0x0811) & 0xFFCF) |
+				      0x0020);
 		}
 
 		b43_set_all_gains(dev, 3, 0, 1);
@@ -3094,7 +3052,7 @@ void b43_calc_nrssi_slope(struct b43_wldev *dev)
 		b43_phy_write(dev, 0x0059, 0x0810);
 		b43_phy_write(dev, 0x0058, 0x000D);
 		udelay(20);
-		nrssi1 = (s16)((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
+		nrssi1 = (s16) ((b43_phy_read(dev, 0x047F) >> 8) & 0x003F);
 		if (nrssi1 >= 0x0020)
 			nrssi1 -= 0x0040;
 		if (nrssi0 == nrssi1)
@@ -3113,9 +3071,9 @@ void b43_calc_nrssi_slope(struct b43_wldev *dev)
 		}
 		if (phy->rev >= 2) {
 			b43_phy_write(dev, 0x0812,
-					  b43_phy_read(dev, 0x0812) & 0xFFCF);
+				      b43_phy_read(dev, 0x0812) & 0xFFCF);
 			b43_phy_write(dev, 0x0811,
-					  b43_phy_read(dev, 0x0811) & 0xFFCF);
+				      b43_phy_read(dev, 0x0811) & 0xFFCF);
 		}
 
 		b43_radio_write16(dev, 0x007A, backup[0]);
@@ -3130,10 +3088,10 @@ void b43_calc_nrssi_slope(struct b43_wldev *dev)
 		b43_phy_write(dev, 0x0058, backup[6]);
 		b43_synth_pu_workaround(dev, phy->channel);
 		b43_phy_write(dev, 0x0802,
-				  b43_phy_read(dev, 0x0802) | (0x0001 | 0x0002));
+			      b43_phy_read(dev, 0x0802) | (0x0001 | 0x0002));
 		b43_set_original_gains(dev);
 		b43_phy_write(dev, B43_PHY_G_CRS,
-				  b43_phy_read(dev, B43_PHY_G_CRS) | 0x8000);
+			      b43_phy_read(dev, B43_PHY_G_CRS) | 0x8000);
 		if (phy->rev >= 3) {
 			b43_phy_write(dev, 0x0801, backup[14]);
 			b43_phy_write(dev, 0x0060, backup[15]);
@@ -3157,35 +3115,39 @@ void b43_calc_nrssi_threshold(struct b43_wldev *dev)
 	u16 tmp_u16;
 
 	switch (phy->type) {
-	case B43_PHYTYPE_B: {
-		if (phy->radio_ver != 0x2050)
-			return;
-		if (!(dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_RSSI))
-			return;
+	case B43_PHYTYPE_B:{
+			if (phy->radio_ver != 0x2050)
+				return;
+			if (!
+			    (dev->dev->bus->sprom.r1.
+			     boardflags_lo & B43_BFL_RSSI))
+				return;
 
-		if (phy->radio_rev >= 6) {
-			threshold = (phy->nrssi[1] - phy->nrssi[0]) * 32;
-			threshold += 20 * (phy->nrssi[0] + 1);
-			threshold /= 40;
-		} else
-			threshold = phy->nrssi[1] - 5;
+			if (phy->radio_rev >= 6) {
+				threshold =
+				    (phy->nrssi[1] - phy->nrssi[0]) * 32;
+				threshold += 20 * (phy->nrssi[0] + 1);
+				threshold /= 40;
+			} else
+				threshold = phy->nrssi[1] - 5;
 
-		threshold = limit_value(threshold, 0, 0x3E);
-		b43_phy_read(dev, 0x0020); /* dummy read */
-		b43_phy_write(dev, 0x0020, (((u16)threshold) << 8) | 0x001C);
+			threshold = limit_value(threshold, 0, 0x3E);
+			b43_phy_read(dev, 0x0020);	/* dummy read */
+			b43_phy_write(dev, 0x0020,
+				      (((u16) threshold) << 8) | 0x001C);
 
-		if (phy->radio_rev >= 6) {
-			b43_phy_write(dev, 0x0087, 0x0E0D);
-			b43_phy_write(dev, 0x0086, 0x0C0B);
-			b43_phy_write(dev, 0x0085, 0x0A09);
-			b43_phy_write(dev, 0x0084, 0x0808);
-			b43_phy_write(dev, 0x0083, 0x0808);
-			b43_phy_write(dev, 0x0082, 0x0604);
-			b43_phy_write(dev, 0x0081, 0x0302);
-			b43_phy_write(dev, 0x0080, 0x0100);
+			if (phy->radio_rev >= 6) {
+				b43_phy_write(dev, 0x0087, 0x0E0D);
+				b43_phy_write(dev, 0x0086, 0x0C0B);
+				b43_phy_write(dev, 0x0085, 0x0A09);
+				b43_phy_write(dev, 0x0084, 0x0808);
+				b43_phy_write(dev, 0x0083, 0x0808);
+				b43_phy_write(dev, 0x0082, 0x0604);
+				b43_phy_write(dev, 0x0081, 0x0302);
+				b43_phy_write(dev, 0x0080, 0x0100);
+			}
+			break;
 		}
-		break;
-	}
 	case B43_PHYTYPE_G:
 		if (!phy->gmode ||
 		    !(dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_RSSI)) {
@@ -3194,12 +3156,12 @@ void b43_calc_nrssi_threshold(struct b43_wldev *dev)
 				tmp16 -= 0x40;
 			if (tmp16 < 3) {
 				b43_phy_write(dev, 0x048A,
-						  (b43_phy_read(dev, 0x048A)
-						   & 0xF000) | 0x09EB);
+					      (b43_phy_read(dev, 0x048A)
+					       & 0xF000) | 0x09EB);
 			} else {
 				b43_phy_write(dev, 0x048A,
-						  (b43_phy_read(dev, 0x048A)
-						   & 0xF000) | 0x0AED);
+					      (b43_phy_read(dev, 0x048A)
+					       & 0xF000) | 0x0AED);
 			}
 		} else {
 			if (phy->interfmode == B43_INTERFMODE_NONWLAN) {
@@ -3232,8 +3194,8 @@ void b43_calc_nrssi_threshold(struct b43_wldev *dev)
 			b = limit_value(b, -31, 31);
 
 			tmp_u16 = b43_phy_read(dev, 0x048A) & 0xF000;
-			tmp_u16 |= ((u32)b & 0x0000003F);
-			tmp_u16 |= (((u32)a & 0x0000003F) << 6);
+			tmp_u16 |= ((u32) b & 0x0000003F);
+			tmp_u16 |= (((u32) a & 0x0000003F) << 6);
 			b43_phy_write(dev, 0x048A, tmp_u16);
 		}
 		break;
@@ -3246,7 +3208,7 @@ void b43_calc_nrssi_threshold(struct b43_wldev *dev)
  * interference mitigation code.
  * It is save to restore values in random order.
  */
-static void _stack_save(u32 *_stackptr, size_t *stackidx,
+static void _stack_save(u32 * _stackptr, size_t * stackidx,
 			u8 id, u16 offset, u16 value)
 {
 	u32 *stackptr = &(_stackptr[*stackidx]);
@@ -3254,14 +3216,13 @@ static void _stack_save(u32 *_stackptr, size_t *stackidx,
 	B43_WARN_ON(offset & 0xF000);
 	B43_WARN_ON(id & 0xF0);
 	*stackptr = offset;
-	*stackptr |= ((u32)id) << 12;
-	*stackptr |= ((u32)value) << 16;
+	*stackptr |= ((u32) id) << 12;
+	*stackptr |= ((u32) value) << 16;
 	(*stackidx)++;
 	B43_WARN_ON(*stackidx >= B43_INTERFSTACK_SIZE);
 }
 
-static u16 _stack_restore(u32 *stackptr,
-			  u8 id, u16 offset)
+static u16 _stack_restore(u32 * stackptr, u8 id, u16 offset)
 {
 	size_t i;
 
@@ -3314,8 +3275,7 @@ static u16 _stack_restore(u32 *stackptr,
 	} while (0)
 
 static void
-b43_radio_interference_mitigation_enable(struct b43_wldev *dev,
-					     int mode)
+b43_radio_interference_mitigation_enable(struct b43_wldev *dev, int mode)
 {
 	struct b43_phy *phy = &dev->phy;
 	u16 tmp, flipped;
@@ -3326,9 +3286,10 @@ b43_radio_interference_mitigation_enable(struct b43_wldev *dev,
 	case B43_INTERFMODE_NONWLAN:
 		if (phy->rev != 1) {
 			b43_phy_write(dev, 0x042B,
-			                  b43_phy_read(dev, 0x042B) | 0x0800);
+				      b43_phy_read(dev, 0x042B) | 0x0800);
 			b43_phy_write(dev, B43_PHY_G_CRS,
-			                  b43_phy_read(dev, B43_PHY_G_CRS) & ~0x4000);
+				      b43_phy_read(dev,
+						   B43_PHY_G_CRS) & ~0x4000);
 			break;
 		}
 		radio_stacksave(0x0078);
@@ -3347,26 +3308,26 @@ b43_radio_interference_mitigation_enable(struct b43_wldev *dev,
 		phy_stacksave(0x0406);
 		b43_phy_write(dev, 0x0406, 0x7E28);
 
-		b43_phy_write(dev, 0x042B,
-		                  b43_phy_read(dev, 0x042B) | 0x0800);
+		b43_phy_write(dev, 0x042B, b43_phy_read(dev, 0x042B) | 0x0800);
 		b43_phy_write(dev, B43_PHY_RADIO_BITFIELD,
-		                  b43_phy_read(dev, B43_PHY_RADIO_BITFIELD) | 0x1000);
+			      b43_phy_read(dev,
+					   B43_PHY_RADIO_BITFIELD) | 0x1000);
 
 		phy_stacksave(0x04A0);
 		b43_phy_write(dev, 0x04A0,
-		                  (b43_phy_read(dev, 0x04A0) & 0xC0C0) | 0x0008);
+			      (b43_phy_read(dev, 0x04A0) & 0xC0C0) | 0x0008);
 		phy_stacksave(0x04A1);
 		b43_phy_write(dev, 0x04A1,
-				  (b43_phy_read(dev, 0x04A1) & 0xC0C0) | 0x0605);
+			      (b43_phy_read(dev, 0x04A1) & 0xC0C0) | 0x0605);
 		phy_stacksave(0x04A2);
 		b43_phy_write(dev, 0x04A2,
-				  (b43_phy_read(dev, 0x04A2) & 0xC0C0) | 0x0204);
+			      (b43_phy_read(dev, 0x04A2) & 0xC0C0) | 0x0204);
 		phy_stacksave(0x04A8);
 		b43_phy_write(dev, 0x04A8,
-				  (b43_phy_read(dev, 0x04A8) & 0xC0C0) | 0x0803);
+			      (b43_phy_read(dev, 0x04A8) & 0xC0C0) | 0x0803);
 		phy_stacksave(0x04AB);
 		b43_phy_write(dev, 0x04AB,
-				  (b43_phy_read(dev, 0x04AB) & 0xC0C0) | 0x0605);
+			      (b43_phy_read(dev, 0x04AB) & 0xC0C0) | 0x0605);
 
 		phy_stacksave(0x04A7);
 		b43_phy_write(dev, 0x04A7, 0x0002);
@@ -3423,11 +3384,11 @@ b43_radio_interference_mitigation_enable(struct b43_wldev *dev,
 		phy_stacksave(0x048C);
 
 		b43_phy_write(dev, B43_PHY_RADIO_BITFIELD,
-				  b43_phy_read(dev, B43_PHY_RADIO_BITFIELD)
-				  & ~0x1000);
+			      b43_phy_read(dev, B43_PHY_RADIO_BITFIELD)
+			      & ~0x1000);
 		b43_phy_write(dev, B43_PHY_G_CRS,
-				  (b43_phy_read(dev, B43_PHY_G_CRS)
-				   & 0xFFFC) | 0x0002);
+			      (b43_phy_read(dev, B43_PHY_G_CRS)
+			       & 0xFFFC) | 0x0002);
 
 		b43_phy_write(dev, 0x0033, 0x0800);
 		b43_phy_write(dev, 0x04A3, 0x2027);
@@ -3436,9 +3397,8 @@ b43_radio_interference_mitigation_enable(struct b43_wldev *dev,
 		b43_phy_write(dev, 0x04AA, 0x1CA8);
 		b43_phy_write(dev, 0x04AC, 0x287A);
 
-		b43_phy_write(dev, 0x04A0,
-				  (b43_phy_read(dev, 0x04A0)
-				   & 0xFFC0) | 0x001A);
+		b43_phy_write(dev, 0x04A0, (b43_phy_read(dev, 0x04A0)
+					    & 0xFFC0) | 0x001A);
 		b43_phy_write(dev, 0x04A7, 0x000D);
 
 		if (phy->rev < 2) {
@@ -3451,89 +3411,65 @@ b43_radio_interference_mitigation_enable(struct b43_wldev *dev,
 			b43_phy_write(dev, 0x04C1, 0x0059);
 		}
 
-		b43_phy_write(dev, 0x04A1,
-		                  (b43_phy_read(dev, 0x04A1)
-				   & 0xC0FF) | 0x1800);
-		b43_phy_write(dev, 0x04A1,
-		                  (b43_phy_read(dev, 0x04A1)
-				   & 0xFFC0) | 0x0015);
-		b43_phy_write(dev, 0x04A8,
-		                  (b43_phy_read(dev, 0x04A8)
-				   & 0xCFFF) | 0x1000);
-		b43_phy_write(dev, 0x04A8,
-		                  (b43_phy_read(dev, 0x04A8)
-				   & 0xF0FF) | 0x0A00);
-		b43_phy_write(dev, 0x04AB,
-		                  (b43_phy_read(dev, 0x04AB)
-				   & 0xCFFF) | 0x1000);
-		b43_phy_write(dev, 0x04AB,
-		                  (b43_phy_read(dev, 0x04AB)
-				   & 0xF0FF) | 0x0800);
-		b43_phy_write(dev, 0x04AB,
-		                  (b43_phy_read(dev, 0x04AB)
-				   & 0xFFCF) | 0x0010);
-		b43_phy_write(dev, 0x04AB,
-		                  (b43_phy_read(dev, 0x04AB)
-				   & 0xFFF0) | 0x0005);
-		b43_phy_write(dev, 0x04A8,
-		                  (b43_phy_read(dev, 0x04A8)
-				   & 0xFFCF) | 0x0010);
-		b43_phy_write(dev, 0x04A8,
-		                  (b43_phy_read(dev, 0x04A8)
-				   & 0xFFF0) | 0x0006);
-		b43_phy_write(dev, 0x04A2,
-		                  (b43_phy_read(dev, 0x04A2)
-				   & 0xF0FF) | 0x0800);
-		b43_phy_write(dev, 0x04A0,
-				  (b43_phy_read(dev, 0x04A0)
-				   & 0xF0FF) | 0x0500);
-		b43_phy_write(dev, 0x04A2,
-				  (b43_phy_read(dev, 0x04A2)
-				   & 0xFFF0) | 0x000B);
+		b43_phy_write(dev, 0x04A1, (b43_phy_read(dev, 0x04A1)
+					    & 0xC0FF) | 0x1800);
+		b43_phy_write(dev, 0x04A1, (b43_phy_read(dev, 0x04A1)
+					    & 0xFFC0) | 0x0015);
+		b43_phy_write(dev, 0x04A8, (b43_phy_read(dev, 0x04A8)
+					    & 0xCFFF) | 0x1000);
+		b43_phy_write(dev, 0x04A8, (b43_phy_read(dev, 0x04A8)
+					    & 0xF0FF) | 0x0A00);
+		b43_phy_write(dev, 0x04AB, (b43_phy_read(dev, 0x04AB)
+					    & 0xCFFF) | 0x1000);
+		b43_phy_write(dev, 0x04AB, (b43_phy_read(dev, 0x04AB)
+					    & 0xF0FF) | 0x0800);
+		b43_phy_write(dev, 0x04AB, (b43_phy_read(dev, 0x04AB)
+					    & 0xFFCF) | 0x0010);
+		b43_phy_write(dev, 0x04AB, (b43_phy_read(dev, 0x04AB)
+					    & 0xFFF0) | 0x0005);
+		b43_phy_write(dev, 0x04A8, (b43_phy_read(dev, 0x04A8)
+					    & 0xFFCF) | 0x0010);
+		b43_phy_write(dev, 0x04A8, (b43_phy_read(dev, 0x04A8)
+					    & 0xFFF0) | 0x0006);
+		b43_phy_write(dev, 0x04A2, (b43_phy_read(dev, 0x04A2)
+					    & 0xF0FF) | 0x0800);
+		b43_phy_write(dev, 0x04A0, (b43_phy_read(dev, 0x04A0)
+					    & 0xF0FF) | 0x0500);
+		b43_phy_write(dev, 0x04A2, (b43_phy_read(dev, 0x04A2)
+					    & 0xFFF0) | 0x000B);
 
 		if (phy->rev >= 3) {
-			b43_phy_write(dev, 0x048A,
-					  b43_phy_read(dev, 0x048A)
-					  & ~0x8000);
-			b43_phy_write(dev, 0x0415,
-					  (b43_phy_read(dev, 0x0415)
-					   & 0x8000) | 0x36D8);
-			b43_phy_write(dev, 0x0416,
-					  (b43_phy_read(dev, 0x0416)
-					   & 0x8000) | 0x36D8);
-			b43_phy_write(dev, 0x0417,
-					  (b43_phy_read(dev, 0x0417)
-					   & 0xFE00) | 0x016D);
+			b43_phy_write(dev, 0x048A, b43_phy_read(dev, 0x048A)
+				      & ~0x8000);
+			b43_phy_write(dev, 0x0415, (b43_phy_read(dev, 0x0415)
+						    & 0x8000) | 0x36D8);
+			b43_phy_write(dev, 0x0416, (b43_phy_read(dev, 0x0416)
+						    & 0x8000) | 0x36D8);
+			b43_phy_write(dev, 0x0417, (b43_phy_read(dev, 0x0417)
+						    & 0xFE00) | 0x016D);
 		} else {
-			b43_phy_write(dev, 0x048A,
-					  b43_phy_read(dev, 0x048A)
-					  | 0x1000);
-			b43_phy_write(dev, 0x048A,
-					  (b43_phy_read(dev, 0x048A)
-					   & 0x9FFF) | 0x2000);
+			b43_phy_write(dev, 0x048A, b43_phy_read(dev, 0x048A)
+				      | 0x1000);
+			b43_phy_write(dev, 0x048A, (b43_phy_read(dev, 0x048A)
+						    & 0x9FFF) | 0x2000);
 			b43_hf_write(dev, b43_hf_read(dev) | B43_HF_ACIW);
 		}
 		if (phy->rev >= 2) {
-			b43_phy_write(dev, 0x042B,
-					  b43_phy_read(dev, 0x042B)
-					  | 0x0800);
+			b43_phy_write(dev, 0x042B, b43_phy_read(dev, 0x042B)
+				      | 0x0800);
 		}
-		b43_phy_write(dev, 0x048C,
-				  (b43_phy_read(dev, 0x048C)
-				   & 0xF0FF) | 0x0200);
+		b43_phy_write(dev, 0x048C, (b43_phy_read(dev, 0x048C)
+					    & 0xF0FF) | 0x0200);
 		if (phy->rev == 2) {
-			b43_phy_write(dev, 0x04AE,
-					  (b43_phy_read(dev, 0x04AE)
-					   & 0xFF00) | 0x007F);
-			b43_phy_write(dev, 0x04AD,
-					  (b43_phy_read(dev, 0x04AD)
-					   & 0x00FF) | 0x1300);
+			b43_phy_write(dev, 0x04AE, (b43_phy_read(dev, 0x04AE)
+						    & 0xFF00) | 0x007F);
+			b43_phy_write(dev, 0x04AD, (b43_phy_read(dev, 0x04AD)
+						    & 0x00FF) | 0x1300);
 		} else if (phy->rev >= 6) {
 			b43_ofdmtab_write16(dev, 0x1A00, 0x3, 0x007F);
 			b43_ofdmtab_write16(dev, 0x1A00, 0x2, 0x007F);
-			b43_phy_write(dev, 0x04AD,
-					  b43_phy_read(dev, 0x04AD)
-					  & 0x00FF);
+			b43_phy_write(dev, 0x04AD, b43_phy_read(dev, 0x04AD)
+				      & 0x00FF);
 		}
 		b43_calc_nrssi_slope(dev);
 		break;
@@ -3543,8 +3479,7 @@ b43_radio_interference_mitigation_enable(struct b43_wldev *dev,
 }
 
 static void
-b43_radio_interference_mitigation_disable(struct b43_wldev *dev,
-					      int mode)
+b43_radio_interference_mitigation_disable(struct b43_wldev *dev, int mode)
 {
 	struct b43_phy *phy = &dev->phy;
 	u32 *stack = phy->interfstack;
@@ -3553,23 +3488,23 @@ b43_radio_interference_mitigation_disable(struct b43_wldev *dev,
 	case B43_INTERFMODE_NONWLAN:
 		if (phy->rev != 1) {
 			b43_phy_write(dev, 0x042B,
-			                  b43_phy_read(dev, 0x042B) & ~0x0800);
+				      b43_phy_read(dev, 0x042B) & ~0x0800);
 			b43_phy_write(dev, B43_PHY_G_CRS,
-			                  b43_phy_read(dev, B43_PHY_G_CRS) | 0x4000);
+				      b43_phy_read(dev,
+						   B43_PHY_G_CRS) | 0x4000);
 			break;
 		}
 		radio_stackrestore(0x0078);
 		b43_calc_nrssi_threshold(dev);
 		phy_stackrestore(0x0406);
-		b43_phy_write(dev, 0x042B,
-				  b43_phy_read(dev, 0x042B) & ~0x0800);
+		b43_phy_write(dev, 0x042B, b43_phy_read(dev, 0x042B) & ~0x0800);
 		if (!dev->bad_frames_preempt) {
 			b43_phy_write(dev, B43_PHY_RADIO_BITFIELD,
-					  b43_phy_read(dev, B43_PHY_RADIO_BITFIELD)
-					  & ~(1 << 11));
+				      b43_phy_read(dev, B43_PHY_RADIO_BITFIELD)
+				      & ~(1 << 11));
 		}
 		b43_phy_write(dev, B43_PHY_G_CRS,
-				  b43_phy_read(dev, B43_PHY_G_CRS) | 0x4000);
+			      b43_phy_read(dev, B43_PHY_G_CRS) | 0x4000);
 		phy_stackrestore(0x04A0);
 		phy_stackrestore(0x04A1);
 		phy_stackrestore(0x04A2);
@@ -3636,15 +3571,12 @@ b43_radio_interference_mitigation_disable(struct b43_wldev *dev,
 #undef ofdmtab_stacksave
 #undef ofdmtab_stackrestore
 
-int b43_radio_set_interference_mitigation(struct b43_wldev *dev,
-					      int mode)
+int b43_radio_set_interference_mitigation(struct b43_wldev *dev, int mode)
 {
 	struct b43_phy *phy = &dev->phy;
 	int currentmode;
 
-	if ((phy->type != B43_PHYTYPE_G) ||
-	    (phy->rev == 0) ||
-	    (!phy->gmode))
+	if ((phy->type != B43_PHYTYPE_G) || (phy->rev == 0) || (!phy->gmode))
 		return -ENODEV;
 
 	phy->aci_wlan_automatic = 0;
@@ -3702,8 +3634,7 @@ static u16 b43_radio_core_calibration_value(struct b43_wldev *dev)
 
 #define LPD(L, P, D)	(((L) << 2) | ((P) << 1) | ((D) << 0))
 static u16 radio2050_rfover_val(struct b43_wldev *dev,
-				u16 phy_register,
-				unsigned int lpd)
+				u16 phy_register, unsigned int lpd)
 {
 	struct b43_phy *phy = &dev->phy;
 	struct ssb_sprom *sprom = &(dev->dev->bus->sprom);
@@ -3856,7 +3787,7 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 	u16 i, j;
 	u32 tmp1 = 0, tmp2 = 0;
 
-	memset(&sav, 0, sizeof(sav)); /* get rid of "may be used uninitialized..." */
+	memset(&sav, 0, sizeof(sav));	/* get rid of "may be used uninitialized..." */
 
 	sav.radio_43 = b43_radio_read16(dev, 0x43);
 	sav.radio_51 = b43_radio_read16(dev, 0x51);
@@ -3876,22 +3807,22 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 		sav.phy_rfover = b43_phy_read(dev, B43_PHY_RFOVER);
 		sav.phy_rfoverval = b43_phy_read(dev, B43_PHY_RFOVERVAL);
 		sav.phy_analogover = b43_phy_read(dev, B43_PHY_ANALOGOVER);
-		sav.phy_analogoverval = b43_phy_read(dev, B43_PHY_ANALOGOVERVAL);
+		sav.phy_analogoverval =
+		    b43_phy_read(dev, B43_PHY_ANALOGOVERVAL);
 		sav.phy_crs0 = b43_phy_read(dev, B43_PHY_CRS0);
 		sav.phy_classctl = b43_phy_read(dev, B43_PHY_CLASSCTL);
 
 		b43_phy_write(dev, B43_PHY_ANALOGOVER,
-		                  b43_phy_read(dev, B43_PHY_ANALOGOVER)
-				  | 0x0003);
+			      b43_phy_read(dev, B43_PHY_ANALOGOVER)
+			      | 0x0003);
 		b43_phy_write(dev, B43_PHY_ANALOGOVERVAL,
-		                  b43_phy_read(dev, B43_PHY_ANALOGOVERVAL)
-				  & 0xFFFC);
-		b43_phy_write(dev, B43_PHY_CRS0,
-			          b43_phy_read(dev, B43_PHY_CRS0)
-				  & 0x7FFF);
+			      b43_phy_read(dev, B43_PHY_ANALOGOVERVAL)
+			      & 0xFFFC);
+		b43_phy_write(dev, B43_PHY_CRS0, b43_phy_read(dev, B43_PHY_CRS0)
+			      & 0x7FFF);
 		b43_phy_write(dev, B43_PHY_CLASSCTL,
-			          b43_phy_read(dev, B43_PHY_CLASSCTL)
-				  & 0xFFFC);
+			      b43_phy_read(dev, B43_PHY_CLASSCTL)
+			      & 0xFFFC);
 		if (has_loopback_gain(phy)) {
 			sav.phy_lo_mask = b43_phy_read(dev, B43_PHY_LO_MASK);
 			sav.phy_lo_ctl = b43_phy_read(dev, B43_PHY_LO_CTL);
@@ -3904,17 +3835,16 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 		}
 
 		b43_phy_write(dev, B43_PHY_RFOVERVAL,
-				  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-						       LPD(0, 1, 1)));
+			      radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
+						   LPD(0, 1, 1)));
 		b43_phy_write(dev, B43_PHY_RFOVER,
-				  radio2050_rfover_val(dev, B43_PHY_RFOVER, 0));
+			      radio2050_rfover_val(dev, B43_PHY_RFOVER, 0));
 	}
 	b43_write16(dev, 0x3E2, b43_read16(dev, 0x3E2) | 0x8000);
 
 	sav.phy_syncctl = b43_phy_read(dev, B43_PHY_SYNCCTL);
-	b43_phy_write(dev, B43_PHY_SYNCCTL,
-	                  b43_phy_read(dev, B43_PHY_SYNCCTL)
-			  & 0xFF7F);
+	b43_phy_write(dev, B43_PHY_SYNCCTL, b43_phy_read(dev, B43_PHY_SYNCCTL)
+		      & 0xFF7F);
 	sav.reg_3E6 = b43_read16(dev, 0x3E6);
 	sav.reg_3F4 = b43_read16(dev, 0x3F4);
 
@@ -3923,11 +3853,11 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 	} else {
 		if (phy->analog >= 2) {
 			b43_phy_write(dev, B43_PHY_BASE(0x03),
-					  (b43_phy_read(dev, B43_PHY_BASE(0x03))
-					   & 0xFFBF) | 0x40);
+				      (b43_phy_read(dev, B43_PHY_BASE(0x03))
+				       & 0xFFBF) | 0x40);
 		}
 		b43_write16(dev, B43_MMIO_CHANNEL_EXT,
-		                (b43_read16(dev, B43_MMIO_CHANNEL_EXT) | 0x2000));
+			    (b43_read16(dev, B43_MMIO_CHANNEL_EXT) | 0x2000));
 	}
 
 	rcc = b43_radio_core_calibration_value(dev);
@@ -3936,27 +3866,25 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 		b43_radio_write16(dev, 0x78, 0x26);
 	if (phy->gmode || phy->rev >= 2) {
 		b43_phy_write(dev, B43_PHY_RFOVERVAL,
-				  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-						       LPD(0, 1, 1)));
+			      radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
+						   LPD(0, 1, 1)));
 	}
 	b43_phy_write(dev, B43_PHY_PGACTL, 0xBFAF);
 	b43_phy_write(dev, B43_PHY_BASE(0x2B), 0x1403);
 	if (phy->gmode || phy->rev >= 2) {
 		b43_phy_write(dev, B43_PHY_RFOVERVAL,
-				  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-						       LPD(0, 0, 1)));
+			      radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
+						   LPD(0, 0, 1)));
 	}
 	b43_phy_write(dev, B43_PHY_PGACTL, 0xBFA0);
-	b43_radio_write16(dev, 0x51,
-	                      b43_radio_read16(dev, 0x51)
-			      | 0x0004);
+	b43_radio_write16(dev, 0x51, b43_radio_read16(dev, 0x51)
+			  | 0x0004);
 	if (phy->radio_rev == 8) {
 		b43_radio_write16(dev, 0x43, 0x1F);
 	} else {
 		b43_radio_write16(dev, 0x52, 0);
-		b43_radio_write16(dev, 0x43,
-				      (b43_radio_read16(dev, 0x43)
-				       & 0xFFF0) | 0x0009);
+		b43_radio_write16(dev, 0x43, (b43_radio_read16(dev, 0x43)
+					      & 0xFFF0) | 0x0009);
 	}
 	b43_phy_write(dev, B43_PHY_BASE(0x58), 0);
 
@@ -3966,22 +3894,25 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 		b43_phy_write(dev, B43_PHY_BASE(0x58), 0x000D);
 		if (phy->gmode || phy->rev >= 2) {
 			b43_phy_write(dev, B43_PHY_RFOVERVAL,
-					  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-							       LPD(1, 0, 1)));
+				      radio2050_rfover_val(dev,
+							   B43_PHY_RFOVERVAL,
+							   LPD(1, 0, 1)));
 		}
 		b43_phy_write(dev, B43_PHY_PGACTL, 0xAFB0);
 		udelay(10);
 		if (phy->gmode || phy->rev >= 2) {
 			b43_phy_write(dev, B43_PHY_RFOVERVAL,
-					  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-							       LPD(1, 0, 1)));
+				      radio2050_rfover_val(dev,
+							   B43_PHY_RFOVERVAL,
+							   LPD(1, 0, 1)));
 		}
 		b43_phy_write(dev, B43_PHY_PGACTL, 0xEFB0);
 		udelay(10);
 		if (phy->gmode || phy->rev >= 2) {
 			b43_phy_write(dev, B43_PHY_RFOVERVAL,
-					  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-							       LPD(1, 0, 0)));
+				      radio2050_rfover_val(dev,
+							   B43_PHY_RFOVERVAL,
+							   LPD(1, 0, 0)));
 		}
 		b43_phy_write(dev, B43_PHY_PGACTL, 0xFFF0);
 		udelay(20);
@@ -3989,8 +3920,9 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 		b43_phy_write(dev, B43_PHY_BASE(0x58), 0);
 		if (phy->gmode || phy->rev >= 2) {
 			b43_phy_write(dev, B43_PHY_RFOVERVAL,
-					  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-							       LPD(1, 0, 1)));
+				      radio2050_rfover_val(dev,
+							   B43_PHY_RFOVERVAL,
+							   LPD(1, 0, 1)));
 		}
 		b43_phy_write(dev, B43_PHY_PGACTL, 0xAFB0);
 	}
@@ -4010,22 +3942,28 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 			b43_phy_write(dev, B43_PHY_BASE(0x58), 0x000D);
 			if (phy->gmode || phy->rev >= 2) {
 				b43_phy_write(dev, B43_PHY_RFOVERVAL,
-						  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-								       LPD(1, 0, 1)));
+					      radio2050_rfover_val(dev,
+								   B43_PHY_RFOVERVAL,
+								   LPD(1, 0,
+								       1)));
 			}
 			b43_phy_write(dev, B43_PHY_PGACTL, 0xAFB0);
 			udelay(10);
 			if (phy->gmode || phy->rev >= 2) {
 				b43_phy_write(dev, B43_PHY_RFOVERVAL,
-						  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-								       LPD(1, 0, 1)));
+					      radio2050_rfover_val(dev,
+								   B43_PHY_RFOVERVAL,
+								   LPD(1, 0,
+								       1)));
 			}
 			b43_phy_write(dev, B43_PHY_PGACTL, 0xEFB0);
 			udelay(10);
 			if (phy->gmode || phy->rev >= 2) {
 				b43_phy_write(dev, B43_PHY_RFOVERVAL,
-						  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-								       LPD(1, 0, 0)));
+					      radio2050_rfover_val(dev,
+								   B43_PHY_RFOVERVAL,
+								   LPD(1, 0,
+								       0)));
 			}
 			b43_phy_write(dev, B43_PHY_PGACTL, 0xFFF0);
 			udelay(10);
@@ -4033,8 +3971,10 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 			b43_phy_write(dev, B43_PHY_BASE(0x58), 0);
 			if (phy->gmode || phy->rev >= 2) {
 				b43_phy_write(dev, B43_PHY_RFOVERVAL,
-						  radio2050_rfover_val(dev, B43_PHY_RFOVERVAL,
-								       LPD(1, 0, 1)));
+					      radio2050_rfover_val(dev,
+								   B43_PHY_RFOVERVAL,
+								   LPD(1, 0,
+								       1)));
 			}
 			b43_phy_write(dev, B43_PHY_PGACTL, 0xAFB0);
 		}
@@ -4062,12 +4002,13 @@ u16 b43_radio_init2050(struct b43_wldev *dev)
 		b43_write16(dev, 0x3EC, sav.reg_3EC);
 	} else if (phy->gmode) {
 		b43_write16(dev, B43_MMIO_PHY_RADIO,
-				b43_read16(dev, B43_MMIO_PHY_RADIO)
-				& 0x7FFF);
+			    b43_read16(dev, B43_MMIO_PHY_RADIO)
+			    & 0x7FFF);
 		b43_phy_write(dev, B43_PHY_RFOVER, sav.phy_rfover);
 		b43_phy_write(dev, B43_PHY_RFOVERVAL, sav.phy_rfoverval);
 		b43_phy_write(dev, B43_PHY_ANALOGOVER, sav.phy_analogover);
-		b43_phy_write(dev, B43_PHY_ANALOGOVERVAL, sav.phy_analogoverval);
+		b43_phy_write(dev, B43_PHY_ANALOGOVERVAL,
+			      sav.phy_analogoverval);
 		b43_phy_write(dev, B43_PHY_CRS0, sav.phy_crs0);
 		b43_phy_write(dev, B43_PHY_CLASSCTL, sav.phy_classctl);
 		if (has_loopback_gain(phy)) {
@@ -4102,17 +4043,21 @@ void b43_radio_init2060(struct b43_wldev *dev)
 	b43_radio_write16(dev, 0x0081, b43_radio_read16(dev, 0x0081) & ~0x0010);
 	b43_radio_write16(dev, 0x0081, b43_radio_read16(dev, 0x0081) & ~0x0020);
 	b43_radio_write16(dev, 0x0081, b43_radio_read16(dev, 0x0081) & ~0x0020);
-	msleep(1); /* delay 400usec */
+	msleep(1);		/* delay 400usec */
 
-	b43_radio_write16(dev, 0x0081, (b43_radio_read16(dev, 0x0081) & ~0x0020) | 0x0010);
-	msleep(1); /* delay 400usec */
+	b43_radio_write16(dev, 0x0081,
+			  (b43_radio_read16(dev, 0x0081) & ~0x0020) | 0x0010);
+	msleep(1);		/* delay 400usec */
 
-	b43_radio_write16(dev, 0x0005, (b43_radio_read16(dev, 0x0005) & ~0x0008) | 0x0008);
+	b43_radio_write16(dev, 0x0005,
+			  (b43_radio_read16(dev, 0x0005) & ~0x0008) | 0x0008);
 	b43_radio_write16(dev, 0x0085, b43_radio_read16(dev, 0x0085) & ~0x0010);
 	b43_radio_write16(dev, 0x0005, b43_radio_read16(dev, 0x0005) & ~0x0008);
 	b43_radio_write16(dev, 0x0081, b43_radio_read16(dev, 0x0081) & ~0x0040);
-	b43_radio_write16(dev, 0x0081, (b43_radio_read16(dev, 0x0081) & ~0x0040) | 0x0040);
-	b43_radio_write16(dev, 0x0005, (b43_radio_read16(dev, 0x0081) & ~0x0008) | 0x0008);
+	b43_radio_write16(dev, 0x0081,
+			  (b43_radio_read16(dev, 0x0081) & ~0x0040) | 0x0040);
+	b43_radio_write16(dev, 0x0005,
+			  (b43_radio_read16(dev, 0x0081) & ~0x0008) | 0x0008);
 	b43_phy_write(dev, 0x0063, 0xDDC6);
 	b43_phy_write(dev, 0x0069, 0x07BE);
 	b43_phy_write(dev, 0x006A, 0x0000);
@@ -4123,8 +4068,7 @@ void b43_radio_init2060(struct b43_wldev *dev)
 	msleep(1);
 }
 
-static inline
-u16 freq_r3A_value(u16 frequency)
+static inline u16 freq_r3A_value(u16 frequency)
 {
 	u16 value;
 
@@ -4143,14 +4087,15 @@ u16 freq_r3A_value(u16 frequency)
 void b43_radio_set_tx_iq(struct b43_wldev *dev)
 {
 	static const u8 data_high[5] = { 0x00, 0x40, 0x80, 0x90, 0xD0 };
-	static const u8 data_low[5]  = { 0x00, 0x01, 0x05, 0x06, 0x0A };
+	static const u8 data_low[5] = { 0x00, 0x01, 0x05, 0x06, 0x0A };
 	u16 tmp = b43_radio_read16(dev, 0x001E);
 	int i, j;
 
 	for (i = 0; i < 5; i++) {
 		for (j = 0; j < 5; j++) {
 			if (tmp == (data_high[i] << 4 | data_low[j])) {
-				b43_phy_write(dev, 0x0069, (i - j) << 8 | 0x00C0);
+				b43_phy_write(dev, 0x0069,
+					      (i - j) << 8 | 0x00C0);
 				return;
 			}
 		}
@@ -4158,8 +4103,7 @@ void b43_radio_set_tx_iq(struct b43_wldev *dev)
 }
 
 int b43_radio_selectchannel(struct b43_wldev *dev,
-				u8 channel,
-				int synthetic_pu_workaround)
+			    u8 channel, int synthetic_pu_workaround)
 {
 	struct b43_phy *phy = &dev->phy;
 	u16 r8, tmp;
@@ -4172,8 +4116,7 @@ int b43_radio_selectchannel(struct b43_wldev *dev,
 	channelcookie = channel;
 	if (phy->type == B43_PHYTYPE_A)
 		channelcookie |= 0x100;
-	b43_shm_write16(dev, B43_SHM_SHARED,
-			    B43_SHM_SH_CHAN, channelcookie);
+	b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_CHAN, channelcookie);
 
 	if (phy->type == B43_PHYTYPE_A) {
 		if (channel > 200)
@@ -4184,10 +4127,10 @@ int b43_radio_selectchannel(struct b43_wldev *dev,
 		b43_write16(dev, 0x03F0, freq);
 		b43_radio_write16(dev, 0x0008, r8);
 
-		TODO();//TODO: write max channel TX power? to Radio 0x2D
+		TODO();		//TODO: write max channel TX power? to Radio 0x2D
 		tmp = b43_radio_read16(dev, 0x002E);
 		tmp &= 0x0080;
-		TODO();//TODO: OR tmp with the Power out estimation for this channel?
+		TODO();		//TODO: OR tmp with the Power out estimation for this channel?
 		b43_radio_write16(dev, 0x002E, tmp);
 
 		if (freq >= 4920 && freq <= 5500) {
@@ -4195,40 +4138,35 @@ int b43_radio_selectchannel(struct b43_wldev *dev,
 			 * r8 = (((freq * 15 * 0xE1FC780F) >> 32) / 29) & 0x0F;
 			 *    = (freq * 0.025862069
 			 */
-			r8 = 3 * freq / 116; /* is equal to r8 = freq * 0.025862 */
+			r8 = 3 * freq / 116;	/* is equal to r8 = freq * 0.025862 */
 		}
 		b43_radio_write16(dev, 0x0007, (r8 << 4) | r8);
 		b43_radio_write16(dev, 0x0020, (r8 << 4) | r8);
 		b43_radio_write16(dev, 0x0021, (r8 << 4) | r8);
-		b43_radio_write16(dev, 0x0022,
-				      (b43_radio_read16(dev, 0x0022)
-				       & 0x000F) | (r8 << 4));
+		b43_radio_write16(dev, 0x0022, (b43_radio_read16(dev, 0x0022)
+						& 0x000F) | (r8 << 4));
 		b43_radio_write16(dev, 0x002A, (r8 << 4));
 		b43_radio_write16(dev, 0x002B, (r8 << 4));
-		b43_radio_write16(dev, 0x0008,
-				      (b43_radio_read16(dev, 0x0008)
-				       & 0x00F0) | (r8 << 4));
-		b43_radio_write16(dev, 0x0029,
-				      (b43_radio_read16(dev, 0x0029)
-				       & 0xFF0F) | 0x00B0);
+		b43_radio_write16(dev, 0x0008, (b43_radio_read16(dev, 0x0008)
+						& 0x00F0) | (r8 << 4));
+		b43_radio_write16(dev, 0x0029, (b43_radio_read16(dev, 0x0029)
+						& 0xFF0F) | 0x00B0);
 		b43_radio_write16(dev, 0x0035, 0x00AA);
 		b43_radio_write16(dev, 0x0036, 0x0085);
-		b43_radio_write16(dev, 0x003A,
-				      (b43_radio_read16(dev, 0x003A)
-				       & 0xFF20) | freq_r3A_value(freq));
+		b43_radio_write16(dev, 0x003A, (b43_radio_read16(dev, 0x003A)
+						& 0xFF20) |
+				  freq_r3A_value(freq));
 		b43_radio_write16(dev, 0x003D,
-				      b43_radio_read16(dev, 0x003D) & 0x00FF);
-		b43_radio_write16(dev, 0x0081,
-				      (b43_radio_read16(dev, 0x0081)
-				       & 0xFF7F) | 0x0080);
+				  b43_radio_read16(dev, 0x003D) & 0x00FF);
+		b43_radio_write16(dev, 0x0081, (b43_radio_read16(dev, 0x0081)
+						& 0xFF7F) | 0x0080);
 		b43_radio_write16(dev, 0x0035,
-				      b43_radio_read16(dev, 0x0035) & 0xFFEF);
-		b43_radio_write16(dev, 0x0035,
-				      (b43_radio_read16(dev, 0x0035)
-				       & 0xFFEF) | 0x0010);
+				  b43_radio_read16(dev, 0x0035) & 0xFFEF);
+		b43_radio_write16(dev, 0x0035, (b43_radio_read16(dev, 0x0035)
+						& 0xFFEF) | 0x0010);
 		b43_radio_set_tx_iq(dev);
-		TODO();	//TODO:	TSSI2dbm workaround
-		b43_phy_xmitpower(dev);//FIXME correct?
+		TODO();		//TODO: TSSI2dbm workaround
+		b43_phy_xmitpower(dev);	//FIXME correct?
 	} else {
 		if ((channel < 1) || (channel > 14))
 			return -EINVAL;
@@ -4236,21 +4174,23 @@ int b43_radio_selectchannel(struct b43_wldev *dev,
 		if (synthetic_pu_workaround)
 			b43_synth_pu_workaround(dev, channel);
 
-		b43_write16(dev, B43_MMIO_CHANNEL,
-				channel2freq_bg(channel));
+		b43_write16(dev, B43_MMIO_CHANNEL, channel2freq_bg(channel));
 
 		if (channel == 14) {
-			if (dev->dev->bus->sprom.r1.country_code == SSB_SPROM1CCODE_JAPAN)
-				b43_hf_write(dev, b43_hf_read(dev) & ~B43_HF_ACPR);
+			if (dev->dev->bus->sprom.r1.country_code ==
+			    SSB_SPROM1CCODE_JAPAN)
+				b43_hf_write(dev,
+					     b43_hf_read(dev) & ~B43_HF_ACPR);
 			else
-				b43_hf_write(dev, b43_hf_read(dev) | B43_HF_ACPR);
+				b43_hf_write(dev,
+					     b43_hf_read(dev) | B43_HF_ACPR);
 			b43_write16(dev, B43_MMIO_CHANNEL_EXT,
-					b43_read16(dev, B43_MMIO_CHANNEL_EXT)
-					| (1 << 11));
+				    b43_read16(dev, B43_MMIO_CHANNEL_EXT)
+				    | (1 << 11));
 		} else {
 			b43_write16(dev, B43_MMIO_CHANNEL_EXT,
-					b43_read16(dev, B43_MMIO_CHANNEL_EXT)
-					& 0xF7BF);
+				    b43_read16(dev, B43_MMIO_CHANNEL_EXT)
+				    & 0xF7BF);
 		}
 	}
 

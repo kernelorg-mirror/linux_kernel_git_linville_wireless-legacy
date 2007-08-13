@@ -57,8 +57,7 @@ static void b43_led_blink(unsigned long d)
 	spin_unlock_irqrestore(&dev->wl->leds_lock, flags);
 }
 
-static void b43_led_blink_start(struct b43_led *led,
-				    unsigned long interval)
+static void b43_led_blink_start(struct b43_led *led, unsigned long interval)
 {
 	if (led->blink_interval)
 		return;
@@ -93,8 +92,7 @@ static void b43_led_blink_stop(struct b43_led *led, int sync)
 }
 
 static void b43_led_init_hardcoded(struct b43_wldev *dev,
-				       struct b43_led *led,
-				       int led_index)
+				   struct b43_led *led, int led_index)
 {
 	struct ssb_bus *bus = dev->dev->bus;
 
@@ -143,8 +141,7 @@ int b43_leds_init(struct b43_wldev *dev)
 		led = &(dev->leds[i]);
 		led->dev = dev;
 		setup_timer(&led->blink_timer,
-			    b43_led_blink,
-			    (unsigned long)led);
+			    b43_led_blink, (unsigned long)led);
 
 		if (sprom[i] == 0xFF) {
 			b43_led_init_hardcoded(dev, led, i);
@@ -173,7 +170,8 @@ void b43_leds_update(struct b43_wldev *dev, int activity)
 {
 	struct b43_led *led;
 	struct b43_phy *phy = &dev->phy;
-	const int transferring = (jiffies - dev->stats.last_tx) < B43_LED_XFER_THRES;
+	const int transferring =
+	    (jiffies - dev->stats.last_tx) < B43_LED_XFER_THRES;
 	int i, turn_on;
 	unsigned long interval = 0;
 	u16 ledctl;
@@ -204,13 +202,14 @@ void b43_leds_update(struct b43_wldev *dev, int activity)
 				   && phy->type == B43_PHYTYPE_A);
 			break;
 		case B43_LED_RADIO_B:
-			turn_on = (phy->radio_on && b43_is_hw_radio_enabled(dev) &&
-				   (phy->type == B43_PHYTYPE_B ||
-				    phy->type == B43_PHYTYPE_G));
+			turn_on = (phy->radio_on && b43_is_hw_radio_enabled(dev)
+				   && (phy->type == B43_PHYTYPE_B
+				       || phy->type == B43_PHYTYPE_G));
 			break;
 		case B43_LED_MODE_BG:
-			if (phy->type == B43_PHYTYPE_G && b43_is_hw_radio_enabled(dev) &&
-			    1/*FIXME: using G rates.*/)
+			if (phy->type == B43_PHYTYPE_G
+			    && b43_is_hw_radio_enabled(dev)
+			    && 1 /*FIXME: using G rates. */ )
 				turn_on = 1;
 			break;
 		case B43_LED_TRANSFER:
@@ -227,7 +226,7 @@ void b43_leds_update(struct b43_wldev *dev, int activity)
 				}
 			} else {
 				turn_on = 1;
-				if (0/*TODO: not assoc*/)
+				if (0 /*TODO: not assoc */ )
 					interval = B43_LEDBLINK_SLOW;
 				else if (transferring)
 					interval = B43_LEDBLINK_FAST;
@@ -243,7 +242,7 @@ void b43_leds_update(struct b43_wldev *dev, int activity)
 			//TODO
 			break;
 		case B43_LED_ASSOC:
-			if (1/*dev->softmac->associated*/)
+			if (1 /*dev->softmac->associated */ )
 				turn_on = 1;
 			break;
 #ifdef CONFIG_B43_DEBUG

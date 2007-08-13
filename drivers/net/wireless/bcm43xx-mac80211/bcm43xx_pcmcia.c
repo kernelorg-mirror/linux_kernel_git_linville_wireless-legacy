@@ -30,13 +30,12 @@
 #include <pcmcia/ds.h>
 #include <pcmcia/cisreg.h>
 
-
-static /*const*/ struct pcmcia_device_id b43_pcmcia_tbl[] = {
+static /*const */ struct pcmcia_device_id b43_pcmcia_tbl[] = {
 	PCMCIA_DEVICE_MANF_CARD(0x2D0, 0x448),
 	PCMCIA_DEVICE_NULL,
 };
-MODULE_DEVICE_TABLE(pcmcia, b43_pcmcia_tbl);
 
+MODULE_DEVICE_TABLE(pcmcia, b43_pcmcia_tbl);
 
 #ifdef CONFIG_PM
 static int b43_pcmcia_suspend(struct pcmcia_device *dev)
@@ -115,11 +114,11 @@ static int __devinit b43_pcmcia_probe(struct pcmcia_device *dev)
 	err = ssb_bus_pcmciabus_register(ssb, dev, win.Base);
 	dev->priv = ssb;
 
-out:
+      out:
 	return err;
-err_disable:
+      err_disable:
 	pcmcia_disable_device(dev);
-err_kfree_ssb:
+      err_kfree_ssb:
 	kfree(ssb);
 	return err;
 }
@@ -136,15 +135,15 @@ static void __devexit b43_pcmcia_remove(struct pcmcia_device *dev)
 }
 
 static struct pcmcia_driver b43_pcmcia_driver = {
-	.owner		= THIS_MODULE,
-	.drv		= {
-		.name	= "b43-pcmcia",
-	},
-	.id_table	= b43_pcmcia_tbl,
-	.probe		= b43_pcmcia_probe,
-	.remove		= b43_pcmcia_remove,
-	.suspend	= b43_pcmcia_suspend,
-	.resume		= b43_pcmcia_resume,
+	.owner = THIS_MODULE,
+	.drv = {
+		.name = "b43-pcmcia",
+		},
+	.id_table = b43_pcmcia_tbl,
+	.probe = b43_pcmcia_probe,
+	.remove = b43_pcmcia_remove,
+	.suspend = b43_pcmcia_suspend,
+	.resume = b43_pcmcia_resume,
 };
 
 int b43_pcmcia_init(void)

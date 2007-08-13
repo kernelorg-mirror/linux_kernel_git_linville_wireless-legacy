@@ -6,7 +6,6 @@
 struct b43_wldev;
 struct b43_phy;
 
-
 /*** PHY Registers ***/
 
 /* Routing */
@@ -20,11 +19,10 @@ struct b43_phy;
 /* Extended G-PHY registers */
 #define B43_PHY_EXTG(reg)	((reg) | B43_PHYROUTE_EXT_GPHY)
 
-
 /* OFDM (A) PHY Registers */
 #define B43_PHY_VERSION_OFDM	B43_PHY_OFDM(0x00)	/* Versioning register for A-PHY */
 #define B43_PHY_BBANDCFG		B43_PHY_OFDM(0x01)	/* Baseband config */
-#define  B43_PHY_BBANDCFG_RXANT	0x180			/* RX Antenna selection */
+#define  B43_PHY_BBANDCFG_RXANT	0x180	/* RX Antenna selection */
 #define  B43_PHY_BBANDCFG_RXANT_SHIFT	7
 #define B43_PHY_PWRDOWN		B43_PHY_OFDM(0x03)	/* Powerdown */
 #define B43_PHY_CRSTHRES1		B43_PHY_OFDM(0x06)	/* CRS Threshold 1 */
@@ -32,23 +30,23 @@ struct b43_phy;
 #define B43_PHY_ADIVRELATED		B43_PHY_OFDM(0x27)	/* FIXME rename */
 #define B43_PHY_CRS0		B43_PHY_OFDM(0x29)
 #define B43_PHY_ANTDWELL		B43_PHY_OFDM(0x2B)	/* Antenna dwell */
-#define  B43_PHY_ANTDWELL_AUTODIV1	0x0100			/* Automatic RX diversity start antenna */
+#define  B43_PHY_ANTDWELL_AUTODIV1	0x0100	/* Automatic RX diversity start antenna */
 #define B43_PHY_ENCORE		B43_PHY_OFDM(0x49)	/* "Encore" (RangeMax / BroadRange) */
-#define  B43_PHY_ENCORE_EN		0x0200			/* Encore enable */
+#define  B43_PHY_ENCORE_EN		0x0200	/* Encore enable */
 #define B43_PHY_LMS			B43_PHY_OFDM(0x55)
 #define B43_PHY_OFDM61		B43_PHY_OFDM(0x61)	/* FIXME rename */
-#define  B43_PHY_OFDM61_10		0x0010			/* FIXME rename */
+#define  B43_PHY_OFDM61_10		0x0010	/* FIXME rename */
 #define B43_PHY_IQBAL		B43_PHY_OFDM(0x69)	/* I/Q balance */
 #define B43_PHY_OTABLECTL		B43_PHY_OFDM(0x72)	/* OFDM table control (see below) */
-#define  B43_PHY_OTABLEOFF		0x03FF			/* OFDM table offset (see below) */
-#define  B43_PHY_OTABLENR		0xFC00			/* OFDM table number (see below) */
+#define  B43_PHY_OTABLEOFF		0x03FF	/* OFDM table offset (see below) */
+#define  B43_PHY_OTABLENR		0xFC00	/* OFDM table number (see below) */
 #define  B43_PHY_OTABLENR_SHIFT	10
 #define B43_PHY_OTABLEI		B43_PHY_OFDM(0x73)	/* OFDM table data I */
 #define B43_PHY_OTABLEQ		B43_PHY_OFDM(0x74)	/* OFDM table data Q */
 #define B43_PHY_HPWR_TSSICTL	B43_PHY_OFDM(0x78)	/* Hardware power TSSI control */
 #define B43_PHY_NRSSITHRES		B43_PHY_OFDM(0x8A)	/* NRSSI threshold */
 #define B43_PHY_ANTWRSETT		B43_PHY_OFDM(0x8C)	/* Antenna WR settle */
-#define  B43_PHY_ANTWRSETT_ARXDIV	0x2000			/* Automatic RX diversity enabled */
+#define  B43_PHY_ANTWRSETT_ARXDIV	0x2000	/* Automatic RX diversity enabled */
 #define B43_PHY_CLIPPWRDOWNT	B43_PHY_OFDM(0x93)	/* Clip powerdown threshold */
 #define B43_PHY_OFDM9B		B43_PHY_OFDM(0x9B)	/* FIXME rename */
 #define B43_PHY_N1P1GAIN		B43_PHY_OFDM(0xA0)
@@ -72,8 +70,8 @@ struct b43_phy;
 #define B43_PHY_VERSION_CCK		B43_PHY_BASE(0x00)	/* Versioning register for B-PHY */
 #define B43_PHY_CCKBBANDCFG		B43_PHY_BASE(0x01)	/* Contains antenna 0/1 control bit */
 #define B43_PHY_PGACTL		B43_PHY_BASE(0x15)	/* PGA control */
-#define  B43_PHY_PGACTL_LPF		0x1000			/* Low pass filter (?) */
-#define  B43_PHY_PGACTL_LOWBANDW	0x0040			/* Low bandwidth flag */
+#define  B43_PHY_PGACTL_LPF		0x1000	/* Low pass filter (?) */
+#define  B43_PHY_PGACTL_LOWBANDW	0x0040	/* Low bandwidth flag */
 #define  B43_PHY_PGACTL_UNKNOWN	0xEFA0
 #define B43_PHY_FBCTL1		B43_PHY_BASE(0x18)	/* Frequency bandwidth control 1 */
 #define B43_PHY_ITSSI		B43_PHY_BASE(0x29)	/* Idle TSSI */
@@ -87,8 +85,8 @@ struct b43_phy;
 /* Extended G-PHY Registers */
 #define B43_PHY_CLASSCTL		B43_PHY_EXTG(0x02)	/* Classify control */
 #define B43_PHY_GTABCTL		B43_PHY_EXTG(0x03)	/* G-PHY table control (see below) */
-#define  B43_PHY_GTABOFF		0x03FF			/* G-PHY table offset (see below) */
-#define  B43_PHY_GTABNR		0xFC00			/* G-PHY table number (see below) */
+#define  B43_PHY_GTABOFF		0x03FF	/* G-PHY table offset (see below) */
+#define  B43_PHY_GTABNR		0xFC00	/* G-PHY table number (see below) */
 #define  B43_PHY_GTABNR_SHIFT	10
 #define B43_PHY_GTABDATA		B43_PHY_EXTG(0x04)	/* G-PHY table data */
 #define B43_PHY_LO_MASK		B43_PHY_EXTG(0x0F)	/* Local Oscillator control mask */
@@ -100,15 +98,13 @@ struct b43_phy;
 #define  B43_PHY_RFOVERVAL_LNA_SHIFT	12
 #define  B43_PHY_RFOVERVAL_PGA	0x0F00
 #define  B43_PHY_RFOVERVAL_PGA_SHIFT	8
-#define  B43_PHY_RFOVERVAL_UNK	0x0010 /* Unknown, always set. */
+#define  B43_PHY_RFOVERVAL_UNK	0x0010	/* Unknown, always set. */
 #define  B43_PHY_RFOVERVAL_TRSWRX	0x00E0
-#define  B43_PHY_RFOVERVAL_BW	0x0003 /* Bandwidth flags */
-#define   B43_PHY_RFOVERVAL_BW_LPF	0x0001 /* Low Pass Filter */
-#define   B43_PHY_RFOVERVAL_BW_LBW	0x0002 /* Low Bandwidth (when set), high when unset */
+#define  B43_PHY_RFOVERVAL_BW	0x0003	/* Bandwidth flags */
+#define   B43_PHY_RFOVERVAL_BW_LPF	0x0001	/* Low Pass Filter */
+#define   B43_PHY_RFOVERVAL_BW_LBW	0x0002	/* Low Bandwidth (when set), high when unset */
 #define B43_PHY_ANALOGOVER		B43_PHY_EXTG(0x14)	/* Analog override */
 #define B43_PHY_ANALOGOVERVAL	B43_PHY_EXTG(0x15)	/* Analog override value */
-
-
 
 /*** OFDM table numbers ***/
 #define B43_OFDMTAB(number, offset)	(((number) << B43_PHY_OTABLENR_SHIFT) | (offset))
@@ -145,11 +141,10 @@ struct b43_phy;
 
 u16 b43_ofdmtab_read16(struct b43_wldev *dev, u16 table, u16 offset);
 void b43_ofdmtab_write16(struct b43_wldev *dev, u16 table,
-			     u16 offset, u16 value);
+			 u16 offset, u16 value);
 u32 b43_ofdmtab_read32(struct b43_wldev *dev, u16 table, u16 offset);
 void b43_ofdmtab_write32(struct b43_wldev *dev, u16 table,
-			     u16 offset, u32 value);
-
+			 u16 offset, u32 value);
 
 /*** G-PHY table numbers */
 #define B43_GTAB(number, offset)	(((number) << B43_PHY_GTABNR_SHIFT) | (offset))
@@ -158,21 +153,18 @@ void b43_ofdmtab_write32(struct b43_wldev *dev, u16 table,
 #define B43_GTAB_ORIGTR		B43_GTAB(0x2E, 0x298)
 
 u16 b43_gtab_read(struct b43_wldev *dev, u16 table, u16 offset);	//TODO implement
-void b43_gtab_write(struct b43_wldev *dev, u16 table,
-			u16 offset, u16 value);					//TODO implement
-
-
+void b43_gtab_write(struct b43_wldev *dev, u16 table, u16 offset, u16 value);	//TODO implement
 
 #define B43_DEFAULT_CHANNEL_A	36
 #define B43_DEFAULT_CHANNEL_BG	6
 
 enum {
-	B43_ANTENNA0,	/* Antenna 0 */
-	B43_ANTENNA1,	/* Antenna 0 */
+	B43_ANTENNA0,		/* Antenna 0 */
+	B43_ANTENNA1,		/* Antenna 0 */
 	B43_ANTENNA_AUTO1,	/* Automatic, starting with antenna 1 */
 	B43_ANTENNA_AUTO0,	/* Automatic, starting with antenna 0 */
 
-	B43_ANTENNA_AUTO	= B43_ANTENNA_AUTO0,
+	B43_ANTENNA_AUTO = B43_ANTENNA_AUTO0,
 	B43_ANTENNA_DEFAULT = B43_ANTENNA_AUTO,
 };
 
@@ -183,14 +175,12 @@ enum {
 	B43_INTERFMODE_AUTOWLAN,
 };
 
-
 /* Masks for the different PHY versioning registers. */
 #define B43_PHYVER_ANALOG		0xF000
 #define B43_PHYVER_ANALOG_SHIFT	12
 #define B43_PHYVER_TYPE		0x0F00
 #define B43_PHYVER_TYPE_SHIFT	8
 #define B43_PHYVER_VERSION		0x00FF
-
 
 void b43_raw_phy_lock(struct b43_wldev *dev);
 #define b43_phy_lock(dev, flags) \
@@ -245,7 +235,7 @@ struct b43_rfatt_list {
 
 /* Baseband Attenuation */
 struct b43_bbatt {
-	u8 att;		/* Attenuation value */
+	u8 att;			/* Attenuation value */
 };
 struct b43_bbatt_list {
 	/* Attenuation values list */
@@ -257,14 +247,13 @@ struct b43_bbatt_list {
 };
 
 /* tx_control bits. */
-#define B43_TXCTL_PA3DB	0x40 /* PA Gain 3dB */
-#define B43_TXCTL_PA2DB	0x20 /* PA Gain 2dB */
-#define B43_TXCTL_TXMIX	0x10 /* TX Mixer Gain */
+#define B43_TXCTL_PA3DB	0x40	/* PA Gain 3dB */
+#define B43_TXCTL_PA2DB	0x20	/* PA Gain 2dB */
+#define B43_TXCTL_TXMIX	0x10	/* TX Mixer Gain */
 
 /* Write BasebandAttenuation value to the device. */
 void b43_phy_set_baseband_attenuation(struct b43_wldev *dev,
-					  u16 baseband_attenuation);
-
+				      u16 baseband_attenuation);
 
 extern const u8 b43_radio_channel_codes_bg[];
 
@@ -281,7 +270,7 @@ void b43_radio_turn_on(struct b43_wldev *dev);
 void b43_radio_turn_off(struct b43_wldev *dev);
 
 int b43_radio_selectchannel(struct b43_wldev *dev, u8 channel,
-				int synthetic_pu_workaround);
+			    int synthetic_pu_workaround);
 
 u8 b43_radio_aci_detect(struct b43_wldev *dev, u8 channel);
 u8 b43_radio_aci_scan(struct b43_wldev *dev);
@@ -299,11 +288,10 @@ void b43_radio_set_tx_iq(struct b43_wldev *dev);
 u16 b43_radio_calibrationvalue(struct b43_wldev *dev);
 
 void b43_put_attenuation_into_ranges(struct b43_wldev *dev,
-					 int *_bbatt, int *_rfatt);
+				     int *_bbatt, int *_rfatt);
 
 void b43_set_txpower_g(struct b43_wldev *dev,
-			   const struct b43_bbatt *bbatt,
-			   const struct b43_rfatt *rfatt,
-			   u8 tx_control);
+		       const struct b43_bbatt *bbatt,
+		       const struct b43_rfatt *rfatt, u8 tx_control);
 
 #endif /* B43_PHY_H_ */
