@@ -1,12 +1,12 @@
-#ifndef BCM43xx_LO_H_
-#define BCM43xx_LO_H_
+#ifndef B43_LO_H_
+#define B43_LO_H_
 
 #include "bcm43xx_phy.h"
 
-struct bcm43xx_wldev;
+struct b43_wldev;
 
 /* Local Oscillator control value-pair. */
-struct bcm43xx_loctl {
+struct b43_loctl {
 	/* Control values. */
 	s8 i;
 	s8 q;
@@ -19,27 +19,27 @@ struct bcm43xx_loctl {
  * in this structure.
  * There are two different set of values. One for "Flag is Set"
  * and one for "Flag is Unset".
- * By "Flag" the flag in struct bcm43xx_rfatt is meant.
+ * By "Flag" the flag in struct b43_rfatt is meant.
  * The Value arrays are two-dimensional. The first index
  * is the baseband attenuation and the second index
  * is the radio attenuation.
- * Use bcm43xx_get_lo_g_ctl() to retrieve a value from the lists.
+ * Use b43_get_lo_g_ctl() to retrieve a value from the lists.
  */
-struct bcm43xx_txpower_lo_control {
-#define BCM43xx_NR_BB	9
-#define BCM43xx_NR_RF	16
+struct b43_txpower_lo_control {
+#define B43_NR_BB	9
+#define B43_NR_RF	16
 	/* LO Control values, with PAD Mixer */
-	struct bcm43xx_loctl with_padmix[ BCM43xx_NR_BB ][ BCM43xx_NR_RF ];
+	struct b43_loctl with_padmix[ B43_NR_BB ][ B43_NR_RF ];
 	/* LO Control values, without PAD Mixer */
-	struct bcm43xx_loctl no_padmix[ BCM43xx_NR_BB ][ BCM43xx_NR_RF ];
+	struct b43_loctl no_padmix[ B43_NR_BB ][ B43_NR_RF ];
 
 	/* Flag to indicate a complete rebuild of the two tables above
 	 * to the LO measuring code. */
 	bool rebuild;
 
 	/* Lists of valid RF and BB attenuation values for this device. */
-	struct bcm43xx_rfatt_list rfatt_list;
-	struct bcm43xx_bbatt_list bbatt_list;
+	struct b43_rfatt_list rfatt_list;
+	struct b43_bbatt_list bbatt_list;
 
 	/* Current TX Bias value */
 	u8 tx_bias;
@@ -55,34 +55,34 @@ struct bcm43xx_txpower_lo_control {
 
 
 /* Measure the BPHY Local Oscillator. */
-void bcm43xx_lo_b_measure(struct bcm43xx_wldev *dev);
+void b43_lo_b_measure(struct b43_wldev *dev);
 /* Measure the BPHY/GPHY Local Oscillator. */
-void bcm43xx_lo_g_measure(struct bcm43xx_wldev *dev);
+void b43_lo_g_measure(struct b43_wldev *dev);
 
 /* Adjust the Local Oscillator to the saved attenuation
  * and txctl values.
  */
-void bcm43xx_lo_g_adjust(struct bcm43xx_wldev *dev);
+void b43_lo_g_adjust(struct b43_wldev *dev);
 /* Adjust to specific values. */
-void bcm43xx_lo_g_adjust_to(struct bcm43xx_wldev *dev,
+void b43_lo_g_adjust_to(struct b43_wldev *dev,
 			  u16 rfatt, u16 bbatt, u16 tx_control);
 
-/* Returns the bcm43xx_lo_g_ctl corresponding to the current
+/* Returns the b43_lo_g_ctl corresponding to the current
  * attenuation values.
  */
-struct bcm43xx_loctl * bcm43xx_lo_g_ctl_current(struct bcm43xx_wldev *dev);
-/* Mark all possible bcm43xx_lo_g_ctl as "unused" */
-void bcm43xx_lo_g_ctl_mark_all_unused(struct bcm43xx_wldev *dev);
-/* Mark the bcm43xx_lo_g_ctl corresponding to the current
+struct b43_loctl * b43_lo_g_ctl_current(struct b43_wldev *dev);
+/* Mark all possible b43_lo_g_ctl as "unused" */
+void b43_lo_g_ctl_mark_all_unused(struct b43_wldev *dev);
+/* Mark the b43_lo_g_ctl corresponding to the current
  * attenuation values as used.
  */
-void bcm43xx_lo_g_ctl_mark_cur_used(struct bcm43xx_wldev *dev);
+void b43_lo_g_ctl_mark_cur_used(struct b43_wldev *dev);
 
 /* Get a reference to a LO Control value pair in the
  * TX Power LO Control Array.
  */
-struct bcm43xx_loctl * bcm43xx_get_lo_g_ctl(struct bcm43xx_wldev *dev,
-					 const struct bcm43xx_rfatt *rfatt,
-					 const struct bcm43xx_bbatt *bbatt);
+struct b43_loctl * b43_get_lo_g_ctl(struct b43_wldev *dev,
+					 const struct b43_rfatt *rfatt,
+					 const struct b43_bbatt *bbatt);
 
-#endif /* BCM43xx_LO_H_ */
+#endif /* B43_LO_H_ */

@@ -8,10 +8,10 @@
 #include <linux/ssb/ssb.h>
 #include <net/mac80211.h>
 
-#include "b43_debugfs.h"
-#include "b43_leds.h"
-#include "b43_lo.h"
-#include "b43_phy.h"
+#include "bcm43xx_debugfs.h"
+#include "bcm43xx_leds.h"
+#include "bcm43xx_lo.h"
+#include "bcm43xx_phy.h"
 
 
 #ifdef CONFIG_B43_DEBUG

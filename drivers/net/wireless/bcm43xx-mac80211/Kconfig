@@ -1,16 +1,16 @@
-config BCM43XX_DEP_HACK
+config B43_DEP_HACK
 	bool
 	depends on SSB && SSB_PCIHOST && SSB_DRIVER_PCICORE
 	default y
 
-config BCM43XX_ADVICE_HACK
-	bool "BCM43xx PCI (mac80211) not available. Read the help text of this option!"
-	depends on !BCM43XX_DEP_HACK
+config B43_ADVICE_HACK
+	bool "Broadcom 43xx PCI (mac80211) not available. Read the help text of this option!"
+	depends on !B43_DEP_HACK
 	---help---
-	  The BCM43xx driver for BCM43xx PCI devices can not be enabled,
+	  The B43 driver for B43 PCI devices can not be enabled,
 	  because the required dependencies are not selected.
 
-	  In order to be able to select the BCM43xx-mac80211 driver, you
+	  In order to be able to select the B43-mac80211 driver, you
 	  need to enable the following options first:
 
 	  CONFIG_SSB found in menu:
@@ -20,8 +20,8 @@ config BCM43XX_ADVICE_HACK
 	  CONFIG_SSB_DRIVER_PCICORE found in menu:
 	  Device Drivers/Sonics Silicon Backplane/SSB PCI core driver
 
-config BCM43XX_MAC80211
-	tristate "Broadcom BCM43xx wireless support (mac80211 stack)"
+config B43
+	tristate "Broadcom 43xx wireless support (mac80211 stack)"
 	depends on SSB && MAC80211 && WLAN_80211 && EXPERIMENTAL
 	select FW_LOADER
 	select HW_RANDOM
@@ -29,62 +29,62 @@ config BCM43XX_MAC80211
 	  This is an experimental driver for the Broadcom 43xx wireless chip,
 	  found in the Apple Airport Extreme and various other devices.
 
-config BCM43XX_MAC80211_PCI
-	bool "BCM43xx PCI device support"
-	depends on BCM43XX_MAC80211 && SSB_PCIHOST && SSB_DRIVER_PCICORE
+config B43_PCI
+	bool "Broadcom 43xx PCI device support"
+	depends on B43 && SSB_PCIHOST && SSB_DRIVER_PCICORE
 	default y
 	---help---
 	  Broadcom 43xx PCI device support.
 
-	  Say Y, if you have a BCM43xx device connected through the PCI bus.
+	  Say Y, if you have a B43 device connected through the PCI bus.
 	  Please note that most PC-CARD devices are (to the kernel) PCI devices,
 	  too and not PCMCIA.
-	  It's safe to select Y here, even if you don't have a BCM43xx PCI device.
+	  It's safe to select Y here, even if you don't have a B43 PCI device.
 
-config BCM43XX_MAC80211_PCMCIA
-	bool "BCM43xx PCMCIA device support"
-	depends on BCM43XX_MAC80211 && SSB_PCMCIAHOST
+config B43_PCMCIA
+	bool "Broadcom 43xx PCMCIA device support"
+	depends on B43 && SSB_PCMCIAHOST
 	---help---
 	  Broadcom 43xx PCMCIA device support.
 
 	  Support for 16bit PCMCIA devices.
 	  Please note that most PC-CARD devices are _NOT_ 16bit PCMCIA
 	  devices, but 32bit CardBUS devices. CardBUS devices are supported
-	  by "BCM43xx PCI device support".
+	  by "B43 PCI device support".
 
-	  With this config option you can drive bcm43xx cards in
+	  With this config option you can drive b43 cards in
 	  CompactFlash formfactor in a PCMCIA adaptor.
-	  CF bcm43xx cards can sometimes be found in handheld PCs.
+	  CF b43 cards can sometimes be found in handheld PCs.
 
-	  It's safe to select Y here, even if you don't have a BCM43xx PCMCIA device.
+	  It's safe to select Y here, even if you don't have a B43 PCMCIA device.
 
 	  If unsure, say N.
 
-config BCM43XX_MAC80211_DEBUG
-	bool "Broadcom BCM43xx debugging"
-	depends on BCM43XX_MAC80211
+config B43_DEBUG
+	bool "Broadcom 43xx debugging"
+	depends on B43
 	---help---
 	  Broadcom 43xx debugging messages.
 
 	  Say Y, if you want to find out why the driver does not
 	  work for you.
 
-config BCM43XX_MAC80211_DMA
+config B43_DMA
 	bool
-	depends on BCM43XX_MAC80211
-config BCM43XX_MAC80211_PIO
+	depends on B43
+config B43_PIO
 	bool
-	depends on BCM43XX_MAC80211
+	depends on B43
 
 choice
-	prompt "BCM43xx data transfer mode"
-	depends on BCM43XX_MAC80211
-	default BCM43XX_MAC80211_DMA_AND_PIO_MODE
+	prompt "Broadcom 43xx data transfer mode"
+	depends on B43
+	default B43_DMA_AND_PIO_MODE
 
-config BCM43XX_MAC80211_DMA_AND_PIO_MODE
+config B43_DMA_AND_PIO_MODE
 	bool "DMA + PIO"
-	select BCM43XX_MAC80211_DMA
-	select BCM43XX_MAC80211_PIO
+	select B43_DMA
+	select B43_PIO
 	---help---
 	  Include both, Direct Memory Access (DMA) and Programmed I/O (PIO)
 	  data transfer modes.
@@ -94,16 +94,16 @@ config BCM43XX_MAC80211_DMA_AND_PIO_MODE
 
 	  If unsure, choose this option.
 
-config BCM43XX_MAC80211_DMA_MODE
+config B43_DMA_MODE
 	bool "DMA (Direct Memory Access) only"
-	select BCM43XX_MAC80211_DMA
+	select B43_DMA
 	---help---
 	  Only include Direct Memory Access (DMA).
 	  This reduces the size of the driver module, by omitting the PIO code.
 
-config BCM43XX_MAC80211_PIO_MODE
+config B43_PIO_MODE
 	bool "PIO (Programmed I/O) only"
-	select BCM43XX_MAC80211_PIO
+	select B43_PIO
 	---help---
 	  Only include Programmed I/O (PIO).
 	  This reduces the size of the driver module, by omitting the DMA code.

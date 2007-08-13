@@ -1,6 +1,6 @@
 /*
 
-  Broadcom BCM43xx wireless driver
+  Broadcom B43 wireless driver
 
   Copyright (c) 2007 Michael Buesch <mb@bu3sch.de>
 
@@ -31,31 +31,31 @@
 #include <pcmcia/cisreg.h>
 
 
-static /*const*/ struct pcmcia_device_id bcm43xx_pcmcia_tbl[] = {
+static /*const*/ struct pcmcia_device_id b43_pcmcia_tbl[] = {
 	PCMCIA_DEVICE_MANF_CARD(0x2D0, 0x448),
 	PCMCIA_DEVICE_NULL,
 };
-MODULE_DEVICE_TABLE(pcmcia, bcm43xx_pcmcia_tbl);
+MODULE_DEVICE_TABLE(pcmcia, b43_pcmcia_tbl);
 
 
 #ifdef CONFIG_PM
-static int bcm43xx_pcmcia_suspend(struct pcmcia_device *dev)
+static int b43_pcmcia_suspend(struct pcmcia_device *dev)
 {
 	//TODO
 	return 0;
 }
 
-static int bcm43xx_pcmcia_resume(struct pcmcia_device *dev)
+static int b43_pcmcia_resume(struct pcmcia_device *dev)
 {
 	//TODO
 	return 0;
 }
 #else /* CONFIG_PM */
-# define bcm43xx_pcmcia_suspend		NULL
-# define bcm43xx_pcmcia_resume		NULL
+# define b43_pcmcia_suspend		NULL
+# define b43_pcmcia_resume		NULL
 #endif /* CONFIG_PM */
 
-static int __devinit bcm43xx_pcmcia_probe(struct pcmcia_device *dev)
+static int __devinit b43_pcmcia_probe(struct pcmcia_device *dev)
 {
 	struct ssb_bus *ssb;
 	win_req_t win;
@@ -124,7 +124,7 @@ err_kfree_ssb:
 	return err;
 }
 
-static void __devexit bcm43xx_pcmcia_remove(struct pcmcia_device *dev)
+static void __devexit b43_pcmcia_remove(struct pcmcia_device *dev)
 {
 	struct ssb_bus *ssb = dev->priv;
 
@@ -135,24 +135,24 @@ static void __devexit bcm43xx_pcmcia_remove(struct pcmcia_device *dev)
 	dev->priv = NULL;
 }
 
-static struct pcmcia_driver bcm43xx_pcmcia_driver = {
+static struct pcmcia_driver b43_pcmcia_driver = {
 	.owner		= THIS_MODULE,
 	.drv		= {
-		.name	= "bcm43xx-pcmcia",
+		.name	= "b43-pcmcia",
 	},
-	.id_table	= bcm43xx_pcmcia_tbl,
-	.probe		= bcm43xx_pcmcia_probe,
-	.remove		= bcm43xx_pcmcia_remove,
-	.suspend	= bcm43xx_pcmcia_suspend,
-	.resume		= bcm43xx_pcmcia_resume,
+	.id_table	= b43_pcmcia_tbl,
+	.probe		= b43_pcmcia_probe,
+	.remove		= b43_pcmcia_remove,
+	.suspend	= b43_pcmcia_suspend,
+	.resume		= b43_pcmcia_resume,
 };
 
-int bcm43xx_pcmcia_init(void)
+int b43_pcmcia_init(void)
 {
-	return pcmcia_register_driver(&bcm43xx_pcmcia_driver);
+	return pcmcia_register_driver(&b43_pcmcia_driver);
 }
 
-void bcm43xx_pcmcia_exit(void)
+void b43_pcmcia_exit(void)
 {
-	pcmcia_unregister_driver(&bcm43xx_pcmcia_driver);
+	pcmcia_unregister_driver(&b43_pcmcia_driver);
 }

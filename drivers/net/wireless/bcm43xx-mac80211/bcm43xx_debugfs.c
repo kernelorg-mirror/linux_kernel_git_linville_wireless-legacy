@@ -1,6 +1,6 @@
 /*
 
-  Broadcom BCM43xx wireless driver
+  Broadcom B43 wireless driver
 
   debugfs driver debugging code
 
@@ -41,7 +41,7 @@
 
 #define REALLY_BIG_BUFFER_SIZE	(1024*256)
 
-static struct bcm43xx_debugfs fs;
+static struct b43_debugfs fs;
 static char big_buffer[1024*256];
 static DEFINE_MUTEX(big_buffer_mutex);
 
@@ -81,7 +81,7 @@ static ssize_t drvinfo_read_file(struct file *file, char __user *userbuf,
 static ssize_t tsf_read_file(struct file *file, char __user *userbuf,
 			     size_t count, loff_t *ppos)
 {
-	struct bcm43xx_wldev *dev = file->private_data;
+	struct b43_wldev *dev = file->private_data;
 	const size_t len = ARRAY_SIZE(big_buffer);
 	char *buf = big_buffer;
 	size_t pos = 0;
@@ -92,11 +92,11 @@ static ssize_t tsf_read_file(struct file *file, char __user *userbuf,
 	mutex_lock(&big_buffer_mutex);
 	mutex_lock(&dev->wl->mutex);
 	spin_lock_irqsave(&dev->wl->irq_lock, flags);
-	if (bcm43xx_status(dev) < BCM43xx_STAT_STARTED) {
+	if (b43_status(dev) < B43_STAT_STARTED) {
 		fappend("Board not initialized.\n");
 		goto out;
 	}
-	bcm43xx_tsf_read(dev, &tsf);
+	b43_tsf_read(dev, &tsf);
 	fappend("0x%08x%08x\n",
 		(unsigned int)((tsf & 0xFFFFFFFF00000000ULL) >> 32),
 		(unsigned int)(tsf & 0xFFFFFFFFULL));
@@ -113,7 +113,7 @@ out:
 static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 			      size_t count, loff_t *ppos)
 {
-	struct bcm43xx_wldev *dev = file->private_data;
+	struct b43_wldev *dev = file->private_data;
 	char *buf = big_buffer;
 	ssize_t buf_size;
 	ssize_t res;
@@ -128,7 +128,7 @@ static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 	}
 	mutex_lock(&dev->wl->mutex);
 	spin_lock_irqsave(&dev->wl->irq_lock, flags);
-	if (bcm43xx_status(dev) < BCM43xx_STAT_STARTED) {
+	if (b43_status(dev) < B43_STAT_STARTED) {
 		bcmerr(dev->wl, "debugfs: Board not initialized.\n");
 		res = -EFAULT;
 		goto out_unlock;
@@ -138,7 +138,7 @@ static ssize_t tsf_write_file(struct file *file, const char __user *user_buf,
 		res = -EINVAL;
 		goto out_unlock;
 	}
-	bcm43xx_tsf_write(dev, tsf);
+	b43_tsf_write(dev, tsf);
 	mmiowb();
 	res = buf_size;
 
@@ -154,22 +154,22 @@ out_unlock_bb:
 static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 				size_t count, loff_t *ppos)
 {
-	struct bcm43xx_wldev *dev = file->private_data;
-	struct bcm43xx_dfsentry *e = dev->dfsentry;
-	struct bcm43xx_txstatus_log *log = &e->txstatlog;
+	struct b43_wldev *dev = file->private_data;
+	struct b43_dfsentry *e = dev->dfsentry;
+	struct b43_txstatus_log *log = &e->txstatlog;
 	unsigned long flags;
 	char *buf = log->printbuf;
 	const size_t len = ARRAY_SIZE(log->printbuf);
 	size_t pos = 0;
 	ssize_t res;
 	int i, idx;
-	struct bcm43xx_txstatus *stat;
+	struct b43_txstatus *stat;
 
 	mutex_lock(&big_buffer_mutex);
 	spin_lock_irqsave(&log->lock, flags);
 	if (!log->printing) {
 		log->printing = 1;
-		fappend("bcm43xx TX status reports:\n\n"
+		fappend("b43 TX status reports:\n\n"
 			"index | cookie | seq | phy_stat | frame_count | "
 			"rts_count | supp_reason | pm_indicated | "
 			"intermediate | for_ampdu | acked\n"
@@ -177,7 +177,7 @@ static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 		i = log->end + 1;
 		idx = 0;
 		while (1) {
-			if (i == BCM43xx_NR_LOGGED_TXSTATUS)
+			if (i == B43_NR_LOGGED_TXSTATUS)
 				i = 0;
 			stat = &(log->log[i]);
 			if (stat->cookie) {
@@ -220,7 +220,7 @@ static ssize_t txstat_read_file(struct file *file, char __user *userbuf,
 static ssize_t restart_write_file(struct file *file, const char __user *user_buf,
 				  size_t count, loff_t *ppos)
 {
-	struct bcm43xx_wldev *dev = file->private_data;
+	struct b43_wldev *dev = file->private_data;
 	char *buf = big_buffer;
 	ssize_t buf_size;
 	ssize_t res;
@@ -234,13 +234,13 @@ static ssize_t restart_write_file(struct file *file, const char __user *user_buf
 	}
 	mutex_lock(&dev->wl->mutex);
 	spin_lock_irqsave(&dev->wl->irq_lock, flags);
-	if (bcm43xx_status(dev) < BCM43xx_STAT_INITIALIZED) {
+	if (b43_status(dev) < B43_STAT_INITIALIZED) {
 		bcmerr(dev->wl, "debugfs: Board not initialized.\n");
 		res = -EFAULT;
 		goto out_unlock;
 	}
 	if (count > 0 && buf[0] == '1') {
-		bcm43xx_controller_restart(dev, "manually restarted");
+		b43_controller_restart(dev, "manually restarted");
 		res = count;
 	} else
 		res = -EINVAL;
@@ -257,7 +257,7 @@ out_unlock_bb:
 static ssize_t txpower_g_read_file(struct file *file, char __user *userbuf,
 				   size_t count, loff_t *ppos)
 {
-	struct bcm43xx_wldev *dev = file->private_data;
+	struct b43_wldev *dev = file->private_data;
 	const size_t len = ARRAY_SIZE(big_buffer);
 	char *buf = big_buffer;
 	size_t pos = 0;
@@ -267,11 +267,11 @@ static ssize_t txpower_g_read_file(struct file *file, char __user *userbuf,
 	mutex_lock(&big_buffer_mutex);
 	mutex_lock(&dev->wl->mutex);
 	spin_lock_irqsave(&dev->wl->irq_lock, flags);
-	if (bcm43xx_status(dev) < BCM43xx_STAT_STARTED) {
+	if (b43_status(dev) < B43_STAT_STARTED) {
 		fappend("Not initialized\n");
 		goto out;
 	}
-	if (dev->phy.type != BCM43xx_PHYTYPE_G) {
+	if (dev->phy.type != B43_PHYTYPE_G) {
 		fappend("Device is not a G-PHY\n");
 		goto out;
 	}
@@ -279,11 +279,11 @@ static ssize_t txpower_g_read_file(struct file *file, char __user *userbuf,
 					       "MANUAL" : "AUTOMATIC");
 	fappend("Baseband attenuation:  %u\n", dev->phy.bbatt.att);
 	fappend("Radio attenuation:     %u\n", dev->phy.rfatt.att);
-	fappend("TX Mixer Gain:         %s\n", (dev->phy.tx_control & BCM43xx_TXCTL_TXMIX) ?
+	fappend("TX Mixer Gain:         %s\n", (dev->phy.tx_control & B43_TXCTL_TXMIX) ?
 					       "ON" : "OFF");
-	fappend("PA Gain 2dB:           %s\n", (dev->phy.tx_control & BCM43xx_TXCTL_PA2DB) ?
+	fappend("PA Gain 2dB:           %s\n", (dev->phy.tx_control & B43_TXCTL_PA2DB) ?
 					       "ON" : "OFF");
-	fappend("PA Gain 3dB:           %s\n", (dev->phy.tx_control & BCM43xx_TXCTL_PA3DB) ?
+	fappend("PA Gain 3dB:           %s\n", (dev->phy.tx_control & B43_TXCTL_PA3DB) ?
 					       "ON" : "OFF");
 	fappend("\n\n");
 	fappend("You can write to this file:\n");
@@ -307,7 +307,7 @@ out:
 static ssize_t txpower_g_write_file(struct file *file, const char __user *user_buf,
 				    size_t count, loff_t *ppos)
 {
-	struct bcm43xx_wldev *dev = file->private_data;
+	struct b43_wldev *dev = file->private_data;
 	char *buf = big_buffer;
 	ssize_t buf_size;
 	ssize_t res;
@@ -321,12 +321,12 @@ static ssize_t txpower_g_write_file(struct file *file, const char __user *user_b
 	}
 	mutex_lock(&dev->wl->mutex);
 	spin_lock_irqsave(&dev->wl->irq_lock, flags);
-	if (bcm43xx_status(dev) < BCM43xx_STAT_STARTED) {
+	if (b43_status(dev) < B43_STAT_STARTED) {
 		bcmerr(dev->wl, "debugfs: Board not initialized.\n");
 		res = -ENODEV;
 		goto out_unlock;
 	}
-	if (dev->phy.type != BCM43xx_PHYTYPE_G) {
+	if (dev->phy.type != B43_PHYTYPE_G) {
 		bcmerr(dev->wl, "debugfs: Device is not a G-PHY\n");
 		res = -ENODEV;
 		goto out_unlock;
@@ -334,7 +334,7 @@ static ssize_t txpower_g_write_file(struct file *file, const char __user *user_b
 	if ((buf_size >= 4) && (memcmp(buf, "auto", 4) == 0)) {
 		/* Automatic control */
 		dev->phy.manual_txpower_control = 0;
-		bcm43xx_phy_xmitpower(dev);
+		b43_phy_xmitpower(dev);
 	} else {
 		int bbatt = 0, rfatt = 0, txmix = 0, pa2db = 0, pa3db = 0;
 		/* Manual control */
@@ -344,23 +344,23 @@ static ssize_t txpower_g_write_file(struct file *file, const char __user *user_b
 			res = -EINVAL;
 			goto out_unlock;
 		}
-		bcm43xx_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
+		b43_put_attenuation_into_ranges(dev, &bbatt, &rfatt);
 		dev->phy.manual_txpower_control = 1;
 		dev->phy.bbatt.att = bbatt;
 		dev->phy.rfatt.att = rfatt;
 		dev->phy.tx_control = 0;
 		if (txmix)
-			dev->phy.tx_control |= BCM43xx_TXCTL_TXMIX;
+			dev->phy.tx_control |= B43_TXCTL_TXMIX;
 		if (pa2db)
-			dev->phy.tx_control |= BCM43xx_TXCTL_PA2DB;
+			dev->phy.tx_control |= B43_TXCTL_PA2DB;
 		if (pa3db)
-			dev->phy.tx_control |= BCM43xx_TXCTL_PA3DB;
-		bcm43xx_phy_lock(dev, phy_flags);
-		bcm43xx_radio_lock(dev);
-		bcm43xx_set_txpower_g(dev, &dev->phy.bbatt,
+			dev->phy.tx_control |= B43_TXCTL_PA3DB;
+		b43_phy_lock(dev, phy_flags);
+		b43_radio_lock(dev);
+		b43_set_txpower_g(dev, &dev->phy.bbatt,
 				      &dev->phy.rfatt, dev->phy.tx_control);
-		bcm43xx_radio_unlock(dev);
-		bcm43xx_phy_unlock(dev, phy_flags);
+		b43_radio_unlock(dev);
+		b43_phy_unlock(dev, phy_flags);
 	}
 	res = buf_size;
 out_unlock:
@@ -406,23 +406,23 @@ static struct file_operations restart_fops = {
 };
 
 
-int bcm43xx_debug(struct bcm43xx_wldev *dev, enum bcm43xx_dyndbg feature)
+int b43_debug(struct b43_wldev *dev, enum b43_dyndbg feature)
 {
 	return !!(dev->dfsentry && dev->dfsentry->dyn_debug[feature]);
 }
 
-static void bcm43xx_remove_dynamic_debug(struct bcm43xx_wldev *dev)
+static void b43_remove_dynamic_debug(struct b43_wldev *dev)
 {
-	struct bcm43xx_dfsentry *e = dev->dfsentry;
+	struct b43_dfsentry *e = dev->dfsentry;
 	int i;
 
-	for (i = 0; i < __BCM43xx_NR_DYNDBG; i++)
+	for (i = 0; i < __B43_NR_DYNDBG; i++)
 		debugfs_remove(e->dyn_debug_dentries[i]);
 }
 
-static void bcm43xx_add_dynamic_debug(struct bcm43xx_wldev *dev)
+static void b43_add_dynamic_debug(struct b43_wldev *dev)
 {
-	struct bcm43xx_dfsentry *e = dev->dfsentry;
+	struct b43_dfsentry *e = dev->dfsentry;
 	struct dentry *d;
 
 #define add_dyn_dbg(name, id, initstate) do {		\
@@ -433,22 +433,22 @@ static void bcm43xx_add_dynamic_debug(struct bcm43xx_wldev *dev)
 		e->dyn_debug_dentries[id] = d;		\
 				} while (0)
 
-	add_dyn_dbg("debug_xmitpower", BCM43xx_DBG_XMITPOWER, 0);
-	add_dyn_dbg("debug_dmaoverflow", BCM43xx_DBG_DMAOVERFLOW, 0);
-	add_dyn_dbg("debug_dmaverbose", BCM43xx_DBG_DMAVERBOSE, 0);
-	add_dyn_dbg("debug_pwork_fast", BCM43xx_DBG_PWORK_FAST, 0);
-	add_dyn_dbg("debug_pwork_stop", BCM43xx_DBG_PWORK_STOP, 0);
+	add_dyn_dbg("debug_xmitpower", B43_DBG_XMITPOWER, 0);
+	add_dyn_dbg("debug_dmaoverflow", B43_DBG_DMAOVERFLOW, 0);
+	add_dyn_dbg("debug_dmaverbose", B43_DBG_DMAVERBOSE, 0);
+	add_dyn_dbg("debug_pwork_fast", B43_DBG_PWORK_FAST, 0);
+	add_dyn_dbg("debug_pwork_stop", B43_DBG_PWORK_STOP, 0);
 
 #undef add_dyn_dbg
 }
 
-void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev)
+void b43_debugfs_add_device(struct b43_wldev *dev)
 {
-	struct bcm43xx_dfsentry *e;
-	struct bcm43xx_txstatus_log *log;
+	struct b43_dfsentry *e;
+	struct b43_txstatus_log *log;
 	char devdir[16];
 
-	BCM43xx_WARN_ON(!dev);
+	B43_WARN_ON(!dev);
 	e = kzalloc(sizeof(*e), GFP_KERNEL);
 	if (!e) {
 		bcmerr(dev->wl, "debugfs: add device OOM\n");
@@ -456,8 +456,8 @@ void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev)
 	}
 	e->dev = dev;
 	log = &e->txstatlog;
-	log->log = kcalloc(BCM43xx_NR_LOGGED_TXSTATUS,
-			   sizeof(struct bcm43xx_txstatus),
+	log->log = kcalloc(B43_NR_LOGGED_TXSTATUS,
+			   sizeof(struct b43_txstatus),
 			   GFP_KERNEL);
 	if (!log->log) {
 		bcmerr(dev->wl, "debugfs: add device txstatus OOM\n");
@@ -502,19 +502,19 @@ void bcm43xx_debugfs_add_device(struct bcm43xx_wldev *dev)
 	if (IS_ERR(e->dentry_restart))
 		e->dentry_restart = NULL;
 
-	bcm43xx_add_dynamic_debug(dev);
+	b43_add_dynamic_debug(dev);
 }
 
-void bcm43xx_debugfs_remove_device(struct bcm43xx_wldev *dev)
+void b43_debugfs_remove_device(struct b43_wldev *dev)
 {
-	struct bcm43xx_dfsentry *e;
+	struct b43_dfsentry *e;
 
 	if (!dev)
 		return;
 	e = dev->dfsentry;
 	if (!e)
 		return;
-	bcm43xx_remove_dynamic_debug(dev);
+	b43_remove_dynamic_debug(dev);
 	debugfs_remove(e->dentry_tsf);
 	debugfs_remove(e->dentry_txstat);
 	debugfs_remove(e->dentry_restart);
@@ -524,21 +524,21 @@ void bcm43xx_debugfs_remove_device(struct bcm43xx_wldev *dev)
 	kfree(e);
 }
 
-void bcm43xx_debugfs_log_txstat(struct bcm43xx_wldev *dev,
-				const struct bcm43xx_txstatus *status)
+void b43_debugfs_log_txstat(struct b43_wldev *dev,
+				const struct b43_txstatus *status)
 {
-	struct bcm43xx_dfsentry *e = dev->dfsentry;
-	struct bcm43xx_txstatus_log *log;
-	struct bcm43xx_txstatus *cur;
+	struct b43_dfsentry *e = dev->dfsentry;
+	struct b43_txstatus_log *log;
+	struct b43_txstatus *cur;
 	int i;
 
 	if (!e)
 		return;
 	log = &e->txstatlog;
-	BCM43xx_WARN_ON(!irqs_disabled());
+	B43_WARN_ON(!irqs_disabled());
 	spin_lock(&log->lock);
 	i = log->end + 1;
-	if (i == BCM43xx_NR_LOGGED_TXSTATUS)
+	if (i == B43_NR_LOGGED_TXSTATUS)
 		i = 0;
 	log->end = i;
 	cur = &(log->log[i]);
@@ -546,7 +546,7 @@ void bcm43xx_debugfs_log_txstat(struct bcm43xx_wldev *dev,
 	spin_unlock(&log->lock);
 }
 
-void bcm43xx_debugfs_init(void)
+void b43_debugfs_init(void)
 {
 	memset(&fs, 0, sizeof(fs));
 	fs.root = debugfs_create_dir(KBUILD_MODNAME, NULL);
@@ -560,7 +560,7 @@ void bcm43xx_debugfs_init(void)
 		fs.dentry_driverinfo = NULL;
 }
 
-void bcm43xx_debugfs_exit(void)
+void b43_debugfs_exit(void)
 {
 	debugfs_remove(fs.dentry_driverinfo);
 	debugfs_remove(fs.root);

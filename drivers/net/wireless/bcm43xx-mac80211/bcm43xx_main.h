@@ -1,6 +1,6 @@
 /*
 
-  Broadcom BCM43xx wireless driver
+  Broadcom B43 wireless driver
 
   Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>,
                      Stefano Brivio <st3@riseup.net>
@@ -28,8 +28,8 @@
 
 */
 
-#ifndef BCM43xx_MAIN_H_
-#define BCM43xx_MAIN_H_
+#ifndef B43_MAIN_H_
+#define B43_MAIN_H_
 
 #include "bcm43xx.h"
 
@@ -42,12 +42,12 @@
 
 /* Lightweight function to convert a frequency (in Mhz) to a channel number. */
 static inline
-u8 bcm43xx_freq_to_channel_a(int freq)
+u8 b43_freq_to_channel_a(int freq)
 {
 	return ((freq - 5000) / 5);
 }
 static inline
-u8 bcm43xx_freq_to_channel_bg(int freq)
+u8 b43_freq_to_channel_bg(int freq)
 {
 	u8 channel;
 
@@ -59,22 +59,22 @@ u8 bcm43xx_freq_to_channel_bg(int freq)
 	return channel;
 }
 static inline
-u8 bcm43xx_freq_to_channel(struct bcm43xx_wldev *dev,
+u8 b43_freq_to_channel(struct b43_wldev *dev,
 			   int freq)
 {
-	if (dev->phy.type == BCM43xx_PHYTYPE_A)
-		return bcm43xx_freq_to_channel_a(freq);
-	return bcm43xx_freq_to_channel_bg(freq);
+	if (dev->phy.type == B43_PHYTYPE_A)
+		return b43_freq_to_channel_a(freq);
+	return b43_freq_to_channel_bg(freq);
 }
 
 /* Lightweight function to convert a channel number to a frequency (in Mhz). */
 static inline
-int bcm43xx_channel_to_freq_a(u8 channel)
+int b43_channel_to_freq_a(u8 channel)
 {
 	return (5000 + (5 * channel));
 }
 static inline
-int bcm43xx_channel_to_freq_bg(u8 channel)
+int b43_channel_to_freq_bg(u8 channel)
 {
 	int freq;
 
@@ -86,78 +86,78 @@ int bcm43xx_channel_to_freq_bg(u8 channel)
 	return freq;
 }
 static inline
-int bcm43xx_channel_to_freq(struct bcm43xx_wldev *dev,
+int b43_channel_to_freq(struct b43_wldev *dev,
 			    u8 channel)
 {
-	if (dev->phy.type == BCM43xx_PHYTYPE_A)
-		return bcm43xx_channel_to_freq_a(channel);
-	return bcm43xx_channel_to_freq_bg(channel);
+	if (dev->phy.type == B43_PHYTYPE_A)
+		return b43_channel_to_freq_a(channel);
+	return b43_channel_to_freq_bg(channel);
 }
 
 static inline
-int bcm43xx_is_cck_rate(int rate)
+int b43_is_cck_rate(int rate)
 {
-	return (rate == BCM43xx_CCK_RATE_1MB ||
-		rate == BCM43xx_CCK_RATE_2MB ||
-		rate == BCM43xx_CCK_RATE_5MB ||
-		rate == BCM43xx_CCK_RATE_11MB);
+	return (rate == B43_CCK_RATE_1MB ||
+		rate == B43_CCK_RATE_2MB ||
+		rate == B43_CCK_RATE_5MB ||
+		rate == B43_CCK_RATE_11MB);
 }
 
 static inline
-int bcm43xx_is_ofdm_rate(int rate)
+int b43_is_ofdm_rate(int rate)
 {
-	return !bcm43xx_is_cck_rate(rate);
+	return !b43_is_cck_rate(rate);
 }
 
 static inline
-int bcm43xx_is_hw_radio_enabled(struct bcm43xx_wldev *dev)
+int b43_is_hw_radio_enabled(struct b43_wldev *dev)
 {
 	/* function to return state of hardware enable of radio
 	 * returns 0 if radio disabled, 1 if radio enabled
 	 */
-	struct bcm43xx_phy *phy = &dev->phy;
+	struct b43_phy *phy = &dev->phy;
 
 	if (phy->rev >= 3)
-		return ((bcm43xx_read32(dev, BCM43xx_MMIO_RADIO_HWENABLED_HI)
-					& BCM43xx_MMIO_RADIO_HWENABLED_HI_MASK)
+		return ((b43_read32(dev, B43_MMIO_RADIO_HWENABLED_HI)
+					& B43_MMIO_RADIO_HWENABLED_HI_MASK)
 					== 0) ? 1 : 0;
 	else
-		return ((bcm43xx_read16(dev, BCM43xx_MMIO_RADIO_HWENABLED_LO)
-					& BCM43xx_MMIO_RADIO_HWENABLED_LO_MASK)
+		return ((b43_read16(dev, B43_MMIO_RADIO_HWENABLED_LO)
+					& B43_MMIO_RADIO_HWENABLED_LO_MASK)
 					== 0) ? 0 : 1;
 }
 
-void bcm43xx_tsf_read(struct bcm43xx_wldev *dev, u64 *tsf);
-void bcm43xx_tsf_write(struct bcm43xx_wldev *dev, u64 tsf);
+void b43_tsf_read(struct b43_wldev *dev, u64 *tsf);
+void b43_tsf_write(struct b43_wldev *dev, u64 tsf);
 
-u32 bcm43xx_shm_read32(struct bcm43xx_wldev *dev,
+u32 b43_shm_read32(struct b43_wldev *dev,
 		       u16 routing, u16 offset);
-u16 bcm43xx_shm_read16(struct bcm43xx_wldev *dev,
+u16 b43_shm_read16(struct b43_wldev *dev,
 		       u16 routing, u16 offset);
-void bcm43xx_shm_write32(struct bcm43xx_wldev *dev,
+void b43_shm_write32(struct b43_wldev *dev,
 			 u16 routing, u16 offset,
 			 u32 value);
-void bcm43xx_shm_write16(struct bcm43xx_wldev *dev,
+void b43_shm_write16(struct b43_wldev *dev,
 			 u16 routing, u16 offset,
 			 u16 value);
 
-u32 bcm43xx_hf_read(struct bcm43xx_wldev *dev);
-void bcm43xx_hf_write(struct bcm43xx_wldev *dev, u32 value);
+u32 b43_hf_read(struct b43_wldev *dev);
+void b43_hf_write(struct b43_wldev *dev, u32 value);
 
-void bcm43xx_dummy_transmission(struct bcm43xx_wldev *dev);
+void b43_dummy_transmission(struct b43_wldev *dev);
 
-void bcm43xx_wireless_core_reset(struct bcm43xx_wldev *dev, u32 flags);
+void b43_wireless_core_reset(struct b43_wldev *dev, u32 flags);
 
-void bcm43xx_mac_suspend(struct bcm43xx_wldev *dev);
-void bcm43xx_mac_enable(struct bcm43xx_wldev *dev);
+void b43_mac_suspend(struct b43_wldev *dev);
+void b43_mac_enable(struct b43_wldev *dev);
 
-void bcm43xx_controller_restart(struct bcm43xx_wldev *dev, const char *reason);
+void b43_controller_restart(struct b43_wldev *dev, const char *reason);
 
-#define BCM43xx_PS_ENABLED	(1 << 0) /* Force enable hardware power saving */
-#define BCM43xx_PS_DISABLED	(1 << 1) /* Force disable hardware power saving */
-#define BCM43xx_PS_AWAKE	(1 << 2) /* Force device awake */
-#define BCM43xx_PS_ASLEEP	(1 << 3) /* Force device asleep */
-void bcm43xx_power_saving_ctl_bits(struct bcm43xx_wldev *dev,
+#define B43_PS_ENABLED	(1 << 0) /* Force enable hardware power saving */
+#define B43_PS_DISABLED	(1 << 1) /* Force disable hardware power saving */
+#define B43_PS_AWAKE	(1 << 2) /* Force device awake */
+#define B43_PS_ASLEEP	(1 << 3) /* Force device asleep */
+void b43_power_saving_ctl_bits(struct b43_wldev *dev,
 				   unsigned int ps_flags);
 
-#endif /* BCM43xx_MAIN_H_ */
+#endif /* B43_MAIN_H_ */

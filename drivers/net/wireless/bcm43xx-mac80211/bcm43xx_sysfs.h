@@ -1,9 +1,9 @@
-#ifndef BCM43xx_SYSFS_H_
-#define BCM43xx_SYSFS_H_
+#ifndef B43_SYSFS_H_
+#define B43_SYSFS_H_
 
-struct bcm43xx_wldev;
+struct b43_wldev;
 
-int bcm43xx_sysfs_register(struct bcm43xx_wldev *dev);
-void bcm43xx_sysfs_unregister(struct bcm43xx_wldev *dev);
+int b43_sysfs_register(struct b43_wldev *dev);
+void b43_sysfs_unregister(struct b43_wldev *dev);
 
-#endif /* BCM43xx_SYSFS_H_ */
+#endif /* B43_SYSFS_H_ */

@@ -1,6 +1,6 @@
 /*
 
-  Broadcom BCM43xx wireless driver
+  Broadcom B43 wireless driver
 
   SYSFS support routines
 
@@ -71,11 +71,11 @@ static int get_boolean(const char *buf, size_t count)
 	return -EINVAL;
 }
 
-static ssize_t bcm43xx_attr_interfmode_show(struct device *dev,
+static ssize_t b43_attr_interfmode_show(struct device *dev,
 					    struct device_attribute *attr,
 					    char *buf)
 {
-	struct bcm43xx_wldev *wldev = dev_to_bcm43xx_wldev(dev);
+	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	ssize_t count = 0;
 
 	if (!capable(CAP_NET_ADMIN))
@@ -84,17 +84,17 @@ static ssize_t bcm43xx_attr_interfmode_show(struct device *dev,
 	mutex_lock(&wldev->wl->mutex);
 
 	switch (wldev->phy.interfmode) {
-	case BCM43xx_INTERFMODE_NONE:
+	case B43_INTERFMODE_NONE:
 		count = snprintf(buf, PAGE_SIZE, "0 (No Interference Mitigation)\n");
 		break;
-	case BCM43xx_INTERFMODE_NONWLAN:
+	case B43_INTERFMODE_NONWLAN:
 		count = snprintf(buf, PAGE_SIZE, "1 (Non-WLAN Interference Mitigation)\n");
 		break;
-	case BCM43xx_INTERFMODE_MANUALWLAN:
+	case B43_INTERFMODE_MANUALWLAN:
 		count = snprintf(buf, PAGE_SIZE, "2 (WLAN Interference Mitigation)\n");
 		break;
 	default:
-		BCM43xx_WARN_ON(1);
+		B43_WARN_ON(1);
 	}
 
 	mutex_unlock(&wldev->wl->mutex);
@@ -102,11 +102,11 @@ static ssize_t bcm43xx_attr_interfmode_show(struct device *dev,
 	return count;
 }
 
-static ssize_t bcm43xx_attr_interfmode_store(struct device *dev,
+static ssize_t b43_attr_interfmode_store(struct device *dev,
 					     struct device_attribute *attr,
 					     const char *buf, size_t count)
 {
-	struct bcm43xx_wldev *wldev = dev_to_bcm43xx_wldev(dev);
+	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	unsigned long flags;
 	int err;
 	int mode;
@@ -117,16 +117,16 @@ static ssize_t bcm43xx_attr_interfmode_store(struct device *dev,
 	mode = get_integer(buf, count);
 	switch (mode) {
 	case 0:
-		mode = BCM43xx_INTERFMODE_NONE;
+		mode = B43_INTERFMODE_NONE;
 		break;
 	case 1:
-		mode = BCM43xx_INTERFMODE_NONWLAN;
+		mode = B43_INTERFMODE_NONWLAN;
 		break;
 	case 2:
-		mode = BCM43xx_INTERFMODE_MANUALWLAN;
+		mode = B43_INTERFMODE_MANUALWLAN;
 		break;
 	case 3:
-		mode = BCM43xx_INTERFMODE_AUTOWLAN;
+		mode = B43_INTERFMODE_AUTOWLAN;
 		break;
 	default:
 		return -EINVAL;
@@ -135,7 +135,7 @@ static ssize_t bcm43xx_attr_interfmode_store(struct device *dev,
 	mutex_lock(&wldev->wl->mutex);
 	spin_lock_irqsave(&wldev->wl->irq_lock, flags);
 
-	err = bcm43xx_radio_set_interference_mitigation(wldev, mode);
+	err = b43_radio_set_interference_mitigation(wldev, mode);
 	if (err) {
 		bcmerr(wldev->wl, "Interference Mitigation not "
 		       "supported by device\n");
@@ -148,14 +148,14 @@ static ssize_t bcm43xx_attr_interfmode_store(struct device *dev,
 }
 
 static DEVICE_ATTR(interference, 0644,
-		   bcm43xx_attr_interfmode_show,
-		   bcm43xx_attr_interfmode_store);
+		   b43_attr_interfmode_show,
+		   b43_attr_interfmode_store);
 
-static ssize_t bcm43xx_attr_preamble_show(struct device *dev,
+static ssize_t b43_attr_preamble_show(struct device *dev,
 					  struct device_attribute *attr,
 					  char *buf)
 {
-	struct bcm43xx_wldev *wldev = dev_to_bcm43xx_wldev(dev);
+	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	ssize_t count;
 
 	if (!capable(CAP_NET_ADMIN))
@@ -173,11 +173,11 @@ static ssize_t bcm43xx_attr_preamble_show(struct device *dev,
 	return count;
 }
 
-static ssize_t bcm43xx_attr_preamble_store(struct device *dev,
+static ssize_t b43_attr_preamble_store(struct device *dev,
 					   struct device_attribute *attr,
 					   const char *buf, size_t count)
 {
-	struct bcm43xx_wldev *wldev = dev_to_bcm43xx_wldev(dev);
+	struct b43_wldev *wldev = dev_to_b43_wldev(dev);
 	unsigned long flags;
 	int value;
 
@@ -199,15 +199,15 @@ static ssize_t bcm43xx_attr_preamble_store(struct device *dev,
 }
 
 static DEVICE_ATTR(shortpreamble, 0644,
-		   bcm43xx_attr_preamble_show,
-		   bcm43xx_attr_preamble_store);
+		   b43_attr_preamble_show,
+		   b43_attr_preamble_store);
 
-int bcm43xx_sysfs_register(struct bcm43xx_wldev *wldev)
+int b43_sysfs_register(struct b43_wldev *wldev)
 {
 	struct device *dev = wldev->dev->dev;
 	int err;
 
-	BCM43xx_WARN_ON(bcm43xx_status(wldev) != BCM43xx_STAT_INITIALIZED);
+	B43_WARN_ON(b43_status(wldev) != B43_STAT_INITIALIZED);
 
 	err = device_create_file(dev, &dev_attr_interference);
 	if (err)
@@ -223,7 +223,7 @@ err_remove_interfmode:
 	goto out;
 }
 
-void bcm43xx_sysfs_unregister(struct bcm43xx_wldev *wldev)
+void b43_sysfs_unregister(struct b43_wldev *wldev)
 {
 	struct device *dev = wldev->dev->dev;
 

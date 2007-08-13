@@ -1,6 +1,6 @@
 /*
 
-  Broadcom BCM43xx wireless driver
+  Broadcom B43 wireless driver
 
   Copyright (c) 2005 Martin Langer <martin-langer@gmx.de>,
                      Stefano Brivio <st3@riseup.net>
@@ -29,49 +29,49 @@
 #include "bcm43xx.h"
 #include "bcm43xx_main.h"
 
-static void bcm43xx_led_changestate(struct bcm43xx_led *led)
+static void b43_led_changestate(struct b43_led *led)
 {
-	struct bcm43xx_wldev *dev = led->dev;
-	const int index = bcm43xx_led_index(led);
+	struct b43_wldev *dev = led->dev;
+	const int index = b43_led_index(led);
 	const u16 mask = (1 << index);
 	u16 ledctl;
 
-	BCM43xx_WARN_ON(!(index >= 0 && index < BCM43xx_NR_LEDS));
-	BCM43xx_WARN_ON(!led->blink_interval);
-	ledctl = bcm43xx_read16(dev, BCM43xx_MMIO_GPIO_CONTROL);
+	B43_WARN_ON(!(index >= 0 && index < B43_NR_LEDS));
+	B43_WARN_ON(!led->blink_interval);
+	ledctl = b43_read16(dev, B43_MMIO_GPIO_CONTROL);
 	ledctl = (ledctl & mask) ? (ledctl & ~mask) : (ledctl | mask);
-	bcm43xx_write16(dev, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	b43_write16(dev, B43_MMIO_GPIO_CONTROL, ledctl);
 }
 
-static void bcm43xx_led_blink(unsigned long d)
+static void b43_led_blink(unsigned long d)
 {
-	struct bcm43xx_led *led = (struct bcm43xx_led *)d;
-	struct bcm43xx_wldev *dev = led->dev;
+	struct b43_led *led = (struct b43_led *)d;
+	struct b43_wldev *dev = led->dev;
 	unsigned long flags;
 
 	spin_lock_irqsave(&dev->wl->leds_lock, flags);
 	if (led->blink_interval) {
-		bcm43xx_led_changestate(led);
+		b43_led_changestate(led);
 		mod_timer(&led->blink_timer, jiffies + led->blink_interval);
 	}
 	spin_unlock_irqrestore(&dev->wl->leds_lock, flags);
 }
 
-static void bcm43xx_led_blink_start(struct bcm43xx_led *led,
+static void b43_led_blink_start(struct b43_led *led,
 				    unsigned long interval)
 {
 	if (led->blink_interval)
 		return;
 	led->blink_interval = interval;
-	bcm43xx_led_changestate(led);
+	b43_led_changestate(led);
 	led->blink_timer.expires = jiffies + interval;
 	add_timer(&led->blink_timer);
 }
 
-static void bcm43xx_led_blink_stop(struct bcm43xx_led *led, int sync)
+static void b43_led_blink_stop(struct b43_led *led, int sync)
 {
-	struct bcm43xx_wldev *dev = led->dev;
-	const int index = bcm43xx_led_index(led);
+	struct b43_wldev *dev = led->dev;
+	const int index = b43_led_index(led);
 	u16 ledctl;
 
 	if (!led->blink_interval)
@@ -83,17 +83,17 @@ static void bcm43xx_led_blink_stop(struct bcm43xx_led *led, int sync)
 	led->blink_interval = 0;
 
 	/* Make sure the LED is turned off. */
-	BCM43xx_WARN_ON(!(index >= 0 && index < BCM43xx_NR_LEDS));
-	ledctl = bcm43xx_read16(dev, BCM43xx_MMIO_GPIO_CONTROL);
+	B43_WARN_ON(!(index >= 0 && index < B43_NR_LEDS));
+	ledctl = b43_read16(dev, B43_MMIO_GPIO_CONTROL);
 	if (led->activelow)
 		ledctl |= (1 << index);
 	else
 		ledctl &= ~(1 << index);
-	bcm43xx_write16(dev, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	b43_write16(dev, B43_MMIO_GPIO_CONTROL, ledctl);
 }
 
-static void bcm43xx_led_init_hardcoded(struct bcm43xx_wldev *dev,
-				       struct bcm43xx_led *led,
+static void b43_led_init_hardcoded(struct b43_wldev *dev,
+				       struct b43_led *led,
 				       int led_index)
 {
 	struct ssb_bus *bus = dev->dev->bus;
@@ -101,36 +101,36 @@ static void bcm43xx_led_init_hardcoded(struct bcm43xx_wldev *dev,
 	/* This function is called, if the behaviour (and activelow)
 	 * information for a LED is missing in the SPROM.
 	 * We hardcode the behaviour values for various devices here.
-	 * Note that the BCM43xx_LED_TEST_XXX behaviour values can
+	 * Note that the B43_LED_TEST_XXX behaviour values can
 	 * be used to figure out which led is mapped to which index.
 	 */
 
 	switch (led_index) {
 	case 0:
-		led->behaviour = BCM43xx_LED_ACTIVITY;
+		led->behaviour = B43_LED_ACTIVITY;
 		led->activelow = 1;
 		if (bus->boardinfo.vendor == PCI_VENDOR_ID_COMPAQ)
-			led->behaviour = BCM43xx_LED_RADIO_ALL;
+			led->behaviour = B43_LED_RADIO_ALL;
 		break;
 	case 1:
-		led->behaviour = BCM43xx_LED_RADIO_B;
+		led->behaviour = B43_LED_RADIO_B;
 		if (bus->boardinfo.vendor == PCI_VENDOR_ID_ASUSTEK)
-			led->behaviour = BCM43xx_LED_ASSOC;
+			led->behaviour = B43_LED_ASSOC;
 		break;
 	case 2:
-		led->behaviour = BCM43xx_LED_RADIO_A;
+		led->behaviour = B43_LED_RADIO_A;
 		break;
 	case 3:
-		led->behaviour = BCM43xx_LED_OFF;
+		led->behaviour = B43_LED_OFF;
 		break;
 	default:
-		BCM43xx_WARN_ON(1);
+		B43_WARN_ON(1);
 	}
 }
 
-int bcm43xx_leds_init(struct bcm43xx_wldev *dev)
+int b43_leds_init(struct b43_wldev *dev)
 {
-	struct bcm43xx_led *led;
+	struct b43_led *led;
 	u8 sprom[4];
 	int i;
 
@@ -139,126 +139,126 @@ int bcm43xx_leds_init(struct bcm43xx_wldev *dev)
 	sprom[2] = dev->dev->bus->sprom.r1.gpio2;
 	sprom[3] = dev->dev->bus->sprom.r1.gpio3;
 
-	for (i = 0; i < BCM43xx_NR_LEDS; i++) {
+	for (i = 0; i < B43_NR_LEDS; i++) {
 		led = &(dev->leds[i]);
 		led->dev = dev;
 		setup_timer(&led->blink_timer,
-			    bcm43xx_led_blink,
+			    b43_led_blink,
 			    (unsigned long)led);
 
 		if (sprom[i] == 0xFF) {
-			bcm43xx_led_init_hardcoded(dev, led, i);
+			b43_led_init_hardcoded(dev, led, i);
 		} else {
-			led->behaviour = sprom[i] & BCM43xx_LED_BEHAVIOUR;
-			led->activelow = !!(sprom[i] & BCM43xx_LED_ACTIVELOW);
+			led->behaviour = sprom[i] & B43_LED_BEHAVIOUR;
+			led->activelow = !!(sprom[i] & B43_LED_ACTIVELOW);
 		}
 	}
 
 	return 0;
 }
 
-void bcm43xx_leds_exit(struct bcm43xx_wldev *dev)
+void b43_leds_exit(struct b43_wldev *dev)
 {
-	struct bcm43xx_led *led;
+	struct b43_led *led;
 	int i;
 
-	for (i = 0; i < BCM43xx_NR_LEDS; i++) {
+	for (i = 0; i < B43_NR_LEDS; i++) {
 		led = &(dev->leds[i]);
-		bcm43xx_led_blink_stop(led, 1);
+		b43_led_blink_stop(led, 1);
 	}
-	bcm43xx_leds_switch_all(dev, 0);
+	b43_leds_switch_all(dev, 0);
 }
 
-void bcm43xx_leds_update(struct bcm43xx_wldev *dev, int activity)
+void b43_leds_update(struct b43_wldev *dev, int activity)
 {
-	struct bcm43xx_led *led;
-	struct bcm43xx_phy *phy = &dev->phy;
-	const int transferring = (jiffies - dev->stats.last_tx) < BCM43xx_LED_XFER_THRES;
+	struct b43_led *led;
+	struct b43_phy *phy = &dev->phy;
+	const int transferring = (jiffies - dev->stats.last_tx) < B43_LED_XFER_THRES;
 	int i, turn_on;
 	unsigned long interval = 0;
 	u16 ledctl;
 	unsigned long flags;
 
 	spin_lock_irqsave(&dev->wl->leds_lock, flags);
-	ledctl = bcm43xx_read16(dev, BCM43xx_MMIO_GPIO_CONTROL);
-	for (i = 0; i < BCM43xx_NR_LEDS; i++) {
+	ledctl = b43_read16(dev, B43_MMIO_GPIO_CONTROL);
+	for (i = 0; i < B43_NR_LEDS; i++) {
 		led = &(dev->leds[i]);
 
 		turn_on = 0;
 		switch (led->behaviour) {
-		case BCM43xx_LED_INACTIVE:
+		case B43_LED_INACTIVE:
 			continue;
-		case BCM43xx_LED_OFF:
+		case B43_LED_OFF:
 			break;
-		case BCM43xx_LED_ON:
+		case B43_LED_ON:
 			turn_on = 1;
 			break;
-		case BCM43xx_LED_ACTIVITY:
+		case B43_LED_ACTIVITY:
 			turn_on = activity;
 			break;
-		case BCM43xx_LED_RADIO_ALL:
-			turn_on = phy->radio_on && bcm43xx_is_hw_radio_enabled(dev);
+		case B43_LED_RADIO_ALL:
+			turn_on = phy->radio_on && b43_is_hw_radio_enabled(dev);
 			break;
-		case BCM43xx_LED_RADIO_A:
-			turn_on = (phy->radio_on && bcm43xx_is_hw_radio_enabled(dev)
-				   && phy->type == BCM43xx_PHYTYPE_A);
+		case B43_LED_RADIO_A:
+			turn_on = (phy->radio_on && b43_is_hw_radio_enabled(dev)
+				   && phy->type == B43_PHYTYPE_A);
 			break;
-		case BCM43xx_LED_RADIO_B:
-			turn_on = (phy->radio_on && bcm43xx_is_hw_radio_enabled(dev) &&
-				   (phy->type == BCM43xx_PHYTYPE_B ||
-				    phy->type == BCM43xx_PHYTYPE_G));
+		case B43_LED_RADIO_B:
+			turn_on = (phy->radio_on && b43_is_hw_radio_enabled(dev) &&
+				   (phy->type == B43_PHYTYPE_B ||
+				    phy->type == B43_PHYTYPE_G));
 			break;
-		case BCM43xx_LED_MODE_BG:
-			if (phy->type == BCM43xx_PHYTYPE_G && bcm43xx_is_hw_radio_enabled(dev) &&
+		case B43_LED_MODE_BG:
+			if (phy->type == B43_PHYTYPE_G && b43_is_hw_radio_enabled(dev) &&
 			    1/*FIXME: using G rates.*/)
 				turn_on = 1;
 			break;
-		case BCM43xx_LED_TRANSFER:
+		case B43_LED_TRANSFER:
 			if (transferring)
-				bcm43xx_led_blink_start(led, BCM43xx_LEDBLINK_MEDIUM);
+				b43_led_blink_start(led, B43_LEDBLINK_MEDIUM);
 			else
-				bcm43xx_led_blink_stop(led, 0);
+				b43_led_blink_stop(led, 0);
 			continue;
-		case BCM43xx_LED_APTRANSFER:
-			if (bcm43xx_is_mode(dev->wl, IEEE80211_IF_TYPE_AP)) {
+		case B43_LED_APTRANSFER:
+			if (b43_is_mode(dev->wl, IEEE80211_IF_TYPE_AP)) {
 				if (transferring) {
-					interval = BCM43xx_LEDBLINK_FAST;
+					interval = B43_LEDBLINK_FAST;
 					turn_on = 1;
 				}
 			} else {
 				turn_on = 1;
 				if (0/*TODO: not assoc*/)
-					interval = BCM43xx_LEDBLINK_SLOW;
+					interval = B43_LEDBLINK_SLOW;
 				else if (transferring)
-					interval = BCM43xx_LEDBLINK_FAST;
+					interval = B43_LEDBLINK_FAST;
 				else
 					turn_on = 0;
 			}
 			if (turn_on)
-				bcm43xx_led_blink_start(led, interval);
+				b43_led_blink_start(led, interval);
 			else
-				bcm43xx_led_blink_stop(led, 0);
+				b43_led_blink_stop(led, 0);
 			continue;
-		case BCM43xx_LED_WEIRD:
+		case B43_LED_WEIRD:
 			//TODO
 			break;
-		case BCM43xx_LED_ASSOC:
+		case B43_LED_ASSOC:
 			if (1/*dev->softmac->associated*/)
 				turn_on = 1;
 			break;
-#ifdef CONFIG_BCM43XX_DEBUG
-		case BCM43xx_LED_TEST_BLINKSLOW:
-			bcm43xx_led_blink_start(led, BCM43xx_LEDBLINK_SLOW);
+#ifdef CONFIG_B43_DEBUG
+		case B43_LED_TEST_BLINKSLOW:
+			b43_led_blink_start(led, B43_LEDBLINK_SLOW);
 			continue;
-		case BCM43xx_LED_TEST_BLINKMEDIUM:
-			bcm43xx_led_blink_start(led, BCM43xx_LEDBLINK_MEDIUM);
+		case B43_LED_TEST_BLINKMEDIUM:
+			b43_led_blink_start(led, B43_LEDBLINK_MEDIUM);
 			continue;
-		case BCM43xx_LED_TEST_BLINKFAST:
-			bcm43xx_led_blink_start(led, BCM43xx_LEDBLINK_FAST);
+		case B43_LED_TEST_BLINKFAST:
+			b43_led_blink_start(led, B43_LEDBLINK_FAST);
 			continue;
-#endif /* CONFIG_BCM43XX_DEBUG */
+#endif /* CONFIG_B43_DEBUG */
 		default:
-			BCM43xx_WARN_ON(1);
+			B43_WARN_ON(1);
 		};
 
 		if (led->activelow)
@@ -268,23 +268,23 @@ void bcm43xx_leds_update(struct bcm43xx_wldev *dev, int activity)
 		else
 			ledctl &= ~(1 << i);
 	}
-	bcm43xx_write16(dev, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	b43_write16(dev, B43_MMIO_GPIO_CONTROL, ledctl);
 	spin_unlock_irqrestore(&dev->wl->leds_lock, flags);
 }
 
-void bcm43xx_leds_switch_all(struct bcm43xx_wldev *dev, int on)
+void b43_leds_switch_all(struct b43_wldev *dev, int on)
 {
-	struct bcm43xx_led *led;
+	struct b43_led *led;
 	u16 ledctl;
 	int i;
 	int bit_on;
 	unsigned long flags;
 
 	spin_lock_irqsave(&dev->wl->leds_lock, flags);
-	ledctl = bcm43xx_read16(dev, BCM43xx_MMIO_GPIO_CONTROL);
-	for (i = 0; i < BCM43xx_NR_LEDS; i++) {
+	ledctl = b43_read16(dev, B43_MMIO_GPIO_CONTROL);
+	for (i = 0; i < B43_NR_LEDS; i++) {
 		led = &(dev->leds[i]);
-		if (led->behaviour == BCM43xx_LED_INACTIVE)
+		if (led->behaviour == B43_LED_INACTIVE)
 			continue;
 		if (on)
 			bit_on = led->activelow ? 0 : 1;
@@ -295,6 +295,6 @@ void bcm43xx_leds_switch_all(struct bcm43xx_wldev *dev, int on)
 		else
 			ledctl &= ~(1 << i);
 	}
-	bcm43xx_write16(dev, BCM43xx_MMIO_GPIO_CONTROL, ledctl);
+	b43_write16(dev, B43_MMIO_GPIO_CONTROL, ledctl);
 	spin_unlock_irqrestore(&dev->wl->leds_lock, flags);
 }
