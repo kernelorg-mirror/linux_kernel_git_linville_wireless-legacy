@@ -173,6 +173,10 @@ static ssize_t txstat_read_file(struct file *file, char __user * userbuf,
 		i = log->end + 1;
 		idx = 0;
 		while (1) {
+			if (log->end < 0) {
+				fappend("Nothing transmitted, yet\n");
+				break;
+			}
 			if (i == B43_NR_LOGGED_TXSTATUS)
 				i = 0;
 			stat = &(log->log[i]);
