@@ -228,34 +228,46 @@ static inline u8 rt2x00_get_field8(const u8 reg,
 #define DEV_PLCP	FIELD32(0xff000000)
 
 /*
- * Bitmask for MASK_RATE
+ * Bitfields
  */
-#define DEV_RATE_1MB	( 1 << 1 )
-#define DEV_RATE_2MB	( 1 << 2 )
-#define DEV_RATE_5_5MB	( 1 << 3 )
-#define DEV_RATE_11MB	( 1 << 4 )
-#define DEV_RATE_6MB	( 1 << 5 )
-#define DEV_RATE_9MB	( 1 << 6 )
-#define DEV_RATE_12MB	( 1 << 7 )
-#define DEV_RATE_18MB	( 1 << 8 )
-#define DEV_RATE_24MB	( 1 << 9 )
-#define DEV_RATE_36MB	( 1 << 10 )
-#define DEV_RATE_48MB	( 1 << 11 )
-#define DEV_RATE_54MB	( 1 << 12 )
+#define DEV_RATEBIT_1MB		( 1 << 1 )
+#define DEV_RATEBIT_2MB		( 1 << 2 )
+#define DEV_RATEBIT_5_5MB	( 1 << 3 )
+#define DEV_RATEBIT_11MB	( 1 << 4 )
+#define DEV_RATEBIT_6MB		( 1 << 5 )
+#define DEV_RATEBIT_9MB		( 1 << 6 )
+#define DEV_RATEBIT_12MB	( 1 << 7 )
+#define DEV_RATEBIT_18MB	( 1 << 8 )
+#define DEV_RATEBIT_24MB	( 1 << 9 )
+#define DEV_RATEBIT_36MB	( 1 << 10 )
+#define DEV_RATEBIT_48MB	( 1 << 11 )
+#define DEV_RATEBIT_54MB	( 1 << 12 )
+
+/*
+ * Bitmasks for DEV_RATEMASK
+ */
+#define DEV_RATEMASK_1MB	( (DEV_RATEBIT_1MB << 1) -1 )
+#define DEV_RATEMASK_2MB	( (DEV_RATEBIT_2MB << 1) -1 )
+#define DEV_RATEMASK_5_5MB	( (DEV_RATEBIT_5_5MB << 1) -1 )
+#define DEV_RATEMASK_11MB	( (DEV_RATEBIT_11MB << 1) -1 )
+#define DEV_RATEMASK_6MB	( (DEV_RATEBIT_6MB << 1) -1 )
+#define DEV_RATEMASK_9MB	( (DEV_RATEBIT_9MB << 1) -1 )
+#define DEV_RATEMASK_12MB	( (DEV_RATEBIT_12MB << 1) -1 )
+#define DEV_RATEMASK_18MB	( (DEV_RATEBIT_18MB << 1) -1 )
+#define DEV_RATEMASK_24MB	( (DEV_RATEBIT_24MB << 1) -1 )
+#define DEV_RATEMASK_36MB	( (DEV_RATEBIT_36MB << 1) -1 )
+#define DEV_RATEMASK_48MB	( (DEV_RATEBIT_48MB << 1) -1 )
+#define DEV_RATEMASK_54MB	( (DEV_RATEBIT_54MB << 1) -1 )
 
 /*
  * Bitmask groups of bitrates
  */
-#define DEV_BASIC_RATE \
-	( DEV_RATE_1MB | DEV_RATE_2MB | DEV_RATE_5_5MB | DEV_RATE_11MB | \
-	  DEV_RATE_6MB | DEV_RATE_12MB | DEV_RATE_24MB )
+#define DEV_BASIC_RATEMASK \
+	( DEV_RATEMASK_11MB | \
+	  DEV_RATEBIT_6MB | DEV_RATEBIT_12MB | DEV_RATEBIT_24MB )
 
-#define DEV_CCK_RATE \
-	( DEV_RATE_1MB | DEV_RATE_2MB | DEV_RATE_5_5MB | DEV_RATE_11MB )
-
-#define DEV_OFDM_RATE \
-	( DEV_RATE_6MB | DEV_RATE_9MB | DEV_RATE_12MB | DEV_RATE_18MB | \
-	  DEV_RATE_24MB | DEV_RATE_36MB | DEV_RATE_48MB | DEV_RATE_54MB )
+#define DEV_CCK_RATEMASK	( DEV_RATEMASK_11MB )
+#define DEV_OFDM_RATEMASK	( DEV_RATEMASK_54MB & ~DEV_CCK_RATEMASK )
 
 /*
  * Macro's to set and get specific fields from the device specific val and val2
