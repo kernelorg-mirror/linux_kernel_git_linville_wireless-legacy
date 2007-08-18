@@ -48,18 +48,6 @@ void rt2x00lib_config_bssid(struct rt2x00_dev *rt2x00dev, u8 *bssid)
 
 void rt2x00lib_config_packet_filter(struct rt2x00_dev *rt2x00dev, int filter)
 {
-	struct interface *intf = &rt2x00dev->interface;
-
-	/*
-	 * When a monitor interface is present,
-	 * we should force enable all modes.
-	 */
-	if (is_monitor_present(intf)) {
-		filter = IFF_PROMISC | IFF_MULTICAST | IFF_BROADCAST;
-		if (intf->filter != filter)
-			__set_bit(PACKET_FILTER_PENDING, &rt2x00dev->flags);
-	}
-
 	/*
 	 * Only configure the device when something has changed,
 	 * or if we are in RESET state in which case all configuration

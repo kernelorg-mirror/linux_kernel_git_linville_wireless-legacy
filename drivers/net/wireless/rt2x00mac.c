@@ -333,12 +333,6 @@ void rt2x00mac_set_multicast_list(struct ieee80211_hw *hw,
 	rt2x00dev->interface.filter = flags;
 
 	/*
-	 * No filtering in monitor mode.
-	 */
-	if (is_monitor_present(&rt2x00dev->interface))
-		return;
-
-	/*
 	 * Raise the pending bit to indicate the
 	 * packet filter should be updated.
 	 */
