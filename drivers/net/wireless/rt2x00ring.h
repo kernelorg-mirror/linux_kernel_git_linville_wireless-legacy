@@ -219,9 +219,7 @@ static inline int rt2x00_ring_full(struct data_ring *ring)
 
 static inline int rt2x00_ring_free(struct data_ring *ring)
 {
-	if (ring->index_done >= ring->index)
-		return ring->index_done - ring->index;
-	return ring->stats.len - (ring->index - ring->index_done);
+	return ring->stats.limit - ring->stats.len;
 }
 
 /*
