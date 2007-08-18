@@ -402,7 +402,7 @@ struct rt2x00lib_ops {
 	 * RX control handlers
 	 */
 	int (*fill_rxdone) (struct data_entry *entry,
-			    int *signal, int *rssi, int *ofdm);
+			    int *signal, int *rssi, int *ofdm, int *size);
 
 	/*
 	 * Configuration handlers.
