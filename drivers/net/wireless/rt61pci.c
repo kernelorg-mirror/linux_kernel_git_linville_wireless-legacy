@@ -436,192 +436,17 @@ static void rt61pci_config_phymode(struct rt2x00_dev *rt2x00dev,
 	rt61pci_config_rate(rt2x00dev, rate->val2);
 }
 
-static void rt61pci_get_rf_vals(struct rt2x00_dev *rt2x00dev,
-				const int value, const int channel,
-				struct rf_reg *reg)
-{
-	reg->rf1 = 0;
-	reg->rf2 = value;
-	reg->rf3 = 0;
-	reg->rf4 = 0;
-
-	if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags) || channel <= 14)
-		reg->rf1 = 0x00002ccc;
-	else if (channel == 36 ||
-		(channel >= 100 && channel <= 116) ||
-		channel >= 157)
-		reg->rf1 = 0x00002cd4;
-	else
-		reg->rf1 = 0x00002cd0;
-
-	if (channel <= 14) {
-		reg->rf3 = 0x00068455;
-	} else if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags)) {
-		if (channel >= 36 && channel <= 48)
-			reg->rf3 = 0x0009be55;
-		else if (channel >= 52 && channel <= 64)
-			reg->rf3 = 0x0009ae55;
-		else if (channel >= 100 && channel <= 112)
-			reg->rf3 = 0x000bae55;
-		else
-			reg->rf3 = 0x000bbe55;
-	} else {
-		switch (channel) {
-		case 36:
-		case 40:
-		case 44:
-			reg->rf3 = 0x00098455;
-			break;
-		case 48:
-			reg->rf3 = 0x00098655;
-			break;
-		case 52:
-			reg->rf3 = 0x00098855;
-			break;
-		case 56:
-			reg->rf3 = 0x00098c55;
-		case 60:
-			reg->rf3 = 0x00098e55;
-			break;
-		case 64:
-			reg->rf3 = 0x00099255;
-			break;
-		case 100:
-		case 104:
-		case 108:
-			reg->rf3 = 0x000b9855;
-			break;
-		case 112:
-		case 116:
-		case 120:
-		case 124:
-			reg->rf3 = 0x000b9a55;
-			break;
-		case 128:
-		case 132:
-			reg->rf3 = 0x000b9c55;
-			break;
-		case 136:
-		case 140:
-			reg->rf3 = 0x000b9e55;
-			break;
-		case 149:
-		case 153:
-		case 157:
-		case 161:
-		case 165:
-			reg->rf3 = 0x000ba255;
-			break;
-		}
-	}
-
-	if (channel < 14) {
-		if (channel & 1)
-			reg->rf4 = 0x000ffa0b;
-		else
-			reg->rf4 = 0x000ffa1f;
-	} else if (channel == 14) {
-		reg->rf4 = 0x000ffa13;
-	} else if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags)) {
-		switch (channel) {
-		case 36:
-		case 56:
-		case 116:
-		case 136:
-			reg->rf4 = 0x000ffa23;
-			break;
-		case 40:
-		case 60:
-		case 100:
-		case 120:
-		case 140:
-			reg->rf4 = 0x000ffa03;
-			break;
-		case 44:
-		case 64:
-		case 104:
-		case 124:
-			reg->rf4 = 0x000ffa0b;
-			break;
-		case 48:
-		case 108:
-		case 128:
-			reg->rf4 = 0x000ffa13;
-			break;
-		case 52:
-		case 112:
-		case 132:
-			reg->rf4 = 0x000ffa1b;
-			break;
-		case 149:
-			reg->rf4 = 0x000ffa1f;
-			break;
-		case 153:
-			reg->rf4 = 0x000ffa27;
-			break;
-		case 157:
-			reg->rf4 = 0x000ffa07;
-			break;
-		case 161:
-			reg->rf4 = 0x000ffa0f;
-			break;
-		case 165:
-			reg->rf4 = 0x000ffa17;
-			break;
-		}
-	} else {
-		switch (channel) {
-		case 36:
-		case 40:
-		case 60:
-		case 140:
-		case 100:
-		case 104:
-		case 108:
-		case 112:
-		case 116:
-		case 120:
-			reg->rf4 = 0x000c0a03;
-			break;
-		case 44:
-		case 64:
-		case 124:
-		case 149:
-			reg->rf4 = 0x000c0a1b;
-			break;
-		case 48:
-		case 128:
-		case 153:
-			reg->rf4 = 0x000c0a0b;
-			break;
-		case 52:
-		case 132:
-			reg->rf4 = 0x000c0a23;
-			break;
-		case 56:
-		case 136:
-			reg->rf4 = 0x000c0a13;
-			break;
-		case 157:
-		case 161:
-		case 165:
-			reg->rf4 = 0x000c0a17;
-			break;
-		}
-	}
-}
-
 static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
-				   const int value, const int channel,
+				   const int index, const int channel,
 				   const int txpower)
 {
-	struct rf_reg reg;
+	struct rf_channel reg;
 	u8 bbp = 0;
 
 	/*
 	 * Fill rf_reg structure.
 	 */
-	rt61pci_get_rf_vals(rt2x00dev, value, channel, &reg);
+	memcpy(&reg, &rt2x00dev->spec.channels[index], sizeof(reg));
 
 	/*
 	 * Set TXpower.
@@ -666,7 +491,7 @@ static void rt61pci_config_channel(struct rt2x00_dev *rt2x00dev,
 static void rt61pci_config_txpower(struct rt2x00_dev *rt2x00dev,
 				   const int txpower)
 {
-	struct rf_reg rf;
+	struct rf_channel rf;
 
 	rt2x00_rf_read(rt2x00dev, 1, &rf.rf1);
 	rt2x00_rf_read(rt2x00dev, 2, &rf.rf2);
@@ -2176,37 +2001,117 @@ static int rt61pci_init_eeprom(struct rt2x00_dev *rt2x00dev)
 }
 
 /*
- * RF value list for RF5225, RF5325, RF2527 & RF2529
- * Supports: 2.4 GHz
+ * RF value list for RF5225 & RF5325
+ * Supports: 2.4 GHz & 5.2 GHz, rf_sequence disabled
  */
-static const u32 rf_vals_bg[] = {
-	0x00004786, 0x00004786, 0x0000478a, 0x0000478a, 0x0000478e,
-	0x0000478e, 0x00004792, 0x00004792, 0x00004796, 0x00004796,
-	0x0000479a, 0x0000479a, 0x0000479e, 0x000047a2
+static const struct rf_channel rf_vals_noseq[] = {
+	{ 1,  0x00002ccc, 0x00004786, 0x00068455, 0x000ffa0b },
+	{ 2,  0x00002ccc, 0x00004786, 0x00068455, 0x000ffa1f },
+	{ 3,  0x00002ccc, 0x0000478a, 0x00068455, 0x000ffa0b },
+	{ 4,  0x00002ccc, 0x0000478a, 0x00068455, 0x000ffa1f },
+	{ 5,  0x00002ccc, 0x0000478e, 0x00068455, 0x000ffa0b },
+	{ 6,  0x00002ccc, 0x0000478e, 0x00068455, 0x000ffa1f },
+	{ 7,  0x00002ccc, 0x00004792, 0x00068455, 0x000ffa0b },
+	{ 8,  0x00002ccc, 0x00004792, 0x00068455, 0x000ffa1f },
+	{ 9,  0x00002ccc, 0x00004796, 0x00068455, 0x000ffa0b },
+	{ 10, 0x00002ccc, 0x00004796, 0x00068455, 0x000ffa1f },
+	{ 11, 0x00002ccc, 0x0000479a, 0x00068455, 0x000ffa0b },
+	{ 12, 0x00002ccc, 0x0000479a, 0x00068455, 0x000ffa1f },
+	{ 13, 0x00002ccc, 0x0000479e, 0x00068455, 0x000ffa0b },
+	{ 14, 0x00002ccc, 0x000047a2, 0x00068455, 0x000ffa13 },
+
+	/* 802.11 UNI / HyperLan 2 */
+	{ 36, 0x00002ccc, 0x0000499a, 0x0009be55, 0x000ffa23 },
+	{ 40, 0x00002ccc, 0x000049a2, 0x0009be55, 0x000ffa03 },
+	{ 44, 0x00002ccc, 0x000049a6, 0x0009be55, 0x000ffa0b },
+	{ 48, 0x00002ccc, 0x000049aa, 0x0009be55, 0x000ffa13 },
+	{ 52, 0x00002ccc, 0x000049ae, 0x0009ae55, 0x000ffa1b },
+	{ 56, 0x00002ccc, 0x000049b2, 0x0009ae55, 0x000ffa23 },
+	{ 60, 0x00002ccc, 0x000049ba, 0x0009ae55, 0x000ffa03 },
+	{ 64, 0x00002ccc, 0x000049be, 0x0009ae55, 0x000ffa0b },
+
+	/* 802.11 HyperLan 2 */
+	{ 100, 0x00002ccc, 0x00004a2a, 0x000bae55, 0x000ffa03 },
+	{ 104, 0x00002ccc, 0x00004a2e, 0x000bae55, 0x000ffa0b },
+	{ 108, 0x00002ccc, 0x00004a32, 0x000bae55, 0x000ffa13 },
+	{ 112, 0x00002ccc, 0x00004a36, 0x000bae55, 0x000ffa1b },
+	{ 116, 0x00002ccc, 0x00004a3a, 0x000bbe55, 0x000ffa23 },
+	{ 120, 0x00002ccc, 0x00004a82, 0x000bbe55, 0x000ffa03 },
+	{ 124, 0x00002ccc, 0x00004a86, 0x000bbe55, 0x000ffa0b },
+	{ 128, 0x00002ccc, 0x00004a8a, 0x000bbe55, 0x000ffa13 },
+	{ 132, 0x00002ccc, 0x00004a8e, 0x000bbe55, 0x000ffa1b },
+	{ 136, 0x00002ccc, 0x00004a92, 0x000bbe55, 0x000ffa23 },
+
+	/* 802.11 UNII */
+	{ 140, 0x00002ccc, 0x00004a9a, 0x000bbe55, 0x000ffa03 },
+	{ 149, 0x00002ccc, 0x00004aa2, 0x000bbe55, 0x000ffa1f },
+	{ 153, 0x00002ccc, 0x00004aa6, 0x000bbe55, 0x000ffa27 },
+	{ 157, 0x00002ccc, 0x00004aae, 0x000bbe55, 0x000ffa07 },
+	{ 161, 0x00002ccc, 0x00004ab2, 0x000bbe55, 0x000ffa0f },
+	{ 165, 0x00002ccc, 0x00004ab6, 0x000bbe55, 0x000ffa17 },
+
+	/* MMAC(Japan)J52 ch 34,38,42,46 */
+	{ 34, 0x00002ccc, 0x0000499a, 0x0009be55, 0x000ffa0b },
+	{ 38, 0x00002ccc, 0x0000499e, 0x0009be55, 0x000ffa13 },
+	{ 42, 0x00002ccc, 0x000049a2, 0x0009be55, 0x000ffa1b },
+	{ 46, 0x00002ccc, 0x000049a6, 0x0009be55, 0x000ffa23 },
 };
 
 /*
- * RF value list for RF5225 & RF5325 (supplement to vals_bg)
- * Supports: 5.2 GHz, rf_sequence disabled
+ * RF value list for RF5225 & RF5325
+ * Supports: 2.4 GHz & 5.2 GHz, rf_sequence enabled
  */
-static const u32 rf_vals_a_5x_noseq[] = {
-	0x0000499a, 0x000049a2, 0x000049a6, 0x000049aa, 0x000049ae,
-	0x000049b2, 0x000049ba, 0x000049be, 0x00004a2a, 0x00004a2e,
-	0x00004a32, 0x00004a36, 0x00004a3a, 0x00004a82, 0x00004a86,
-	0x00004a8a, 0x00004a8e, 0x00004a92, 0x00004a9a, 0x00004aa2,
-	0x00004aa6, 0x00004aae, 0x00004ab2, 0x00004ab6
-};
+static const struct rf_channel rf_vals_seq[] = {
+	{ 1,  0x00002ccc, 0x00004786, 0x00068455, 0x000ffa0b },
+	{ 2,  0x00002ccc, 0x00004786, 0x00068455, 0x000ffa1f },
+	{ 3,  0x00002ccc, 0x0000478a, 0x00068455, 0x000ffa0b },
+	{ 4,  0x00002ccc, 0x0000478a, 0x00068455, 0x000ffa1f },
+	{ 5,  0x00002ccc, 0x0000478e, 0x00068455, 0x000ffa0b },
+	{ 6,  0x00002ccc, 0x0000478e, 0x00068455, 0x000ffa1f },
+	{ 7,  0x00002ccc, 0x00004792, 0x00068455, 0x000ffa0b },
+	{ 8,  0x00002ccc, 0x00004792, 0x00068455, 0x000ffa1f },
+	{ 9,  0x00002ccc, 0x00004796, 0x00068455, 0x000ffa0b },
+	{ 10, 0x00002ccc, 0x00004796, 0x00068455, 0x000ffa1f },
+	{ 11, 0x00002ccc, 0x0000479a, 0x00068455, 0x000ffa0b },
+	{ 12, 0x00002ccc, 0x0000479a, 0x00068455, 0x000ffa1f },
+	{ 13, 0x00002ccc, 0x0000479e, 0x00068455, 0x000ffa0b },
+	{ 14, 0x00002ccc, 0x000047a2, 0x00068455, 0x000ffa13 },
 
-/*
- * RF value list for RF5225 & RF5325 (supplement to vals_bg)
- * Supports: 5.2 GHz, rf_sequence enabled
- */
-static const u32 rf_vals_a_5x_seq[] = {
-	0x0004481a, 0x00044682, 0x00044686, 0x0004468e, 0x00044692,
-	0x0004469a, 0x000446a2, 0x000446a6, 0x0004489a, 0x000448a2,
-	0x000448aa, 0x000448b2, 0x000448ba, 0x00044702, 0x00044706,
-	0x0004470e, 0x00044712, 0x0004471a, 0x00044722, 0x0004472e,
-	0x00044736, 0x0004490a, 0x00044912, 0x0004491a
+	/* 802.11 UNI / HyperLan 2 */
+	{ 36, 0x00002cd4, 0x0004481a, 0x00098455, 0x000c0a03 },
+	{ 40, 0x00002cd0, 0x00044682, 0x00098455, 0x000c0a03 },
+	{ 44, 0x00002cd0, 0x00044686, 0x00098455, 0x000c0a1b },
+	{ 48, 0x00002cd0, 0x0004468e, 0x00098655, 0x000c0a0b },
+	{ 52, 0x00002cd0, 0x00044692, 0x00098855, 0x000c0a23 },
+	{ 56, 0x00002cd0, 0x0004469a, 0x00098c55, 0x000c0a13 },
+	{ 60, 0x00002cd0, 0x000446a2, 0x00098e55, 0x000c0a03 },
+	{ 64, 0x00002cd0, 0x000446a6, 0x00099255, 0x000c0a1b },
+
+	/* 802.11 HyperLan 2 */
+	{ 100, 0x00002cd4, 0x0004489a, 0x000b9855, 0x000c0a03 },
+	{ 104, 0x00002cd4, 0x000448a2, 0x000b9855, 0x000c0a03 },
+	{ 108, 0x00002cd4, 0x000448aa, 0x000b9855, 0x000c0a03 },
+	{ 112, 0x00002cd4, 0x000448b2, 0x000b9a55, 0x000c0a03 },
+	{ 116, 0x00002cd4, 0x000448ba, 0x000b9a55, 0x000c0a03 },
+	{ 120, 0x00002cd0, 0x00044702, 0x000b9a55, 0x000c0a03 },
+	{ 124, 0x00002cd0, 0x00044706, 0x000b9a55, 0x000c0a1b },
+	{ 128, 0x00002cd0, 0x0004470e, 0x000b9c55, 0x000c0a0b },
+	{ 132, 0x00002cd0, 0x00044712, 0x000b9c55, 0x000c0a23 },
+	{ 136, 0x00002cd0, 0x0004471a, 0x000b9e55, 0x000c0a13 },
+
+	/* 802.11 UNII */
+	{ 140, 0x00002cd0, 0x00044722, 0x000b9e55, 0x000c0a03 },
+	{ 149, 0x00002cd0, 0x0004472e, 0x000ba255, 0x000c0a1b },
+	{ 153, 0x00002cd0, 0x00044736, 0x000ba255, 0x000c0a0b },
+	{ 157, 0x00002cd4, 0x0004490a, 0x000ba255, 0x000c0a17 },
+	{ 161, 0x00002cd4, 0x00044912, 0x000ba255, 0x000c0a17 },
+	{ 165, 0x00002cd4, 0x0004491a, 0x000ba255, 0x000c0a17 },
+
+	/* MMAC(Japan)J52 ch 34,38,42,46 */
+	{ 34, 0x00002ccc, 0x0000499a, 0x0009be55, 0x000c0a0b },
+	{ 38, 0x00002ccc, 0x0000499e, 0x0009be55, 0x000c0a13 },
+	{ 42, 0x00002ccc, 0x000049a2, 0x0009be55, 0x000c0a1b },
+	{ 46, 0x00002ccc, 0x000049a6, 0x0009be55, 0x000c0a23 },
 };
 
 static void rt61pci_probe_hw_mode(struct rt2x00_dev *rt2x00dev)
@@ -2248,27 +2153,28 @@ static void rt61pci_probe_hw_mode(struct rt2x00_dev *rt2x00dev)
 	 */
 	spec->num_modes = 2;
 	spec->num_rates = 12;
-	spec->num_channels = 14;
 	spec->tx_power_a = NULL;
 	spec->tx_power_bg = txpower;
 	spec->tx_power_default = DEFAULT_TXPOWER;
-	spec->chan_val_a = NULL;
-	spec->chan_val_bg = rf_vals_bg;
+
+	if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags)) {
+		spec->num_channels = 14;
+		spec->channels = rf_vals_noseq;
+	} else {
+		spec->num_channels = 14;
+		spec->channels = rf_vals_seq;
+	}
 
 	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
 	    rt2x00_rf(&rt2x00dev->chip, RF5325)) {
 		spec->num_modes = 3;
-		spec->num_channels += 24;
+		spec->num_channels = ARRAY_SIZE(rf_vals_seq);
 
 		txpower = rt2x00_eeprom_addr(rt2x00dev, EEPROM_TXPOWER_A_START);
 		for (i = 0; i < 14; i++)
 			txpower[i] = TXPOWER_FROM_DEV(txpower[i]);
 
 		spec->tx_power_a = txpower;
-		if (!test_bit(CONFIG_RF_SEQUENCE, &rt2x00dev->flags))
-			spec->chan_val_a = rf_vals_a_5x_noseq;
-		else
-			spec->chan_val_a = rf_vals_a_5x_seq;
 	}
 }
 
