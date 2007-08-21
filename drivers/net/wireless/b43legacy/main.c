@@ -2448,24 +2448,6 @@ static int b43legacy_get_stats(struct ieee80211_hw *hw,
 	return 0;
 }
 
-static int b43legacy_dev_reset(struct ieee80211_hw *hw)
-{
-	struct b43legacy_wl *wl = hw_to_b43legacy_wl(hw);
-	struct b43legacy_wldev *dev;
-	int err = -ENODEV;
-
-	mutex_lock(&wl->mutex);
-	dev = wl->current_dev;
-	if (dev) {
-		b43legacy_controller_restart(dev, "Reset by ieee80211"
-					     " subsystem");
-		err = 0;
-	}
-	mutex_unlock(&wl->mutex);
-
-	return 0;
-}
-
 static const char *phymode_to_string(unsigned int phymode)
 {
 	switch (phymode) {
@@ -3326,7 +3308,6 @@ static const struct ieee80211_ops b43legacy_hw_ops = {
 	.conf_tx = b43legacy_conf_tx,
 	.add_interface = b43legacy_add_interface,
 	.remove_interface = b43legacy_remove_interface,
-	.reset = b43legacy_dev_reset,
 	.config = b43legacy_dev_config,
 	.config_interface = b43legacy_config_interface,
 	.set_key = b43legacy_dev_set_key,
