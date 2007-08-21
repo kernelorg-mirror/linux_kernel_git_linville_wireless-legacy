@@ -651,6 +651,7 @@ config P54_PCI
 config ATH5K
 	tristate "Atheros 5xxx wireless cards support"
 	depends on MAC80211
+	depends on PCI
 	default m
 	---help---
 	  This module adds support for atheros 5xxx (e.g. 5212) wireless
