@@ -2686,8 +2686,9 @@ out_unlock_mutex:
 }
 
 static int b43legacy_dev_set_key(struct ieee80211_hw *hw,
-				 set_key_cmd cmd, u8 * addr,
-				 struct ieee80211_key_conf *key, int aid)
+				 set_key_cmd cmd,
+				 u8 *addr, struct ieee80211_key_conf *key,
+				 int static_wep_only)
 {
 	struct b43legacy_wl *wl = hw_to_b43legacy_wl(hw);
 	struct b43legacy_wldev *dev = wl->current_dev;
