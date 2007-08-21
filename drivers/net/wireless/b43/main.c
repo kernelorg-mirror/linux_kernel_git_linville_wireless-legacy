@@ -728,7 +728,6 @@ static void keymac_write(struct b43_wldev *dev, u8 index, const u8 * addr)
 	u32 addrtmp[2];
 
 	B43_WARN_ON(index < 4 + 4);
-	memcpy(dev->key[index].address, addr, 6);
 	/* We have two default TX keys and two default RX keys.
 	 * Physical mac 0 is mapped to physical key 8.
 	 * So we must adjust the index here.
@@ -807,9 +806,11 @@ static int b43_key_write(struct b43_wldev *dev,
 		else
 			sta_keys_start = 8;
 		for (i = sta_keys_start; i < dev->max_nr_keys; i++) {
-			if (compare_ether_addr(dev->key[i].address, mac_addr) ==
-			    0) {
-				/* found existing */
+			if (dev->key[i].keyconf == keyconf) {
+				/*
+				 * we already have this key so we must be
+				 * in removal (there is no update)
+				 */
 				index = i;
 				break;
 			}
@@ -825,7 +826,7 @@ static int b43_key_write(struct b43_wldev *dev,
 		}
 		if (index < 0) {
 			b43err(dev->wl, "Out of hardware key memory\n");
-			return -ENOBUFS;
+			return -ENOSPC;
 		}
 	} else
 		B43_WARN_ON(index > 3);
@@ -2860,9 +2861,8 @@ static int b43_dev_config(struct ieee80211_hw *hw, struct ieee80211_conf *conf)
 }
 
 static int b43_dev_set_key(struct ieee80211_hw *hw,
-			   set_key_cmd cmd,
-			   u8 *addr, struct ieee80211_key_conf *key,
-			   int static_wep_only)
+			   set_key_cmd cmd, const u8 *local_addr,
+			   const u8 *addr, struct ieee80211_key_conf *key)
 {
 	struct b43_wl *wl = hw_to_b43_wl(hw);
 	struct b43_wldev *dev = wl->current_dev;
@@ -2871,7 +2871,6 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 	u8 index;
 	int err = -EINVAL;
 
-	key->flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
 	if (!dev)
 		return -ENODEV;
 	switch (key->alg) {
@@ -2909,11 +2908,10 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 
 	switch (cmd) {
 	case SET_KEY:
-		key->flags &= ~IEEE80211_KEY_FORCE_SW_ENCRYPT;
-
 		if (algorithm == B43_SEC_ALGO_TKIP) {
 			/* FIXME: No TKIP hardware encryption for now. */
-			key->flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
+			err = -EOPNOTSUPP;
+			goto out_unlock;
 		}
 
 		if (is_broadcast_ether_addr(addr)) {
@@ -2921,13 +2919,15 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 			err = b43_key_write(dev, index, algorithm,
 					    key->key, key->keylen, NULL, key);
 		} else {
+			/*
+			 * either pairwise key or address is 00:00:00:00:00:00
+			 * for transmit-only keys
+			 */
 			err = b43_key_write(dev, -1, algorithm,
 					    key->key, key->keylen, addr, key);
 		}
-		if (err) {
-			key->flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
+		if (err)
 			goto out_unlock;
-		}
 		dev->key[key->hw_key_idx].enabled = 1;
 
 		if (algorithm == B43_SEC_ALGO_WEP40 ||
@@ -2954,10 +2954,6 @@ static int b43_dev_set_key(struct ieee80211_hw *hw,
 		dev->key[key->hw_key_idx].enabled = 0;
 		break;
 	}
-	case REMOVE_ALL_KEYS:
-		b43_clear_keys(dev);
-		err = 0;
-		break;
 	default:
 		B43_WARN_ON(1);
 	}
@@ -2966,10 +2962,10 @@ out_unlock:
 	mutex_unlock(&wl->mutex);
 out:
 	if (!err) {
-		b43dbg(wl, "Using %s based encryption for keyidx: %d, "
+		b43dbg(wl, "%s hardware based encryption for keyidx: %d, "
 		       "mac: " MAC_FMT "\n",
-		       (key->flags & IEEE80211_KEY_FORCE_SW_ENCRYPT) ?
-		       "software" : "hardware", key->keyidx, MAC_ARG(addr));
+		       cmd == SET_KEY ? "Using" : "Disabling", key->keyidx,
+		       MAC_ARG(addr));
 	}
 	return err;
 }
