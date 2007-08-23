@@ -1429,7 +1429,8 @@ static void ath_set_multicast_list(struct ieee80211_hw *hw,
 }
 
 static int ath_set_key(struct ieee80211_hw *hw, set_key_cmd cmd,
-		u8 *addr, struct ieee80211_key_conf *key, int aid)
+		const u8 *local_addr, const u8 *addr,
+		struct ieee80211_key_conf *key)
 {
 	struct ath_softc *sc = hw->priv;
 	int ret = 0;
@@ -1438,8 +1439,7 @@ static int ath_set_key(struct ieee80211_hw *hw, set_key_cmd cmd,
 
 	switch (cmd) {
 	case SET_KEY:
-		if (key->alg != ALG_WEP && key->alg != ALG_NONE &&
-				key->alg != ALG_NULL) {
+		if (key->alg != ALG_WEP && key->alg != ALG_NONE) {
 			ret = -EINVAL;
 			goto unlock;
 		}
@@ -1452,20 +1452,11 @@ static int ath_set_key(struct ieee80211_hw *hw, set_key_cmd cmd,
 
 		__set_bit(key->keyidx, sc->keymap);
 		key->hw_key_idx = key->keyidx;
-		key->flags &= ~IEEE80211_KEY_FORCE_SW_ENCRYPT;
 		break;
 	case DISABLE_KEY:
 		ath5k_hw_reset_key(sc->ah, key->keyidx);
 		__clear_bit(key->keyidx, sc->keymap);
 		break;
-	case REMOVE_ALL_KEYS: {
-		unsigned int i;
-		for (i = 0; i < AR5K_KEYCACHE_SIZE; i++) {
-			ath5k_hw_reset_key(sc->ah, i);
-			__clear_bit(i, sc->keymap);
-		}
-		break;
-	}
 	default:
 		ret = -EINVAL;
 		goto unlock;
@@ -1538,7 +1529,6 @@ end:
 
 static struct ieee80211_ops ath_hw_ops = {
 	.tx = ath_tx,
-	.reset = ath_reset,
 	.open = ath_open,
 	.stop = ath_stop,
 	.add_interface = ath_add_interface,
@@ -2299,8 +2289,7 @@ static int __devinit ath_pci_probe(struct pci_dev *pdev,
 	}
 
 	SET_IEEE80211_DEV(hw, &pdev->dev);
-	hw->flags = IEEE80211_HW_RX_INCLUDES_FCS | IEEE80211_HW_WEP_INCLUDE_IV |
-		IEEE80211_HW_DATA_NULLFUNC_ACK;
+	hw->flags = IEEE80211_HW_RX_INCLUDES_FCS | IEEE80211_HW_WEP_INCLUDE_IV;
 	hw->extra_tx_headroom = 2;
 	hw->channel_change_time = 5000;
 	hw->max_rssi = 127; /* FIXME: get a real value for this. */
