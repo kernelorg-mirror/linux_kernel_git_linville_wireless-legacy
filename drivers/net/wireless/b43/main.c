@@ -2308,14 +2308,29 @@ static void b43_periodic_every120sec(struct b43_wldev *dev)
 	b43_mac_suspend(dev);
 	b43_lo_g_measure(dev);
 	b43_mac_enable(dev);
+	if (b43_has_hardware_pctl(phy))
+		b43_lo_g_ctl_mark_all_unused(dev);
 }
 
 static void b43_periodic_every60sec(struct b43_wldev *dev)
 {
-	b43_lo_g_ctl_mark_all_unused(dev);
+	struct b43_phy *phy = &dev->phy;
+
+	if (!b43_has_hardware_pctl(phy))
+		b43_lo_g_ctl_mark_all_unused(dev);
 	if (dev->dev->bus->sprom.r1.boardflags_lo & B43_BFL_RSSI) {
 		b43_mac_suspend(dev);
 		b43_calc_nrssi_slope(dev);
+		if ((phy->radio_ver == 0x2050) && (phy->radio_rev == 8)) {
+			u8 old_chan = phy->channel;
+
+			/* VCO Calibration */
+			if (old_chan >= 8)
+				b43_radio_selectchannel(dev, 1, 0);
+			else
+				b43_radio_selectchannel(dev, 13, 0);
+			b43_radio_selectchannel(dev, old_chan, 0);
+		}
 		b43_mac_enable(dev);
 	}
 }
