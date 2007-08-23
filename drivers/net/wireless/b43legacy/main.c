@@ -2695,7 +2695,6 @@ static int b43legacy_dev_set_key(struct ieee80211_hw *hw,
 	unsigned long flags;
 	int err = -EOPNOTSUPP;
 
-	key->flags |= IEEE80211_KEY_FORCE_SW_ENCRYPT;
 	if (!dev)
 		return -ENODEV;
 	mutex_lock(&wl->mutex);

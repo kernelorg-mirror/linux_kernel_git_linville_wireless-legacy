@@ -539,9 +539,9 @@ struct b43legacy_stats {
 };
 
 struct b43legacy_key {
+	void *keyconf;
 	bool enabled;
 	u8 algorithm;
-	u8 address[6];
 };
 
 struct b43legacy_wldev;
