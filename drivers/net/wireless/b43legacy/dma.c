@@ -161,7 +161,7 @@ static void op64_fill_descriptor(struct b43legacy_dmaring *ring,
 {
 	struct b43legacy_dmadesc64 *descbase = ring->descbase;
 	int slot;
-	u32 ctl0 = 0i;
+	u32 ctl0 = 0;
 	u32 ctl1 = 0;
 	u32 addrlo;
 	u32 addrhi;
