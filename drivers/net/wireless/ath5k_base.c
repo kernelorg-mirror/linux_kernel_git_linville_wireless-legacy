@@ -1089,7 +1089,7 @@ static void ath_setcurmode(struct ath_softc *sc, unsigned int mode)
 			}
 			sc->hwmap[i].txflags = IEEE80211_RADIOTAP_F_DATAPAD;
 			if (SHPREAMBLE_FLAG(ix) || rt->rates[ix].modulation ==
-					MODULATION_OFDM)
+					IEEE80211_RATE_OFDM)
 				sc->hwmap[i].txflags |=
 						IEEE80211_RADIOTAP_F_SHORTPRE;
 			/* receive frames include FCS */
