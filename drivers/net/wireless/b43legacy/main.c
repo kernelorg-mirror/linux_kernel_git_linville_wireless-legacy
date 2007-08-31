@@ -2045,7 +2045,7 @@ static int b43legacy_chip_init(struct b43legacy_wldev *dev)
 		goto err_gpio_cleanup;
 	b43legacy_radio_turn_on(dev);
 	dev->radio_hw_enable = b43legacy_is_hw_radio_enabled(dev);
-	b43legacydbg(dev->wl, "Radio %s by hardware\n",
+	b43legacyinfo(dev->wl, "Radio %s by hardware\n",
 	       (dev->radio_hw_enable == 0) ? "disabled" : "enabled");
 
 	b43legacy_write16(dev, 0x03E6, 0x0000);
@@ -2174,7 +2174,7 @@ static void b43legacy_periodic_every1sec(struct b43legacy_wldev *dev)
 	radio_hw_enable = b43legacy_is_hw_radio_enabled(dev);
 	if (unlikely(dev->radio_hw_enable != radio_hw_enable)) {
 		dev->radio_hw_enable = radio_hw_enable;
-		b43legacydbg(dev->wl, "Radio hardware status changed to %s\n",
+		b43legacyinfo(dev->wl, "Radio hardware status changed to %s\n",
 		       (radio_hw_enable == 0) ? "disabled" : "enabled");
 		b43legacy_leds_update(dev, 0);
 	}
