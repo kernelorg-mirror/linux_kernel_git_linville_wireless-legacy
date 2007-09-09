@@ -762,7 +762,6 @@ static void keymac_write(struct b43_wldev *dev, u8 index, const u8 * addr)
 		 */
 		if (index < 8) {
 			/* TODO write to RCM 16, 19, 22 and 25 */
-			TODO();
 		} else {
 			b43_shm_write32(dev, B43_SHM_SHARED,
 					B43_SHM_SH_PSM + (index * 6) + 0,

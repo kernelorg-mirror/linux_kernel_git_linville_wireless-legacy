@@ -22,23 +22,26 @@ struct dentry;
 struct b43_txstatus_log {
 	struct b43_txstatus *log;
 	int end;
-	int printing;
-	char printbuf[(B43_NR_LOGGED_TXSTATUS * 70) + 200];
-	size_t buf_avail;
 	spinlock_t lock;
 };
 
-struct b43_dfsentry {
-	struct dentry *subdir;
-	struct dentry *dentry_tsf;
-	struct dentry *dentry_ucode_regs;
-	struct dentry *dentry_shm;
-	struct dentry *dentry_txstat;
-	struct dentry *dentry_txpower_g;
-	struct dentry *dentry_restart;
-	struct dentry *dentry_loctls;
+struct b43_dfs_file {
+	struct dentry *dentry;
+	char *buffer;
+	size_t data_len;
+};
 
+struct b43_dfsentry {
 	struct b43_wldev *dev;
+	struct dentry *subdir;
+
+	struct b43_dfs_file file_tsf;
+	struct b43_dfs_file file_ucode_regs;
+	struct b43_dfs_file file_shm;
+	struct b43_dfs_file file_txstat;
+	struct b43_dfs_file file_txpower_g;
+	struct b43_dfs_file file_restart;
+	struct b43_dfs_file file_loctls;
 
 	struct b43_txstatus_log txstatlog;
 
@@ -46,11 +49,6 @@ struct b43_dfsentry {
 	u32 dyn_debug[__B43_NR_DYNDBG];
 	/* Dentries for the dynamic debugging entries. */
 	struct dentry *dyn_debug_dentries[__B43_NR_DYNDBG];
-};
-
-struct b43_debugfs {
-	struct dentry *root;
-	struct dentry *dentry_driverinfo;
 };
 
 int b43_debug(struct b43_wldev *dev, enum b43_dyndbg feature);
@@ -81,31 +79,11 @@ static inline void b43_debugfs_add_device(struct b43_wldev *dev)
 static inline void b43_debugfs_remove_device(struct b43_wldev *dev)
 {
 }
-static inline
-    void b43_debugfs_log_txstat(struct b43_wldev *dev,
-				const struct b43_txstatus *status)
+static inline void b43_debugfs_log_txstat(struct b43_wldev *dev,
+					  const struct b43_txstatus *status)
 {
 }
 
 #endif /* CONFIG_B43_DEBUG */
-
-/* Ugly helper macros to make incomplete code more verbose on runtime */
-#ifdef TODO
-# undef TODO
-#endif
-#define TODO()  \
-	do {									\
-		b43info(NULL, "TODO: Incomplete code in %s() at %s:%d\n",	\
-			__FUNCTION__, __FILE__, __LINE__);			\
-	} while (0)
-
-#ifdef FIXME
-# undef FIXME
-#endif
-#define FIXME()  \
-	do {									\
-		b43info(NULL, "FIXME: Possibly broken code in %s() at %s:%d\n",	\
-			__FUNCTION__, __FILE__, __LINE__);			\
-	} while (0)
 
 #endif /* B43_DEBUGFS_H_ */
