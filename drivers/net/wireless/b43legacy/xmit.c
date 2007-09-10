@@ -125,10 +125,12 @@ void b43legacy_generate_plcp_hdr(struct b43legacy_plcp_hdr4 *plcp,
 	__u8 *raw = plcp->raw;
 
 	if (b43legacy_is_ofdm_rate(bitrate)) {
-		*data = b43legacy_plcp_get_ratecode_ofdm(bitrate);
+		u16 d;
+
+		d = b43legacy_plcp_get_ratecode_ofdm(bitrate);
 		B43legacy_WARN_ON(octets & 0xF000);
-		*data |= (octets << 5);
-		*data = cpu_to_le32(*data);
+		d |= (octets << 5);
+		*data = cpu_to_le32(d);
 	} else {
 		u32 plen;
 
@@ -442,7 +444,7 @@ void b43legacy_rx(struct b43legacy_wldev *dev,
 	phystat0 = le16_to_cpu(rxhdr->phy_status0);
 	phystat3 = le16_to_cpu(rxhdr->phy_status3);
 	jssi = rxhdr->jssi;
-	macstat = le32_to_cpu(rxhdr->mac_status);
+	macstat = le16_to_cpu(rxhdr->mac_status);
 	mactime = le16_to_cpu(rxhdr->mac_time);
 	chanstat = le16_to_cpu(rxhdr->channel);
 
