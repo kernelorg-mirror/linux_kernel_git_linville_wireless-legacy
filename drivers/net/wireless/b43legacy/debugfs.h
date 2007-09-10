@@ -23,22 +23,26 @@ struct dentry;
 struct b43legacy_txstatus_log {
 	struct b43legacy_txstatus *log;
 	int end;
-	int printing;
-	char printbuf[(B43legacy_NR_LOGGED_TXSTATUS * 70) + 200];
-	size_t buf_avail;
 	spinlock_t lock;	/* lock for debugging */
 };
 
-struct b43legacy_dfsentry {
-	struct dentry *subdir;
-	struct dentry *dentry_tsf;
-	struct dentry *dentry_ucode_regs;
-	struct dentry *dentry_shm;
-	struct dentry *dentry_txstat;
-	struct dentry *dentry_restart;
-	struct dentry *dentry_power;
+struct b43legacy_dfs_file {
+	struct dentry *dentry;
+	char *buffer;
+	size_t data_len;
+};
 
+struct b43legacy_dfsentry {
 	struct b43legacy_wldev *dev;
+	struct dentry *subdir;
+
+	struct b43legacy_dfs_file file_tsf;
+	struct b43legacy_dfs_file file_ucode_regs;
+	struct b43legacy_dfs_file file_shm;
+	struct b43legacy_dfs_file file_txstat;
+	struct b43legacy_dfs_file file_txpower_g;
+	struct b43legacy_dfs_file file_restart;
+	struct b43legacy_dfs_file file_loctls;
 
 	struct b43legacy_txstatus_log txstatlog;
 
@@ -46,11 +50,6 @@ struct b43legacy_dfsentry {
 	u32 dyn_debug[__B43legacy_NR_DYNDBG];
 	/* Dentries for the dynamic debugging entries. */
 	struct dentry *dyn_debug_dentries[__B43legacy_NR_DYNDBG];
-};
-
-struct b43legacy_debugfs {
-	struct dentry *root;
-	struct dentry *dentry_driverinfo;
 };
 
 int b43legacy_debug(struct b43legacy_wldev *dev,
