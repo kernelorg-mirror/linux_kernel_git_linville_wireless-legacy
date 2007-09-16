@@ -428,52 +428,61 @@ static void rt73usb_config_phymode(struct rt2x00_dev *rt2x00dev,
 	rt73usb_config_rate(rt2x00dev, rate->val2);
 }
 
+static void rt73usb_config_lock_channel(struct rt2x00_dev *rt2x00dev,
+					struct rf_channel *rf,
+					const int txpower)
+{
+	u8 r3;
+	u8 r94;
+	u8 smart;
+
+	rt2x00_set_field32(&rf->rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
+	rt2x00_set_field32(&rf->rf4, RF4_FREQ_OFFSET, rt2x00dev->freq_offset);
+
+	smart = !(rt2x00_rf(&rt2x00dev->chip, RF5225) ||
+		  rt2x00_rf(&rt2x00dev->chip, RF2527));
+
+	rt73usb_bbp_read(rt2x00dev, 3, &r3);
+	rt2x00_set_field8(&r3, BBP_R3_SMART_MODE, smart);
+	rt73usb_bbp_write(rt2x00dev, 3, r3);
+
+	r94 = 6;
+	if (txpower > MAX_TXPOWER && txpower <= (MAX_TXPOWER + r94))
+		r94 += txpower - MAX_TXPOWER;
+	else if (txpower < MIN_TXPOWER && txpower >= (MIN_TXPOWER - r94))
+		r94 += txpower;
+	rt73usb_bbp_write(rt2x00dev, 94, r94);
+
+	rt73usb_rf_write(rt2x00dev, 1, rf->rf1);
+	rt73usb_rf_write(rt2x00dev, 2, rf->rf2);
+	rt73usb_rf_write(rt2x00dev, 3, rf->rf3 & ~0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, rf->rf4);
+
+	rt73usb_rf_write(rt2x00dev, 1, rf->rf1);
+	rt73usb_rf_write(rt2x00dev, 2, rf->rf2);
+	rt73usb_rf_write(rt2x00dev, 3, rf->rf3 | 0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, rf->rf4);
+
+	rt73usb_rf_write(rt2x00dev, 1, rf->rf1);
+	rt73usb_rf_write(rt2x00dev, 2, rf->rf2);
+	rt73usb_rf_write(rt2x00dev, 3, rf->rf3 & ~0x00000004);
+	rt73usb_rf_write(rt2x00dev, 4, rf->rf4);
+
+	udelay(10);
+}
+
 static void rt73usb_config_channel(struct rt2x00_dev *rt2x00dev,
 				   const int index, const int channel,
 				   const int txpower)
 {
-	struct rf_channel reg;
-	u8 bbp = 0;
+	struct rf_channel rf;
 
 	/*
 	 * Fill rf_reg structure.
 	 */
-	memcpy(&reg, &rt2x00dev->spec.channels[index], sizeof(reg));
+	memcpy(&rf, &rt2x00dev->spec.channels[index], sizeof(rf));
 
-	/*
-	 * Set TXpower.
-	 */
-	rt2x00_set_field32(&reg.rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
-
-	/*
-	 * Set Frequency offset.
-	 */
-	rt2x00_set_field32(&reg.rf4, RF4_FREQ_OFFSET, rt2x00dev->freq_offset);
-
-	rt73usb_bbp_read(rt2x00dev, 3, &bbp);
-	if (rt2x00_rf(&rt2x00dev->chip, RF5225) ||
-	    rt2x00_rf(&rt2x00dev->chip, RF2527))
-		bbp &= ~0x01;
-	else
-		bbp |= 0x01;
-	rt73usb_bbp_write(rt2x00dev, 3, bbp);
-
-	rt73usb_rf_write(rt2x00dev, 1, reg.rf1);
-	rt73usb_rf_write(rt2x00dev, 2, reg.rf2);
-	rt73usb_rf_write(rt2x00dev, 3, reg.rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, 4, reg.rf4);
-
-	rt73usb_rf_write(rt2x00dev, 1, reg.rf1);
-	rt73usb_rf_write(rt2x00dev, 2, reg.rf2);
-	rt73usb_rf_write(rt2x00dev, 3, reg.rf3 | 0x00000004);
-	rt73usb_rf_write(rt2x00dev, 4, reg.rf4);
-
-	rt73usb_rf_write(rt2x00dev, 1, reg.rf1);
-	rt73usb_rf_write(rt2x00dev, 2, reg.rf2);
-	rt73usb_rf_write(rt2x00dev, 3, reg.rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, 4, reg.rf4);
-
-	msleep(1);
+	rt73usb_config_lock_channel(rt2x00dev, &rf, txpower);
 }
 
 static void rt73usb_config_txpower(struct rt2x00_dev *rt2x00dev,
@@ -486,26 +495,7 @@ static void rt73usb_config_txpower(struct rt2x00_dev *rt2x00dev,
 	rt2x00_rf_read(rt2x00dev, 3, &rf.rf3);
 	rt2x00_rf_read(rt2x00dev, 4, &rf.rf4);
 
-	rt2x00_set_field32(&rf.rf3, RF3_TXPOWER, TXPOWER_TO_DEV(txpower));
-
-	rt73usb_rf_write(rt2x00dev, 1, rf.rf1);
-	rt73usb_rf_write(rt2x00dev, 2, rf.rf2);
-	rt73usb_rf_write(rt2x00dev, 3, rf.rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, 4, rf.rf4);
-
-	udelay(200);
-
-	rt73usb_rf_write(rt2x00dev, 1, rf.rf1);
-	rt73usb_rf_write(rt2x00dev, 2, rf.rf2);
-	rt73usb_rf_write(rt2x00dev, 3, rf.rf3 | 0x00000004);
-	rt73usb_rf_write(rt2x00dev, 4, rf.rf4);
-
-	udelay(200);
-
-	rt73usb_rf_write(rt2x00dev, 1, rf.rf1);
-	rt73usb_rf_write(rt2x00dev, 2, rf.rf2);
-	rt73usb_rf_write(rt2x00dev, 3, rf.rf3 & ~0x00000004);
-	rt73usb_rf_write(rt2x00dev, 4, rf.rf4);
+	rt73usb_config_lock_channel(rt2x00dev, &rf, txpower);
 }
 
 static void rt73usb_config_antenna_5x(struct rt2x00_dev *rt2x00dev,
