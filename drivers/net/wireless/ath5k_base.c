@@ -1200,7 +1200,7 @@ static int ath_tx_bf(struct ath_softc *sc, struct ath_buf *bf,
 	hdrpad = 0;
 	pktlen = skb->len - hdrpad + FCS_LEN;
 
-	if (ctl->key_idx != HW_KEY_IDX_INVALID) {
+	if (!(ctl->flags & IEEE80211_TXCTL_DO_NOT_ENCRYPT)) {
 		keyidx = ctl->key_idx;
 		pktlen += ctl->icv_len;
 	}
