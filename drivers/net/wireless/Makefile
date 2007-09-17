@@ -57,6 +57,10 @@ obj-$(CONFIG_ADM8211)	+= adm8211.o
 obj-$(CONFIG_ATH5K)	+= ath5k.o
 ath5k-objs		= ath5k_base.o ath5k_hw.o ath5k_regdom.o
 
+obj-$(CONFIG_P54_COMMON)	+= p54common.o
+obj-$(CONFIG_P54_USB)		+= p54usb.o
+obj-$(CONFIG_P54_PCI)		+= p54pci.o
+
 obj-$(CONFIG_IWL3945)	+= iwl3945.o
 iwl3945-objs		= iwl3945-base.o iwl-3945.o iwl-3945-rs.o
 CFLAGS_iwl3945-base.o	= -DIWL=3945
