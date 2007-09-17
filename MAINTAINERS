@@ -649,6 +649,8 @@ S:	Supported
 ATHEROS ATH5K WIRELESS DRIVER
 P:	Jiri Slaby
 M:	jirislaby@gmail.com
+P:	Luis R. Rodriguez
+M:	mcgrof@gmail.com
 L:	linux-wireless@vger.kernel.org
 S:	Maintained
 
