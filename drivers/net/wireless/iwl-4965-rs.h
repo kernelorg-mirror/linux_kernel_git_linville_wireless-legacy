@@ -27,7 +27,6 @@
 #ifndef __iwl_4965_rs_h__
 #define __iwl_4965_rs_h__
 
-#include "iwl-hw.h"
 #include "iwl-4965.h"
 
 struct iwl_rate_info {
@@ -171,9 +170,34 @@ enum {
 #define IWL_MIN_RSSI_VAL                 -100
 #define IWL_MAX_RSSI_VAL                    0
 
-extern const struct iwl_rate_info iwl_rates[IWL_RATE_COUNT];
+#define IWL_LEGACY_SWITCH_ANTENNA	0
+#define IWL_LEGACY_SWITCH_SISO		1
+#define IWL_LEGACY_SWITCH_MIMO	        2
+
+#define IWL_RS_GOOD_RATIO		12800
+
+#define IWL_ACTION_LIMIT		3
+#define IWL_LEGACY_FAILURE_LIMIT	160
+#define IWL_LEGACY_SUCCESS_LIMIT	480
+#define IWL_LEGACY_TABLE_COUNT		160
+
+#define IWL_NONE_LEGACY_FAILURE_LIMIT	400
+#define IWL_NONE_LEGACY_SUCCESS_LIMIT	4500
+#define IWL_NONE_LEGACY_TABLE_COUNT	1500
+
+#define IWL_RATE_SCALE_SWITCH		(10880)
+
+#define IWL_SISO_SWITCH_ANTENNA		0
+#define IWL_SISO_SWITCH_MIMO		1
+#define IWL_SISO_SWITCH_GI		2
+
+#define IWL_MIMO_SWITCH_ANTENNA_A	0
+#define IWL_MIMO_SWITCH_ANTENNA_B	1
+#define IWL_MIMO_SWITCH_GI		2
 
 #define LQ_SIZE		2
+
+extern const struct iwl_rate_info iwl_rates[IWL_RATE_COUNT];
 
 enum iwl_table_type {
 	LQ_NONE,
@@ -191,53 +215,17 @@ enum iwl_antenna_type {
 	ANT_BOTH,
 };
 
-static inline int iwl_rate_index_from_plcp(int plcp)
-{
-	int i = 0;
-
-	if (plcp & RATE_MCS_HT_MSK) {
-		i = (plcp & 0xff);
-
-		if (i >= IWL_RATE_MIMO_6M_PLCP)
-			i = i - IWL_RATE_MIMO_6M_PLCP;
-
-		i += IWL_FIRST_OFDM_RATE;
-		/* skip 9M not supported in ht*/
-		if (i >= IWL_RATE_9M_INDEX)
-			i += 1;
-		if ((i >= IWL_FIRST_OFDM_RATE) &&
-		    (i <= IWL_LAST_OFDM_RATE))
-			return i;
-	} else {
-		for (i = 0; i < ARRAY_SIZE(iwl_rates); i++)
-			if (iwl_rates[i].plcp == (plcp &0xFF))
-				return i;
-	}
-	return -1;
-}
-
-static inline u8 iwl_rate_get_lowest_plcp(int rate_mask)
-{
-	u8 i;
-
-	for (i = IWL_RATE_1M_INDEX; i != IWL_RATE_INVALID;
-	     i = iwl_rates[i].next_ieee) {
-		if (rate_mask & (1 << i))
-			return iwl_rates[i].plcp;
-	}
-
-	return IWL_RATE_INVALID;
-}
-
 static inline u8 iwl_get_prev_ieee_rate(u8 rate_index)
 {
 	u8 rate = iwl_rates[rate_index].prev_ieee;
+
 	if (rate == IWL_RATE_INVALID)
 		rate = rate_index;
 	return rate;
 }
 
-#if IWL == 4965
+extern int iwl_rate_index_from_plcp(int plcp);
+
 /**
  * iwl_fill_rs_info - Fill an output text buffer with the rate representation
  *
@@ -265,7 +253,7 @@ extern void iwl_rate_scale_init(struct ieee80211_hw *hw, s32 sta_id);
  * ieee80211_register_hw
  *
  */
-extern void iwl_rate_control_register(void);
+extern void iwl_rate_control_register(struct ieee80211_hw *hw);
 
 /**
  * iwl_rate_control_unregister - Unregister the rate control callbacks
@@ -273,14 +261,6 @@ extern void iwl_rate_control_register(void);
  * This should be called after calling ieee80211_unregister_hw, but before
  * the driver is unloaded.
  */
-extern void iwl_rate_control_unregister(void);
-#else
-static inline int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf,
-				   u8 sta_id)
-{ return -ENOTSUPP; }
-static inline void iwl_rate_scale_init(struct ieee80211_hw *hw, s32 sta_id) {}
-static inline void iwl_rate_control_register(void) {}
-static inline void iwl_rate_control_unregister(void) {}
-#endif /* IWL == 4965 */
+extern void iwl_rate_control_unregister(struct ieee80211_hw *hw);
 
 #endif

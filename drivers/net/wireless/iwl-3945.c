@@ -149,7 +149,7 @@ void iwl_disable_events(struct iwl_priv *priv)
 	};
 
 	base = le32_to_cpu(priv->card_alive.log_event_table_ptr);
-	if (!VALID_RTC_DATA_ADDR(base)) {
+	if (!iwl_hw_valid_rtc_data_addr(base)) {
 		IWL_ERROR("Invalid event log pointer 0x%08X\n", base);
 		return;
 	}
@@ -298,7 +298,7 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 	u16 rx_stats_sig_avg = le16_to_cpu(rx_stats->sig_avg);
 	u16 rx_stats_noise_diff = le16_to_cpu(rx_stats->noise_diff);
 	struct ieee80211_rx_status stats = {
-		.mactime = le32_to_cpu(rx_end->beacon_timestamp),
+		.mactime = le64_to_cpu(rx_end->timestamp),
 		.freq = ieee80211chan2mhz(le16_to_cpu(rx_hdr->channel)),
 		.channel = le16_to_cpu(rx_hdr->channel),
 		.phymode = (rx_hdr->phy_flags & RX_RES_PHY_FLAGS_BAND_24_MSK) ?
@@ -331,12 +331,9 @@ static void iwl3945_rx_reply_rx(struct iwl_priv *priv,
 	/* Convert 3945's rssi indicator to dBm */
 	stats.ssi = rx_stats->rssi - IWL_RSSI_OFFSET;
 
-	/* Set default noise value to -127 ... this works better than 0 when
-	 *   averaging frames with/without noise info; measured values are
-	 *   always negative ... using a negative value as the default value
-	 *   keeps all averages within an s8's range of negative values. */
+	/* Set default noise value to -127 */
 	if (priv->last_rx_noise == 0)
-		priv->last_rx_noise = -127;
+		priv->last_rx_noise = IWL_NOISE_MEAS_NOT_AVAILABLE;
 
 	/* 3945 provides noise info for OFDM frames only.
 	 * sig_avg and noise_diff are measured by the 3945's digital signal
@@ -561,30 +558,30 @@ int iwl_hw_txq_free_tfd(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 	return 0;
 }
 
-u8 iwl_hw_find_station(struct iwl_priv *priv, const u8 *bssid)
+u8 iwl_hw_find_station(struct iwl_priv *priv, const u8 *addr)
 {
 	int i;
 	int ret = IWL_INVALID_STATION;
 	unsigned long flags;
 
 	spin_lock_irqsave(&priv->sta_lock, flags);
-	for (i = IWL_STA_ID; i < (IWL_STA_ID + priv->num_stations); i++)
+	for (i = IWL_STA_ID; i < priv->hw_setting.max_stations; i++)
 		if ((priv->stations[i].used) &&
 		    (!compare_ether_addr
-		     (priv->stations[i].sta.sta.addr, bssid))) {
+		     (priv->stations[i].sta.sta.addr, addr))) {
 			ret = i;
 			goto out;
 		}
 
 	IWL_DEBUG_INFO("can not find STA " MAC_FMT " (total %d)\n",
-		       MAC_ARG(bssid), priv->num_stations);
+		       MAC_ARG(addr), priv->num_stations);
  out:
 	spin_unlock_irqrestore(&priv->sta_lock, flags);
 	return ret;
 }
 
 /**
- * iwl_hw_build_tx_cmd_rate - Add rate portion to TX_CMD
+ * iwl_hw_build_tx_cmd_rate - Add rate portion to TX_CMD:
  *
 */
 void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
@@ -613,7 +610,8 @@ void iwl_hw_build_tx_cmd_rate(struct iwl_priv *priv,
 	priv->stations[sta_id].current_rate.rate_n_flags = rate;
 
 	if ((priv->iw_mode == IEEE80211_IF_TYPE_IBSS) &&
-	    (sta_id != IWL_BROADCAST_ID) && (sta_id != IWL_MULTICAST_ID))
+	    (sta_id != IWL3945_BROADCAST_ID) &&
+		(sta_id != IWL_MULTICAST_ID))
 		priv->stations[IWL_STA_ID].current_rate.rate_n_flags = rate;
 
 	spin_unlock_irqrestore(&priv->sta_lock, flags);
@@ -719,13 +717,13 @@ static int iwl3945_nic_set_pwr_src(struct iwl_priv *priv, int pwr_max)
 
 	if (!pwr_max) {
 		u32 val;
-		rc = pci_read_config_dword(priv->pci_dev, PCI_POWER_SOURCE,
-					   &val);
+
+		rc = pci_read_config_dword(priv->pci_dev,
+				PCI_POWER_SOURCE, &val);
 		if (val & PCI_CFG_PMC_PME_FROM_D3COLD_SUPPORT) {
-			iwl_set_bits_mask_restricted_reg(
-				priv, ALM_APMG_PS_CTL,
-				APMG_PS_CTRL_REG_VAL_POWER_SRC_VAUX,
-				~APMG_PS_CTRL_REG_MSK_POWER_SRC);
+			iwl_set_bits_mask_restricted_reg(priv, APMG_PS_CTRL_REG,
+					APMG_PS_CTRL_VAL_PWR_SRC_VAUX,
+					~APMG_PS_CTRL_MSK_PWR_SRC);
 			iwl_release_restricted_access(priv);
 
 			iwl_poll_bit(priv, CSR_GPIO_IN,
@@ -733,12 +731,10 @@ static int iwl3945_nic_set_pwr_src(struct iwl_priv *priv, int pwr_max)
 				     CSR_GPIO_IN_BIT_AUX_POWER, 5000);
 		} else
 			iwl_release_restricted_access(priv);
-
 	} else {
-		iwl_set_bits_mask_restricted_reg(
-			priv, ALM_APMG_PS_CTL,
-			APMG_PS_CTRL_REG_VAL_POWER_SRC_VMAIN,
-			~APMG_PS_CTRL_REG_MSK_POWER_SRC);
+		iwl_set_bits_mask_restricted_reg(priv, APMG_PS_CTRL_REG,
+				APMG_PS_CTRL_VAL_PWR_SRC_VMAIN,
+				~APMG_PS_CTRL_MSK_PWR_SRC);
 
 		iwl_release_restricted_access(priv);
 		iwl_poll_bit(priv, CSR_GPIO_IN, CSR_GPIO_IN_VAL_VMAIN_PWR_SRC,
@@ -766,14 +762,12 @@ static int iwl3945_rx_init(struct iwl_priv *priv, struct iwl_rx_queue *rxq)
 			     priv->hw_setting.shared_phys +
 			     offsetof(struct iwl_shared, rx_read_ptr[0]));
 	iwl_write_restricted(priv, FH_RCSR_WPTR(0), 0);
-	iwl_write_restricted(
-		priv, FH_RCSR_CONFIG(0),
+	iwl_write_restricted(priv, FH_RCSR_CONFIG(0),
 		ALM_FH_RCSR_RX_CONFIG_REG_VAL_DMA_CHNL_EN_ENABLE |
 		ALM_FH_RCSR_RX_CONFIG_REG_VAL_RDRBD_EN_ENABLE |
 		ALM_FH_RCSR_RX_CONFIG_REG_BIT_WR_STTS_EN |
 		ALM_FH_RCSR_RX_CONFIG_REG_VAL_MAX_FRAG_SIZE_128 |
-		(RX_QUEUE_SIZE_LOG <<
-		 ALM_FH_RCSR_RX_CONFIG_REG_POS_RBDC_SIZE) |
+		(RX_QUEUE_SIZE_LOG << ALM_FH_RCSR_RX_CONFIG_REG_POS_RBDC_SIZE) |
 		ALM_FH_RCSR_RX_CONFIG_REG_VAL_IRQ_DEST_INT_HOST |
 		(1 << ALM_FH_RCSR_RX_CONFIG_REG_POS_IRQ_RBTH) |
 		ALM_FH_RCSR_RX_CONFIG_REG_VAL_MSG_MODE_FH);
@@ -782,7 +776,6 @@ static int iwl3945_rx_init(struct iwl_priv *priv, struct iwl_rx_queue *rxq)
 	iwl_read_restricted(priv, FH_RSSR_CTRL);
 
 	iwl_release_restricted_access(priv);
-
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	return 0;
@@ -817,8 +810,7 @@ static int iwl3945_tx_reset(struct iwl_priv *priv)
 	iwl_write_restricted(priv, FH_TSSR_CBB_BASE,
 			     priv->hw_setting.shared_phys);
 
-	iwl_write_restricted(
-		priv, FH_TSSR_MSG_CONFIG,
+	iwl_write_restricted(priv, FH_TSSR_MSG_CONFIG,
 		ALM_FH_TSSR_TX_MSG_CONFIG_REG_VAL_SNOOP_RD_TXPD_ON |
 		ALM_FH_TSSR_TX_MSG_CONFIG_REG_VAL_ORDER_RD_TXPD_ON |
 		ALM_FH_TSSR_TX_MSG_CONFIG_REG_VAL_MAX_FRAG_SIZE_128B |
@@ -828,7 +820,6 @@ static int iwl3945_tx_reset(struct iwl_priv *priv)
 		ALM_FH_TSSR_TX_MSG_CONFIG_REG_VAL_RSP_WAIT_TH);
 
 	iwl_release_restricted_access(priv);
-
 	spin_unlock_irqrestore(&priv->lock, flags);
 
 	return 0;
@@ -853,11 +844,10 @@ static int iwl3945_txq_ctx_reset(struct iwl_priv *priv)
 
 	/* Tx queue(s) */
 	for (txq_id = 0; txq_id < TFD_QUEUE_MAX; txq_id++) {
-		slots_num =
-		    (txq_id == IWL_CMD_QUEUE_NUM) ? TFD_CMD_SLOTS :
-			TFD_TX_CMD_SLOTS;
+		slots_num = (txq_id == IWL_CMD_QUEUE_NUM) ?
+				TFD_CMD_SLOTS : TFD_TX_CMD_SLOTS;
 		rc = iwl_tx_queue_init(priv, &priv->txq[txq_id], slots_num,
-					txq_id);
+				txq_id);
 		if (rc) {
 			IWL_ERROR("Tx %d queue init failed\n", txq_id);
 			goto error;
@@ -900,12 +890,12 @@ int iwl_hw_nic_init(struct iwl_priv *priv)
 		spin_unlock_irqrestore(&priv->lock, flags);
 		return rc;
 	}
-	iwl_write_restricted_reg(priv, ALM_APMG_CLK_EN,
-				 APMG_CLK_REG_VAL_DMA_CLK_RQT |
-				 APMG_CLK_REG_VAL_BSM_CLK_RQT);
+	iwl_write_restricted_reg(priv, APMG_CLK_EN_REG,
+				 APMG_CLK_VAL_DMA_CLK_RQT |
+				 APMG_CLK_VAL_BSM_CLK_RQT);
 	udelay(20);
-	iwl_set_bits_restricted_reg(priv, ALM_APMG_PCIDEV_STT,
-				    APMG_DEV_STATE_REG_VAL_L1_ACTIVE_DISABLE);
+	iwl_set_bits_restricted_reg(priv, APMG_PCIDEV_STT_REG,
+				    APMG_PCIDEV_STT_VAL_L1_ACT_DIS);
 	iwl_release_restricted_access(priv);
 	spin_unlock_irqrestore(&priv->lock, flags);
 
@@ -992,11 +982,10 @@ int iwl_hw_nic_init(struct iwl_priv *priv)
 
 	spin_lock_irqsave(&priv->lock, flags);
 
-/*
- * Look at using this instead :::
+	/* Look at using this instead:
 	rxq->need_update = 1;
 	iwl_rx_queue_update_write_ptr(priv, rxq);
-*/
+	*/
 
 	rc = iwl_grab_restricted_access(priv);
 	if (rc) {
@@ -1012,7 +1001,7 @@ int iwl_hw_nic_init(struct iwl_priv *priv)
 	if (rc)
 		return rc;
 
-	priv->status |= STATUS_INIT;
+	set_bit(STATUS_INIT, &priv->status);
 
 	return 0;
 }
@@ -1050,8 +1039,8 @@ void iwl_hw_txq_ctx_stop(struct iwl_priv *priv)
 	for (queue = TFD_QUEUE_MIN; queue < TFD_QUEUE_MAX; queue++) {
 		iwl_write_restricted(priv, FH_TCSR_CONFIG(queue), 0x0);
 		iwl_poll_restricted_bit(priv, FH_TSSR_TX_STATUS,
-					ALM_FH_TSSR_TX_STATUS_REG_MSK_CHNL_IDLE
-					(queue), 1000);
+				ALM_FH_TSSR_TX_STATUS_REG_MSK_CHNL_IDLE(queue),
+				1000);
 	}
 
 	iwl_release_restricted_access(priv);
@@ -1075,11 +1064,10 @@ int iwl_hw_nic_stop_master(struct iwl_priv *priv)
 
 	if (CSR_GP_CNTRL_REG_FLAG_MAC_POWER_SAVE ==
 	    (reg_val & CSR_GP_CNTRL_REG_MSK_POWER_SAVE_TYPE))
-		IWL_DEBUG_INFO
-		    ("Card in power save, master is already stopped\n");
+		IWL_DEBUG_INFO("Card in power save, master is already "
+			       "stopped\n");
 	else {
-		rc = iwl_poll_bit(priv,
-				  CSR_RESET,
+		rc = iwl_poll_bit(priv, CSR_RESET,
 				  CSR_RESET_REG_FLAG_MASTER_DISABLED,
 				  CSR_RESET_REG_FLAG_MASTER_DISABLED, 100);
 		if (rc < 0) {
@@ -1112,34 +1100,33 @@ int iwl_hw_nic_reset(struct iwl_priv *priv)
 	rc = iwl_grab_restricted_access(priv);
 	if (!rc) {
 		iwl_write_restricted_reg(priv, APMG_CLK_CTRL_REG,
-					 APMG_CLK_REG_VAL_BSM_CLK_RQT);
+					 APMG_CLK_VAL_BSM_CLK_RQT);
 
 		udelay(10);
 
 		iwl_set_bit(priv, CSR_GP_CNTRL,
 			    CSR_GP_CNTRL_REG_FLAG_INIT_DONE);
 
-		iwl_write_restricted_reg(priv, ALM_APMG_LARC_INT_MSK, 0x0);
-		iwl_write_restricted_reg(priv, ALM_APMG_LARC_INT, 0xFFFFFFFF);
+		iwl_write_restricted_reg(priv, APMG_RTC_INT_MSK_REG, 0x0);
+		iwl_write_restricted_reg(priv, APMG_RTC_INT_STT_REG,
+					0xFFFFFFFF);
 
 		/* enable DMA */
-		iwl_write_restricted_reg(priv, ALM_APMG_CLK_EN,
-					 APMG_CLK_REG_VAL_DMA_CLK_RQT |
-					 APMG_CLK_REG_VAL_BSM_CLK_RQT);
+		iwl_write_restricted_reg(priv, APMG_CLK_EN_REG,
+					 APMG_CLK_VAL_DMA_CLK_RQT |
+					 APMG_CLK_VAL_BSM_CLK_RQT);
 		udelay(10);
 
-		iwl_set_bits_restricted_reg(
-			priv, ALM_APMG_PS_CTL,
-			APMG_PS_CTRL_REG_VAL_ALM_R_RESET_REQ);
+		iwl_set_bits_restricted_reg(priv, APMG_PS_CTRL_REG,
+				APMG_PS_CTRL_VAL_RESET_REQ);
 		udelay(5);
-		iwl_clear_bits_restricted_reg(
-			priv, ALM_APMG_PS_CTL,
-			APMG_PS_CTRL_REG_VAL_ALM_R_RESET_REQ);
+		iwl_clear_bits_restricted_reg(priv, APMG_PS_CTRL_REG,
+				APMG_PS_CTRL_VAL_RESET_REQ);
 		iwl_release_restricted_access(priv);
 	}
 
 	/* Clear the 'host command active' bit... */
-	priv->status &= ~STATUS_HCMD_ACTIVE;
+	clear_bit(STATUS_HCMD_ACTIVE, &priv->status);
 
 	wake_up_interruptible(&priv->wait_command_queue);
 	spin_unlock_irqrestore(&priv->lock, flags);
@@ -1188,8 +1175,7 @@ static int iwl_hw_reg_txpower_get_temperature(struct iwl_priv *priv)
 		/* if really really hot(?),
 		 *   substitute the 3rd band/group's temp measured at factory */
 		if (priv->last_temperature > 100)
-			temperature = (s16) le16_to_cpu(
-					priv->eeprom.groups[2].temperature);
+			temperature = priv->eeprom.groups[2].temperature;
 		else /* else use most recent "sane" value from driver */
 			temperature = priv->last_temperature;
 	}
@@ -1770,7 +1756,7 @@ void iwl3945_bg_reg_txpower_periodic(struct work_struct *work)
 	struct iwl_priv *priv = container_of(work, struct iwl_priv,
 					     thermal_periodic.work);
 
-	if (priv->status & STATUS_EXIT_PENDING)
+	if (test_bit(STATUS_EXIT_PENDING, &priv->status))
 		return;
 
 	mutex_lock(&priv->mutex);
@@ -1989,8 +1975,8 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		/* calculate power index *adjustment* value according to
 		 *  diff between current temperature and factory temperature */
 		delta_index = iwl_hw_reg_adjust_power_by_temp(temperature,
-				(s16) le16_to_cpu(priv->eeprom.groups[
-					ch_info->group_index].temperature));
+				priv->eeprom.groups[ch_info->group_index].
+				temperature);
 
 		IWL_DEBUG_POWER("Delta index for channel %d: %d [%d]\n",
 				ch_info->channel, delta_index, temperature +
@@ -2037,12 +2023,12 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 
 		/* set tx power for CCK rates, based on OFDM 12 Mbit settings*/
 		pwr_info = &ch_info->power_info[IWL_RATE_12M_INDEX];
-		power = pwr_info->requested_power
-		    + IWL_CCK_FROM_OFDM_POWER_DIFF;
-		pwr_index = pwr_info->power_table_index
-		    + IWL_CCK_FROM_OFDM_INDEX_DIFF;
-		base_pwr_index = pwr_info->base_power_index
-		    + IWL_CCK_FROM_OFDM_INDEX_DIFF;
+		power = pwr_info->requested_power +
+			IWL_CCK_FROM_OFDM_POWER_DIFF;
+		pwr_index = pwr_info->power_table_index +
+			IWL_CCK_FROM_OFDM_INDEX_DIFF;
+		base_pwr_index = pwr_info->base_power_index +
+			IWL_CCK_FROM_OFDM_INDEX_DIFF;
 
 		/* stay within table range */
 		pwr_index = iwl_hw_reg_fix_power_index(pwr_index);
@@ -2066,10 +2052,9 @@ int iwl3945_txpower_set_from_eeprom(struct iwl_priv *priv)
 		for (scan_tbl_index = 0;
 		     scan_tbl_index < IWL_NUM_SCAN_RATES; scan_tbl_index++) {
 			s32 actual_index = (scan_tbl_index == 0) ?
-			    IWL_RATE_1M_INDEX : IWL_RATE_6M_INDEX;
+				IWL_RATE_1M_INDEX : IWL_RATE_6M_INDEX;
 			iwl_hw_reg_set_scan_power(priv, scan_tbl_index,
-					   actual_index, clip_pwrs,
-					   ch_info, a_band);
+				actual_index, clip_pwrs, ch_info, a_band);
 		}
 	}
 
@@ -2118,8 +2103,7 @@ int iwl_hw_tx_queue_init(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 	iwl_write_restricted(priv, FH_CBCC_CTRL(txq_id), 0);
 	iwl_write_restricted(priv, FH_CBCC_BASE(txq_id), 0);
 
-	iwl_write_restricted(
-		priv, FH_TCSR_CONFIG(txq_id),
+	iwl_write_restricted(priv, FH_TCSR_CONFIG(txq_id),
 		ALM_FH_TCSR_TX_CONFIG_REG_VAL_CIRQ_RTC_NOINT |
 		ALM_FH_TCSR_TX_CONFIG_REG_VAL_MSG_MODE_TXF |
 		ALM_FH_TCSR_TX_CONFIG_REG_VAL_CIRQ_HOST_IFTFD |
@@ -2129,15 +2113,14 @@ int iwl_hw_tx_queue_init(struct iwl_priv *priv, struct iwl_tx_queue *txq)
 
 	/* fake read to flush all prev. writes */
 	iwl_read32(priv, FH_TSSR_CBB_BASE);
-
 	spin_unlock_irqrestore(&priv->lock, flags);
+
 	return 0;
 }
 
 int iwl_hw_get_rx_read(struct iwl_priv *priv)
 {
-	struct iwl_shared *shared_data =
-	    (struct iwl_shared *)priv->hw_setting.shared_virt;
+	struct iwl_shared *shared_data = priv->hw_setting.shared_virt;
 
 	return le32_to_cpu(shared_data->rx_read_ptr[0]);
 }
@@ -2154,7 +2137,8 @@ int iwl3945_init_hw_rate_table(struct iwl_priv *priv)
 	struct iwl_rate_scaling_info *table = rate_cmd.table;
 
 	for (i = 0; i < ARRAY_SIZE(iwl_rates); i++) {
-		table[i].rate_n_flags = iwl_rates[i].plcp;
+		table[i].rate_n_flags =
+			iwl_hw_set_rate_n_flags(iwl_rates[i].plcp, 0);
 		table[i].try_cnt = priv->retry_rate;
 		table[i].next_rate_index = iwl_get_prev_ieee_rate(i);
 	}
@@ -2226,6 +2210,8 @@ int iwl_hw_set_hw_setting(struct iwl_priv *priv)
 	priv->hw_setting.max_rxq_size = RX_QUEUE_SIZE;
 	priv->hw_setting.max_rxq_log = RX_QUEUE_SIZE_LOG;
 	priv->hw_setting.cck_flag = 0;
+	priv->hw_setting.max_stations = IWL3945_STATION_COUNT;
+	priv->hw_setting.bcast_sta_id = IWL3945_BROADCAST_ID;
 	return 0;
 }
 
@@ -2238,7 +2224,7 @@ unsigned int iwl_hw_get_beacon_cmd(struct iwl_priv *priv,
 	tx_beacon_cmd = (struct iwl_tx_beacon_cmd *)&frame->u;
 	memset(tx_beacon_cmd, 0, sizeof(*tx_beacon_cmd));
 
-	tx_beacon_cmd->tx.sta_id = IWL_BROADCAST_ID;
+	tx_beacon_cmd->tx.sta_id = IWL3945_BROADCAST_ID;
 	tx_beacon_cmd->tx.stop_time.life_time = TX_CMD_LIFE_TIME_INFINITE;
 
 	frame_size = iwl_fill_beacon_frame(priv,
@@ -2297,7 +2283,7 @@ struct pci_device_id iwl_hw_card_ids[] = {
 
 inline int iwl_eeprom_aqcuire_semaphore(struct iwl_priv *priv)
 {
-	_iwl_clear_bit(priv, CSR_EEPROM_GP, CSR_EEPROM_GP_OWNER);
+	_iwl_clear_bit(priv, CSR_EEPROM_GP, CSR_EEPROM_GP_IF_OWNER_MSK);
 	return 0;
 }
 

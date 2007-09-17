@@ -66,8 +66,19 @@
 
 #define IWL_RX_BUF_SIZE (4 * 1024)
 #define IWL_MAX_BSM_SIZE BSM_SRAM_SIZE
-#define IWL_MAX_INST_SIZE (96 * 1024)
-#define IWL_MAX_DATA_SIZE (40 * 1024)
+#define KDR_RTC_INST_UPPER_BOUND		(0x018000)
+#define KDR_RTC_DATA_UPPER_BOUND		(0x80A000)
+#define KDR_RTC_INST_SIZE    (KDR_RTC_INST_UPPER_BOUND - RTC_INST_LOWER_BOUND)
+#define KDR_RTC_DATA_SIZE    (KDR_RTC_DATA_UPPER_BOUND - RTC_DATA_LOWER_BOUND)
+
+#define IWL_MAX_INST_SIZE KDR_RTC_INST_SIZE
+#define IWL_MAX_DATA_SIZE KDR_RTC_DATA_SIZE
+
+static inline int iwl_hw_valid_rtc_data_addr(u32 addr)
+{
+	return (addr >= RTC_DATA_LOWER_BOUND) &&
+	       (addr < KDR_RTC_DATA_UPPER_BOUND);
+}
 
 /********************* START TXPOWER *****************************************/
 enum {
@@ -86,8 +97,6 @@ enum {
 	CALIB_CH_GROUP_5 = 4,
 	CALIB_CH_GROUP_MAX
 };
-
-#define POWER_TABLE_NUM_HT_OFDM_ENTRIES           (32)
 
 /* Temperature calibration offset is 3% 0C in Kelvin */
 #define TEMPERATURE_CALIB_KELVIN_OFFSET 8
@@ -186,53 +195,20 @@ enum {
 #define CALIB_IWL_TX_ATTEN_GR5_FCH 1
 #define CALIB_IWL_TX_ATTEN_GR5_LCH 20
 
-struct tx_power_dual_stream {
-	__le16 ramon_tx_gain;
-	__le16 dsp_predis_atten;
-} __attribute__ ((packed));
 
-union tx_power_dual_stream_u {
-	struct tx_power_dual_stream s;
-	__le32 dw;
-} __attribute__ ((packed));
-
-struct iwl_tx_power_db {
-	union tx_power_dual_stream_u
-	 ht_ofdm_power[POWER_TABLE_NUM_HT_OFDM_ENTRIES];
-	union tx_power_dual_stream_u legacy_cck_power;
-
-} __attribute__ ((packed));
-
-struct iwl_tx_power_table_cmd {
-	u8 band;
-	u8 channel_normal_width;
-	__le16 channel;
-	struct iwl_tx_power_db tx_power;
-} __attribute__ ((packed));
-
-struct iwl_channel_switch_cmd {
-	u8 band;
-	u8 expect_beacon;
-	__le16 channel;
-	__le32 rxon_flags;
-	__le32 rxon_filter_flags;
-	__le32 switch_time;
-	struct iwl_tx_power_db tx_power;
-} __attribute__ ((packed));
-
-struct iwl_channel_switch_notif {
-	__le16 band;
-	__le16 channel;
-	__le32 status;
-} __attribute__ ((packed));
+union iwl_tx_power_dual_stream {
+	struct {
+		u8 radio_tx_gain[2];
+		u8 dsp_predis_atten[2];
+	} s;
+	u32 dw;
+};
 
 /********************* END TXPOWER *****************************************/
 
 /* HT flags */
-#define RXON_FLG_CONTROL_CHANNEL_LOCATION_POS	(22)
-#define RXON_FLG_CONTROL_CHANNEL_LOCATION_MSK	__constant_cpu_to_le32(0x1<<22)
-#define RXON_FLG_CONTROL_CHANNEL_LOC_LOW_MSK	__constant_cpu_to_le32(0x0<<22)
-#define RXON_FLG_CONTROL_CHANNEL_LOC_HIGH_MSK	__constant_cpu_to_le32(0x1<<22)
+#define RXON_FLG_CTRL_CHANNEL_LOC_POS		(22)
+#define RXON_FLG_CTRL_CHANNEL_LOC_HI_MSK	__constant_cpu_to_le32(0x1<<22)
 
 #define RXON_FLG_HT_OPERATING_MODE_POS		(23)
 
@@ -241,7 +217,6 @@ struct iwl_channel_switch_notif {
 
 #define RXON_FLG_CHANNEL_MODE_POS		(25)
 #define RXON_FLG_CHANNEL_MODE_MSK		__constant_cpu_to_le32(0x3<<25)
-#define RXON_FLG_CHANNEL_MODE_LEGACY_MSK	__constant_cpu_to_le32(0x0<<25)
 #define RXON_FLG_CHANNEL_MODE_PURE_40_MSK	__constant_cpu_to_le32(0x1<<25)
 #define RXON_FLG_CHANNEL_MODE_MIXED_MSK		__constant_cpu_to_le32(0x2<<25)
 
@@ -284,43 +259,6 @@ struct iwl_channel_switch_notif {
 #define is_a_band(tbl) (((tbl) == LQ_A))
 #define is_g_and(tbl) (((tbl) == LQ_G))
 
-/*RS_NEW_API: only TLC_RTS remains and moved to bit 0 */
-#define  LINK_QUAL_FLAGS_SET_STA_TLC_RTS_MSK	(1<<0)
-
-#define  LINK_QUAL_AC_NUM AC_NUM
-#define  LINK_QUAL_MAX_RETRY_NUM 16
-
-#define  LINK_QUAL_ANT_A_MSK (1<<0)
-#define  LINK_QUAL_ANT_B_MSK (1<<1)
-#define  LINK_QUAL_ANT_MSK   (LINK_QUAL_ANT_A_MSK|LINK_QUAL_ANT_B_MSK)
-
-struct iwl_link_qual_general_params {
-	u8 flags;
-	u8 mimo_delimiter;
-	u8 single_stream_ant_msk;
-	u8 dual_stream_ant_msk;
-	u8 start_rate_index[LINK_QUAL_AC_NUM];
-} __attribute__ ((packed));
-
-struct iwl_link_qual_agg_params {
-	__le16 agg_time_limit;
-	u8 agg_dis_start_th;
-	u8 agg_frame_cnt_limit;
-	__le32 reserved;
-} __attribute__ ((packed));
-
-struct iwl_link_quality_cmd {
-	u8 sta_id;
-	u8 reserved1;
-	__le16 control;
-	struct iwl_link_qual_general_params general_params;
-	struct iwl_link_qual_agg_params agg_params;
-	struct {
-		__le32 rate_n_flags;
-	} rs_table[LINK_QUAL_MAX_RETRY_NUM];
-	__le32 reserved2;
-} __attribute__ ((packed));
-
 /* Flow Handler Definitions */
 
 /**********************/
@@ -333,61 +271,7 @@ struct iwl_link_quality_cmd {
 #define IWL_FH_REGS_LOWER_BOUND		     (0x1000)
 #define IWL_FH_REGS_UPPER_BOUND		     (0x2000)
 
-/* TFDB  Area - TFDs buffer table */
-#define FH_MEM_TFDB_LOWER_BOUND              (FH_MEM_LOWER_BOUND + 0x000)
-#define FH_MEM_TFDB_UPPER_BOUND              (FH_MEM_LOWER_BOUND + 0x900)
-/* channels 0 - 8 */
-#define FH_MEM_TFDB_CHNL_BUF0(x) (FH_MEM_TFDB_LOWER_BOUND + (x) * 0x100)
-#define FH_MEM_TFDB_CHNL_BUF1(x) (FH_MEM_TFDB_LOWER_BOUND + 0x80 + (x) * 0x100)
-
-/* TFDIB Area - TFD Immediate Buffer */
-#define FH_MEM_TFDIB_LOWER_BOUND	     (FH_MEM_LOWER_BOUND + 0x900)
-#define FH_MEM_TFDIB_UPPER_BOUND	     (FH_MEM_LOWER_BOUND + 0x958)
-/* channels 0 - 10 */
-#define FH_MEM_TFDIB_CHNL(x)     (FH_MEM_TFDIB_LOWER_BOUND + (x) * 0x8)
-
-/* TFDIB registers used in Service Mode */
-#define FH_MEM_TFDIB_CHNL9_REG0		     (FH_MEM_TFDIB_CHNL(9))
-#define FH_MEM_TFDIB_CHNL9_REG1		     (FH_MEM_TFDIB_CHNL(9) + 4)
-#define FH_MEM_TFDIB_CHNL10_REG0	     (FH_MEM_TFDIB_CHNL(10))
-#define FH_MEM_TFDIB_CHNL10_REG1	     (FH_MEM_TFDIB_CHNL(10) + 4)
-
-/* Tx service channels */
-#define FH_MEM_TFDIB_DRAM_ADDR_LSB_MASK	     (0xFFFFFFFF)
-#define FH_MEM_TFDIB_DRAM_ADDR_MSB_MASK	     (0xF00000000)
-#define FH_MEM_TFDIB_TB_LENGTH_MASK	     (0x0001FFFF)	/* bits 16:0 */
-
-#define FH_MEM_TFDIB_DRAM_ADDR_LSB_BITSHIFT  (0)
-#define FH_MEM_TFDIB_DRAM_ADDR_MSB_BITSHIFT  (32)
-#define FH_MEM_TFDIB_TB_LENGTH_BITSHIFT	     (0)
-
-#define FH_MEM_TFDIB_REG0_ADDR_MASK	     (0xFFFFFFFF)
-#define FH_MEM_TFDIB_REG1_ADDR_MASK	     (0xF0000000)
-#define FH_MEM_TFDIB_REG1_LENGTH_MASK	     (0x0001FFFF)
-
-#define FH_MEM_TFDIB_REG0_ADDR_BITSHIFT	     (0)
-#define FH_MEM_TFDIB_REG1_ADDR_BITSHIFT	     (28)
-#define FH_MEM_TFDIB_REG1_LENGTH_BITSHIFT    (0)
-
-/* TRB Area - Transmit Request Buffers */
-#define FH_MEM_TRB_LOWER_BOUND		     (FH_MEM_LOWER_BOUND + 0x0958)
-#define FH_MEM_TRB_UPPER_BOUND		     (FH_MEM_LOWER_BOUND + 0x0980)
-/* channels 0 - 8 */
-#define FH_MEM_TRB_CHNL(x)	   (FH_MEM_TRB_LOWER_BOUND + (x) * 0x4)
-
 #define IWL_FH_KW_MEM_ADDR_REG		     (FH_MEM_LOWER_BOUND + 0x97C)
-/* STAGB Area - Scheduler TAG Buffer */
-#define FH_MEM_STAGB_LOWER_BOUND	     (FH_MEM_LOWER_BOUND + 0x980)
-#define FH_MEM_STAGB_UPPER_BOUND	     (FH_MEM_LOWER_BOUND + 0x9D0)
-/* channels 0 - 8 */
-#define FH_MEM_STAGB_0(x)     (FH_MEM_STAGB_LOWER_BOUND + (x) * 0x8)
-#define FH_MEM_STAGB_1(x)     (FH_MEM_STAGB_LOWER_BOUND + 0x4 + (x) * 0x8)
-
-/* Tx service channels */
-#define FH_MEM_SRAM_ADDR_9	     (FH_MEM_STAGB_LOWER_BOUND + 0x048)
-#define FH_MEM_SRAM_ADDR_10	     (FH_MEM_STAGB_LOWER_BOUND + 0x04C)
-
-#define FH_MEM_STAGB_SRAM_ADDR_MASK	     (0x00FFFFFF)
 
 /* CBBC Area - Circular buffers base address cache pointers table */
 #define FH_MEM_CBBC_LOWER_BOUND              (FH_MEM_LOWER_BOUND + 0x9D0)
@@ -395,64 +279,21 @@ struct iwl_link_quality_cmd {
 /* queues 0 - 15 */
 #define FH_MEM_CBBC_QUEUE(x)  (FH_MEM_CBBC_LOWER_BOUND + (x) * 0x4)
 
-/* TAGR Area - TAG reconstruct table */
-#define FH_MEM_TAGR_LOWER_BOUND              (FH_MEM_LOWER_BOUND + 0xA10)
-#define FH_MEM_TAGR_UPPER_BOUND              (FH_MEM_LOWER_BOUND + 0xA70)
-
-/* TDBGR Area - Tx Debug Registers */
-#define FH_MEM_TDBGR_LOWER_BOUND             (FH_MEM_LOWER_BOUND + 0x0A70)
-#define FH_MEM_TDBGR_UPPER_BOUND             (FH_MEM_LOWER_BOUND + 0x0B20)
-/* channels 0 - 10 */
-#define FH_MEM_TDBGR_CHNL(x)      (FH_MEM_TDBGR_LOWER_BOUND + (x) * 0x10)
-
-#define FH_MEM_TDBGR_CHNL_REG_0(x)	     (FH_MEM_TDBGR_CHNL(x))
-#define FH_MEM_TDBGR_CHNL_REG_1(x)	     (FH_MEM_TDBGR_CHNL_REG_0(x) + 0x4)
-
-#define FH_MEM_TDBGR_CHNL_BYTES_TO_FIFO_MASK		(0x000FFFFF)
-#define FH_MEM_TDBGR_CHNL_BYTES_TO_FIFO_BITSHIFT	(0)
-
-/* RDBUF Area */
-#define FH_MEM_RDBUF_LOWER_BOUND             (FH_MEM_LOWER_BOUND + 0xB80)
-#define FH_MEM_RDBUF_UPPER_BOUND             (FH_MEM_LOWER_BOUND + 0xBC0)
-#define FH_MEM_RDBUF_CHNL0		     (FH_MEM_RDBUF_LOWER_BOUND)
-
 /* RSCSR Area */
 #define FH_MEM_RSCSR_LOWER_BOUND	(FH_MEM_LOWER_BOUND + 0xBC0)
 #define FH_MEM_RSCSR_UPPER_BOUND	(FH_MEM_LOWER_BOUND + 0xC00)
 #define FH_MEM_RSCSR_CHNL0		(FH_MEM_RSCSR_LOWER_BOUND)
-#define FH_MEM_RSCSR_CHNL1		(FH_MEM_RSCSR_LOWER_BOUND + 0x020)
 
-/* RSCSR registers used in Normal mode*/
 #define FH_RSCSR_CHNL0_STTS_WPTR_REG		(FH_MEM_RSCSR_CHNL0)
 #define FH_RSCSR_CHNL0_RBDCB_BASE_REG		(FH_MEM_RSCSR_CHNL0 + 0x004)
 #define FH_RSCSR_CHNL0_RBDCB_WPTR_REG		(FH_MEM_RSCSR_CHNL0 + 0x008)
-#define FH_RSCSR_CHNL0_RBDCB_RPTR_REG		(FH_MEM_RSCSR_CHNL0 + 0x00c)
-
-#define FH_RSCSR_FRAME_SIZE_MASK	(0x00003FFF)	/* bits 0-13 */
-/* RSCSR registers used in Service mode*/
-#define FH_RSCSR_CHNL1_RB_WPTR_REG		(FH_MEM_RSCSR_CHNL1)
-#define FH_RSCSR_CHNL1_RB_WPTR_OFFSET_REG	(FH_MEM_RSCSR_CHNL1 + 0x004)
-#define FH_RSCSR_CHNL1_RB_CHUNK_NUM_REG		(FH_MEM_RSCSR_CHNL1 + 0x008)
-#define FH_RSCSR_CHNL1_SRAM_ADDR_REG		(FH_MEM_RSCSR_CHNL1 + 0x00C)
 
 /* RCSR Area - Registers address map */
 #define FH_MEM_RCSR_LOWER_BOUND      (FH_MEM_LOWER_BOUND + 0xC00)
 #define FH_MEM_RCSR_UPPER_BOUND      (FH_MEM_LOWER_BOUND + 0xCC0)
 #define FH_MEM_RCSR_CHNL0            (FH_MEM_RCSR_LOWER_BOUND)
-#define FH_MEM_RCSR_CHNL1            (FH_MEM_RCSR_LOWER_BOUND + 0x020)
 
 #define FH_MEM_RCSR_CHNL0_CONFIG_REG	(FH_MEM_RCSR_CHNL0)
-#define FH_MEM_RCSR_CHNL0_CREDIT_REG	(FH_MEM_RCSR_CHNL0 + 0x004)
-#define FH_MEM_RCSR_CHNL0_RBD_STTS_REG	(FH_MEM_RCSR_CHNL0 + 0x008)
-#define FH_MEM_RCSR_CHNL0_RB_STTS_REG	(FH_MEM_RCSR_CHNL0 + 0x00C)
-#define FH_MEM_RCSR_CHNL0_RXPD_STTS_REG	(FH_MEM_RCSR_CHNL0 + 0x010)
-
-#define FH_MEM_RCSR_CHNL0_RBD_STTS_FRAME_RB_CNT_MASK (0x7FFFFFF0) /* bits4:30 */
-
-/* RCSR registers used in Service mode*/
-#define FH_MEM_RCSR_CHNL1_CONFIG_REG		(FH_MEM_RCSR_CHNL1)
-#define FH_MEM_RCSR_CHNL1_RB_STTS_REG         	(FH_MEM_RCSR_CHNL1 + 0x00C)
-#define FH_MEM_RCSR_CHNL1_RX_PD_STTS_REG       	(FH_MEM_RCSR_CHNL1 + 0x010)
 
 /* RSSR Area - Rx shared ctrl & status registers */
 #define FH_MEM_RSSR_LOWER_BOUND                	(FH_MEM_LOWER_BOUND + 0xC40)
@@ -468,10 +309,6 @@ struct iwl_link_quality_cmd {
 #define IWL_FH_TCSR_CHNL_NUM                            (7)
 #define IWL_FH_TCSR_CHNL_TX_CONFIG_REG(_chnl) \
 	(IWL_FH_TCSR_LOWER_BOUND + 0x20 * _chnl)
-#define IWL_FH_TCSR_CHNL_TX_CREDIT_REG(_chnl) \
-	  (IWL_FH_TCSR_LOWER_BOUND + 0x20 * _chnl + 0x4)
-#define IWL_FH_TCSR_CHNL_TX_BUF_STS_REG(_chnl) \
-	 (IWL_FH_TCSR_LOWER_BOUND + 0x20 * _chnl + 0x8)
 
 /* TSSR Area - Tx shared status registers */
 /* TSSR */
@@ -504,61 +341,6 @@ struct iwl_link_quality_cmd {
 	(IWL_FH_TSSR_TX_STATUS_REG_BIT_BUFS_EMPTY(_chnl) | \
 	IWL_FH_TSSR_TX_STATUS_REG_BIT_NO_PEND_REQ(_chnl))
 
-/* SRVC */
-#define IWL_FH_SRVC_LOWER_BOUND          (IWL_FH_REGS_LOWER_BOUND + 0x9C8)
-#define IWL_FH_SRVC_UPPER_BOUND          (IWL_FH_REGS_LOWER_BOUND + 0x9D0)
-
-#define IWL_FH_SRVC_CHNL_SRAM_ADDR_REG(_chnl) \
-	  (IWL_FH_SRVC_LOWER_BOUND + (_chnl - 9) * 0x4)
-
-/* TFDIB */
-#define IWL_FH_TFDIB_LOWER_BOUND         (IWL_FH_REGS_LOWER_BOUND + 0x900)
-#define IWL_FH_TFDIB_UPPER_BOUND         (IWL_FH_REGS_LOWER_BOUND + 0x958)
-
-#define IWL_FH_TFDIB_CTRL0_REG(_chnl)    \
-	(IWL_FH_TFDIB_LOWER_BOUND + 0x8 * _chnl)
-#define IWL_FH_TFDIB_CTRL1_REG(_chnl)    \
-	(IWL_FH_TFDIB_LOWER_BOUND + 0x8 * _chnl + 0x4)
-
-#define IWL_FH_SRVC_CHNL                                (9)
-#define IWL_FH_TFDIB_CTRL1_REG_POS_MSB                  (28)
-
-/* Debug Monitor Area */
-#define FH_MEM_DM_LOWER_BOUND            (FH_MEM_LOWER_BOUND + 0xEE0)
-#define FH_MEM_DM_UPPER_BOUND            (FH_MEM_LOWER_BOUND + 0xEF0)
-#define FH_MEM_DM_CONTROL_MASK_REG       (FH_MEM_DM_LOWER_BOUND)
-#define FH_MEM_DM_CONTROL_START_REG      (FH_MEM_DM_LOWER_BOUND + 0x004)
-#define FH_MEM_DM_CONTROL_STATUS_REG     (FH_MEM_DM_LOWER_BOUND + 0x008)
-#define FH_MEM_DM_MONITOR_REG            (FH_MEM_DM_LOWER_BOUND + 0x00C)
-
-#define FH_TB1_ADDR_LOW_MASK	(0xFFFFFFFF)	/* bits 31:0 */
-#define FH_TB1_ADDR_HIGH_MASK	(0xF00000000)	/* bits 35:32 */
-#define FH_TB2_ADDR_LOW_MASK	(0x0000FFFF)	/* bits 15:0 */
-#define FH_TB2_ADDR_HIGH_MASK	(0xFFFFF0000)	/* bits 35:16 */
-
-#define FH_TB1_ADDR_LOW_BITSHIFT	(0)
-#define FH_TB1_ADDR_HIGH_BITSHIFT	(32)
-#define FH_TB2_ADDR_LOW_BITSHIFT	(0)
-#define FH_TB2_ADDR_HIGH_BITSHIFT	(16)
-
-#define FH_TB1_LENGTH_MASK         (0x00000FFF)	/* bits 11:0 */
-#define FH_TB2_LENGTH_MASK         (0x00000FFF)	/* bits 11:0 */
-
-/* number of FH channels including 2 service mode */
-#define NUM_OF_FH_CHANNELS (10)
-
-/* ctrl field bitology */
-#define FH_TFD_CTRL_PADDING_MASK     (0xC0000000)	/* bits 31:30 */
-#define FH_TFD_CTRL_NUMTB_MASK       (0x1F000000)	/* bits 28:24 */
-
-#define FH_TFD_CTRL_PADDING_BITSHIFT                (30)
-#define FH_TFD_CTRL_NUMTB_BITSHIFT                  (24)
-
-#define FH_TFD_GET_NUM_TBS(ctrl) \
-	((ctrl & FH_TFD_CTRL_NUMTB_MASK) >> FH_TFD_CTRL_NUMTB_BITSHIFT)
-#define FH_TFD_GET_PADDING(ctrl) \
-	((ctrl & FH_TFD_CTRL_PADDING_MASK) >> FH_TFD_CTRL_PADDING_BITSHIFT)
-
 /* TCSR: tx_config register values */
 #define IWL_FH_TCSR_TX_CONFIG_REG_VAL_MSG_MODE_TXF              (0x00000000)
 #define IWL_FH_TCSR_TX_CONFIG_REG_VAL_MSG_MODE_DRIVER           (0x00000001)
@@ -588,10 +370,6 @@ struct iwl_link_quality_cmd {
 #define IWL_FH_TCSR_CHNL_TX_BUF_STS_REG_POS_TB_NUM              (20)
 #define IWL_FH_TCSR_CHNL_TX_BUF_STS_REG_POS_TB_IDX              (12)
 
-/* CBB table */
-#define FH_CBB_ADDR_MASK	0x0FFFFFFF	/* bits 27:0 */
-#define FH_CBB_ADDR_BIT_SHIFT		(8)
-
 /* RCSR:  channel 0 rx_config register defines */
 #define FH_RCSR_CHNL0_RX_CONFIG_DMA_CHNL_EN_MASK  (0xC0000000) /* bits 30-31 */
 #define FH_RCSR_CHNL0_RX_CONFIG_RBDBC_SIZE_MASK   (0x00F00000) /* bits 20-23 */
@@ -603,22 +381,10 @@ struct iwl_link_quality_cmd {
 #define FH_RCSR_RX_CONFIG_RBDCB_SIZE_BITSHIFT       (20)
 #define FH_RCSR_RX_CONFIG_RB_SIZE_BITSHIFT			(16)
 
-#define FH_RCSR_GET_RDBC_SIZE(reg) \
-	 ((reg & FH_RCSR_RX_CONFIG_RDBC_SIZE_MASK) >> \
-	  FH_RCSR_RX_CONFIG_RDBC_SIZE_BITSHIFT)
-
-/* RCSR:  channel 1 rx_config register defines */
-#define FH_RCSR_CHNL1_RX_CONFIG_DMA_CHNL_EN_MASK  (0xC0000000) /* bits 30-31 */
-#define FH_RCSR_CHNL1_RX_CONFIG_IRQ_DEST_MASK	  (0x00003000) /* bits 12-13 */
-
 /* RCSR: rx_config register values */
 #define FH_RCSR_RX_CONFIG_CHNL_EN_PAUSE_VAL         (0x00000000)
 #define FH_RCSR_RX_CONFIG_CHNL_EN_PAUSE_EOF_VAL     (0x40000000)
 #define FH_RCSR_RX_CONFIG_CHNL_EN_ENABLE_VAL        (0x80000000)
-#define FH_RCSR_RX_CONFIG_SINGLE_FRAME_MODE	    (0x00008000)
-
-#define FH_RCSR_RX_CONFIG_RDRBD_DISABLE_VAL         (0x00000000)
-#define FH_RCSR_RX_CONFIG_RDRBD_ENABLE_VAL          (0x20000000)
 
 #define IWL_FH_RCSR_RX_CONFIG_REG_VAL_RB_SIZE_4K    (0x00000000)
 
@@ -626,40 +392,11 @@ struct iwl_link_quality_cmd {
 #define FH_RCSR_CHNL0_RX_CONFIG_IRQ_DEST_NO_INT_VAL       (0x00000000)
 #define FH_RCSR_CHNL0_RX_CONFIG_IRQ_DEST_INT_HOST_VAL     (0x00001000)
 
-/* RCSR channel 1 config register values */
-#define FH_RCSR_CHNL1_RX_CONFIG_IRQ_DEST_NO_INT_VAL       (0x00000000)
-#define FH_RCSR_CHNL1_RX_CONFIG_IRQ_DEST_INT_HOST_VAL     (0x00001000)
-#define FH_RCSR_CHNL1_RX_CONFIG_IRQ_DEST_INT_RTC_VAL      (0x00002000)
-#define FH_RCSR_CHNL1_RX_CONFIG_IRQ_DEST_INT_HOST_RTC_VAL (0x00003000)
-
-/* RCSR: rb status register defines */
-#define FH_RCSR_RB_BYTE_TO_SEND_MASK		(0x0001FFFF)	/* bits 0-16 */
-
 /* RSCSR: defs used in normal mode */
 #define FH_RSCSR_CHNL0_RBDCB_WPTR_MASK		(0x00000FFF)	/* bits 0-11 */
 
-/* RSCSR: defs used in service mode */
-#define FH_RSCSR_CHNL1_SRAM_ADDR_MASK		(0x00FFFFFF)	/* bits 0-23 */
-#define FH_RSCSR_CHNL1_RB_WPTR_MASK		(0x0FFFFFFF)	/* bits 0-27 */
-#define FH_RSCSR_CHNL1_RB_WPTR_OFFSET_MASK	(0x000000FF)	/* bits 0-7 */
-
-/* RSSR: RX Enable Error IRQ to Driver register defines */
-#define FH_MEM_RSSR_RX_ENABLE_ERR_IRQ2DRV_NO_RBD (0x00400000)	/* bit 22 */
-
-#define FH_DRAM2SRAM_DRAM_ADDR_HIGH_MASK	(0xFFFFFFF00)	/* bits 8-35 */
-#define FH_DRAM2SRAM_DRAM_ADDR_LOW_MASK		(0x000000FF)	/* bits 0-7 */
-
-#define FH_DRAM2SRAM_DRAM_ADDR_HIGH_BITSHIFT	(8)	/* bits 8-35 */
-
-/* RX DRAM status regs definitions  */
-#define FH_RX_RB_NUM_MASK			(0x00000FFF)	/* bits 0-11 */
-#define FH_RX_FRAME_NUM_MASK			(0x0FFF0000) /* bits 16-27 */
-
-#define FH_RX_RB_NUM_BITSHIFT			(0)
-#define FH_RX_FRAME_NUM_BITSHIFT		(16)
-
 #define SCD_WIN_SIZE				64
-#define SCD_FRAME_LIMIT				10
+#define SCD_FRAME_LIMIT				64
 
 /* memory mapped registers */
 #define SCD_START_OFFSET		0xa02c00
@@ -731,46 +468,6 @@ struct iwl_link_quality_cmd {
 #define CSR_HW_IF_CONFIG_REG_BIT_MAC_SI		(0x00000100)
 #define CSR_HW_IF_CONFIG_REG_BIT_RADIO_SI	(0x00000200)
 
-
- /*IWL4965-END */
-
-#define IWL4965_BROADCAST_ID    (31)
-
-#define RX_RES_PHY_CNT 14
-
-#define STATISTICS_FLG_CLEAR                      (0x1)
-#define STATISTICS_FLG_DISABLE_NOTIFICATION       (0x2)
-
-#define STATISTICS_REPLY_FLG_CLEAR                __constant_cpu_to_le32(0x1)
-#define STATISTICS_REPLY_FLG_BAND_24G_MSK         __constant_cpu_to_le32(0x2)
-#define STATISTICS_REPLY_FLG_TGJ_NARROW_BAND_MSK  __constant_cpu_to_le32(0x4)
-#define STATISTICS_REPLY_FLG_FAT_MODE_MSK         __constant_cpu_to_le32(0x8)
-#define RX_PHY_FLAGS_ANTENNAE_OFFSET		(4)
-#define RX_PHY_FLAGS_ANTENNAE_MASK		(0x70)
-
-
-
-struct iwl4965_rx_phy_res {
-	u8 non_cfg_phy_cnt;     /* non configurable DSP phy data byte count */
-	u8 cfg_phy_cnt;		/* configurable DSP phy data byte count */
-	u8 stat_id;		/* configurable DSP phy data set ID */
-	u8 reserved1;
-	__le64 timestamp;	/* TSF at on air rise */
-	__le32 beacon_time_stamp; /* beacon at on-air rise */
-	__le16 phy_flags;	/* general phy flags: band, modulation, ... */
-	__le16 channel;		/* channel number */
-	__le16 non_cfg_phy[RX_RES_PHY_CNT];	/* upto 14 phy entries */
-	__le32 reserved2;
-	__le32 rate_n_flags;
-	__le16 byte_count;		/* frame's byte-count */
-	__le16 reserved3;
-} __attribute__ ((packed));
-
-struct iwl4965_rx_mpdu_res_start {
-	__le16 byte_count;
-	__le16 reserved;
-} __attribute__ ((packed));
-
 static inline u8 iwl_hw_get_rate(__le32 rate_n_flags)
 {
 	return le32_to_cpu(rate_n_flags) & 0xFF;
@@ -783,60 +480,6 @@ static inline __le32 iwl_hw_set_rate_n_flags(u8 rate, u16 flags)
 {
 	return cpu_to_le32(flags|(u16)rate);
 }
-#if 0
-
-union iwl_dram_scratch_union {
-	struct iwl_dram_scratch s;
-	__le32 dw;
-};
-
-struct iwl4965_beacon_notify {
-	struct iwl_tx_resp beacon_notify_hdr;	/*15:4 */
-	__le32 low_tsf;		/*19:16 */
-	__le32 high_tsf;		/*23:20 */
-	__le32 ibss_mgr_status;	/*27:24 */
-} __attribute__ ((packed));
-
-struct iwl4965_tx_beacon_cmd {
-	struct iwl_tx_cmd tx;	/*byte 55:4 */
-	__le16 tim_idx;		/*byte 57:56 */
-	u8 tim_size;		/*byte 58 */
-	u8 reserved1;		/*byte 59 */
-	struct ieee80211_hdr frame[0];
-	/* Beacon Frame */
-} __attribute__ ((packed));
-
-struct iwl4965_powertable_cmd {
-	__le16 flags;
-	u8 keep_alive_seconds;
-	u8 debug_flags;
-	__le32 rx_data_timeout;
-	__le32 tx_data_timeout;
-	__le32 sleep_interval[PMC_TCMD_SLEEP_INTRVL_TABLE_SIZE];
-	__le32 keep_alive_beacons;
-} __attribute__ ((packed));
-
-#define IWL_NUM_OF_STATIONS  ( 32 )
-#define BYTE_CNT_AREA_OFFSET            0
-
-enum HT_STATUS {
-	BA_STATUS_FAILURE = 0,
-	BA_STATUS_INITIATOR_DELBA,
-	BA_STATUS_RECIPIENT_DELBA,
-	BA_STATUS_RENEW_ADDBA_REQUEST,
-	BA_STATUS_ACTIVE,
-};
-#endif
-
-#define IWL_AGC_DB_MASK 	(0x3f80)	/* MASK(7,13) */
-#define IWL_AGC_DB_POS		(7)
-/* Fixed (non-configurable) rx data from phy */
-struct iwl4965_rx_non_cfg_phy {
-	__le16 ant_selection;	/* ant A bit 4, ant B bit 5, ant C bit 6 */
-	__le16 agc_info;	/* agc code 0:6, agc dB 7:13, reserved 14:15 */
-	u8 rssi_info[6];	/* we use even entries, 0/2/4 for A/B/C rssi */
-	u8 pad[0];
-} __attribute__ ((packed));
 
 struct iwl_tfd_frame_data {
 	__le32 tb1_addr;
@@ -882,7 +525,7 @@ struct iwl_tfd_frame {
 #define IWL4965_MAX_WIN_SIZE              64
 #define IWL4965_QUEUE_SIZE               256
 #define IWL4965_NUM_FIFOS                  7
-#define IWL4965_NUM_QUEUES                16
+#define IWL_MAX_NUM_QUEUES                16
 
 struct iwl4965_queue_byte_cnt_entry {
 	__le16 val;
@@ -905,7 +548,7 @@ struct iwl4965_sched_queue_byte_cnt_tbl {
  * and &iwl_shared.val0 is provided to FH_RSCSR_CHNL0_STTS_WPTR_REG */
 struct iwl_shared {
 	struct iwl4965_sched_queue_byte_cnt_tbl
-	 queues_byte_cnt_tbls[IWL4965_NUM_QUEUES];
+	 queues_byte_cnt_tbls[IWL_MAX_NUM_QUEUES];
 	__le32 val0;
 
 	/* __le32 rb_closed_stts_rb_num:12; */

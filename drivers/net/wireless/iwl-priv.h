@@ -91,7 +91,8 @@ struct iwl_priv {
 	u8 only_active_channel;
 
 	/* spinlock */
-	spinlock_t lock;
+	spinlock_t lock;	/* protect general shared data */
+	spinlock_t hcmd_lock;	/* protect hcmd */
 	struct mutex mutex;
 
 	/* basic pci-network driver stuff */
@@ -137,6 +138,7 @@ struct iwl_priv {
 	u16 active_rate_basic;
 
 	u8 call_post_assoc_from_beacon;
+	u8 assoc_station_added;
 #if IWL == 4965
 	u8 use_ant_b_for_management_frame;	/* Tx antenna selection */
 	/* HT variables */
@@ -179,7 +181,7 @@ struct iwl_priv {
 	u32 scd_base_addr;	/* scheduler sram base address */
 #endif
 
-	u32 status;
+	unsigned long status;
 	u32 config;
 
 	int last_rx_rssi;	/* From Rx packet statisitics */
@@ -203,7 +205,7 @@ struct iwl_priv {
 
 	/*station table variables */
 	spinlock_t sta_lock;
-	u8 num_stations;
+	int num_stations;
 	struct iwl_station_entry stations[IWL_STATION_COUNT];
 
 	/* Indication if ieee80211_ops->open has been called */
@@ -261,6 +263,7 @@ struct iwl_priv {
 	struct work_struct auth_work;
 	struct work_struct report_work;
 	struct work_struct request_scan;
+	struct work_struct beacon_update;
 
 	struct tasklet_struct irq_tasklet;
 
@@ -281,8 +284,11 @@ struct iwl_priv {
 	u32 pm_state[16];
 #endif
 
+#ifdef CONFIG_IWLWIFI_DEBUG
 	/* debugging info */
 	u32 framecnt_to_us;
+	atomic_t restrict_refcnt;
+#endif
 
 #if IWL == 4965
 	struct work_struct txpower_work;

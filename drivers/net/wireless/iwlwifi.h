@@ -40,12 +40,20 @@ struct iwl_priv;
 extern struct pci_device_id iwl_hw_card_ids[];
 
 #if IWL == 3945
+
 #define DRV_NAME	"iwl3945"
+#include "iwl-hw.h"
+#include "iwl-3945-hw.h"
+
 #elif IWL == 4965
+
 #define DRV_NAME        "iwl4965"
+#include "iwl-hw.h"
+#include "iwl-4965-hw.h"
+
 #endif
 
-#include "iwl-hw.h"
+#include "iwl-prph.h"
 
 /*
  * Driver implementation data structures, constants, inline
@@ -59,6 +67,18 @@ extern struct pci_device_id iwl_hw_card_ids[];
 
 #include "iwl-debug.h"
 
+/* Default noise level to report when noise measurement is not available.
+ *   This may be because we're:
+ *   1)  Not associated (4965, no beacon statistics being sent to driver)
+ *   2)  Scanning (noise measurement does not apply to associated channel)
+ *   3)  Receiving CCK (3945 delivers noise info only for OFDM frames)
+ * Use default noise value of -127 ... this is below the range of measurable
+ *   Rx dBm for either 3945 or 4965, so it can indicate "unmeasurable" to user.
+ *   Also, -127 works better than 0 when averaging frames with/without
+ *   noise info (e.g. averaging might be done in app); measured dBm values are
+ *   always negative ... using a negative value as the default keeps all
+ *   averages within an s8's (used in some apps) range of negative values. */
+#define IWL_NOISE_MEAS_NOT_AVAILABLE (-127)
 
 /* Module parameters accessible from iwl-*.c */
 extern int iwl_param_disable_hw_scan;
@@ -68,7 +88,7 @@ extern int iwl_param_disable;
 extern int iwl_param_antenna;
 extern int iwl_param_hwcrypto;
 extern int iwl_param_qos_enable;
-
+extern int iwl_param_queues_num;
 
 enum iwl_antenna {
 	IWL_ANTENNA_DIVERSITY,
@@ -173,14 +193,16 @@ struct iwl_tx_queue {
 #include "iwl-4965-rs.h"
 #endif
 
-#define IWL_TX_QUEUE_AC0	0
-#define IWL_TX_QUEUE_AC1	1
-#define IWL_TX_QUEUE_AC2	2
-#define IWL_TX_QUEUE_AC3	3
-#define IWL_TX_QUEUE_HCCA_1	5
-#define IWL_TX_QUEUE_HCCA_2	6
-#define IWL_TX_QUEUE_NONE	7
-#define IWL_MAX_NUM_QUEUES   16
+#define IWL_TX_FIFO_AC0	0
+#define IWL_TX_FIFO_AC1	1
+#define IWL_TX_FIFO_AC2	2
+#define IWL_TX_FIFO_AC3	3
+#define IWL_TX_FIFO_HCCA_1	5
+#define IWL_TX_FIFO_HCCA_2	6
+#define IWL_TX_FIFO_NONE	7
+
+/* Minimum number of queues. MAX_NUM is defined in hw specific files */
+#define IWL_MIN_NUM_QUEUES	4
 
 /* Power management (not Tx power) structures */
 
@@ -231,7 +253,7 @@ struct iwl_frame {
 #define SEQ_HUGE_FRAME  (0x4000)
 #define SEQ_RX_FRAME    __constant_cpu_to_le16(0x8000)
 #define SEQ_TO_SN(seq) (((seq) & IEEE80211_SCTL_SEQ) >> 4)
-#define SN_TO_SEQ(ssn) (((ssn) << 4 ) & IEEE80211_SCTL_SEQ)
+#define SN_TO_SEQ(ssn) (((ssn) << 4) & IEEE80211_SCTL_SEQ)
 #define MAX_SN ((IEEE80211_SCTL_SEQ) >> 4)
 
 enum {
@@ -241,14 +263,10 @@ enum {
 	CMD_ASYNC = (1 << 1),
 	/* CMD_NO_SKB = 0, */
 	CMD_WANT_SKB = (1 << 2),
-	/* CMD_LOCK = 0, */
-	CMD_NO_LOCK = (1 << 4),
 };
 
 struct iwl_cmd;
 struct iwl_priv;
-
-#define CMD_VAR_MAGIC 0xA987
 
 struct iwl_cmd_meta {
 	struct iwl_cmd_meta *source;
@@ -258,14 +276,10 @@ struct iwl_cmd_meta {
 				struct iwl_cmd *cmd, struct sk_buff *skb);
 	} __attribute__ ((packed)) u;
 
-	u16 len;
-
 	/* The CMD_SIZE_HUGE flag bit indicates that the command
 	 * structure is stored at the end of the shared queue memory. */
-	u8 flags;
+	u32 flags;
 
-	u8 token;
-	u16 magic;
 } __attribute__ ((packed));
 
 struct iwl_cmd {
@@ -283,10 +297,8 @@ struct iwl_cmd {
 		struct iwl_powertable_cmd powertable;
 		struct iwl_qosparam_cmd qosparam;
 		struct iwl_tx_cmd tx;
-		struct iwl_key_cmd key;
 		struct iwl_tx_beacon_cmd tx_beacon;
 		struct iwl_rxon_assoc_cmd rxon_assoc;
-		struct iwl_rate_scaling_cmd rate_scale;
 		u8 *indirect;
 		u8 payload[360];
 	} __attribute__ ((packed)) cmd;
@@ -349,40 +361,23 @@ struct iwl_rx_queue {
 #define MAX_B_CHANNELS  14
 #define MIN_B_CHANNELS  1
 
-#define STATUS_HCMD_ACTIVE      (1<<0)	/* host command in progress */
-
-#define STATUS_INT_ENABLED      (1<<1)
-#define STATUS_RF_KILL_HW       (1<<2)
-#define STATUS_RF_KILL_SW       (1<<3)
-#define STATUS_RF_KILL_MASK     (STATUS_RF_KILL_HW | STATUS_RF_KILL_SW)
-
-#define STATUS_INIT             (1<<4)
-#define STATUS_ALIVE            (1<<5)
-#define STATUS_READY            (1<<6)
-#define STATUS_TEMPERATURE      (1<<7)
-#define STATUS_GEO_CONFIGURED   (1<<8)
-#define STATUS_EXIT_PENDING     (1<<9)
-#define STATUS_IN_SUSPEND       (1<<10)
-#define STATUS_STATISTICS       (1<<11)
-
-#define STATUS_AUTH             (1<<13)
-
-#define STATUS_DISASSOCIATING   (1<<15)
-
-#define STATUS_ROAMING           (1<<16)
-#define STATUS_SCANNING          (1<<17)
-#define STATUS_SCAN_ABORTING     (1<<19)
-#define STATUS_SCAN_PENDING      (1<<20)
-#define STATUS_SCAN_HW           (1<<21)
-
-#define STATUS_POWER_PMI        (1<<24)
-#define STATUS_RESTRICTED       (1<<26)
-#define STATUS_FW_ERROR         (1<<27)
-
-#define STATUS_TX_MEASURE       (1<<28)
-
-/*TODO need to support adding adhoc station MAX_STATION should be 25 */
-#define IWL_INVALID_STATION     (0xff)
+#define STATUS_HCMD_ACTIVE	0	/* host command in progress */
+#define STATUS_INT_ENABLED	1
+#define STATUS_RF_KILL_HW	2
+#define STATUS_RF_KILL_SW	3
+#define STATUS_INIT		4
+#define STATUS_ALIVE		5
+#define STATUS_READY		6
+#define STATUS_TEMPERATURE	7
+#define STATUS_GEO_CONFIGURED	8
+#define STATUS_EXIT_PENDING	9
+#define STATUS_IN_SUSPEND	10
+#define STATUS_STATISTICS	11
+#define STATUS_SCANNING		12
+#define STATUS_SCAN_ABORTING	13
+#define STATUS_SCAN_HW		14
+#define STATUS_POWER_PMI	15
+#define STATUS_FW_ERROR		16
 
 #define MAX_TID_COUNT        9
 
@@ -440,10 +435,10 @@ struct sta_ht_info {
 	u8 is_ht;
 	u16 rx_mimo_ps_mode;
 	u16 tx_mimo_ps_mode;
+	u16 control_channel;
 	u8 max_amsdu_size;
 	u8 ampdu_factor;
 	u8 mpdu_density;
-	u8 control_chan;
 	u8 operating_mode;
 	u8 supported_chan_width;
 	u8 extension_chan_offset;
@@ -456,10 +451,6 @@ struct sta_ht_info {
 #endif				/*CONFIG_IWLWIFI_HT */
 
 #ifdef CONFIG_IWLWIFI_QOS
-
-#define IPW_QOS_NONE      0
-#define IPW_QOS_11H       1
-#define IPW_QOS_WMM       2
 
 union iwl_qos_capabity {
 	struct {
@@ -539,13 +530,15 @@ struct iwl_ibss_seq {
 };
 
 struct iwl_driver_hw_info {
-	u16 max_queue_number;
+	u16 max_txq_num;
 	u16 ac_queue_count;
 	u32 rx_buffer_size;
 	u16 tx_cmd_len;
 	u16 max_rxq_size;
 	u16 max_rxq_log;
 	u32 cck_flag;
+	u8  max_stations;
+	u8  bcast_sta_id;
 	void *shared_virt;
 	dma_addr_t shared_phys;
 };
@@ -562,8 +555,6 @@ struct iwl_driver_hw_info {
 #define HT_SHORT_GI_20MHZ_ONLY          (1 << 0)
 #define HT_SHORT_GI_40MHZ_ONLY          (1 << 1)
 
-#include "iwl-3945.h"
-#include "iwl-4965.h"
 
 #include "iwl-priv.h"
 
@@ -628,8 +619,12 @@ extern void iwl_rx_replenish(void *data);
 extern void iwl_tx_queue_free(struct iwl_priv *priv, struct iwl_tx_queue *txq);
 extern int iwl_send_cmd_pdu(struct iwl_priv *priv, u8 id, u16 len,
 			    const void *data);
+extern int __must_check iwl_send_cmd_async(struct iwl_priv *priv,
+		struct iwl_host_cmd *cmd);
+extern int __must_check iwl_send_cmd_sync(struct iwl_priv *priv,
+		struct iwl_host_cmd *cmd);
 extern int __must_check iwl_send_cmd(struct iwl_priv *priv,
-				     struct iwl_host_cmd *cmd);
+		struct iwl_host_cmd *cmd);
 extern unsigned int iwl_fill_beacon_frame(struct iwl_priv *priv,
 					struct ieee80211_hdr *hdr,
 					const u8 *dest, int left);
@@ -644,7 +639,7 @@ extern __le16 *ieee80211_get_qos_ctrl(struct ieee80211_hdr *hdr);
 extern const u8 BROADCAST_ADDR[ETH_ALEN];
 
 /*
- * Currently used by ipw-3945-rs... look at restructuring so that it doesn't
+ * Currently used by iwl-3945-rs... look at restructuring so that it doesn't
  * call this... todo... fix that.
 */
 extern u8 iwl_sync_station(struct iwl_priv *priv, int sta_id,
@@ -652,10 +647,8 @@ extern u8 iwl_sync_station(struct iwl_priv *priv, int sta_id,
 
 static inline int iwl_is_associated(struct iwl_priv *priv)
 {
-	return (priv->active_rxon.filter_flags & RXON_FILTER_ASSOC_MSK) ?
-		1 : 0;
+	return (priv->active_rxon.filter_flags & RXON_FILTER_ASSOC_MSK) ? 1 : 0;
 }
-extern void iwl_down(struct iwl_priv *priv);
 
 /******************************************************************************
  *

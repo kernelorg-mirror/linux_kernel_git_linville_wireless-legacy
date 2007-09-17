@@ -29,45 +29,6 @@
 struct iwl_priv;
 struct sta_ht_info;
 
-#if IWL != 4965
-/*
- * In non IWL == 4965 builds, these must build to nothing in order to allow
- * the common code to not have several #if IWL == XXXX / #endif blocks
- */
-static inline void iwl_eeprom_release_semaphore(struct iwl_priv *priv) {}
-
-static inline void iwl4965_add_station(struct iwl_priv *priv, const u8 *addr,
-				       int is_ap) {}
-static inline void iwl4965_set_rxon_ht(struct iwl_priv *priv,
-				       struct sta_ht_info *ht_info) {}
-
-static inline void iwl4965_set_rxon_chain(struct iwl_priv *priv) {}
-static inline int iwl4965_tx_cmd(struct iwl_priv *priv,
-				 struct iwl_cmd *out_cmd,
-				 u8 sta_id, dma_addr_t txcmd_phys,
-				 struct ieee80211_hdr *hdr, u8 hdr_len,
-				 struct ieee80211_tx_control *ctrl,
-				 void *sta_in) { return 0; }
-static inline int iwl4965_tx_queue_update_wr_ptr(struct iwl_priv *priv,
-						 struct iwl_tx_queue *txq,
-						 u16 len) { return 0; }
-static inline int iwl4965_init_hw_rates(struct iwl_priv *priv,
-					struct ieee80211_rate *rates)
-{ return 0; }
-static inline int iwl4965_alive_notify(struct iwl_priv *priv) { return 0; }
-static inline void iwl4965_update_rate_scaling(struct iwl_priv *priv,
-					       u8 mode) {}
-static inline void iwl4965_set_ht_add_station(struct iwl_priv *priv, u8 index,
-					      u8 need_to_lock) {}
-static inline void iwl4965_chain_noise_reset(struct iwl_priv *priv) {}
-static inline void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags,
-					    u8 force) {}
-static inline int iwl4965_set_fat_chan_info(struct iwl_priv *priv, int phymode,
-				u16 channel,
-				const struct iwl_eeprom_channel *eeprom_ch,
-				u8 fat_extension_channel) { return 0; }
-static inline void iwl4965_rf_kill_ct_config(struct iwl_priv *priv) {}
-#else				/* IWL == 4965 */
 /*
  * Forward declare iwl-4965.c functions for iwl-base.c
  */
@@ -91,8 +52,7 @@ extern int iwl4965_init_hw_rates(struct iwl_priv *priv,
 				 struct ieee80211_rate *rates);
 extern int iwl4965_alive_notify(struct iwl_priv *priv);
 extern void iwl4965_update_rate_scaling(struct iwl_priv *priv, u8 mode);
-extern void iwl4965_set_ht_add_station(struct iwl_priv *priv,
-				       u8 index, u8 need_to_lock);
+extern void iwl4965_set_ht_add_station(struct iwl_priv *priv, u8 index);
 
 extern void iwl4965_chain_noise_reset(struct iwl_priv *priv);
 extern void iwl4965_init_sensitivity(struct iwl_priv *priv, u8 flags,
@@ -160,6 +120,20 @@ struct iwl_kw {
 #define NRG_NUM_PREV_STAT_L     20
 #define NUM_RX_CHAINS           (3)
 
+#define TX_POWER_IWL_ILLEGAL_VDET    -100000
+#define TX_POWER_IWL_ILLEGAL_VOLTAGE -10000
+#define TX_POWER_IWL_CLOSED_LOOP_MIN_POWER 18
+#define TX_POWER_IWL_CLOSED_LOOP_MAX_POWER 34
+#define TX_POWER_IWL_VDET_SLOPE_BELOW_NOMINAL 17
+#define TX_POWER_IWL_VDET_SLOPE_ABOVE_NOMINAL 20
+#define TX_POWER_IWL_NOMINAL_POWER            26
+#define TX_POWER_IWL_CLOSED_LOOP_ITERATION_LIMIT 1
+#define TX_POWER_IWL_VOLTAGE_CODES_PER_03V       7
+#define TX_POWER_IWL_DEGREES_PER_VDET_CODE       11
+#define IWL_TX_POWER_MAX_NUM_PA_MEASUREMENTS 1
+#define IWL_TX_POWER_CCK_COMPENSATION_B_STEP (9)
+#define IWL_TX_POWER_CCK_COMPENSATION_C_STEP (5)
+
 struct iwl_traffic_load {
 	unsigned long time_stamp;
 	u32 packet_count[TID_QUEUE_MAX_SIZE];
@@ -188,7 +162,6 @@ struct iwl_lq_mngr {
 #endif
 	spinlock_t lock;
 	s32 max_window_size;
-	struct iwl_rate_scaling_cmd scale_rate_cmd;
 	s32 *expected_tpt;
 	u8 *next_higher_rate;
 	u8 *next_lower_rate;
@@ -365,5 +338,4 @@ struct iwl_chain_noise_data {
 #define	EEPROM_SEM_TIMEOUT 10
 #define EEPROM_SEM_RETRY_LIMIT 1000
 
-#endif				/* IWL == 4965 */
 #endif				/* __iwl_4965_h__ */

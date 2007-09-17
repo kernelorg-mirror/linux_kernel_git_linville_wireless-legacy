@@ -42,7 +42,6 @@
 #include "../net/mac80211/ieee80211_rate.h"
 
 #include "iwlwifi.h"
-#include "iwl-4965-rs.h"
 #include "iwl-helpers.h"
 
 #define RS_NAME "iwl-4965-rs"
@@ -70,14 +69,7 @@ static u8 rs_ht_to_legacy[] = {
 };
 
 struct iwl_rate {
-	union {
-		struct {
-			u8 rate;
-			u8 flags;
-			u16 ext_flags;
-		} s;
-		u32 rate_n_flags;
-	};
+	u32 rate_n_flags;
 } __attribute__ ((packed));
 
 struct iwl_rate_scale_data {
@@ -95,8 +87,8 @@ struct iwl_scale_tbl_info {
 	u8 is_SGI;
 	u8 is_fat;
 	u8 is_dup;
-	s32 *expected_tpt;
 	u8 action;
+	s32 *expected_tpt;
 	struct iwl_rate current_rate;
 	struct iwl_rate_scale_data win[IWL_RATE_COUNT];
 };
@@ -113,9 +105,8 @@ struct iwl_rate_scale_priv {
 	u32 table_count;
 	u32 total_failed;
 	u32 total_success;
-	u8 action_counter;
 	u32 flush_timer;
-	u8 commit_lq;
+	u8 action_counter;
 	u8 antenna;
 	u8 valid_antenna;
 	u8 is_green;
@@ -187,6 +178,11 @@ static int iwl_lq_sync_callback(struct iwl_priv *priv,
 	return 1;
 }
 
+static inline u8 iwl_rate_get_rate(u32 rate_n_flags)
+{
+	return (u8)(rate_n_flags & 0xFF);
+}
+
 static int rs_send_lq_cmd(struct iwl_priv *priv,
 			  struct iwl_link_quality_cmd *lq, u8 flags)
 {
@@ -216,12 +212,14 @@ static int rs_send_lq_cmd(struct iwl_priv *priv,
 #ifdef CONFIG_IWLWIFI_DEBUG
 	for (i = 0; i < LINK_QUAL_MAX_RETRY_NUM; i++)
 		IWL_DEBUG_RATE("lq index %d 0x%X\n",
-			       i, lq->rs_table[i].rate_n_flags);
+				i, lq->rs_table[i].rate_n_flags);
 #endif
 
 	if (flags & CMD_ASYNC)
 		cmd.meta.u.callback = iwl_lq_sync_callback;
-	if (iwl_is_associated(priv) && priv->lq_mngr.lq_ready)
+
+	if (iwl_is_associated(priv) && priv->assoc_station_added &&
+	    priv->lq_mngr.lq_ready)
 		rc = iwl_send_cmd(priv, &cmd);
 
 	return rc;
@@ -376,8 +374,7 @@ static int rs_get_tbl_info_from_mcs(const struct iwl_rate *mcs_rate,
 			tbl->lq_type = LQ_NONE;
 		else {
 
-			if ((phymode == MODE_ATHEROS_TURBO) ||
-			    (phymode == MODE_IEEE80211A))
+			if (phymode == MODE_IEEE80211A)
 				tbl->lq_type = LQ_A;
 			else
 				tbl->lq_type = LQ_G;
@@ -389,7 +386,8 @@ static int rs_get_tbl_info_from_mcs(const struct iwl_rate *mcs_rate,
 		}
 		*rate_idx = index;
 
-	} else if (mcs_rate->s.rate <= IWL_RATE_SISO_60M_PLCP) {
+	} else if (iwl_rate_get_rate(mcs_rate->rate_n_flags)
+					<= IWL_RATE_SISO_60M_PLCP) {
 		tbl->lq_type = LQ_SISO;
 
 		ant_msk = (mcs_rate->rate_n_flags & RATE_MCS_ANT_AB_MSK);
@@ -554,8 +552,7 @@ static int rs_get_lower_rate(struct iwl_rate_scale_priv *lq_data,
 	if (!is_legacy(tbl->lq_type) && (!ht_possible || !scale_index)) {
 		switch_to_legacy = 1;
 		scale_index = rs_ht_to_legacy[scale_index];
-		if ((lq_data->phymode == MODE_IEEE80211A) ||
-		    (lq_data->phymode == MODE_ATHEROS_TURBO))
+		if (lq_data->phymode == MODE_IEEE80211A)
 			tbl->lq_type = LQ_A;
 		else
 			tbl->lq_type = LQ_G;
@@ -572,8 +569,7 @@ static int rs_get_lower_rate(struct iwl_rate_scale_priv *lq_data,
 
 	/* mask with station rate restriction */
 	if (is_legacy(tbl->lq_type)) {
-		if ((lq_data->phymode == (u8) MODE_IEEE80211A) ||
-		    (lq_data->phymode == (u8) MODE_ATHEROS_TURBO))
+		if (lq_data->phymode == (u8) MODE_IEEE80211A)
 			rate_mask  = (u16)(rate_mask &
 			   (sta->supp_rates << IWL_FIRST_OFDM_RATE));
 		else
@@ -621,8 +617,7 @@ static void rs_tx_status(void *priv_rate,
 	u16 fc = le16_to_cpu(hdr->frame_control);
 	s32 tpt = 0;
 
-	IWL_DEBUG_RATE("getting frame ack response, update rate "
-		       "scale window\n");
+	IWL_DEBUG_RATE("get frame ack response, update rate scale window\n");
 
 	if (!ieee80211_is_data(fc) || is_multicast_ether_addr(hdr->addr1))
 		return;
@@ -676,10 +671,11 @@ static void rs_tx_status(void *priv_rate,
 	}
 
 	if (retries &&
-	    (tx_mcs.rate_n_flags != table->rs_table[0].rate_n_flags)) {
+	    (tx_mcs.rate_n_flags !=
+				le32_to_cpu(table->rs_table[0].rate_n_flags))) {
 		IWL_DEBUG_RATE("initial rate does not match 0x%x 0x%x\n",
 				tx_mcs.rate_n_flags,
-				table->rs_table[0].rate_n_flags);
+				le32_to_cpu(table->rs_table[0].rate_n_flags));
 		sta_info_put(sta);
 		return;
 	}
@@ -715,7 +711,7 @@ static void rs_tx_status(void *priv_rate,
 
 	}
 
-	if (!tx_resp->retry_count )
+	if (!tx_resp->retry_count)
 		tx_mcs.rate_n_flags = tx_resp->control.tx_rate;
 	else
 		tx_mcs.rate_n_flags =
@@ -788,23 +784,6 @@ static u8 rs_is_other_ant_connected(u8 valid_antenna,
 	return 0;
 }
 
-#define IWL_LEGACY_SWITCH_ANTENNA	0
-#define IWL_LECACY_SWITCH_SISO		1
-#define IWL_LEGACY_SWITCH_MIMO	        2
-
-#define IWL_RS_GOOD_RATIO		12800
-
-#define IWL_ACTION_LIMIT		3
-#define IWL_LEGACY_FAILURE_LIMIT	160
-#define IWL_LEGACY_SUCCESS_LIMIT	480
-#define IWL_LEGACY_TABLE_COUNT		160
-
-#define IWL_NONE_LEGACY_FAILURE_LIMIT	400
-#define IWL_NONE_LEGACY_SUCCESS_LIMIT	4500
-#define IWL_NONE_LEGACY_TABLE_COUNT	1500
-
-#define IWL_RATE_SCALE_SWITCH		(10880)
-
 static void rs_set_stay_in_table(u8 is_legacy,
 				 struct iwl_rate_scale_priv *lq_data)
 {
@@ -865,17 +844,16 @@ static s32 rs_get_best_rate(struct iwl_priv *priv,
 {
 	struct iwl_scale_tbl_info *active_tbl =
 	    &(lq_data->lq_info[lq_data->active_tbl]);
-	s32 new_rate, high, low;
+	s32 new_rate, high, low, start_hi;
 	s32 active_sr = active_tbl->win[index].success_ratio;
 	s32 *tpt_tbl = tbl->expected_tpt;
 	s32 active_tpt = active_tbl->expected_tpt[index];
 	u16 high_low;
 
-	new_rate = high = low = IWL_RATE_INVALID;
+	new_rate = high = low = start_hi = IWL_RATE_INVALID;
 
-	for (; ; ) {
-		high_low = rs_get_adjacent_rate(rate,
-						 rate_mask, tbl->lq_type);
+	for (; ;) {
+		high_low = rs_get_adjacent_rate(rate, rate_mask, tbl->lq_type);
 
 		low = high_low & 0xff;
 		high = (high_low >> 8) & 0xff;
@@ -886,6 +864,11 @@ static s32 rs_get_best_rate(struct iwl_priv *priv,
 		      (tpt_tbl[rate] <= active_tpt))) ||
 		    ((active_sr >= IWL_RATE_SCALE_SWITCH) &&
 		     (tpt_tbl[rate] > active_tpt))) {
+
+			if (start_hi != IWL_RATE_INVALID) {
+				new_rate = start_hi;
+				break;
+			}
 			new_rate = rate;
 			if (low != IWL_RATE_INVALID)
 				rate = low;
@@ -894,14 +877,15 @@ static s32 rs_get_best_rate(struct iwl_priv *priv,
 		} else {
 			if (new_rate != IWL_RATE_INVALID)
 				break;
-			else if (high != IWL_RATE_INVALID)
+			else if (high != IWL_RATE_INVALID) {
+				start_hi = high;
 				rate = high;
-			else
+			} else {
+				new_rate = rate;
 				break;
+			}
 		}
 	}
-	if (new_rate == IWL_RATE_INVALID)
-		new_rate = rate;
 
 	return new_rate;
 }
@@ -956,10 +940,7 @@ static int rs_switch_to_mimo(struct iwl_priv *priv,
 
 	rs_get_expected_tpt_table(lq_data, tbl);
 
-	rate = rs_get_best_rate(priv, lq_data, tbl, rate_mask, index, 4);
-
-	if ((rate == IWL_RATE_INVALID) || (rate == 1))
-		rate = IWL_RATE_48M_INDEX;
+	rate = rs_get_best_rate(priv, lq_data, tbl, rate_mask, index, index);
 
 	IWL_DEBUG_HT("LQ: MIMO best rate %d mask %X\n", rate, rate_mask);
 	if ((rate == IWL_RATE_INVALID) || !((1 << rate) & rate_mask))
@@ -1013,9 +994,8 @@ static int rs_switch_to_siso(struct iwl_priv *priv,
 		tbl->is_SGI = 0;
 
 	rs_get_expected_tpt_table(lq_data, tbl);
-	rate = rs_get_best_rate(priv, lq_data, tbl, rate_mask, index, 4);
-	if ((rate == IWL_RATE_INVALID) || (rate == 1))
-		rate = IWL_RATE_48M_INDEX;
+	rate = rs_get_best_rate(priv, lq_data, tbl, rate_mask, index, index);
+
 	IWL_DEBUG_HT("LQ: get best rate %d mask %X\n", rate, rate_mask);
 	if ((rate == IWL_RATE_INVALID) || !((1 << rate) & rate_mask)) {
 		IWL_DEBUG_HT("can not switch with index %d rate mask %x\n",
@@ -1043,7 +1023,8 @@ static int rs_move_legacy_other(struct iwl_priv *priv,
 	u32 sz = (sizeof(struct iwl_scale_tbl_info) -
 		  (sizeof(struct iwl_rate_scale_data) * IWL_RATE_COUNT));
 	u8 start_action = tbl->action;
-	for (; ; ) {
+
+	for (; ;) {
 		switch (tbl->action) {
 		case IWL_LEGACY_SWITCH_ANTENNA:
 			IWL_DEBUG_HT("LQ Legacy switch Antenna\n");
@@ -1064,14 +1045,14 @@ static int rs_move_legacy_other(struct iwl_priv *priv,
 			lq_data->search_better_tbl = 1;
 			goto out;
 
-		case IWL_LECACY_SWITCH_SISO:
+		case IWL_LEGACY_SWITCH_SISO:
 			IWL_DEBUG_HT("LQ: Legacy switch to SISO\n");
 			memcpy(search_tbl, tbl, sz);
 			search_tbl->lq_type = LQ_SISO;
 			search_tbl->is_SGI = 0;
 			search_tbl->is_fat = 0;
-			rc = rs_switch_to_siso(priv, lq_data,
-						 search_tbl, index);
+			rc = rs_switch_to_siso(priv, lq_data, search_tbl,
+					       index);
 			if (!rc) {
 				lq_data->search_better_tbl = 1;
 				lq_data->action_counter = 0;
@@ -1087,8 +1068,8 @@ static int rs_move_legacy_other(struct iwl_priv *priv,
 			search_tbl->is_SGI = 0;
 			search_tbl->is_fat = 0;
 			search_tbl->antenna_type = ANT_BOTH;
-			rc = rs_switch_to_mimo(priv, lq_data,
-						 search_tbl, index);
+			rc = rs_switch_to_mimo(priv, lq_data, search_tbl,
+					       index);
 			if (!rc) {
 				lq_data->search_better_tbl = 1;
 				lq_data->action_counter = 0;
@@ -1114,10 +1095,6 @@ static int rs_move_legacy_other(struct iwl_priv *priv,
 	return 0;
 
 }
-
-#define IWL_SISO_SWITCH_ANTENNA  0
-#define IWL_SISO_SWITCH_MIMO     1
-#define IWL_SISO_SWITCH_GI       2
 
 static int rs_move_siso_to_other(struct iwl_priv *priv,
 				 struct iwl_rate_scale_priv *lq_data,
@@ -1161,8 +1138,8 @@ static int rs_move_siso_to_other(struct iwl_priv *priv,
 			search_tbl->is_SGI = 0;
 			search_tbl->is_fat = 0;
 			search_tbl->antenna_type = ANT_BOTH;
-			rc = rs_switch_to_mimo(priv, lq_data,
-						 search_tbl, index);
+			rc = rs_switch_to_mimo(priv, lq_data, search_tbl,
+					       index);
 			if (!rc)
 				lq_data->search_better_tbl = 1;
 
@@ -1210,10 +1187,6 @@ static int rs_move_siso_to_other(struct iwl_priv *priv,
 	return 0;
 }
 
-#define IWL_MIMO_SWITCH_ANTENNA_A	0
-#define IWL_MIMO_SWITCH_ANTENNA_B	1
-#define IWL_MIMO_SWITCH_GI		2
-
 static int rs_move_mimo_to_other(struct iwl_priv *priv,
 				 struct iwl_rate_scale_priv *lq_data,
 				 int index)
@@ -1243,8 +1216,8 @@ static int rs_move_mimo_to_other(struct iwl_priv *priv,
 			else
 				search_tbl->antenna_type = ANT_AUX;
 
-			rc = rs_switch_to_siso(priv, lq_data,
-						 search_tbl, index);
+			rc = rs_switch_to_siso(priv, lq_data, search_tbl,
+					       index);
 			if (!rc) {
 				lq_data->search_better_tbl = 1;
 				goto out;
@@ -1411,8 +1384,7 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 
 	/* mask with station rate restriction */
 	if (is_legacy(tbl->lq_type)) {
-		if ((lq_data->phymode == (u8) MODE_IEEE80211A) ||
-		    (lq_data->phymode == (u8) MODE_ATHEROS_TURBO))
+		if (lq_data->phymode == (u8) MODE_IEEE80211A)
 			rate_scale_index_msk = (u16) (rate_mask &
 				(sta->supp_rates << IWL_FIRST_OFDM_RATE));
 		else
@@ -1450,18 +1422,15 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 	if (((fail_count < IWL_RATE_MIN_FAILURE_TH) &&
 	     (window->success_counter < IWL_RATE_MIN_SUCCESS_TH))
 	    || (tbl->expected_tpt == NULL)) {
-		IWL_DEBUG_RATE("LQ: still below TH succ %d total %d\n",
-			       window->success_counter, window->counter);
+		IWL_DEBUG_RATE("LQ: still below TH succ %d total %d "
+			       "for index %d\n",
+			       window->success_counter, window->counter, index);
 		window->average_tpt = IWL_INVALID_VALUE;
 		rs_stay_in_table(lq_data);
 		if (update_lq) {
 			rs_mcs_from_tbl(&mcs_rate, tbl, index, is_green);
-			rs_fill_link_cmd(lq_data, &mcs_rate,
-					   &(lq_data->lq), sta);
-			if (!rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC))
-				lq_data->commit_lq = 0;
-			else
-				lq_data->commit_lq = 1;
+			rs_fill_link_cmd(lq_data, &mcs_rate, &lq_data->lq, sta);
+			rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC);
 		}
 		goto out;
 
@@ -1577,18 +1546,15 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 		break;
 	}
 
-	IWL_DEBUG_HT("choose rate scale index %d action %d low %d high %d\n",
-		     index, scale_action, low, high);
+	IWL_DEBUG_HT("choose rate scale index %d action %d low %d "
+		    "high %d type %d\n",
+		     index, scale_action, low, high, tbl->lq_type);
 
  lq_update:
 	if (update_lq) {
 		rs_mcs_from_tbl(&mcs_rate, tbl, index, is_green);
 		rs_fill_link_cmd(lq_data, &mcs_rate, &lq_data->lq, sta);
-
-		if (!rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC))
-			lq_data->commit_lq = 0;
-		else
-			lq_data->commit_lq = 1;
+		rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC);
 	}
 	rs_stay_in_table(lq_data);
 
@@ -1614,10 +1580,7 @@ static void rs_rate_scale_perform(struct iwl_priv *priv,
 				     tbl->current_rate.rate_n_flags, index);
 			rs_fill_link_cmd(lq_data, &tbl->current_rate,
 					 &(lq_data->lq), sta);
-			if (!rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC))
-				lq_data->commit_lq = 0;
-			else
-				lq_data->commit_lq = 1;
+			rs_send_lq_cmd(priv, &lq_data->lq, CMD_ASYNC);
 		}
 		tbl1 = &(lq_data->lq_info[lq_data->active_tbl]);
 
@@ -1657,9 +1620,10 @@ out:
 	/* sta->txrate is an index to A mode rates which start
 	 * at IWL_FIRST_OFDM_RATE
 	 */
-	if ((lq_data->phymode == (u8) MODE_IEEE80211A) ||
-	    (lq_data->phymode == (u8) MODE_ATHEROS_TURBO))
+	if (lq_data->phymode == (u8) MODE_IEEE80211A)
 		sta->txrate = i - IWL_FIRST_OFDM_RATE;
+	else
+		sta->txrate = i;
 
 	return;
 }
@@ -1712,7 +1676,7 @@ static void rs_initialize_lq(struct iwl_priv *priv,
 	tbl->current_rate.rate_n_flags = mcs_rate.rate_n_flags;
 	rs_get_expected_tpt_table(lq, tbl);
 	rs_fill_link_cmd(lq, &mcs_rate, &(lq->lq), sta);
-	lq->commit_lq = 1;
+	rs_send_lq_cmd(priv, &lq->lq, CMD_ASYNC);
  out:
 	return;
 }
@@ -1784,18 +1748,10 @@ static struct ieee80211_rate *rs_get_rate(void *priv_rate,
 			lq->lq.sta_id = sta_id;
 			lq->lq.rs_table[0].rate_n_flags = 0;
 			lq->ibss_sta_added = 1;
-			lq->commit_lq = 1;
 			rs_initialize_lq(priv, sta);
 		}
 		if (!lq->ibss_sta_added)
 			goto done;
-	}
-
-
-	if (lq->commit_lq) {
-		lq->commit_lq = 0;
-		if (rs_send_lq_cmd(priv, &lq->lq, CMD_ASYNC))
-			lq->commit_lq = 1;
 	}
 
  done:
@@ -1869,7 +1825,8 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 			crl->lq.sta_id = sta_id;
 			crl->lq.rs_table[0].rate_n_flags = 0;
 		}
-		priv->lq_mngr.lq_ready = 1;
+		/* FIXME: this is w/a remove it later */
+		priv->assoc_station_added = 1;
 	}
 
 	for (i = 0; i < mode->num_rates; i++) {
@@ -1881,8 +1838,7 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 	/* For MODE_IEEE80211A mode cck rate are at end
 	 * rate table
 	 */
-	if ((local->hw.conf.phymode == MODE_IEEE80211A) ||
-	    (local->hw.conf.phymode == MODE_ATHEROS_TURBO))
+	if (local->hw.conf.phymode == MODE_IEEE80211A)
 		sta->last_txrate += IWL_FIRST_OFDM_RATE;
 
 	crl->is_dup = priv->is_dup;
@@ -1894,19 +1850,23 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 	crl->active_rate_basic = priv->active_rate_basic;
 	crl->phymode = priv->phymode;
 #ifdef CONFIG_IWLWIFI_HT
-	crl->active_siso_rate = (priv->active_rate_ht[0] << 1);
-	crl->active_siso_rate |= (priv->active_rate_ht[0] & 0x1);
+	crl->active_siso_rate = (priv->current_assoc_ht.supp_rates[0] << 1);
+	crl->active_siso_rate |= (priv->current_assoc_ht.supp_rates[0] & 0x1);
 	crl->active_siso_rate &= ~((u16)0x2);
 	crl->active_siso_rate = crl->active_siso_rate << IWL_FIRST_OFDM_RATE;
 
-	crl->active_mimo_rate = (priv->active_rate_ht[1] << 1);
-	crl->active_mimo_rate |= (priv->active_rate_ht[1] & 0x1);
+	crl->active_mimo_rate = (priv->current_assoc_ht.supp_rates[1] << 1);
+	crl->active_mimo_rate |= (priv->current_assoc_ht.supp_rates[1] & 0x1);
 	crl->active_mimo_rate &= ~((u16)0x2);
 	crl->active_mimo_rate = crl->active_mimo_rate << IWL_FIRST_OFDM_RATE;
+	IWL_DEBUG_HT("MIMO RATE 0x%X SISO MASK 0x%X\n", crl->active_siso_rate,
+		     crl->active_mimo_rate);
 #endif /*CONFIG_IWLWIFI_HT*/
 
-	if (priv)
-		rs_initialize_lq(priv, sta);
+	if (priv->assoc_station_added)
+		priv->lq_mngr.lq_ready = 1;
+
+	rs_initialize_lq(priv, sta);
 }
 
 static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
@@ -1921,7 +1881,6 @@ static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
 	u8 use_ht_possible = 1;
 	u8 repeat_cur_rate = 0;
 	struct iwl_rate new_rate;
-	struct iwl_rate tbl_rate;
 	struct iwl_scale_tbl_info tbl_type = { 0 };
 
 	rs_get_tbl_info_from_mcs(tx_mcs, lq_data->phymode,
@@ -1933,10 +1892,10 @@ static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
 	} else
 		repeat_cur_rate = IWL_HT_NUMBER_TRY;
 
-	lq_cmd->rs_table[index].rate_n_flags =
-			cpu_to_le32(tx_mcs->rate_n_flags);
 	lq_cmd->general_params.mimo_delimiter =
 			is_mimo(tbl_type.lq_type) ? 1 : 0;
+	lq_cmd->rs_table[index].rate_n_flags =
+			cpu_to_le32(tx_mcs->rate_n_flags);
 	new_rate.rate_n_flags = tx_mcs->rate_n_flags;
 
 	if (is_mimo(tbl_type.lq_type) || (tbl_type.antenna_type == ANT_MAIN))
@@ -1963,10 +1922,10 @@ static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
 			repeat_cur_rate--;
 			index++;
 		}
-		tbl_rate.rate_n_flags =
-			le32_to_cpu(lq_cmd->rs_table[index - 1].rate_n_flags);
-		rs_get_tbl_info_from_mcs(&tbl_rate, lq_data->phymode, &tbl_type,
-					 &rate_idx);
+
+		rs_get_tbl_info_from_mcs(&new_rate, lq_data->phymode, &tbl_type,
+						&rate_idx);
+
 		if (is_mimo(tbl_type.lq_type))
 			lq_cmd->general_params.mimo_delimiter = index;
 
@@ -2004,22 +1963,19 @@ static int rs_fill_link_cmd(struct iwl_rate_scale_priv *lq_data,
 
 static void *rs_alloc(struct ieee80211_local *local)
 {
-	IWL_DEBUG_RATE("enter\n");
-	IWL_DEBUG_RATE("leave\n");
 	return local->hw.priv;
 }
-
-static void rs_free(void *data)
+/* rate scale requires free function to be implemented */
+static void rs_free(void *priv_rate)
 {
-	IWL_DEBUG_RATE("enter\n");
-	IWL_DEBUG_RATE("leave\n");
+	return;
 }
 
 static void rs_clear(void *priv_rate)
 {
 	struct iwl_priv *priv = (struct iwl_priv *) priv_rate;
 
-	IWL_DEBUG_RATE("NOP\n");
+	IWL_DEBUG_RATE("enter\n");
 
 	priv->lq_mngr.lq_ready = 0;
 #ifdef CONFIG_IWLWIFI_HT
@@ -2028,6 +1984,8 @@ static void rs_clear(void *priv_rate)
 		iwl4965_turn_off_agg(priv, TID_ALL_SPECIFIED);
 #endif /*CONFIG_IWLWIFI_HT_AGG */
 #endif /* CONFIG_IWLWIFI_HT */
+
+	IWL_DEBUG_RATE("leave\n");
 }
 
 static void rs_free_sta(void *priv, void *priv_sta)
@@ -2120,24 +2078,24 @@ int iwl_fill_rs_info(struct ieee80211_hw *hw, char *buf, u8 sta_id)
 			break;
 		i = j;
 	}
-	sta_info_put(sta);
 
 	/* Display the average rate of all samples taken.
 	 *
 	 * NOTE:  We multiple # of samples by 2 since the IEEE measurement
 	 * added from iwl_rates is actually 2X the rate */
 	if (samples)
-		count += sprintf(
-			 &buf[count],
+		count += sprintf(&buf[count],
 			 "\nAverage rate is %3d.%02dMbs over last %4dms\n"
 			 "%3d%% success (%d good packets over %d tries)\n",
 			 success / (2 * samples), (success * 5 / samples) % 10,
 			 max_time, good * 100 / samples, good, samples);
 	else
 		count += sprintf(&buf[count], "\nAverage rate: 0Mbs\n");
-	count += sprintf(&buf[count], "\nrate scale type %d anntena %d \n",
-			 lq_type, antenna);
+	count += sprintf(&buf[count], "\nrate scale type %d anntena %d "
+			 "active_search %d rate index %d\n", lq_type, antenna,
+			 rs_priv->search_better_tbl, sta->last_txrate);
 
+	sta_info_put(sta);
 	return count;
 }
 
@@ -2148,12 +2106,12 @@ void iwl_rate_scale_init(struct ieee80211_hw *hw, s32 sta_id)
 	priv->lq_mngr.lq_ready = 1;
 }
 
-void iwl_rate_control_register(void)
+void iwl_rate_control_register(struct ieee80211_hw *hw)
 {
 	ieee80211_rate_control_register(&rs_ops);
 }
 
-void iwl_rate_control_unregister(void)
+void iwl_rate_control_unregister(struct ieee80211_hw *hw)
 {
 	ieee80211_rate_control_unregister(&rs_ops);
 }

@@ -42,9 +42,7 @@
 
 #include "../net/mac80211/ieee80211_rate.h"
 
-#include "iwl-3945-rs.h"
 #include "iwlwifi.h"
-#include "iwl-helpers.h"
 
 #define RS_NAME "iwl-3945-rs"
 
@@ -62,11 +60,11 @@ struct iwl_rate_scale_priv {
 	s32 *expected_tpt;
 	unsigned long last_partial_flush;
 	unsigned long last_flush;
-	u8 flush_pending;
 	u32 flush_time;
 	u32 last_tx_packets;
-	u8 tgg;
 	u32 tx_packets;
+	u8 tgg;
+	u8 flush_pending;
 	u8 start_rate;
 	u8 ibss_sta_added;
 	struct timer_list rate_scale_flush;
@@ -295,8 +293,7 @@ static void iwl_collect_tx_data(struct iwl_rate_scale_priv *rs_priv,
 	unsigned long flags;
 
 	if (!retries) {
-		IWL_DEBUG_RATE("leave: retries == 0 -- should be at "
-			       "least 1\n");
+		IWL_DEBUG_RATE("leave: retries == 0 -- should be at least 1\n");
 		return;
 	}
 
@@ -359,16 +356,19 @@ static void rs_rate_init(void *priv_rate, void *priv_sta,
 
 static void *rs_alloc(struct ieee80211_local *local)
 {
-	IWL_DEBUG_RATE("enter\n");
-	IWL_DEBUG_RATE("leave\n");
 	return local->hw.priv;
 }
 
-static void rs_free(void *data)
+/* rate scale requires free function to be implmented */
+static void rs_free(void *priv)
 {
-	IWL_DEBUG_RATE("enter\n");
-	IWL_DEBUG_RATE("leave\n");
+	return;
 }
+static void rs_clear(void *priv)
+{
+	return;
+}
+
 
 static void *rs_alloc_sta(void *priv, gfp_t gfp)
 {
@@ -416,11 +416,6 @@ static void rs_free_sta(void *priv, void *priv_sta)
 	del_timer_sync(&rs_priv->rate_scale_flush);
 	kfree(rs_priv);
 	IWL_DEBUG_RATE("leave\n");
-}
-
-static void rs_clear(void *priv)
-{
-	IWL_DEBUG_RATE("NOP\n");
 }
 
 /**
@@ -917,8 +912,7 @@ void iwl_rate_scale_init(struct ieee80211_hw *hw, s32 sta_id)
 
 	if (!local->rate_ctrl->ops->name ||
 	    strcmp(local->rate_ctrl->ops->name, RS_NAME)) {
-		IWL_WARNING("iwl-3945-rs not selected as rate control "
-			    "aglo!\n");
+		IWL_WARNING("iwl-3945-rs not selected as rate control algo!\n");
 		IWL_DEBUG_RATE("leave - mac80211 picked the wrong RC algo.\n");
 		return;
 	}
@@ -972,12 +966,12 @@ void iwl_rate_scale_init(struct ieee80211_hw *hw, s32 sta_id)
 		       iwl_rates[rs_priv->start_rate].plcp);
 }
 
-void iwl_rate_control_register(void)
+void iwl_rate_control_register(struct ieee80211_hw *hw)
 {
 	ieee80211_rate_control_register(&rs_ops);
 }
 
-void iwl_rate_control_unregister(void)
+void iwl_rate_control_unregister(struct ieee80211_hw *hw)
 {
 	ieee80211_rate_control_unregister(&rs_ops);
 }
