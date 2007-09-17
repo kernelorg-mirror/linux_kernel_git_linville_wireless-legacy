@@ -32,7 +32,7 @@ static void sta_info_hash_add(struct ieee80211_local *local,
 
 /* Caller must hold local->sta_lock */
 static int sta_info_hash_del(struct ieee80211_local *local,
-			     struct sta_info *sta)
+			     struct sta_info *sta, int dls)
 {
 	struct sta_info *s;
 
@@ -40,6 +40,8 @@ static int sta_info_hash_del(struct ieee80211_local *local,
 	if (!s)
 		return -ENOENT;
 	if (s == sta) {
+		if (dls && !(s->flags & WLAN_STA_DLS))
+			return -ENOENT;
 		local->sta_hash[STA_HASH(sta->addr)] = s->hnext;
 		return 0;
 	}
@@ -47,6 +49,8 @@ static int sta_info_hash_del(struct ieee80211_local *local,
 	while (s->hnext && s->hnext != sta)
 		s = s->hnext;
 	if (s->hnext) {
+		if (dls && !(s->hnext->flags & WLAN_STA_DLS))
+			return -ENOENT;
 		s->hnext = sta->hnext;
 		return 0;
 	}
@@ -72,6 +76,28 @@ struct sta_info *sta_info_get(struct ieee80211_local *local, u8 *addr)
 	return sta;
 }
 EXPORT_SYMBOL(sta_info_get);
+
+struct sta_info *dls_info_get(struct ieee80211_local *local, u8 *addr)
+{
+	struct sta_info *sta;
+
+	read_lock_bh(&local->sta_lock);
+	sta = local->sta_hash[STA_HASH(addr)];
+	while (sta) {
+		if (memcmp(sta->addr, addr, ETH_ALEN) == 0) {
+			if (!(sta->flags & WLAN_STA_DLS)) {
+				sta = NULL;
+				break;
+			}
+			__sta_info_get(sta);
+			break;
+		}
+		sta = sta->hnext;
+	}
+	read_unlock_bh(&local->sta_lock);
+
+	return sta;
+}
 
 int sta_info_min_txrate_get(struct ieee80211_local *local)
 {
@@ -185,7 +211,7 @@ void sta_info_remove(struct sta_info *sta)
 	struct ieee80211_sub_if_data *sdata;
 
 	/* don't do anything if we've been removed already */
-	if (sta_info_hash_del(local, sta))
+	if (sta_info_hash_del(local, sta, 0))
 		return;
 
 	list_del(&sta->list);

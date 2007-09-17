@@ -29,6 +29,9 @@
 /* whether this is an AP that we are associated with as a client */
 #define WLAN_STA_ASSOC_AP BIT(8)
 #define WLAN_STA_WME BIT(9)
+#define WLAN_STA_HT  BIT(10)
+/* whether this stations is a DLS peer of us */
+#define WLAN_STA_DLS BIT(11)
 #define WLAN_STA_WDS BIT(27)
 
 
@@ -92,6 +95,15 @@ struct sta_info {
 	int channel_use;
 	int channel_use_raw;
 
+#define DLS_STATUS_OK		0
+#define DLS_STATUS_NOLINK	1
+	int dls_status;
+	u32 dls_timeout;
+
+#ifdef CONFIG_HOSTAPD_WPA_TESTING
+	u32 wpa_trigger;
+#endif /* CONFIG_HOSTAPD_WPA_TESTING */
+
 #ifdef CONFIG_MAC80211_DEBUG_COUNTERS
 	unsigned int wme_rx_queue[NUM_RX_DATA_QUEUES];
 	unsigned int wme_tx_queue[NUM_RX_DATA_QUEUES];
@@ -113,6 +125,9 @@ struct sta_info {
 #ifdef CONFIG_MAC80211_DEBUG_COUNTERS
 		struct dentry *wme_rx_queue;
 		struct dentry *wme_tx_queue;
+#endif
+#ifdef CONFIG_HOSTAPD_WPA_TESTING
+		struct dentry *wpa_trigger;
 #endif
 	} debugfs;
 #endif
