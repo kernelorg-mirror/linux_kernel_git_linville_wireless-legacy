@@ -2329,6 +2329,8 @@ static int __devinit ath_pci_probe(struct pci_dev *pdev,
 
 	pci_set_drvdata(pdev, hw);
 
+	pci_enable_msi(pdev);
+
 	ret = request_irq(pdev->irq, ath_intr, IRQF_SHARED, "ath", sc);
 	if (ret) {
 		dev_err(&pdev->dev, "request_irq failed\n");
@@ -2359,6 +2361,7 @@ err_ah:
 err_irq:
 	free_irq(pdev->irq, sc);
 err_free:
+	pci_disable_msi(pdev);
 	ieee80211_free_hw(hw);
 err_map:
 	pci_iounmap(pdev, mem);
@@ -2378,6 +2381,7 @@ static void __devexit ath_pci_remove(struct pci_dev *pdev)
 	ath_detach(pdev, hw);
 	ath5k_hw_detach(sc->ah);
 	free_irq(pdev->irq, sc);
+	pci_disable_msi(pdev);
 	pci_iounmap(pdev, sc->iobase);
 	pci_release_region(pdev, 0);
 	pci_disable_device(pdev);
