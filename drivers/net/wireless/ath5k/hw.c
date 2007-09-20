@@ -2873,21 +2873,27 @@ int ath5k_hw_set_key(struct ath_hw *hal, u16 entry,
 	u32 keytype;
 
 	AR5K_TRACE;
-	AR5K_ASSERT_ENTRY(entry, AR5K_KEYTABLE_SIZE);
+
+	/* key->keylen comes in from mac80211 in bytes */
+
+	if (key->keylen > AR5K_KEYTABLE_SIZE / 8)
+		return -EOPNOTSUPP;
 
 	switch (key->keylen) {
+	/* WEP 40-bit   = 40-bit  entered key + 24 bit IV = 64-bit */
 	case 40 / 8:
 		memcpy(&key_v[0], key->key, 5);
 		keytype = AR5K_KEYTABLE_TYPE_40;
 		break;
 
+	/* WEP 104-bit  = 104-bit entered key + 24-bit IV = 128-bit */
 	case 104 / 8:
 		memcpy(&key_v[0], &key->key[0], 6);
 		memcpy(&key_v[2], &key->key[6], 6);
 		memcpy(&key_v[4], &key->key[12], 1);
 		keytype = AR5K_KEYTABLE_TYPE_104;
 		break;
-
+	/* WEP 128-bit  = 128-bit entered key + 24 bit IV = 152-bit */
 	case 128 / 8:
 		memcpy(&key_v[0], &key->key[0], 6);
 		memcpy(&key_v[2], &key->key[6], 6);
@@ -2896,7 +2902,7 @@ int ath5k_hw_set_key(struct ath_hw *hal, u16 entry,
 		break;
 
 	default:
-		return -EINVAL;
+		return -EINVAL; /* shouldn't happen */
 	}
 
 	for (i = 0; i < ARRAY_SIZE(key_v); i++)
