@@ -31,8 +31,8 @@
 #include <linux/types.h>
 #include <net/mac80211.h>
 
-#include "ath5k_hw.h"
-#include "ath5k_regdom.h"
+#include "hw.h"
+#include "regdom.h"
 
 /* PCI IDs */
 #define PCI_DEVICE_ID_ATHEROS_AR5210 		0x0007 /* AR5210 */

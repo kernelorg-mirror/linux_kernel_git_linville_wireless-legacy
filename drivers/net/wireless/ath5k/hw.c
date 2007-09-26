@@ -25,7 +25,7 @@
 #include <linux/delay.h>
 
 #include "ath5k.h"
-#include "ath5k_reg.h"
+#include "reg.h"
 
 /*Rate tables*/
 static const struct ath5k_rate_table ath5k_rt_11a = AR5K_RATES_11A;

@@ -41,8 +41,8 @@
 
 #include <asm/unaligned.h>
 
-#include "ath5k_base.h"
-#include "ath5k_reg.h"
+#include "base.h"
+#include "reg.h"
 
 #define ATH_DEBUG_MODES		0 /* Show found modes in the log? */
 #define ATH_DUMP_SKB		0 /* show skb contents */

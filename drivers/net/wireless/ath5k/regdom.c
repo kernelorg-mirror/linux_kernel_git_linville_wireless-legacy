@@ -21,7 +21,7 @@
 #include <linux/kernel.h>
 #include <linux/string.h>
 
-#include "ath5k_regdom.h"
+#include "regdom.h"
 
 static const struct ath5k_regdommap {
 	enum ath5k_regdom dmn;
