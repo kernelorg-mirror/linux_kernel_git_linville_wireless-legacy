@@ -1140,19 +1140,6 @@ commit:
 	return 0;
 }
 
-#if 0
-/*
- * Get power mode (sleep state)
- * TODO:Remove ?
- */
-enum ath5k_power_mode
-ath5k_hw_get_power_mode(struct ath_hw *hal)
-{
-	AR5K_TRACE;
-	return hal->ah_power_mode;
-}
-#endif
-
 /***********************\
   DMA Related Functions
 \***********************/
@@ -1579,52 +1566,6 @@ enum ath5k_int ath5k_hw_set_intr(struct ath_hw *hal, enum ath5k_int new_mask)
 
 	return old_mask;
 }
-
-#if 0
-/*
- * Enable HW radar detection
- */
-void
-ath5k_hw_radar_alert(struct ath_hw *hal, bool enable)
-{
-
-	AR5K_TRACE;
-	/*
-	 * Enable radar detection
-	 */
-
-	/*Disable interupts*/
-	ath5k_hw_reg_write(hal, AR5K_IER_DISABLE, AR5K_IER);
-
-	/*
-	 * Set the RXPHY interrupt to be able to detect
-	 * possible radar activity.
-	 */
-	if (hal->ah_version == AR5K_AR5210) {
-		if (enable == true)
-			AR5K_REG_ENABLE_BITS(hal, AR5K_IMR, AR5K_IMR_RXPHY);
-		else
-			AR5K_REG_DISABLE_BITS(hal, AR5K_IMR, AR5K_IMR_RXPHY);
-	} else {
-		/*Also set AR5K_PHY_RADAR register on 5111/5112*/
-		if (enable == true) {
-			ath5k_hw_reg_write(hal, AR5K_PHY_RADAR_ENABLE,
-				AR5K_PHY_RADAR);
-			AR5K_REG_ENABLE_BITS(hal, AR5K_PIMR,
-				AR5K_IMR_RXPHY);
-		} else {
-			ath5k_hw_reg_write(hal, AR5K_PHY_RADAR_DISABLE,
-				AR5K_PHY_RADAR);
-			AR5K_REG_DISABLE_BITS(hal, AR5K_PIMR,
-				AR5K_IMR_RXPHY);
-		}
-	}
-
-	/*Re-enable interrupts*/
-	ath5k_hw_reg_write(hal, AR5K_IER_ENABLE, AR5K_IER);
-}
-#endif
-
 
 
 /*************************\
@@ -4343,18 +4284,6 @@ no:
 yes:
 	return 0;
 }
-
-#if 0
-static bool ath5k_hw_query_pspoll_support(struct ath_hw *hal)
-{
-	AR5K_TRACE;
-
-	if (hal->ah_version == AR5K_AR5210)
-		return true;
-
-	return false;
-}
-#endif
 
 static int ath5k_hw_enable_pspoll(struct ath_hw *hal, u8 *bssid,
 		u16 assoc_id)
