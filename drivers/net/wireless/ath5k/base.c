@@ -1487,8 +1487,6 @@ static int ath_set_key(struct ieee80211_hw *hw, enum set_key_cmd cmd,
 	case ALG_TKIP:
 	case ALG_CCMP:
 		return -EOPNOTSUPP;
-	case ALG_NONE:
-		break;
 	default:
 		WARN_ON(1);
 		return -EINVAL;
