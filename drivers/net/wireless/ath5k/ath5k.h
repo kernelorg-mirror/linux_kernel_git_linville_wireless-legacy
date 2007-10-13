@@ -214,6 +214,9 @@ enum ath5k_vendor_mode {
 	MODE_ATHEROS_TURBOG
 };
 
+/* Number of supported mac80211 enum ieee80211_phymode modes by this driver */
+#define NUM_DRIVER_MODES	3
+
 /* adding this flag to rate_code enables short preamble, see ar5212_reg.h */
 #define AR5K_SET_SHORT_PREAMBLE 0x04
 
@@ -865,7 +868,7 @@ struct ath5k_capabilities {
 	 * Supported PHY modes
 	 * (ie. CHANNEL_A, CHANNEL_B, ...)
 	 */
-	DECLARE_BITMAP(cap_mode, NUM_IEEE80211_MODES);
+	DECLARE_BITMAP(cap_mode, NUM_DRIVER_MODES);
 
 	/*
 	 * Frequency range (without regulation restrictions)
