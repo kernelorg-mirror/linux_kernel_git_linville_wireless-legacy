@@ -2131,8 +2131,8 @@ static int ath5k_hw_get_capabilities(struct ath_hw *hal)
 		hal->ah_capabilities.cap_range.range_2ghz_max = 0;
 
 		/* Set supported modes */
-		set_bit(MODE_IEEE80211A, hal->ah_capabilities.cap_mode);
-		set_bit(MODE_ATHEROS_TURBO, hal->ah_capabilities.cap_mode);
+		__set_bit(MODE_IEEE80211A, hal->ah_capabilities.cap_mode);
+		__set_bit(MODE_ATHEROS_TURBO, hal->ah_capabilities.cap_mode);
 	} else {
 		/*
 		 * XXX The tranceiver supports frequencies from 4920 to 6100GHz
@@ -2154,11 +2154,12 @@ static int ath5k_hw_get_capabilities(struct ath_hw *hal)
 			hal->ah_capabilities.cap_range.range_5ghz_max = 6100;
 
 			/* Set supported modes */
-			set_bit(MODE_IEEE80211A, hal->ah_capabilities.cap_mode);
-			set_bit(MODE_ATHEROS_TURBO,
+			__set_bit(MODE_IEEE80211A,
+					hal->ah_capabilities.cap_mode);
+			__set_bit(MODE_ATHEROS_TURBO,
 					hal->ah_capabilities.cap_mode);
 			if (hal->ah_version == AR5K_AR5212)
-				set_bit(MODE_ATHEROS_TURBOG,
+				__set_bit(MODE_ATHEROS_TURBOG,
 						hal->ah_capabilities.cap_mode);
 		}
 
@@ -2170,11 +2171,11 @@ static int ath5k_hw_get_capabilities(struct ath_hw *hal)
 			hal->ah_capabilities.cap_range.range_2ghz_max = 2732;
 
 			if (AR5K_EEPROM_HDR_11B(ee_header))
-				set_bit(MODE_IEEE80211B,
+				__set_bit(MODE_IEEE80211B,
 						hal->ah_capabilities.cap_mode);
 
 			if (AR5K_EEPROM_HDR_11G(ee_header))
-				set_bit(MODE_IEEE80211G,
+				__set_bit(MODE_IEEE80211G,
 						hal->ah_capabilities.cap_mode);
 		}
 	}
