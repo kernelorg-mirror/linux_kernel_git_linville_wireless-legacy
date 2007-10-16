@@ -478,7 +478,7 @@ accept:
 		rxs.rate = ds->ds_rxstat.rs_rate;
 		rxs.flag |= ath_rx_decrypted(sc, ds, skb);
 
-		ath_dump_skb(skb, "r");
+		ath_dump_skb(skb, "RX  ");
 
 		__ieee80211_rx(sc->hw, skb, &rxs);
 		sc->led_rxrate = ds->ds_rxstat.rs_rate;
@@ -1221,7 +1221,7 @@ static int ath_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	int hdrlen;
 	int pad;
 
-	ath_dump_skb(skb, "t");
+	ath_dump_skb(skb, "TX  ");
 
 	if (sc->opmode == IEEE80211_IF_TYPE_MNTR)
 		DPRINTF(sc, ATH_DEBUG_XMIT, "tx in monitor (scan?)\n");
@@ -1623,7 +1623,7 @@ static int ath_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	struct ath_softc *sc = hw->priv;
 	int ret;
 
-	ath_dump_skb(skb, "b");
+	ath_dump_skb(skb, "BC  ");
 
 	mutex_lock(&sc->lock);
 
