@@ -96,7 +96,7 @@ enum {
 	ATH_LED_RX,
 };
 
-static int ath_calinterval = ATH_SHORT_CALIB;
+static int ath_calinterval = 1; /* Calibrate PHY every 1 sec (TODO: Fixme) */
 
 #if AR_DEBUG
 static unsigned int ath_debug;
@@ -620,11 +620,12 @@ static int ath_beaconq_config(struct ath_softc *sc)
 	if (sc->opmode == IEEE80211_IF_TYPE_AP ||
 			sc->opmode == IEEE80211_IF_TYPE_IBSS) {
 		/*
-		* Always burst out beacon and CAB traffic.
-		*/
-		qi.tqi_aifs = ATH_BEACON_AIFS_DEFAULT;
-		qi.tqi_cw_min = ATH_BEACON_CWMIN_DEFAULT;
-		qi.tqi_cw_max = ATH_BEACON_CWMAX_DEFAULT;
+		 * Always burst out beacon and CAB traffic
+		 * (aifs = cwmin = cwmax = 0)
+		 */
+		qi.tqi_aifs = 0;
+		qi.tqi_cw_min = 0;
+		qi.tqi_cw_max = 0;
 	}
 
 	ret = ath5k_hw_setup_tx_queueprops(ah, sc->bhalq, &qi);
