@@ -98,16 +98,6 @@ enum {
 
 static int ath_calinterval = ATH_SHORT_CALIB;
 
-static int countrycode = CTRY_DEFAULT;
-static int outdoor = true;
-static int xchanmode = true;
-module_param(countrycode, int, 0);
-MODULE_PARM_DESC(countrycode, "Override default country code");
-module_param(outdoor, int, 0);
-MODULE_PARM_DESC(outdoor, "Enable/disable outdoor use");
-module_param(xchanmode, int, 0);
-MODULE_PARM_DESC(xchanmode, "Enable/disable extended channel mode");
-
 #if AR_DEBUG
 static unsigned int ath_debug;
 module_param_named(debug, ath_debug, uint, 0);
@@ -1981,8 +1971,6 @@ static int ath_getchannels(struct ieee80211_hw *hw)
 
 	BUILD_BUG_ON(ARRAY_SIZE(sc->modes) < 3);
 
-	ah->ah_country_code = countrycode;
-
 	/* The order here does not matter */
 	modes[0].mode = MODE_IEEE80211G;
 	modes[1].mode = MODE_IEEE80211B;
@@ -2217,10 +2205,10 @@ static int ath_attach(struct pci_dev *pdev, struct ieee80211_hw *hw)
 		ath5k_hw_reset_key(ah, i);
 
 	/*
-	 * Collect the channel list using the default country
-	 * code and including outdoor channels.  The 802.11 layer
-	 * is resposible for filtering this list based on settings
-	 * like the phy mode.
+	 * Collect the channel list.  The 802.11 layer
+	 * is resposible for filtering this list based
+	 * on settings like the phy mode and regulatory
+	 * domain restrictions.
 	 */
 	ret = ath_getchannels(hw);
 	if (ret) {
@@ -2587,27 +2575,6 @@ static ctl_table ath_static_sysctls[] = {
 	  .proc_handler	= proc_dointvec
 	},
 #endif
-	{
-	  .procname	= "countrycode",
-	  .mode		= 0444,
-	  .data		= &countrycode,
-	  .maxlen	= sizeof(countrycode),
-	  .proc_handler	= proc_dointvec
-	},
-	{
-	  .procname	= "outdoor",
-	  .mode		= 0444,
-	  .data		= &outdoor,
-	  .maxlen	= sizeof(outdoor),
-	  .proc_handler	= proc_dointvec
-	},
-	{
-	  .procname	= "xchanmode",
-	  .mode		= 0444,
-	  .data		= &xchanmode,
-	  .maxlen	= sizeof(xchanmode),
-	  .proc_handler	= proc_dointvec
-	},
 	{
 	  .procname	= "calibrate",
 	  .mode		= 0644,
