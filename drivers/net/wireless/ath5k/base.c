@@ -998,8 +998,7 @@ static int ath5k_stop_hw(struct ath5k_softc *sc)
 		 * (and system).  This varies by chip and is mostly an
 		 * issue with newer parts that go to sleep more quickly.
 		 */
-		if (sc->ah->ah_mac_version >= 7 &&
-				sc->ah->ah_mac_revision >= 8) {
+		if (sc->ah->ah_mac_srev >= 0x78) {
 			/*
 			 * XXX
 			 * don't put newer MAC revisions > 7.8 to sleep because
@@ -2459,7 +2458,7 @@ static int __devinit ath5k_pci_probe(struct pci_dev *pdev,
 
 	dev_info(&pdev->dev, "%s chip found: mac %d.%d phy %d.%d\n",
 			ath5k_chip_name(id->driver_data), sc->ah->ah_mac_version,
-			sc->ah->ah_mac_version, sc->ah->ah_phy_revision >> 4,
+			sc->ah->ah_mac_revision, sc->ah->ah_phy_revision >> 4,
 			sc->ah->ah_phy_revision & 0xf);
 
 	/* ready to process interrupts */
