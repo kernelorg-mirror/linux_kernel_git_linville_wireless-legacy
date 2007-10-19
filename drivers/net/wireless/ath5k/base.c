@@ -908,7 +908,7 @@ static void ath5k_tx_draintxq(struct ath5k_softc *sc, struct ath5k_txq *txq)
 static void ath5k_draintxq(struct ath5k_softc *sc)
 {
 	struct ath5k_hw *ah = sc->ah;
-	int i;
+	unsigned int i;
 
 	/* XXX return value */
 	if (likely(!test_bit(ATH_STAT_INVALID, sc->status))) {
@@ -1317,7 +1317,7 @@ static int ath5k_start(struct ieee80211_hw *hw)
 	return ath5k_init(hw->priv);
 }
 
-void ath5k_stop(struct ieee80211_hw *hw)
+static void ath5k_stop(struct ieee80211_hw *hw)
 {
 	ath5k_stop_hw(hw->priv);
 }
@@ -1429,9 +1429,8 @@ unlock:
  *   - when scanning
  */
 static void ath5k_configure_filter(struct ieee80211_hw *hw,
-               unsigned int changed_flags,
-               unsigned int *new_flags,
-               int mc_count, struct dev_mc_list *mclist)
+		unsigned int changed_flags, unsigned int *new_flags,
+		int mc_count, struct dev_mc_list *mclist)
 {
 	struct ath5k_softc *sc = hw->priv;
 	struct ath5k_hw *ah = sc->ah;
@@ -1933,7 +1932,11 @@ static inline int ath5k_register_mode(struct ieee80211_hw *hw, u8 m)
 {
 	struct ath5k_softc *sc = hw->priv;
 	struct ieee80211_hw_mode *modes = sc->modes;
-	int i, ret;
+	unsigned int i;
+	int ret;
+
+	if (!test_bit(m, sc->ah->ah_capabilities.cap_mode))
+		return 0;
 
 	for (i = 0; i < NUM_DRIVER_MODES; i++) {
 		if (modes[i].mode != m || !modes[i].num_channels)
@@ -1945,16 +1948,14 @@ static inline int ath5k_register_mode(struct ieee80211_hw *hw, u8 m)
 		}
 		return 0;
 	}
-	return 1;
+	BUG();
 }
 
 /* Only tries to register modes our EEPROM says it can support */
 #define REGISTER_MODE(m) do { \
-	if (test_bit(m, ah->ah_capabilities.cap_mode)) { \
-		ret = ath5k_register_mode(hw, m); \
-		if (ret) \
-			return ret; \
-	} \
+	ret = ath5k_register_mode(hw, m); \
+	if (ret) \
+		return ret; \
 } while (0) \
 
 static int ath5k_getchannels(struct ieee80211_hw *hw)

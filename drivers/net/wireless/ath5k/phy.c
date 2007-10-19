@@ -1306,7 +1306,8 @@ int ath5k_hw_channel(struct ath5k_hw *ah, struct ieee80211_channel *channel)
 static int ath5k_hw_rf5110_calibrate(struct ath5k_hw *ah,
 		struct ieee80211_channel *channel)
 {
-	u32 phy_sig, phy_agc, phy_sat, beacon, noise_floor;
+	u32 phy_sig, phy_agc, phy_sat, beacon;
+	s32 noise_floor;
 	unsigned int i;
 	int ret;
 

@@ -539,7 +539,8 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 {
 	const struct ath5k_rate_table *rt;
 	struct ath5k_eeprom_info *ee = &ah->ah_capabilities.cap_eeprom;
-	u32 data, noise_floor, s_seq, s_ant, s_led[3];
+	u32 data, s_seq, s_ant, s_led[3];
+	s32 noise_floor;
 	unsigned int i, mode, freq, ee_mode, ant[2];
 	int ret;
 
@@ -944,8 +945,7 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 		mdelay(1);
 		noise_floor = ath5k_hw_reg_read(ah, AR5K_PHY_NF);
 
-		if (AR5K_PHY_NF_RVAL(noise_floor) &
-		AR5K_PHY_NF_ACTIVE)
+		if (AR5K_PHY_NF_RVAL(noise_floor) & AR5K_PHY_NF_ACTIVE)
 			noise_floor = AR5K_PHY_NF_AVAL(noise_floor);
 
 		if (noise_floor <= AR5K_TUNE_NOISE_FLOOR)
@@ -1033,7 +1033,7 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 static int ath5k_hw_nic_reset(struct ath5k_hw *ah, u32 val)
 {
 	int ret;
-	u32 mask = val ? val : ~0;
+	u32 mask = val ? val : ~0U;
 
 	AR5K_TRACE;
 
