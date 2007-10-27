@@ -285,6 +285,11 @@ struct ath5k_hw *ath5k_hw_attach(u16 device, u8 mac_version, void *sc,
 		goto err_free;
 	}
 
+	/* Warn for partially supported chips (unsupported phy etc) */
+	if(srev >= AR5K_SREV_VER_AR2424){
+		printk(KERN_DEBUG "ath5k: Device partially supported.\n");
+	}
+
 	/* Identify single chip solutions */
 	if((srev <= AR5K_SREV_VER_AR5414) &&
 	(srev >= AR5K_SREV_VER_AR2424)) {
