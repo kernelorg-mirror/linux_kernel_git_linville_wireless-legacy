@@ -1390,10 +1390,6 @@ ath5k_txbuf_setup(struct ath5k_softc *sc, struct ath5k_buf *bf,
 	ds->ds_link = 0;
 	ds->ds_data = bf->skbaddr;
 
-	ret = ah->ah_fill_tx_desc(ah, ds, skb->len, true, true);
-	if (ret)
-		goto err_unmap;
-
 	spin_lock_bh(&txq->lock);
 	list_add_tail(&bf->list, &txq->q);
 	sc->tx_stats.data[txq->qnum].len++;
@@ -1964,10 +1960,6 @@ ath5k_beacon_setup(struct ath5k_softc *sc, struct ath5k_buf *bf,
 			ieee80211_get_hdrlen_from_skb(skb),
 			AR5K_PKT_TYPE_BEACON, 0xffff, ctl->tx_rate, 1,
 			AR5K_TXKEYIX_INVALID, antenna, flags, 0, 0);
-	if (ret)
-		goto err_unmap;
-	/* NB: beacon's BufLen must be a multiple of 4 bytes */
-	ret = ah->ah_fill_tx_desc(ah, ds, roundup(skb->len, 4), true, true);
 	if (ret)
 		goto err_unmap;
 
