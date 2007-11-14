@@ -653,8 +653,13 @@ config ATH5K
 	depends on PCI && MAC80211 && WLAN_80211 && EXPERIMENTAL
 	default m
 	---help---
-	  This module adds support for atheros 5xxx (e.g. 5212) wireless
-	  cards. If you have this card in your PC, select this to be build.
+	  This module adds support for wireless adapters based on
+	  Atheros 5xxx chipset.
+
+	  Currently the following chip versions are supported:
+
+	  MAC: AR5211 AR5212
+	  PHY: RF5111/2111 RF5112/2112 RF5413/2413
 
 	  This driver uses the kernel's mac80211 subsystem.
 
