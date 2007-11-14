@@ -131,6 +131,7 @@ enum ath5k_radio {
 	AR5K_RF5110	= 0,
 	AR5K_RF5111	= 1,
 	AR5K_RF5112	= 2,
+	AR5K_RF5413	= 3,
 };
 
 /*
