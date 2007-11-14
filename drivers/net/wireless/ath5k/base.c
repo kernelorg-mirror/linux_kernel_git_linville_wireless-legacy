@@ -95,7 +95,7 @@ enum {
 	ATH_LED_RX,
 };
 
-static int ath5k_calinterval = 1; /* Calibrate PHY every 1 sec (TODO: Fixme) */
+static int ath5k_calinterval = 10; /* Calibrate PHY every 10 secs (TODO: Fixme) */
 
 #if AR_DEBUG
 static unsigned int ath5k_debug;
