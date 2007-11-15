@@ -833,7 +833,7 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 		if ((err = ieee80211_register_hwmode(dev, &priv->modes[0])))
 			goto err_iounmap;
 
-		pci_set_mwi(pdev);
+		pci_try_set_mwi(pdev);
 	}
 
 	if ((err = ieee80211_register_hwmode(dev, &priv->modes[1])))
