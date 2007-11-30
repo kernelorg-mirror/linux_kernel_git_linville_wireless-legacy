@@ -128,7 +128,7 @@ struct ath5k_hw *ath5k_hw_attach(struct ath5k_softc *sc, u8 mac_version)
 	ah = kzalloc(sizeof(struct ath5k_hw), GFP_KERNEL);
 	if (ah == NULL) {
 		ret = -ENOMEM;
-		AR5K_PRINT("out of memory\n");
+		ATH5K_ERR(sc, "out of memory\n");
 		goto err;
 	}
 
@@ -203,14 +203,14 @@ struct ath5k_hw *ath5k_hw_attach(struct ath5k_softc *sc, u8 mac_version)
 
 	/* Return on unsuported chips (unsupported eeprom etc) */
 	if(srev >= AR5K_SREV_VER_AR5416){
-		printk(KERN_ERR "ath5k: Device not yet supported.\n");
+		ATH5K_ERR(sc, "Device not yet supported.\n");
 		ret = -ENODEV;
 		goto err_free;
 	}
 
 	/* Warn for partially supported chips (unsupported phy etc) */
 	if(srev >= AR5K_SREV_VER_AR2424){
-		printk(KERN_DEBUG "ath5k: Device partially supported.\n");
+		ATH5K_WARN(sc, "Device only partially supported.\n");
 	}
 
 	/* Identify single chip solutions */
@@ -248,14 +248,14 @@ struct ath5k_hw *ath5k_hw_attach(struct ath5k_softc *sc, u8 mac_version)
 
 	ret = ath5k_eeprom_init(ah);
 	if (ret) {
-		AR5K_PRINT("unable to init EEPROM\n");
+		ATH5K_ERR(sc, "unable to init EEPROM\n");
 		goto err_free;
 	}
 
 	/* Get misc capabilities */
 	ret = ath5k_hw_get_capabilities(ah);
 	if (ret) {
-		AR5K_PRINTF("unable to get device capabilities: 0x%04x\n",
+		ATH5K_ERR(sc, "unable to get device capabilities: 0x%04x\n",
 			sc->pdev->device);
 		goto err_free;
 	}
@@ -263,7 +263,7 @@ struct ath5k_hw *ath5k_hw_attach(struct ath5k_softc *sc, u8 mac_version)
 	/* Get MAC address */
 	ret = ath5k_eeprom_read_mac(ah, mac);
 	if (ret) {
-		AR5K_PRINTF("unable to read address from EEPROM: 0x%04x\n",
+		ATH5K_ERR(sc, "unable to read address from EEPROM: 0x%04x\n",
 			sc->pdev->device);
 		goto err_free;
 	}
@@ -328,7 +328,8 @@ static int ath5k_hw_nic_wakeup(struct ath5k_hw *ah, int flags, bool initial)
 				else
 					mode |= AR5K_PHY_MODE_MOD_DYN;
 			} else {
-				AR5K_PRINT("invalid radio modulation mode\n");
+				ATH5K_ERR(ah->ah_sc,
+					"invalid radio modulation mode\n");
 				return -EINVAL;
 			}
 		} else if (flags & CHANNEL_5GHZ) {
@@ -338,11 +339,12 @@ static int ath5k_hw_nic_wakeup(struct ath5k_hw *ah, int flags, bool initial)
 			if (flags & CHANNEL_OFDM)
 				mode |= AR5K_PHY_MODE_MOD_OFDM;
 			else {
-				AR5K_PRINT("invalid radio modulation mode\n");
+				ATH5K_ERR(ah->ah_sc,
+					"invalid radio modulation mode\n");
 				return -EINVAL;
 			}
 		} else {
-			AR5K_PRINT("invalid radio frequency mode\n");
+			ATH5K_ERR(ah->ah_sc, "invalid radio frequency mode\n");
 			return -EINVAL;
 		}
 
@@ -352,7 +354,8 @@ static int ath5k_hw_nic_wakeup(struct ath5k_hw *ah, int flags, bool initial)
 		if (initial == true) {
 			/* ...reset hardware */
 			if (ath5k_hw_nic_reset(ah, AR5K_RESET_CTL_PCI)) {
-				AR5K_PRINT("failed to reset the PCI chipset\n");
+				ATH5K_ERR(ah->ah_sc,
+					"failed to reset the PCI chipset\n");
 				return -EIO;
 			}
 
@@ -362,7 +365,7 @@ static int ath5k_hw_nic_wakeup(struct ath5k_hw *ah, int flags, bool initial)
 		/* ...wakeup */
 		ret = ath5k_hw_set_power(ah, AR5K_PM_AWAKE, true, 0);
 		if (ret) {
-			AR5K_PRINT("failed to resume the MAC Chip\n");
+			ATH5K_ERR(ah->ah_sc, "failed to resume the MAC Chip\n");
 			return ret;
 		}
 
@@ -373,7 +376,8 @@ static int ath5k_hw_nic_wakeup(struct ath5k_hw *ah, int flags, bool initial)
 
 		/* ...reset chipset */
 		if (ath5k_hw_nic_reset(ah, AR5K_RESET_CTL_CHIP)) {
-			AR5K_PRINT("failed to reset the AR5210 chipset\n");
+			ATH5K_ERR(ah->ah_sc,
+				"failed to reset the AR5210 chipset\n");
 			return -EIO;
 		}
 
@@ -383,7 +387,7 @@ static int ath5k_hw_nic_wakeup(struct ath5k_hw *ah, int flags, bool initial)
 	/* ...reset chipset and PCI device */
 	if (ah->ah_single_chip == false && ath5k_hw_nic_reset(ah,
 				AR5K_RESET_CTL_CHIP | AR5K_RESET_CTL_PCI)) {
-		AR5K_PRINT("failed to reset the MAC Chip + PCI\n");
+		ATH5K_ERR(ah->ah_sc, "failed to reset the MAC Chip + PCI\n");
 		return -EIO;
 	}
 
@@ -393,13 +397,13 @@ static int ath5k_hw_nic_wakeup(struct ath5k_hw *ah, int flags, bool initial)
 	/* ...wakeup */
 	ret = ath5k_hw_set_power(ah, AR5K_PM_AWAKE, true, 0);
 	if (ret) {
-		AR5K_PRINT("failed to resume the MAC Chip\n");
+		ATH5K_ERR(ah->ah_sc, "failed to resume the MAC Chip\n");
 		return ret;
 	}
 
 	/* ...final warm reset */
 	if (ath5k_hw_nic_reset(ah, 0)) {
-		AR5K_PRINT("failed to warm reset the MAC Chip\n");
+		ATH5K_ERR(ah->ah_sc, "failed to warm reset the MAC Chip\n");
 		return -EIO;
 	}
 
@@ -643,7 +647,8 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 		if (ah->ah_radio != AR5K_RF5111 &&
 			ah->ah_radio != AR5K_RF5112 &&
 			ah->ah_radio != AR5K_RF5413) {
-			AR5K_PRINTF("invalid phy radio: %u\n", ah->ah_radio);
+			ATH5K_ERR(ah->ah_sc,
+				"invalid phy radio: %u\n", ah->ah_radio);
 			return -EINVAL;
 		}
 
@@ -681,7 +686,8 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 			break;
 		case CHANNEL_XR:
 			if (ah->ah_version == AR5K_AR5211) {
-				AR5K_PRINTF("XR mode not available on 5211");
+				ATH5K_ERR(ah->ah_sc,
+					"XR mode not available on 5211");
 				return -EINVAL;
 			}
 			mode = AR5K_INI_VAL_XR;
@@ -690,7 +696,8 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 			driver_mode = MODE_IEEE80211A;
 			break;
 		default:
-			AR5K_PRINTF("invalid channel: %d\n", channel->freq);
+			ATH5K_ERR(ah->ah_sc,
+				"invalid channel: %d\n", channel->freq);
 			return -EINVAL;
 		}
 
@@ -905,7 +912,8 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 
 	if (ath5k_hw_register_timeout(ah, AR5K_PHY_AGCCTL,
 			AR5K_PHY_AGCCTL_CAL, 0, false)) {
-		AR5K_PRINTF("calibration timeout (%uMHz)\n", channel->freq);
+		ATH5K_ERR(ah->ah_sc, "calibration timeout (%uMHz)\n",
+			channel->freq);
 		return -EAGAIN;
 	}
 
@@ -917,8 +925,9 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 
 	if (ath5k_hw_register_timeout(ah, AR5K_PHY_AGCCTL,
 			AR5K_PHY_AGCCTL_NF, 0, false)) {
-		AR5K_PRINTF("noise floor calibration timeout (%uMHz)\n",
-				channel->freq);
+		ATH5K_ERR(ah->ah_sc,
+			"noise floor calibration timeout (%uMHz)\n",
+			channel->freq);
 		return -EAGAIN;
 	}
 
@@ -935,7 +944,8 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 	}
 
 	if (noise_floor > AR5K_TUNE_NOISE_FLOOR) {
-		AR5K_PRINTF("noise floor calibration failed (%uMHz)\n",
+		ATH5K_ERR(ah->ah_sc,
+			"noise floor calibration failed (%uMHz)\n",
 			channel->freq);
 		return -EIO;
 	}
@@ -962,7 +972,8 @@ int ath5k_hw_reset(struct ath5k_hw *ah, enum ieee80211_if_types op_mode,
 
 		ret = ath5k_hw_reset_tx_queue(ah, i);
 		if (ret) {
-			AR5K_PRINTF("failed to reset TX queue #%d\n", i);
+			ATH5K_ERR(ah->ah_sc,
+				"failed to reset TX queue #%d\n", i);
 			return ret;
 		}
 	}
@@ -1504,7 +1515,7 @@ int ath5k_hw_get_isr(struct ath5k_hw *ah, enum ath5k_int *interrupt_mask)
 	 * print the register value.
 	 */
 	if (unlikely(*interrupt_mask == 0 && net_ratelimit()))
-		AR5K_PRINTF("0x%08x\n", data);
+		ATH5K_PRINTF("0x%08x\n", data);
 
 	return 0;
 }
@@ -1645,7 +1656,7 @@ static int ath5k_hw_eeprom_write(struct ath5k_hw *ah, u32 offset, u16 data)
 		udelay(15);
 	}
 #endif
-	AR5K_PRINTF("EEPROM Write is disabled!");
+	ATH5K_ERR(ah->ah_sc, "EEPROM Write is disabled!");
 	return -EIO;
 }
 
@@ -1856,7 +1867,7 @@ static int ath5k_eeprom_init(struct ath5k_hw *ah)
 		cksum ^= val;
 	}
 	if (cksum != AR5K_EEPROM_INFO_CKSUM) {
-		AR5K_PRINTF("Invalid EEPROM checksum 0x%04x\n", cksum);
+		ATH5K_ERR(ah->ah_sc, "Invalid EEPROM checksum 0x%04x\n", cksum);
 		return -EIO;
 	}
 #endif
@@ -3092,8 +3103,9 @@ int ath5k_hw_setup_tx_queue(struct ath5k_hw *ah, enum ath5k_tx_queue queue_type,
 			break;
 		case AR5K_TX_QUEUE_XR_DATA:
 			if (ah->ah_version != AR5K_AR5212)
-				AR5K_PRINTF("XR data queues only supported in "
-						"5212!\n");
+				ATH5K_ERR(ah->ah_sc,
+					"XR data queues only supported in"
+					" 5212!\n");
 			queue = AR5K_TX_QUEUE_ID_XR_DATA;
 			break;
 		default:
@@ -4232,9 +4244,9 @@ ath5k_hw_dump_state(struct ath5k_hw *ah)
 {
 #ifdef AR5K_DEBUG
 #define AR5K_PRINT_REGISTER(_x)						\
-	AR5K_PRINTF("(%s: %08x) ", #_x, ath5k_hw_reg_read(ah, AR5K_##_x));
+	ATH5K_PRINTF("(%s: %08x) ", #_x, ath5k_hw_reg_read(ah, AR5K_##_x));
 
-	AR5K_PRINT("MAC registers:\n");
+	ATH5K_PRINTF("MAC registers:\n");
 	AR5K_PRINT_REGISTER(CR);
 	AR5K_PRINT_REGISTER(CFG);
 	AR5K_PRINT_REGISTER(IER);
@@ -4302,9 +4314,9 @@ ath5k_hw_dump_state(struct ath5k_hw *ah)
 	AR5K_PRINT_REGISTER(FCS_FAIL);
 	AR5K_PRINT_REGISTER(BEACON_CNT);
 	AR5K_PRINT_REGISTER(TSF_PARM);
-	AR5K_PRINT("\n");
+	ATH5K_PRINTF("\n");
 
-	AR5K_PRINT("PHY registers:\n");
+	ATH5K_PRINTF("PHY registers:\n");
 	AR5K_PRINT_REGISTER(PHY_TURBO);
 	AR5K_PRINT_REGISTER(PHY_AGC);
 	AR5K_PRINT_REGISTER(PHY_TIMING_3);
@@ -4322,7 +4334,7 @@ ath5k_hw_dump_state(struct ath5k_hw *ah)
 	AR5K_PRINT_REGISTER(PHY_RADAR);
 	AR5K_PRINT_REGISTER(PHY_ANT_SWITCH_TABLE_0);
 	AR5K_PRINT_REGISTER(PHY_ANT_SWITCH_TABLE_1);
-	AR5K_PRINT("\n");
+	ATH5K_PRINTF("\n");
 #endif
 }
 

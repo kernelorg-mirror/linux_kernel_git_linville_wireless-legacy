@@ -519,6 +519,8 @@ ath5k_pci_probe(struct pci_dev *pdev,
 		goto err_map;
 	}
 
+	dev_info(&pdev->dev, "registered as '%s'\n", wiphy_name(hw->wiphy));
+
 	/* Initialize driver private data */
 	SET_IEEE80211_DEV(hw, &pdev->dev);
 	hw->flags = IEEE80211_HW_RX_INCLUDES_FCS;
@@ -554,7 +556,7 @@ ath5k_pci_probe(struct pci_dev *pdev,
 	/* Setup interrupt handler */
 	ret = request_irq(pdev->irq, ath5k_intr, IRQF_SHARED, "ath", sc);
 	if (ret) {
-		dev_err(&pdev->dev, "request_irq failed\n");
+		ATH5K_ERR(sc, "request_irq failed\n");
 		goto err_free;
 	}
 
@@ -570,7 +572,7 @@ ath5k_pci_probe(struct pci_dev *pdev,
 	if (ret)
 		goto err_ah;
 
-	dev_info(&pdev->dev, "Atheros AR%s chip found (MAC: 0x%x, PHY: 0x%x)\n",
+	ATH5K_INFO(sc, "Atheros AR%s chip found (MAC: 0x%x, PHY: 0x%x)\n",
 			ath5k_chip_name(AR5K_VERSION_VER,sc->ah->ah_mac_srev),
 					sc->ah->ah_mac_srev,
 					sc->ah->ah_phy_revision);
@@ -580,27 +582,28 @@ ath5k_pci_probe(struct pci_dev *pdev,
 		if(sc->ah->ah_radio_5ghz_revision && !sc->ah->ah_radio_2ghz_revision) {
 			/* No 5GHz support -> report 2GHz radio */
 			if(!test_bit(MODE_IEEE80211A, sc->ah->ah_capabilities.cap_mode)){
-				dev_info(&pdev->dev, "RF%s 2GHz radio found (0x%x)\n",
+				ATH5K_INFO(sc, "RF%s 2GHz radio found (0x%x)\n",
 					ath5k_chip_name(AR5K_VERSION_RAD,sc->ah->ah_radio_5ghz_revision),
 							sc->ah->ah_radio_5ghz_revision);
 			/* No 2GHz support (5110 and some 5Ghz only cards) -> report 5Ghz radio */
 			} else if(!test_bit(MODE_IEEE80211B, sc->ah->ah_capabilities.cap_mode)){
-				dev_info(&pdev->dev, "RF%s 5GHz radio found (0x%x)\n",
+				ATH5K_INFO(sc, "RF%s 5GHz radio found (0x%x)\n",
 					ath5k_chip_name(AR5K_VERSION_RAD,sc->ah->ah_radio_5ghz_revision),
 							sc->ah->ah_radio_5ghz_revision);
 			/* Multiband radio */
 			} else {
-				dev_info(&pdev->dev, "RF%s multiband radio found (0x%x)\n",
+				ATH5K_INFO(sc, "RF%s multiband radio found"
+					" (0x%x)\n",
 					ath5k_chip_name(AR5K_VERSION_RAD,sc->ah->ah_radio_5ghz_revision),
 							sc->ah->ah_radio_5ghz_revision);
 			}
 		}
 		/* Multi chip radio (RF5111 - RF2111) -> report both 2GHz/5GHz radios */
 		else if(sc->ah->ah_radio_5ghz_revision && sc->ah->ah_radio_2ghz_revision){
-			dev_info(&pdev->dev, "RF%s 5GHz radio found (0x%x)\n",
+			ATH5K_INFO(sc, "RF%s 5GHz radio found (0x%x)\n",
 				ath5k_chip_name(AR5K_VERSION_RAD,sc->ah->ah_radio_5ghz_revision),
 						sc->ah->ah_radio_5ghz_revision);
-			dev_info(&pdev->dev, "RF%s 2GHz radio found (0x%x)\n",
+			ATH5K_INFO(sc, "RF%s 2GHz radio found (0x%x)\n",
 				ath5k_chip_name(AR5K_VERSION_RAD,sc->ah->ah_radio_2ghz_revision),
 						sc->ah->ah_radio_2ghz_revision);
 		}
@@ -737,7 +740,7 @@ ath5k_attach(struct pci_dev *pdev, struct ieee80211_hw *hw)
 	 */
 	ret = ath5k_getchannels(hw);
 	if (ret) {
-		dev_err(&pdev->dev, "can't get channels\n");
+		ATH5K_ERR(sc, "can't get channels\n");
 		goto err;
 	}
 
@@ -752,7 +755,7 @@ ath5k_attach(struct pci_dev *pdev, struct ieee80211_hw *hw)
 	 */
 	ret = ath5k_desc_alloc(sc, pdev);
 	if (ret) {
-		dev_err(&pdev->dev, "can't allocate descriptors\n");
+		ATH5K_ERR(sc, "can't allocate descriptors\n");
 		goto err;
 	}
 
@@ -764,14 +767,14 @@ ath5k_attach(struct pci_dev *pdev, struct ieee80211_hw *hw)
 	 */
 	ret = ath5k_beaconq_setup(ah);
 	if (ret < 0) {
-		dev_err(&pdev->dev, "can't setup a beacon xmit queue\n");
+		ATH5K_ERR(sc, "can't setup a beacon xmit queue\n");
 		goto err_desc;
 	}
 	sc->bhalq = ret;
 
 	sc->txq = ath5k_txq_setup(sc, AR5K_TX_QUEUE_DATA, AR5K_WME_AC_BK);
 	if (IS_ERR(sc->txq)) {
-		dev_err(&pdev->dev, "can't setup xmit queue\n");
+		ATH5K_ERR(sc, "can't setup xmit queue\n");
 		ret = PTR_ERR(sc->txq);
 		goto err_bhal;
 	}
@@ -810,7 +813,7 @@ ath5k_attach(struct pci_dev *pdev, struct ieee80211_hw *hw)
 
 	ret = ieee80211_register_hw(hw);
 	if (ret) {
-		dev_err(&pdev->dev, "can't register ieee80211 hw\n");
+		ATH5K_ERR(sc, "can't register ieee80211 hw\n");
 		goto err_queues;
 	}
 
@@ -944,7 +947,7 @@ ath5k_copy_channels(struct ath5k_hw *ah,
 		chfreq = CHANNEL_2GHZ;
 		break;
 	default:
-		printk(KERN_WARNING "bad mode, not copying channels\n");
+		ATH5K_WARN(ah->ah_sc, "bad mode, not copying channels\n");
 		return 0;
 	}
 
@@ -998,7 +1001,7 @@ ath5k_register_mode(struct ieee80211_hw *hw, u8 m)
 			continue;
 		ret = ieee80211_register_hwmode(hw, &modes[i]);
 		if (ret) {
-			printk(KERN_ERR "can't register hwmode %u\n", m);
+			ATH5K_ERR(sc, "can't register hwmode %u\n", m);
 			return ret;
 		}
 		return 0;
@@ -1094,7 +1097,7 @@ ath5k_chan_set(struct ath5k_softc *sc, struct ieee80211_channel *chan)
 		ath5k_rx_stop(sc);		/* turn off frame recv */
 		ret = ath5k_hw_reset(ah, sc->opmode, chan, true);
 		if (ret) {
-			printk(KERN_ERR "%s: unable to reset channel %u "
+			ATH5K_ERR(sc, "%s: unable to reset channel %u "
 				"(%u Mhz)\n", __func__, chan->chan, chan->freq);
 			return ret;
 		}
@@ -1106,7 +1109,7 @@ ath5k_chan_set(struct ath5k_softc *sc, struct ieee80211_channel *chan)
 		 */
 		ret = ath5k_rx_start(sc);
 		if (ret) {
-			printk(KERN_ERR "%s: unable to restart recv logic\n",
+			ATH5K_ERR(sc, "%s: unable to restart recv logic\n",
 					__func__);
 			return ret;
 		}
@@ -1232,7 +1235,7 @@ ath5k_desc_alloc(struct ath5k_softc *sc, struct pci_dev *pdev)
 			(ATH_TXBUF + ATH_RXBUF + ATH_BCBUF + 1);
 	sc->desc = pci_alloc_consistent(pdev, sc->desc_len, &sc->desc_daddr);
 	if (sc->desc == NULL) {
-		dev_err(&pdev->dev, "can't allocate descriptors\n");
+		ATH5K_ERR(sc, "can't allocate descriptors\n");
 		ret = -ENOMEM;
 		goto err;
 	}
@@ -1244,7 +1247,7 @@ ath5k_desc_alloc(struct ath5k_softc *sc, struct pci_dev *pdev)
 	bf = kcalloc(1 + ATH_TXBUF + ATH_RXBUF + ATH_BCBUF,
 			sizeof(struct ath5k_buf), GFP_KERNEL);
 	if (bf == NULL) {
-		dev_err(&pdev->dev, "can't allocate bufptr\n");
+		ATH5K_ERR(sc, "can't allocate bufptr\n");
 		ret = -ENOMEM;
 		goto err_free;
 	}
@@ -1320,7 +1323,7 @@ ath5k_rxbuf_setup(struct ath5k_softc *sc, struct ath5k_buf *bf)
 		 */
 		skb = dev_alloc_skb(sc->rxbufsize + sc->cachelsz - 1);
 		if (unlikely(skb == NULL)) {
-			printk(KERN_ERR "ath: can't alloc skbuff of size %u\n",
+			ATH5K_ERR(sc, "can't alloc skbuff of size %u\n",
 					sc->rxbufsize + sc->cachelsz - 1);
 			return -ENOMEM;
 		}
@@ -1337,7 +1340,7 @@ ath5k_rxbuf_setup(struct ath5k_softc *sc, struct ath5k_buf *bf)
 		bf->skbaddr = pci_map_single(sc->pdev,
 			skb->data, sc->rxbufsize, PCI_DMA_FROMDEVICE);
 		if (unlikely(pci_dma_mapping_error(bf->skbaddr))) {
-			printk(KERN_ERR "%s: DMA mapping failed\n", __func__);
+			ATH5K_ERR(sc, "%s: DMA mapping failed\n", __func__);
 			dev_kfree_skb(skb);
 			bf->skb = NULL;
 			return -ENOMEM;
@@ -1482,7 +1485,7 @@ ath5k_txq_setup(struct ath5k_softc *sc,
 		return ERR_PTR(qnum);
 	}
 	if (qnum >= ARRAY_SIZE(sc->txqs)) {
-		printk(KERN_ERR "hw qnum %u out of range, max %tu!\n",
+		ATH5K_ERR(sc, "hw qnum %u out of range, max %tu!\n",
 			qnum, ARRAY_SIZE(sc->txqs));
 		ath5k_hw_release_tx_queue(ah, qnum);
 		return ERR_PTR(-EINVAL);
@@ -1535,7 +1538,7 @@ ath5k_beaconq_config(struct ath5k_softc *sc)
 
 	ret = ath5k_hw_setup_tx_queueprops(ah, sc->bhalq, &qi);
 	if (ret) {
-		printk(KERN_ERR "%s: unable to update parameters for beacon "
+		ATH5K_ERR(sc, "%s: unable to update parameters for beacon "
 			"hardware queue!\n", __func__);
 		return ret;
 	}
@@ -1739,8 +1742,7 @@ ath5k_tasklet_rx(unsigned long data)
 	spin_lock(&sc->rxbuflock);
 	do {
 		if (unlikely(list_empty(&sc->rxbuf))) {
-			if (net_ratelimit())
-				printk(KERN_WARNING "ath: empty rx buf pool\n");
+			ATH5K_WARN(sc, "empty rx buf pool\n");
 			break;
 		}
 		bf = list_first_entry(&sc->rxbuf, struct ath5k_buf, list);
@@ -1759,15 +1761,12 @@ ath5k_tasklet_rx(unsigned long data)
 		if (unlikely(ret == -EINPROGRESS))
 			break;
 		else if (unlikely(ret)) {
-			if (net_ratelimit())
-				printk(KERN_ERR "ath: error in processing rx "
-					"descriptor\n");
+			ATH5K_ERR(sc, "error in processing rx descriptor\n");
 			return;
 		}
 
 		if (unlikely(ds->ds_rxstat.rs_more)) {
-			if (net_ratelimit())
-				printk(KERN_INFO "ath: unsupported jumbo\n");
+			ATH5K_WARN(sc, "unsupported jumbo\n");
 			goto next;
 		}
 
@@ -1874,8 +1873,8 @@ ath5k_tx_processq(struct ath5k_softc *sc, struct ath5k_txq *txq)
 		if (unlikely(ret == -EINPROGRESS))
 			break;
 		else if (unlikely(ret)) {
-			printk(KERN_ERR "ath: error %d while processing "
-				"queue %u\n", ret, txq->qnum);
+			ATH5K_ERR(sc, "error %d while processing queue %u\n",
+				ret, txq->qnum);
 			break;
 		}
 
@@ -1950,7 +1949,7 @@ ath5k_beacon_setup(struct ath5k_softc *sc, struct ath5k_buf *bf,
 			"skbaddr %llx\n", __func__, skb, skb->data, skb->len,
 			(unsigned long long)bf->skbaddr);
 	if (pci_dma_mapping_error(bf->skbaddr)) {
-		printk(KERN_ERR "ath: beacon DMA mapping failed\n");
+		ATH5K_ERR(sc, "beacon DMA mapping failed\n");
 		return -EIO;
 	}
 
@@ -2006,8 +2005,7 @@ ath5k_beacon_send(struct ath5k_softc *sc)
 
 	if (unlikely(bf->skb == NULL || sc->opmode == IEEE80211_IF_TYPE_STA ||
 			sc->opmode == IEEE80211_IF_TYPE_MNTR)) {
-		printk(KERN_WARNING "ath: bf=%p bf_skb=%p\n", bf,
-				bf ? bf->skb : NULL);
+		ATH5K_WARN(sc, "bf=%p bf_skb=%p\n", bf, bf ? bf->skb : NULL);
 		return;
 	}
 	/*
@@ -2043,8 +2041,7 @@ ath5k_beacon_send(struct ath5k_softc *sc)
 	 * are still pending on the queue.
 	 */
 	if (unlikely(ath5k_hw_stop_tx_dma(ah, sc->bhalq))) {
-		printk(KERN_WARNING "ath: beacon queue %u didn't stop?\n",
-				sc->bhalq);
+		ATH5K_WARN(sc, "beacon queue %u didn't stop?\n", sc->bhalq);
 		/* NB: hw still stops DMA, so proceed */
 	}
 	pci_dma_sync_single_for_cpu(sc->pdev, bf->skbaddr, bf->skb->len,
@@ -2184,7 +2181,7 @@ ath5k_init(struct ath5k_softc *sc)
 	sc->curchan = sc->hw->conf.chan;
 	ret = ath5k_hw_reset(sc->ah, sc->opmode, sc->curchan, false);
 	if (ret) {
-		printk(KERN_ERR "unable to reset hardware: %d\n", ret);
+		ATH5K_ERR(sc, "unable to reset hardware: %d\n", ret);
 		goto done;
 	}
 	/*
@@ -2376,9 +2373,8 @@ ath5k_intr(int irq, void *dev_id)
 		}
 	} while (ath5k_hw_is_intr_pending(ah) && counter-- > 0);
 
-	if (unlikely(!counter && net_ratelimit()))
-		printk(KERN_WARNING "ath: too many interrupts, giving up for "
-				"now\n");
+	if (unlikely(!counter))
+		ATH5K_WARN(sc, "too many interrupts, giving up for now\n");
 
 	return IRQ_HANDLED;
 }
@@ -2419,7 +2415,7 @@ ath5k_calibrate(unsigned long data)
 		ath5k_reset(sc->hw);
 	}
 	if (ath5k_hw_phy_calibrate(ah, sc->curchan))
-		printk(KERN_ERR "ath: calibration of channel %u failed\n",
+		ATH5K_ERR(sc, "calibration of channel %u failed\n",
 				sc->curchan->chan);
 
 	mod_timer(&sc->calib_tim, round_jiffies(jiffies +
@@ -2510,10 +2506,8 @@ ath5k_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 	if (hdrlen & 3) {
 		pad = hdrlen % 4;
 		if (skb_headroom(skb) < pad) {
-			if (net_ratelimit())
-				printk(KERN_ERR "ath: tx hdrlen not %%4: %d "
-					"not enough headroom to pad %d\n",
-					hdrlen, pad);
+			ATH5K_ERR(sc, "tx hdrlen not %%4: %d not enough"
+				" headroom to pad %d\n", hdrlen, pad);
 			return -1;
 		}
 		skb_push(skb, pad);
@@ -2524,9 +2518,7 @@ ath5k_tx(struct ieee80211_hw *hw, struct sk_buff *skb,
 
 	spin_lock_irqsave(&sc->txbuflock, flags);
 	if (list_empty(&sc->txbuf)) {
-		if (net_ratelimit())
-			printk(KERN_ERR "ath: no further txbuf available, "
-				"dropping packet\n");
+		ATH5K_ERR(sc, "no further txbuf available, dropping packet\n");
 		spin_unlock_irqrestore(&sc->txbuflock, flags);
 		ieee80211_stop_queue(hw, ctl->queue);
 		return -1;
@@ -2573,14 +2565,14 @@ ath5k_reset(struct ieee80211_hw *hw)
 
 	ret = ath5k_hw_reset(ah, sc->opmode, sc->curchan, true);
 	if (unlikely(ret)) {
-		printk(KERN_ERR "ath: can't reset hardware (%d)\n", ret);
+		ATH5K_ERR(sc, "can't reset hardware (%d)\n", ret);
 		goto err;
 	}
 	ath5k_update_txpow(sc);
 
 	ret = ath5k_rx_start(sc);
 	if (unlikely(ret)) {
-		printk(KERN_ERR "ath: can't start recv logic\n");
+		ATH5K_ERR(sc, "can't start recv logic\n");
 		goto err;
 	}
 	/*
@@ -2845,7 +2837,7 @@ ath5k_set_key(struct ieee80211_hw *hw, enum set_key_cmd cmd,
 	case SET_KEY:
 		ret = ath5k_hw_set_key(sc->ah, key->keyidx, key, addr);
 		if (ret) {
-			printk(KERN_ERR "ath: can't set the key\n");
+			ATH5K_ERR(sc, "can't set the key\n");
 			goto unlock;
 		}
 		__set_bit(key->keyidx, sc->keymap);
