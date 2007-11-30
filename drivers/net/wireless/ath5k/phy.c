@@ -1583,6 +1583,8 @@ ath5k_hw_noise_floor_calibration(struct ath5k_hw *ah, short freq)
 		return -EIO;
 	}
 
+	ah->ah_noise_floor = noise_floor;
+
 	return 0;
 }
 

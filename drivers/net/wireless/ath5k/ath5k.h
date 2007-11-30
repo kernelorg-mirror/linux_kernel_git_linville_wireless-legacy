@@ -1003,6 +1003,9 @@ struct ath5k_hw {
 		struct ieee80211_channel r_last_channel;
 	} ah_radar;
 
+	/* noise floor from last periodic calibration */
+	s32			ah_noise_floor;
+
 	/*
 	 * Function pointers
 	 */
