@@ -1723,8 +1723,7 @@ static int ath5k_hw_rf511x_calibrate(struct ath5k_hw *ah,
 		((u32)q_coff) | ((u32)i_coff << AR5K_PHY_IQ_CORR_Q_I_COFF_S));
 
 done:
-	/* Start noise floor calibration */
-	AR5K_REG_ENABLE_BITS(ah, AR5K_PHY_AGCCTL, AR5K_PHY_AGCCTL_NF);
+	ath5k_hw_noise_floor_calibration(ah, channel->freq);
 
 	/* Request RF gain */
 	if (channel->val & CHANNEL_5GHZ) {
