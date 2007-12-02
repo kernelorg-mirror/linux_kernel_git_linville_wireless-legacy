@@ -113,14 +113,16 @@ struct rtl818x_csr {
 #define RTL818X_CONFIG4_VCOOFF		(1 << 7)
 	u8	TESTR;
 	u8	reserved_9[2];
-	__le16	PGSELECT;
+	u8	PGSELECT;
+	u8	SECURITY;
 	__le32	ANAPARAM2;
 	u8	reserved_10[12];
 	__le16	BEACON_INTERVAL;
 	__le16	ATIM_WND;
 	__le16	BEACON_INTERVAL_TIME;
 	__le16	ATIMTR_INTERVAL;
-	__le16	PHY_DELAY;
+	u8	PHY_DELAY;
+	u8	CARRIER_SENSE_COUNTER;
 	u8	reserved_11[2];
 	u8	PHY[4];
 	__le16	RFPinsOutput;
