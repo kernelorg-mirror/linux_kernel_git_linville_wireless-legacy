@@ -24,6 +24,7 @@
 
 #include "rtl8180.h"
 #include "rtl8180_rtl8225.h"
+#include "rtl8180_sa2400.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_AUTHOR("Andrea Merello <andreamrl@tiscali.it>");
@@ -31,7 +32,14 @@ MODULE_DESCRIPTION("RTL8180 / RTL8185 PCI wireless driver");
 MODULE_LICENSE("GPL");
 
 static struct pci_device_id rtl8180_table[] __devinitdata = {
+	/* rtl8185 */
 	{ PCI_DEVICE(PCI_VENDOR_ID_REALTEK, 0x8185) },
+
+	/* rtl8180 */
+	{ PCI_DEVICE(PCI_VENDOR_ID_REALTEK, 0x8180) },
+	{ PCI_DEVICE(0x1799, 0x6001) },
+	{ PCI_DEVICE(0x1799, 0x6020) },
+	{ PCI_DEVICE(PCI_VENDOR_ID_DLINK, 0x3300) },
 	{ }
 };
 
@@ -882,6 +890,9 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 		break;
 	case 3:
 		rf_name = "Philips";
+		priv->rf_init = sa2400_rf_init;
+		priv->rf_stop = sa2400_rf_stop;
+		priv->rf_set_chan = sa2400_rf_set_channel;
 		break;
 	case 4:
 		rf_name = "Maxim";
