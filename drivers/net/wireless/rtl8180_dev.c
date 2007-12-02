@@ -25,6 +25,7 @@
 #include "rtl8180.h"
 #include "rtl8180_rtl8225.h"
 #include "rtl8180_sa2400.h"
+#include "rtl8180_max2820.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_AUTHOR("Andrea Merello <andreamrl@tiscali.it>");
@@ -896,6 +897,9 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 		break;
 	case 4:
 		rf_name = "Maxim";
+		priv->rf_init = max2820_rf_init;
+		priv->rf_stop = max2820_rf_stop;
+		priv->rf_set_chan = max2820_rf_set_channel;
 		break;
 	case 5:
 		rf_name = "GCT";
