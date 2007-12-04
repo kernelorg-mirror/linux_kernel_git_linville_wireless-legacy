@@ -905,15 +905,15 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 		rf_name = "GCT";
 		break;
 	case 9:
-		if (rtl8225_is_z2(dev)) {
+		if (rtl8180_rtl8225_is_z2(dev)) {
 			rf_name = "RTL8225z2";
-			priv->rf_init = rtl8225z2_rf_init;
+			priv->rf_init = rtl8180_rtl8225z2_rf_init;
 		} else {
 			rf_name = "RTL8225";
-			priv->rf_init = rtl8225_rf_init;
+			priv->rf_init = rtl8180_rtl8225_rf_init;
 		}
-		priv->rf_stop = rtl8225_rf_stop;
-		priv->rf_set_chan = rtl8225_rf_set_channel;
+		priv->rf_stop = rtl8180_rtl8225_rf_stop;
+		priv->rf_set_chan = rtl8180_rtl8225_rf_set_channel;
 		break;
 	case 10:
 		rf_name = "RTL8255";
