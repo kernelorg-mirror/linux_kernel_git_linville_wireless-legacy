@@ -84,7 +84,6 @@ static void rtl8180_handle_rx(struct ieee80211_hw *dev)
 			u32 flags2 = le32_to_cpu(entry->flags2);
 			struct ieee80211_rx_status rx_status = {0};
 			struct sk_buff *new_skb = dev_alloc_skb(MAX_RX_SIZE);
-			int rate;
 
 			if (unlikely(!new_skb))
 				goto done;
@@ -94,12 +93,11 @@ static void rtl8180_handle_rx(struct ieee80211_hw *dev)
 					 MAX_RX_SIZE, PCI_DMA_FROMDEVICE);
 			skb_put(skb, flags & 0xFFF);
 
-			rate = (flags >> 20) & 0xF;
 			rx_status.antenna = (flags2 >> 15) & 1;
 			/* TODO: improve signal/rssi reporting */
 			rx_status.signal = flags2 & 0xFF;
 			rx_status.ssi = (flags2 >> 8) & 0x7F;
-			rx_status.rate = priv->rates[rate].rate;
+			rx_status.rate = (flags >> 20) & 0xF;
 			rx_status.freq = dev->conf.freq;
 			rx_status.channel = dev->conf.channel;
 			rx_status.phymode = dev->conf.phymode;
