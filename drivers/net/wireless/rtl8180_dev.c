@@ -102,6 +102,7 @@ static void rtl8180_handle_rx(struct ieee80211_hw *dev)
 			rx_status.channel = dev->conf.channel;
 			rx_status.phymode = dev->conf.phymode;
 			rx_status.mactime = le64_to_cpu(entry->tsft);
+			rx_status.flag |= RX_FLAG_TSFT;
 			ieee80211_rx_irqsafe(dev, skb, &rx_status);
 
 			skb = new_skb;
