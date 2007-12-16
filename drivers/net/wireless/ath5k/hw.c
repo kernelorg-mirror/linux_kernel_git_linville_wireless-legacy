@@ -3184,7 +3184,7 @@ int ath5k_hw_reset_tx_queue(struct ath5k_hw *ah, unsigned int queue)
 	if (ah->ah_version == AR5K_AR5210) {
 		/* Only handle data queues, others will be ignored */
 		if (tq->tqi_type != AR5K_TX_QUEUE_DATA)
-			return -EINVAL;
+			return 0;
 
 		/* Set Slot time */
 		ath5k_hw_reg_write(ah, ah->ah_turbo == true ?
