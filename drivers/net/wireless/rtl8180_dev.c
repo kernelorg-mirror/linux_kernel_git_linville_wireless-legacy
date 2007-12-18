@@ -26,6 +26,7 @@
 #include "rtl8180_rtl8225.h"
 #include "rtl8180_sa2400.h"
 #include "rtl8180_max2820.h"
+#include "rtl8180_grf5101.h"
 
 MODULE_AUTHOR("Michael Wu <flamingice@sourmilk.net>");
 MODULE_AUTHOR("Andrea Merello <andreamrl@tiscali.it>");
@@ -903,6 +904,9 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 		break;
 	case 5:
 		rf_name = "GCT";
+		priv->rf_init = grf5101_rf_init;
+		priv->rf_stop = grf5101_rf_stop;
+		priv->rf_set_chan = grf5101_rf_set_channel;
 		break;
 	case 9:
 		if (rtl8180_rtl8225_is_z2(dev)) {
