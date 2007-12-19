@@ -375,7 +375,8 @@ static int rtl8180_init_hw(struct ieee80211_hw *dev)
 	}
 
 	priv->rf_init(dev);
-	rtl818x_iowrite16(priv, &priv->map->BRSR, 0x01F3);
+	if (priv->r8185)
+		rtl818x_iowrite16(priv, &priv->map->BRSR, 0x01F3);
 	return 0;
 }
 
