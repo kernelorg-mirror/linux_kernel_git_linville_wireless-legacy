@@ -602,6 +602,11 @@ static void rtl8180_stop(struct ieee80211_hw *dev)
 
 	priv->rf_stop(dev);
 
+	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
+	reg = rtl818x_ioread8(priv, &priv->map->CONFIG4);
+	rtl818x_iowrite8(priv, &priv->map->CONFIG4, reg | RTL818X_CONFIG4_VCOOFF);
+	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
+
 	free_irq(priv->pdev->irq, dev);
 
 	rtl8180_free_rx_ring(dev);
