@@ -305,10 +305,16 @@ static void rtl8180_rtl8225_rf_set_tx_power(struct ieee80211_hw *dev, int channe
 
 int rtl8180_rtl8225_is_z2(struct ieee80211_hw *dev)
 {
+	struct rtl8180_priv *priv = dev->priv;
 	int z2 = 0;
 
+	rtl818x_iowrite16(priv, &priv->map->RFPinsOutput, 0x0480);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsSelect, 0x0488);
+	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FFF);
+	rtl818x_ioread8(priv, &priv->map->EEPROM_CMD);
+	msleep(100);
+
 	rtl8180_rtl8225_write(dev, 0, 0x1B7);
-	rtl8180_rtl8225_read(dev, 0);
 
 	if (rtl8180_rtl8225_read(dev, 8) == 0x588 && rtl8180_rtl8225_read(dev, 9) == 0x700)
 		z2 = 1;
