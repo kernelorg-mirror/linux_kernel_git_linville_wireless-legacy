@@ -23,8 +23,6 @@
 
 #define MAXIM_ANTENNA 0xb3
 
-void max2820_rf_init(struct ieee80211_hw *);
-void max2820_rf_stop(struct ieee80211_hw *);
-void max2820_rf_set_channel(struct ieee80211_hw *, struct ieee80211_conf *);
+extern const struct rtl818x_rf_ops max2820_rf_ops;
 
 #endif /* RTL8180_MAX2820_H */

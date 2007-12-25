@@ -374,7 +374,7 @@ static int rtl8180_init_hw(struct ieee80211_hw *dev)
 		rtl818x_iowrite8(priv, &priv->map->CARRIER_SENSE_COUNTER, 0x4C);
 	}
 
-	priv->rf_init(dev);
+	priv->rf->init(dev);
 	if (priv->r8185)
 		rtl818x_iowrite16(priv, &priv->map->BRSR, 0x01F3);
 	return 0;
@@ -608,7 +608,7 @@ static void rtl8180_stop(struct ieee80211_hw *dev)
 	reg &= ~RTL818X_CMD_RX_ENABLE;
 	rtl818x_iowrite8(priv, &priv->map->CMD, reg);
 
-	priv->rf_stop(dev);
+	priv->rf->stop(dev);
 
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	reg = rtl818x_ioread8(priv, &priv->map->CONFIG4);
@@ -659,7 +659,7 @@ static int rtl8180_config(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
 {
 	struct rtl8180_priv *priv = dev->priv;
 
-	priv->rf_set_chan(dev, conf);
+	priv->rf->set_chan(dev, conf);
 
 	return 0;
 }
@@ -767,7 +767,7 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 	unsigned int io_addr, io_len;
 	int err, i;
 	struct eeprom_93cx6 eeprom;
-	const char *chip_name, *rf_name;
+	const char *chip_name, *rf_name = NULL;
 	u32 reg;
 	u16 eeprom_val;
 	DECLARE_MAC_BUF(mac);
@@ -897,40 +897,17 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 	eeprom_93cx6_read(&eeprom, 0x06, &eeprom_val);
 	eeprom_val &= 0xFF;
 	switch (eeprom_val) {
-	case 1:
-		rf_name = "Intersil";
+	case 1:	rf_name = "Intersil";
 		break;
-	case 2:
-		rf_name = "RFMD";
+	case 2:	rf_name = "RFMD";
 		break;
-	case 3:
-		rf_name = "Philips";
-		priv->rf_init = sa2400_rf_init;
-		priv->rf_stop = sa2400_rf_stop;
-		priv->rf_set_chan = sa2400_rf_set_channel;
+	case 3:	priv->rf = &sa2400_rf_ops;
 		break;
-	case 4:
-		rf_name = "Maxim";
-		priv->rf_init = max2820_rf_init;
-		priv->rf_stop = max2820_rf_stop;
-		priv->rf_set_chan = max2820_rf_set_channel;
+	case 4:	priv->rf = &max2820_rf_ops;
 		break;
-	case 5:
-		rf_name = "GCT";
-		priv->rf_init = grf5101_rf_init;
-		priv->rf_stop = grf5101_rf_stop;
-		priv->rf_set_chan = grf5101_rf_set_channel;
+	case 5:	priv->rf = &grf5101_rf_ops;
 		break;
-	case 9:
-		if (rtl8225_is_z2(dev)) {
-			rf_name = "RTL8225z2";
-			priv->rf_init = rtl8225z2_rf_init;
-		} else {
-			rf_name = "RTL8225";
-			priv->rf_init = rtl8225_rf_init;
-		}
-		priv->rf_stop = rtl8225_rf_stop;
-		priv->rf_set_chan = rtl8225_rf_set_channel;
+	case 9:	priv->rf = rtl8180_detect_rf(dev);
 		break;
 	case 10:
 		rf_name = "RTL8255";
@@ -941,7 +918,7 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 		goto err_iounmap;
 	}
 
-	if (eeprom_val < 3) {
+	if (!priv->rf) {
 		printk(KERN_ERR "%s (rtl8180): %s RF frontend not supported!\n",
 		       pci_name(pdev), rf_name);
 		goto err_iounmap;
@@ -994,7 +971,7 @@ static int __devinit rtl8180_probe(struct pci_dev *pdev,
 
 	printk(KERN_INFO "%s: hwaddr %s, %s + %s\n",
 	       wiphy_name(dev->wiphy), print_mac(mac, dev->wiphy->perm_addr),
-	       chip_name, rf_name);
+	       chip_name, priv->rf->name);
 
 	return 0;
 

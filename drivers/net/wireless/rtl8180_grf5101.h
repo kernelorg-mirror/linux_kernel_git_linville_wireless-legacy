@@ -23,8 +23,6 @@
 
 #define GRF5101_ANTENNA 0xA3
 
-void grf5101_rf_init(struct ieee80211_hw *);
-void grf5101_rf_stop(struct ieee80211_hw *);
-void grf5101_rf_set_channel(struct ieee80211_hw *, struct ieee80211_conf *);
+extern const struct rtl818x_rf_ops grf5101_rf_ops;
 
 #endif /* RTL8180_GRF5101_H */

@@ -26,7 +26,7 @@
 #include "rtl8180.h"
 #include "rtl8180_max2820.h"
 
-u32 max2820_chan[] = {
+static const u32 max2820_chan[] = {
 	12, /* CH 1 */
 	17,
 	22,
@@ -74,7 +74,8 @@ static void max2820_write_phy_antenna(struct ieee80211_hw *dev, short chan)
 	rtl8180_write_phy(dev, 0x10, ant);
 }
 
-void max2820_rf_set_channel(struct ieee80211_hw *dev, struct ieee80211_conf *conf)
+static void max2820_rf_set_channel(struct ieee80211_hw *dev,
+				   struct ieee80211_conf *conf)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	unsigned int chan_idx = conf ? conf->channel - 1 : 0;
@@ -89,14 +90,14 @@ void max2820_rf_set_channel(struct ieee80211_hw *dev, struct ieee80211_conf *con
 	write_max2820(dev, 3, chan);
 }
 
-void max2820_rf_stop(struct ieee80211_hw *dev)
+static void max2820_rf_stop(struct ieee80211_hw *dev)
 {
 	rtl8180_write_phy(dev, 3, 0x8);
 	write_max2820(dev, 1, 0);
 }
 
 
-void max2820_rf_init(struct ieee80211_hw *dev)
+static void max2820_rf_init(struct ieee80211_hw *dev)
 {
 	struct rtl8180_priv *priv = dev->priv;
 
@@ -140,3 +141,10 @@ void max2820_rf_init(struct ieee80211_hw *dev)
 
 	max2820_rf_set_channel(dev, NULL);
 }
+
+const struct rtl818x_rf_ops max2820_rf_ops = {
+	.name		= "Maxim",
+	.init		= max2820_rf_init,
+	.stop		= max2820_rf_stop,
+	.set_chan	= max2820_rf_set_channel
+};
