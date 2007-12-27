@@ -504,7 +504,7 @@ static void rtl8225z2_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
 	ofdm_power = min(ofdm_power, (u8)35);
 	rtl818x_iowrite8(priv, &priv->map->TX_GAIN_OFDM, ofdm_power);
 
-	rtl8225_write_phy_ofdm(dev, 2, 0x42);
+	rtl8225_write_phy_ofdm(dev, 2, 0x62);
 	rtl8225_write_phy_ofdm(dev, 5, 0x00);
 	rtl8225_write_phy_ofdm(dev, 6, 0x40);
 	rtl8225_write_phy_ofdm(dev, 7, 0x00);
