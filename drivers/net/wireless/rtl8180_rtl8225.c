@@ -578,9 +578,8 @@ static void rtl8225z2_rf_init(struct ieee80211_hw *dev)
 		msleep(200);
 		rtl8225_write(dev, 0x02, 0x044D);
 		msleep(100);
-		if (!(rtl8225_read(dev, 6) & (1 << 7)))
-			printk(KERN_WARNING "%s: RF Calibration Failed! %x\n",
-			       wiphy_name(dev->wiphy), rtl8225_read(dev, 6));
+		/* TODO: readd calibration failure message when the calibration
+		   check works */
 	}
 
 	rtl8225_write(dev, 0x0, 0x1B7);
