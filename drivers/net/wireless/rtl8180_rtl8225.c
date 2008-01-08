@@ -23,7 +23,7 @@
 #include "rtl8180.h"
 #include "rtl8180_rtl8225.h"
 
-static void rtl8180_rtl8225_write(struct ieee80211_hw *dev, u8 addr, u16 data)
+static void rtl8225_write(struct ieee80211_hw *dev, u8 addr, u16 data)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	u16 reg80, reg84, reg82;
@@ -71,7 +71,7 @@ static void rtl8180_rtl8225_write(struct ieee80211_hw *dev, u8 addr, u16 data)
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FFF);
 }
 
-static u16 rtl8180_rtl8225_read(struct ieee80211_hw *dev, u8 addr)
+static u16 rtl8225_read(struct ieee80211_hw *dev, u8 addr)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	u16 reg80, reg82, reg84, out;
@@ -174,7 +174,7 @@ static u16 rtl8180_rtl8225_read(struct ieee80211_hw *dev, u8 addr)
 	return out;
 }
 
-static const u16 rtl8180_rtl8225bcd_rxgain[] = {
+static const u16 rtl8225bcd_rxgain[] = {
 	0x0400, 0x0401, 0x0402, 0x0403, 0x0404, 0x0405, 0x0408, 0x0409,
 	0x040a, 0x040b, 0x0502, 0x0503, 0x0504, 0x0505, 0x0540, 0x0541,
 	0x0542, 0x0543, 0x0544, 0x0545, 0x0580, 0x0581, 0x0582, 0x0583,
@@ -189,7 +189,7 @@ static const u16 rtl8180_rtl8225bcd_rxgain[] = {
 	0x07b4, 0x07b5, 0x07b8, 0x07b9, 0x07ba, 0x07bb, 0x07bb
 };
 
-static const u8 rtl8180_rtl8225_agc[] = {
+static const u8 rtl8225_agc[] = {
 	0x9e, 0x9e, 0x9e, 0x9e, 0x9e, 0x9e, 0x9e, 0x9e,
 	0x9d, 0x9c, 0x9b, 0x9a, 0x99, 0x98, 0x97, 0x96,
 	0x95, 0x94, 0x93, 0x92, 0x91, 0x90, 0x8f, 0x8e,
@@ -208,7 +208,7 @@ static const u8 rtl8180_rtl8225_agc[] = {
 	0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01
 };
 
-static const u8 rtl8180_rtl8225_gain[] = {
+static const u8 rtl8225_gain[] = {
 	0x23, 0x88, 0x7c, 0xa5, /* -82dbm */
 	0x23, 0x88, 0x7c, 0xb5, /* -82dbm */
 	0x23, 0x88, 0x7c, 0xc5, /* -82dbm */
@@ -218,15 +218,15 @@ static const u8 rtl8180_rtl8225_gain[] = {
 	0x63, 0x58, 0x70, 0xc5, /* -66dbm */
 };
 
-static const u8 rtl8180_rtl8225_threshold[] = {
+static const u8 rtl8225_threshold[] = {
 	0x8d, 0x8d, 0x8d, 0x8d, 0x9d, 0xad, 0xbd
 };
 
-static const u8 rtl8180_rtl8225_tx_gain_cck_ofdm[] = {
+static const u8 rtl8225_tx_gain_cck_ofdm[] = {
 	0x02, 0x06, 0x0e, 0x1e, 0x3e, 0x7e
 };
 
-static const u8 rtl8180_rtl8225_tx_power_cck[] = {
+static const u8 rtl8225_tx_power_cck[] = {
 	0x18, 0x17, 0x15, 0x11, 0x0c, 0x08, 0x04, 0x02,
 	0x1b, 0x1a, 0x17, 0x13, 0x0e, 0x09, 0x04, 0x02,
 	0x1f, 0x1e, 0x1a, 0x15, 0x10, 0x0a, 0x05, 0x02,
@@ -235,7 +235,7 @@ static const u8 rtl8180_rtl8225_tx_power_cck[] = {
 	0x2b, 0x2a, 0x25, 0x1e, 0x16, 0x0e, 0x07, 0x03
 };
 
-static const u8 rtl8180_rtl8225_tx_power_cck_ch14[] = {
+static const u8 rtl8225_tx_power_cck_ch14[] = {
 	0x18, 0x17, 0x15, 0x0c, 0x00, 0x00, 0x00, 0x00,
 	0x1b, 0x1a, 0x17, 0x0e, 0x00, 0x00, 0x00, 0x00,
 	0x1f, 0x1e, 0x1a, 0x0f, 0x00, 0x00, 0x00, 0x00,
@@ -244,16 +244,16 @@ static const u8 rtl8180_rtl8225_tx_power_cck_ch14[] = {
 	0x2b, 0x2a, 0x25, 0x15, 0x00, 0x00, 0x00, 0x00
 };
 
-static const u8 rtl8180_rtl8225_tx_power_ofdm[] = {
+static const u8 rtl8225_tx_power_ofdm[] = {
 	0x80, 0x90, 0xa2, 0xb5, 0xcb, 0xe4
 };
 
-static const u32 rtl8180_rtl8225_chan[] = {
+static const u32 rtl8225_chan[] = {
 	0x085c, 0x08dc, 0x095c, 0x09dc, 0x0a5c, 0x0adc, 0x0b5c,
 	0x0bdc, 0x0c5c, 0x0cdc, 0x0d5c, 0x0ddc, 0x0e5c, 0x0f72
 };
 
-static void rtl8180_rtl8225_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
+static void rtl8225_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	u8 cck_power, ofdm_power;
@@ -268,15 +268,15 @@ static void rtl8180_rtl8225_rf_set_tx_power(struct ieee80211_hw *dev, int channe
 	ofdm_power = min(ofdm_power, (u8)35);
 
 	rtl818x_iowrite8(priv, &priv->map->TX_GAIN_CCK,
-			 rtl8180_rtl8225_tx_gain_cck_ofdm[cck_power / 6] >> 1);
+			 rtl8225_tx_gain_cck_ofdm[cck_power / 6] >> 1);
 
 	if (channel == 14)
-		tmp = &rtl8180_rtl8225_tx_power_cck_ch14[(cck_power % 6) * 8];
+		tmp = &rtl8225_tx_power_cck_ch14[(cck_power % 6) * 8];
 	else
-		tmp = &rtl8180_rtl8225_tx_power_cck[(cck_power % 6) * 8];
+		tmp = &rtl8225_tx_power_cck[(cck_power % 6) * 8];
 
 	for (i = 0; i < 8; i++)
-		rtl8180_rtl8225_write_phy_cck(dev, 0x44 + i, *tmp++);
+		rtl8225_write_phy_cck(dev, 0x44 + i, *tmp++);
 
 	msleep(1); /* FIXME: optional? */
 
@@ -289,17 +289,17 @@ static void rtl8180_rtl8225_rf_set_tx_power(struct ieee80211_hw *dev, int channe
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
 	rtl818x_iowrite8(priv, &priv->map->TX_GAIN_OFDM,
-			 rtl8180_rtl8225_tx_gain_cck_ofdm[ofdm_power/6] >> 1);
+			 rtl8225_tx_gain_cck_ofdm[ofdm_power/6] >> 1);
 
-	tmp = &rtl8180_rtl8225_tx_power_ofdm[ofdm_power % 6];
+	tmp = &rtl8225_tx_power_ofdm[ofdm_power % 6];
 
-	rtl8180_rtl8225_write_phy_ofdm(dev, 5, *tmp);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 7, *tmp);
+	rtl8225_write_phy_ofdm(dev, 5, *tmp);
+	rtl8225_write_phy_ofdm(dev, 7, *tmp);
 
 	msleep(1);
 }
 
-int rtl8180_rtl8225_is_z2(struct ieee80211_hw *dev)
+int rtl8225_is_z2(struct ieee80211_hw *dev)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	int z2 = 0;
@@ -310,17 +310,17 @@ int rtl8180_rtl8225_is_z2(struct ieee80211_hw *dev)
 	rtl818x_ioread8(priv, &priv->map->EEPROM_CMD);
 	msleep(100);
 
-	rtl8180_rtl8225_write(dev, 0, 0x1B7);
+	rtl8225_write(dev, 0, 0x1B7);
 
-	if (rtl8180_rtl8225_read(dev, 8) == 0x588 && rtl8180_rtl8225_read(dev, 9) == 0x700)
+	if (rtl8225_read(dev, 8) == 0x588 && rtl8225_read(dev, 9) == 0x700)
 		z2 = 1;
 
-	rtl8180_rtl8225_write(dev, 0, 0x0B7);
+	rtl8225_write(dev, 0, 0x0B7);
 
 	return z2;
 }
 
-void rtl8180_rtl8225_rf_init(struct ieee80211_hw *dev)
+void rtl8225_rf_init(struct ieee80211_hw *dev)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	int i;
@@ -346,151 +346,151 @@ void rtl8180_rtl8225_rf_init(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->CONFIG3, 0x44);
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 
-	rtl8180_rtl8225_write(dev, 0x0, 0x067);
-	rtl8180_rtl8225_write(dev, 0x1, 0xFE0);
-	rtl8180_rtl8225_write(dev, 0x2, 0x44D);
-	rtl8180_rtl8225_write(dev, 0x3, 0x441);
-	rtl8180_rtl8225_write(dev, 0x4, 0x8BE);
-	rtl8180_rtl8225_write(dev, 0x5, 0xBF0);		/* TODO: minipci */
-	rtl8180_rtl8225_write(dev, 0x6, 0xAE6);
-	rtl8180_rtl8225_write(dev, 0x7, rtl8180_rtl8225_chan[0]);
-	rtl8180_rtl8225_write(dev, 0x8, 0x01F);
-	rtl8180_rtl8225_write(dev, 0x9, 0x334);
-	rtl8180_rtl8225_write(dev, 0xA, 0xFD4);
-	rtl8180_rtl8225_write(dev, 0xB, 0x391);
-	rtl8180_rtl8225_write(dev, 0xC, 0x050);
-	rtl8180_rtl8225_write(dev, 0xD, 0x6DB);
-	rtl8180_rtl8225_write(dev, 0xE, 0x029);
-	rtl8180_rtl8225_write(dev, 0xF, 0x914); msleep(1);
+	rtl8225_write(dev, 0x0, 0x067);
+	rtl8225_write(dev, 0x1, 0xFE0);
+	rtl8225_write(dev, 0x2, 0x44D);
+	rtl8225_write(dev, 0x3, 0x441);
+	rtl8225_write(dev, 0x4, 0x8BE);
+	rtl8225_write(dev, 0x5, 0xBF0);		/* TODO: minipci */
+	rtl8225_write(dev, 0x6, 0xAE6);
+	rtl8225_write(dev, 0x7, rtl8225_chan[0]);
+	rtl8225_write(dev, 0x8, 0x01F);
+	rtl8225_write(dev, 0x9, 0x334);
+	rtl8225_write(dev, 0xA, 0xFD4);
+	rtl8225_write(dev, 0xB, 0x391);
+	rtl8225_write(dev, 0xC, 0x050);
+	rtl8225_write(dev, 0xD, 0x6DB);
+	rtl8225_write(dev, 0xE, 0x029);
+	rtl8225_write(dev, 0xF, 0x914); msleep(1);
 
-	rtl8180_rtl8225_write(dev, 0x2, 0xC4D); msleep(100);
+	rtl8225_write(dev, 0x2, 0xC4D); msleep(100);
 
-	rtl8180_rtl8225_write(dev, 0x0, 0x127);
+	rtl8225_write(dev, 0x0, 0x127);
 
-	for (i = 0; i < ARRAY_SIZE(rtl8180_rtl8225bcd_rxgain); i++) {
-		rtl8180_rtl8225_write(dev, 0x1, i + 1);
-		rtl8180_rtl8225_write(dev, 0x2, rtl8180_rtl8225bcd_rxgain[i]);
+	for (i = 0; i < ARRAY_SIZE(rtl8225bcd_rxgain); i++) {
+		rtl8225_write(dev, 0x1, i + 1);
+		rtl8225_write(dev, 0x2, rtl8225bcd_rxgain[i]);
 	}
 
-	rtl8180_rtl8225_write(dev, 0x0, 0x027);
-	rtl8180_rtl8225_write(dev, 0x0, 0x22F);
+	rtl8225_write(dev, 0x0, 0x027);
+	rtl8225_write(dev, 0x0, 0x22F);
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FFF);
 
-	for (i = 0; i < ARRAY_SIZE(rtl8180_rtl8225_agc); i++) {
-		rtl8180_rtl8225_write_phy_ofdm(dev, 0xB, rtl8180_rtl8225_agc[i]);
+	for (i = 0; i < ARRAY_SIZE(rtl8225_agc); i++) {
+		rtl8225_write_phy_ofdm(dev, 0xB, rtl8225_agc[i]);
 		msleep(1);
-		rtl8180_rtl8225_write_phy_ofdm(dev, 0xA, 0x80 + i);
+		rtl8225_write_phy_ofdm(dev, 0xA, 0x80 + i);
 		msleep(1);
 	}
 
 	msleep(1);
 
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x00, 0x01); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x01, 0x02); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x02, 0x62); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x03, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x04, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x05, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x06, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x07, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x08, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x09, 0xfe); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0a, 0x09); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0b, 0x80); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0c, 0x01); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0e, 0xd3); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0f, 0x38); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x10, 0x84); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x11, 0x03); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x12, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x13, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x14, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x15, 0x40); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x16, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x17, 0x40); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x18, 0xef); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x19, 0x19); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1a, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1b, 0x76); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1c, 0x04); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1e, 0x95); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1f, 0x75); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x20, 0x1f); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x21, 0x27); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x22, 0x16); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x24, 0x46); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x25, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x27, 0x88); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x00, 0x01); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x01, 0x02); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x02, 0x62); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x03, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x04, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x05, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x06, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x07, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x08, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x09, 0xfe); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0a, 0x09); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0b, 0x80); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0c, 0x01); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0e, 0xd3); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0f, 0x38); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x10, 0x84); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x11, 0x03); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x12, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x13, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x14, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x15, 0x40); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x16, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x17, 0x40); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x18, 0xef); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x19, 0x19); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1a, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1b, 0x76); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1c, 0x04); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1e, 0x95); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1f, 0x75); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x20, 0x1f); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x21, 0x27); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x22, 0x16); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x24, 0x46); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x25, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x27, 0x88); msleep(1);
 
-	rtl8180_rtl8225_write_phy_cck(dev, 0x00, 0x98); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x03, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x04, 0x7e); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x05, 0x12); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x06, 0xfc); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x07, 0x78); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x08, 0x2e); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x10, 0x93); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x11, 0x88); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x12, 0x47); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x13, 0xd0);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x19, 0x00);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x1a, 0xa0);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x1b, 0x08);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x40, 0x86);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x41, 0x8d); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x42, 0x15); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x43, 0x18); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x44, 0x1f); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x45, 0x1e); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x46, 0x1a); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x47, 0x15); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x48, 0x10); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x49, 0x0a); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x4a, 0x05); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x4b, 0x02); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x4c, 0x05); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x00, 0x98); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x03, 0x20); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x04, 0x7e); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x05, 0x12); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x06, 0xfc); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x07, 0x78); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x08, 0x2e); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x10, 0x93); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x11, 0x88); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x12, 0x47); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x13, 0xd0);
+	rtl8225_write_phy_cck(dev, 0x19, 0x00);
+	rtl8225_write_phy_cck(dev, 0x1a, 0xa0);
+	rtl8225_write_phy_cck(dev, 0x1b, 0x08);
+	rtl8225_write_phy_cck(dev, 0x40, 0x86);
+	rtl8225_write_phy_cck(dev, 0x41, 0x8d); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x42, 0x15); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x43, 0x18); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x44, 0x1f); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x45, 0x1e); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x46, 0x1a); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x47, 0x15); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x48, 0x10); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x49, 0x0a); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x4a, 0x05); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x4b, 0x02); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x4c, 0x05); msleep(1);
 
 	rtl818x_iowrite8(priv, &priv->map->TESTR, 0x0D); msleep(1);
 
-	rtl8180_rtl8225_rf_set_tx_power(dev, 1);
+	rtl8225_rf_set_tx_power(dev, 1);
 
 	/* RX antenna default to A */
-	rtl8180_rtl8225_write_phy_cck(dev, 0x10, 0x9b); msleep(1);	/* B: 0xDB */
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);	/* B: 0x10 */
+	rtl8225_write_phy_cck(dev, 0x10, 0x9b); msleep(1);	/* B: 0xDB */
+	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);	/* B: 0x10 */
 
 	rtl818x_iowrite8(priv, &priv->map->TX_ANTENNA, 0x03);	/* B: 0x00 */
 	msleep(1);
 	rtl818x_iowrite32(priv, (__le32 __iomem *)((void __iomem *)priv->map + 0x94), 0x15c00002);
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FFF);
 
-	rtl8180_rtl8225_write(dev, 0x0c, 0x50);
+	rtl8225_write(dev, 0x0c, 0x50);
 	/* set OFDM initial gain */
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0d, rtl8180_rtl8225_gain[4 * 4]);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x23, rtl8180_rtl8225_gain[4 * 4 + 1]);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1b, rtl8180_rtl8225_gain[4 * 4 + 2]);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1d, rtl8180_rtl8225_gain[4 * 4 + 3]);
+	rtl8225_write_phy_ofdm(dev, 0x0d, rtl8225_gain[4 * 4]);
+	rtl8225_write_phy_ofdm(dev, 0x23, rtl8225_gain[4 * 4 + 1]);
+	rtl8225_write_phy_ofdm(dev, 0x1b, rtl8225_gain[4 * 4 + 2]);
+	rtl8225_write_phy_ofdm(dev, 0x1d, rtl8225_gain[4 * 4 + 3]);
 	/* set CCK threshold */
-	rtl8180_rtl8225_write_phy_cck(dev, 0x41, rtl8180_rtl8225_threshold[0]);
+	rtl8225_write_phy_cck(dev, 0x41, rtl8225_threshold[0]);
 }
 
-static const u8 rtl8180_rtl8225z2_tx_power_cck_ch14[] = {
+static const u8 rtl8225z2_tx_power_cck_ch14[] = {
 	0x36, 0x35, 0x2e, 0x1b, 0x00, 0x00, 0x00, 0x00
 };
 
-static const u8 rtl8180_rtl8225z2_tx_power_cck_B[] = {
+static const u8 rtl8225z2_tx_power_cck_B[] = {
 	0x30, 0x2f, 0x29, 0x21, 0x19, 0x10, 0x08, 0x04
 };
 
-static const u8 rtl8180_rtl8225z2_tx_power_cck_A[] = {
+static const u8 rtl8225z2_tx_power_cck_A[] = {
 	0x33, 0x32, 0x2b, 0x23, 0x1a, 0x11, 0x08, 0x04
 };
 
-static const u8 rtl8180_rtl8225z2_tx_power_cck[] = {
+static const u8 rtl8225z2_tx_power_cck[] = {
 	0x36, 0x35, 0x2e, 0x25, 0x1c, 0x12, 0x09, 0x04
 };
 
-static void rtl8180_rtl8225z2_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
+static void rtl8225z2_rf_set_tx_power(struct ieee80211_hw *dev, int channel)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	u8 cck_power, ofdm_power;
@@ -501,16 +501,16 @@ static void rtl8180_rtl8225z2_rf_set_tx_power(struct ieee80211_hw *dev, int chan
 	ofdm_power = priv->channels[channel - 1].val >> 8;
 
 	if (channel == 14)
-		tmp = rtl8180_rtl8225z2_tx_power_cck_ch14;
+		tmp = rtl8225z2_tx_power_cck_ch14;
 	else if (cck_power == 12)
-		tmp = rtl8180_rtl8225z2_tx_power_cck_B;
+		tmp = rtl8225z2_tx_power_cck_B;
 	else if (cck_power == 13)
-		tmp = rtl8180_rtl8225z2_tx_power_cck_A;
+		tmp = rtl8225z2_tx_power_cck_A;
 	else
-		tmp = rtl8180_rtl8225z2_tx_power_cck;
+		tmp = rtl8225z2_tx_power_cck;
 
 	for (i = 0; i < 8; i++)
-		rtl8180_rtl8225_write_phy_cck(dev, 0x44 + i, *tmp++);
+		rtl8225_write_phy_cck(dev, 0x44 + i, *tmp++);
 
 	cck_power = min(cck_power, (u8)35);
 	if (cck_power == 13 || cck_power == 14)
@@ -525,16 +525,16 @@ static void rtl8180_rtl8225z2_rf_set_tx_power(struct ieee80211_hw *dev, int chan
 	ofdm_power = min(ofdm_power, (u8)35);
 	rtl818x_iowrite8(priv, &priv->map->TX_GAIN_OFDM, ofdm_power);
 
-	rtl8180_rtl8225_write_phy_ofdm(dev, 2, 0x42);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 5, 0x00);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 6, 0x40);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 7, 0x00);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 8, 0x40);
+	rtl8225_write_phy_ofdm(dev, 2, 0x42);
+	rtl8225_write_phy_ofdm(dev, 5, 0x00);
+	rtl8225_write_phy_ofdm(dev, 6, 0x40);
+	rtl8225_write_phy_ofdm(dev, 7, 0x00);
+	rtl8225_write_phy_ofdm(dev, 8, 0x40);
 
 	msleep(1);
 }
 
-static const u16 rtl8180_rtl8225z2_rxgain[] = {
+static const u16 rtl8225z2_rxgain[] = {
 	0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0008, 0x0009,
 	0x000a, 0x000b, 0x0102, 0x0103, 0x0104, 0x0105, 0x0140, 0x0141,
 	0x0142, 0x0143, 0x0144, 0x0145, 0x0180, 0x0181, 0x0182, 0x0183,
@@ -549,7 +549,7 @@ static const u16 rtl8180_rtl8225z2_rxgain[] = {
 	0x03b4, 0x03b5, 0x03b8, 0x03b9, 0x03ba, 0x03bb, 0x03bb
 };
 
-void rtl8180_rtl8225z2_rf_init(struct ieee80211_hw *dev)
+void rtl8225z2_rf_init(struct ieee80211_hw *dev)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	int i;
@@ -577,140 +577,140 @@ void rtl8180_rtl8225z2_rf_init(struct ieee80211_hw *dev)
 
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FFF);
 
-	rtl8180_rtl8225_write(dev, 0x0, 0x0B7); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x1, 0xEE0); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x2, 0x44D); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x3, 0x441); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x4, 0x8C3); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x5, 0xC72); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x6, 0x0E6); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x7, 0x82A); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x8, 0x03F); msleep(1);
-	rtl8180_rtl8225_write(dev, 0x9, 0x335); msleep(1);
-	rtl8180_rtl8225_write(dev, 0xa, 0x9D4); msleep(1);
-	rtl8180_rtl8225_write(dev, 0xb, 0x7BB); msleep(1);
-	rtl8180_rtl8225_write(dev, 0xc, 0x850); msleep(1);
-	rtl8180_rtl8225_write(dev, 0xd, 0xCDF); msleep(1);
-	rtl8180_rtl8225_write(dev, 0xe, 0x02B); msleep(1);
-	rtl8180_rtl8225_write(dev, 0xf, 0x114); msleep(100);
+	rtl8225_write(dev, 0x0, 0x0B7); msleep(1);
+	rtl8225_write(dev, 0x1, 0xEE0); msleep(1);
+	rtl8225_write(dev, 0x2, 0x44D); msleep(1);
+	rtl8225_write(dev, 0x3, 0x441); msleep(1);
+	rtl8225_write(dev, 0x4, 0x8C3); msleep(1);
+	rtl8225_write(dev, 0x5, 0xC72); msleep(1);
+	rtl8225_write(dev, 0x6, 0x0E6); msleep(1);
+	rtl8225_write(dev, 0x7, 0x82A); msleep(1);
+	rtl8225_write(dev, 0x8, 0x03F); msleep(1);
+	rtl8225_write(dev, 0x9, 0x335); msleep(1);
+	rtl8225_write(dev, 0xa, 0x9D4); msleep(1);
+	rtl8225_write(dev, 0xb, 0x7BB); msleep(1);
+	rtl8225_write(dev, 0xc, 0x850); msleep(1);
+	rtl8225_write(dev, 0xd, 0xCDF); msleep(1);
+	rtl8225_write(dev, 0xe, 0x02B); msleep(1);
+	rtl8225_write(dev, 0xf, 0x114); msleep(100);
 
-	if (!(rtl8180_rtl8225_read(dev, 6) & (1 << 7))) {
-		rtl8180_rtl8225_write(dev, 0x02, 0x0C4D);
+	if (!(rtl8225_read(dev, 6) & (1 << 7))) {
+		rtl8225_write(dev, 0x02, 0x0C4D);
 		msleep(200);
-		rtl8180_rtl8225_write(dev, 0x02, 0x044D);
+		rtl8225_write(dev, 0x02, 0x044D);
 		msleep(100);
-		if (!(rtl8180_rtl8225_read(dev, 6) & (1 << 7)))
+		if (!(rtl8225_read(dev, 6) & (1 << 7)))
 			printk(KERN_WARNING "%s: RF Calibration Failed! %x\n",
-			       wiphy_name(dev->wiphy), rtl8180_rtl8225_read(dev, 6));
+			       wiphy_name(dev->wiphy), rtl8225_read(dev, 6));
 	}
 
-	rtl8180_rtl8225_write(dev, 0x0, 0x1B7);
-	rtl8180_rtl8225_write(dev, 0x3, 0x002);
-	rtl8180_rtl8225_write(dev, 0x5, 0x004);
+	rtl8225_write(dev, 0x0, 0x1B7);
+	rtl8225_write(dev, 0x3, 0x002);
+	rtl8225_write(dev, 0x5, 0x004);
 
-	for (i = 0; i < ARRAY_SIZE(rtl8180_rtl8225z2_rxgain); i++) {
-		rtl8180_rtl8225_write(dev, 0x1, i + 1);
-		rtl8180_rtl8225_write(dev, 0x2, rtl8180_rtl8225z2_rxgain[i]);
+	for (i = 0; i < ARRAY_SIZE(rtl8225z2_rxgain); i++) {
+		rtl8225_write(dev, 0x1, i + 1);
+		rtl8225_write(dev, 0x2, rtl8225z2_rxgain[i]);
 	}
 
-	rtl8180_rtl8225_write(dev, 0x0, 0x0B7); msleep(100);
-	rtl8180_rtl8225_write(dev, 0x2, 0xC4D);
+	rtl8225_write(dev, 0x0, 0x0B7); msleep(100);
+	rtl8225_write(dev, 0x2, 0xC4D);
 
 	msleep(200);
-	rtl8180_rtl8225_write(dev, 0x2, 0x44D);
+	rtl8225_write(dev, 0x2, 0x44D);
 	msleep(100);
 
-	rtl8180_rtl8225_write(dev, 0x00, 0x2BF);
-	rtl8180_rtl8225_write(dev, 0xFF, 0xFFFF);
+	rtl8225_write(dev, 0x00, 0x2BF);
+	rtl8225_write(dev, 0xFF, 0xFFFF);
 
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FFF);
 
-	for (i = 0; i < ARRAY_SIZE(rtl8180_rtl8225_agc); i++) {
-		rtl8180_rtl8225_write_phy_ofdm(dev, 0xB, rtl8180_rtl8225_agc[i]);
+	for (i = 0; i < ARRAY_SIZE(rtl8225_agc); i++) {
+		rtl8225_write_phy_ofdm(dev, 0xB, rtl8225_agc[i]);
 		msleep(1);
-		rtl8180_rtl8225_write_phy_ofdm(dev, 0xA, 0x80 + i);
+		rtl8225_write_phy_ofdm(dev, 0xA, 0x80 + i);
 		msleep(1);
 	}
 
 	msleep(1);
 
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x00, 0x01); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x01, 0x02); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x02, 0x62); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x03, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x04, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x05, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x06, 0x40); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x07, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x08, 0x40); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x09, 0xfe); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0a, 0x09); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x18, 0xef); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0b, 0x80); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0c, 0x01); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0d, 0x43);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0e, 0xd3); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x0f, 0x38); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x10, 0x84); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x11, 0x06); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x12, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x13, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x14, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x15, 0x40); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x16, 0x00); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x17, 0x40); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x18, 0xef); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x19, 0x19); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1a, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1b, 0x11); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1c, 0x04); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1d, 0xc5); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1e, 0xb3); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x1f, 0x75); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x20, 0x1f); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x21, 0x27); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x22, 0x16); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x23, 0x80); msleep(1); /* FIXME: not needed? */
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x24, 0x46); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x25, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x27, 0x88); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x00, 0x01); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x01, 0x02); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x02, 0x62); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x03, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x04, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x05, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x06, 0x40); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x07, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x08, 0x40); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x09, 0xfe); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0a, 0x09); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x18, 0xef); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0b, 0x80); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0c, 0x01); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0d, 0x43);
+	rtl8225_write_phy_ofdm(dev, 0x0e, 0xd3); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x0f, 0x38); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x10, 0x84); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x11, 0x06); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x12, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x13, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x14, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x15, 0x40); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x16, 0x00); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x17, 0x40); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x18, 0xef); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x19, 0x19); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1a, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1b, 0x11); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1c, 0x04); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1d, 0xc5); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1e, 0xb3); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x1f, 0x75); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x20, 0x1f); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x21, 0x27); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x22, 0x16); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x23, 0x80); msleep(1); /* FIXME: not needed? */
+	rtl8225_write_phy_ofdm(dev, 0x24, 0x46); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x25, 0x20); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);
+	rtl8225_write_phy_ofdm(dev, 0x27, 0x88); msleep(1);
 
-	rtl8180_rtl8225_write_phy_cck(dev, 0x00, 0x98); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x03, 0x20); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x04, 0x7e); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x05, 0x12); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x06, 0xfc); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x07, 0x78); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x08, 0x2e); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x10, 0x93); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x11, 0x88); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x12, 0x47); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x13, 0xd0);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x19, 0x00);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x1a, 0xa0);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x1b, 0x08);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x40, 0x86);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x41, 0x8a); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x42, 0x15); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x43, 0x18); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x44, 0x36); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x45, 0x35); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x46, 0x2e); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x47, 0x25); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x48, 0x1c); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x49, 0x12); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x4a, 0x09); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x4b, 0x04); msleep(1);
-	rtl8180_rtl8225_write_phy_cck(dev, 0x4c, 0x05); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x00, 0x98); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x03, 0x20); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x04, 0x7e); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x05, 0x12); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x06, 0xfc); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x07, 0x78); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x08, 0x2e); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x10, 0x93); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x11, 0x88); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x12, 0x47); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x13, 0xd0);
+	rtl8225_write_phy_cck(dev, 0x19, 0x00);
+	rtl8225_write_phy_cck(dev, 0x1a, 0xa0);
+	rtl8225_write_phy_cck(dev, 0x1b, 0x08);
+	rtl8225_write_phy_cck(dev, 0x40, 0x86);
+	rtl8225_write_phy_cck(dev, 0x41, 0x8a); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x42, 0x15); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x43, 0x18); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x44, 0x36); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x45, 0x35); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x46, 0x2e); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x47, 0x25); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x48, 0x1c); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x49, 0x12); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x4a, 0x09); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x4b, 0x04); msleep(1);
+	rtl8225_write_phy_cck(dev, 0x4c, 0x05); msleep(1);
 
 	rtl818x_iowrite8(priv, (u8 __iomem *)((void __iomem *)priv->map + 0x5B), 0x0D); msleep(1);
 
-	rtl8180_rtl8225z2_rf_set_tx_power(dev, 1);
+	rtl8225z2_rf_set_tx_power(dev, 1);
 
 	/* RX antenna default to A */
-	rtl8180_rtl8225_write_phy_cck(dev, 0x10, 0x9b); msleep(1);	/* B: 0xDB */
-	rtl8180_rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);	/* B: 0x10 */
+	rtl8225_write_phy_cck(dev, 0x10, 0x9b); msleep(1);	/* B: 0xDB */
+	rtl8225_write_phy_ofdm(dev, 0x26, 0x90); msleep(1);	/* B: 0x10 */
 
 	rtl818x_iowrite8(priv, &priv->map->TX_ANTENNA, 0x03);	/* B: 0x00 */
 	msleep(1);
@@ -718,12 +718,12 @@ void rtl8180_rtl8225z2_rf_init(struct ieee80211_hw *dev)
 	rtl818x_iowrite16(priv, &priv->map->RFPinsEnable, 0x1FFF);
 }
 
-void rtl8180_rtl8225_rf_stop(struct ieee80211_hw *dev)
+void rtl8225_rf_stop(struct ieee80211_hw *dev)
 {
 	struct rtl8180_priv *priv = dev->priv;
 	u8 reg;
 
-	rtl8180_rtl8225_write(dev, 0x4, 0x1f); msleep(1);
+	rtl8225_write(dev, 0x4, 0x1f); msleep(1);
 
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_CONFIG);
 	reg = rtl818x_ioread8(priv, &priv->map->CONFIG3);
@@ -734,17 +734,17 @@ void rtl8180_rtl8225_rf_stop(struct ieee80211_hw *dev)
 	rtl818x_iowrite8(priv, &priv->map->EEPROM_CMD, RTL818X_EEPROM_CMD_NORMAL);
 }
 
-void rtl8180_rtl8225_rf_set_channel(struct ieee80211_hw *dev,
+void rtl8225_rf_set_channel(struct ieee80211_hw *dev,
 			    struct ieee80211_conf *conf)
 {
 	struct rtl8180_priv *priv = dev->priv;
 
-	if (priv->rf_init == rtl8180_rtl8225_rf_init)
-		rtl8180_rtl8225_rf_set_tx_power(dev, conf->channel);
+	if (priv->rf_init == rtl8225_rf_init)
+		rtl8225_rf_set_tx_power(dev, conf->channel);
 	else
-		rtl8180_rtl8225z2_rf_set_tx_power(dev, conf->channel);
+		rtl8225z2_rf_set_tx_power(dev, conf->channel);
 
-	rtl8180_rtl8225_write(dev, 0x7, rtl8180_rtl8225_chan[conf->channel - 1]);
+	rtl8225_write(dev, 0x7, rtl8225_chan[conf->channel - 1]);
 	msleep(10);
 
 	if (conf->flags & IEEE80211_CONF_SHORT_SLOT_TIME) {
