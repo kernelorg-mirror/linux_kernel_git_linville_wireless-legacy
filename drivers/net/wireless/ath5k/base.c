@@ -1988,7 +1988,6 @@ ath5k_beacon_send(struct ath5k_softc *sc)
 static void
 ath5k_beacon_config(struct ath5k_softc *sc)
 {
-#define TSF_TO_TU(_h, _l)	(((_h) << 22) | ((_l) >> 10))
 	struct ath5k_hw *ah = sc->ah;
 	u32 uninitialized_var(nexttbtt), intval, tsftu;
 	u64 tsf;
@@ -1999,7 +1998,7 @@ ath5k_beacon_config(struct ath5k_softc *sc)
 
 	/* current TSF converted to TU */
 	tsf = ath5k_hw_get_tsf64(ah);
-	tsftu = TSF_TO_TU((u32)(tsf >> 32), (u32)tsf);
+	tsftu = TSF_TO_TU(tsf);
 
 	ATH5K_DBG(sc, ATH5K_DEBUG_BEACON, "intval %u hw tsftu %u\n",
 		intval, tsftu);
@@ -2050,7 +2049,6 @@ ath5k_beacon_config(struct ath5k_softc *sc)
 				ath5k_hw_hasveol(ah))
 			ath5k_beacon_send(sc);
 	}
-#undef TSF_TO_TU
 }
 
 /********************\
