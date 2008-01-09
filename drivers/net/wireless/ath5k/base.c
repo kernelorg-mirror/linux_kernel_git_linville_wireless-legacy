@@ -1055,6 +1055,7 @@ ath5k_chan_set(struct ath5k_softc *sc, struct ieee80211_channel *chan)
 		 */
 /*		ath5k_chan_change(sc, chan); */
 
+		ath5k_beacon_config(sc);
 		/*
 		 * Re-enable interrupts.
 		 */
@@ -2812,6 +2813,8 @@ ath5k_beacon_update(struct ieee80211_hw *hw, struct sk_buff *skb,
 	ret = ath5k_beacon_setup(sc, sc->bbuf, ctl);
 	if (ret)
 		sc->bbuf->skb = NULL;
+	else
+		ath5k_beacon_config(sc);
 
 end:
 	mutex_unlock(&sc->lock);
