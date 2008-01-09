@@ -2624,6 +2624,7 @@ void ath5k_hw_init_beacon(struct ath5k_hw *ah, u32 next_beacon, u32 interval)
 		AR5K_BEACON);
 }
 
+#if 0
 /*
  * Set beacon timers
  */
@@ -2818,6 +2819,7 @@ int ath5k_hw_beaconq_finish(struct ath5k_hw *ah, unsigned long phys_addr)
 
 	return ret;
 }
+#endif
 
 /*
  * Update mib counters (statistics)
