@@ -56,7 +56,7 @@
 struct ath5k_buf {
 	struct list_head	list;
 	unsigned int		flags;	/* tx descriptor flags */
-	struct ath5k_desc		*desc;	/* virtual addr of desc */
+	struct ath5k_desc	*desc;	/* virtual addr of desc */
 	dma_addr_t		daddr;	/* physical addr of desc */
 	struct sk_buff		*skb;	/* skbuff for buf */
 	dma_addr_t		skbaddr;/* physical addr of skb data */
@@ -73,11 +73,11 @@ struct ath5k_buf {
  * hardware queue).
  */
 struct ath5k_txq {
-	unsigned int	qnum;		/* hardware q number */
-	u32		*link;		/* link ptr in last TX desc */
-	struct list_head q;		/* transmit queue */
-	spinlock_t	lock;		/* lock on q and link */
-	bool		setup;
+	unsigned int		qnum;	/* hardware q number */
+	u32			*link;	/* link ptr in last TX desc */
+	struct list_head	q;	/* transmit queue */
+	spinlock_t		lock;	/* lock on q and link */
+	bool			setup;
 };
 
 #if CHAN_DEBUG

@@ -83,7 +83,7 @@
 /*
  * Interrupt enable register
  */
-#define AR5K_IER		0x0024			/* Register Address */
+#define AR5K_IER		0x0024		/* Register Address */
 #define AR5K_IER_DISABLE	0x00000000	/* Disable card interrupts */
 #define AR5K_IER_ENABLE		0x00000001	/* Enable card interrupts */
 
@@ -96,7 +96,7 @@
 /*
  * Beacon control register [5210]
  */
-#define AR5K_BCR		0x0028			/* Register Address */
+#define AR5K_BCR		0x0028		/* Register Address */
 #define AR5K_BCR_AP		0x00000000	/* AP mode */
 #define AR5K_BCR_ADHOC		0x00000001	/* Ad-Hoc mode */
 #define AR5K_BCR_BDMAE		0x00000002	/* DMA enable */
@@ -107,7 +107,7 @@
 /*
  * First RTS duration register [5211]
  */
-#define AR5K_RTSD0		0x0028			/* Register Address */
+#define AR5K_RTSD0		0x0028		/* Register Address */
 #define	AR5K_RTSD0_6		0x000000ff	/* 6Mb RTS duration mask (?) */
 #define	AR5K_RTSD0_6_S		0		/* 6Mb RTS duration shift (?) */
 #define	AR5K_RTSD0_9		0x0000ff00	/* 9Mb*/
