@@ -2772,9 +2772,8 @@ void ath5k_hw_reset_beacon(struct ath5k_hw *ah)
 
 /*
  * Wait for beacon queue to finish
- * TODO: This function's name is misleading, rename
  */
-int ath5k_hw_wait_for_beacon(struct ath5k_hw *ah, unsigned long phys_addr)
+int ath5k_hw_beaconq_finish(struct ath5k_hw *ah, unsigned long phys_addr)
 {
 	unsigned int i;
 	int ret;
