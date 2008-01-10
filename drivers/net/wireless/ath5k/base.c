@@ -2566,10 +2566,10 @@ ath5k_config_interface(struct ieee80211_hw *hw, int if_id,
 	}
 	if (conf->bssid) {
 		/* Cache for later use during resets */
-		memcpy(ah->bssid, conf->bssid, ETH_ALEN);
+		memcpy(ah->ah_bssid, conf->bssid, ETH_ALEN);
 		/* XXX: assoc id is set to 0 for now, mac80211 doesn't have
 		 * a clean way of letting us retrieve this yet. */
-		ath5k_hw_set_associd(ah, ah->bssid, 0);
+		ath5k_hw_set_associd(ah, ah->ah_bssid, 0);
 	}
 	mutex_unlock(&sc->lock);
 
